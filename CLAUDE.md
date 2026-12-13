@@ -21,7 +21,9 @@ portfolio folder.
 Rules that keep it one core:
 
 - **The core never imports a shell, a roster source or a store.** It is handed them through the core/shell
-  contract (`docs/core-contract.md`, Phase 0). IDs are opaque to it.
+  contract ([docs/core-contract.md](docs/core-contract.md)); the record is
+  [docs/data-model.md](docs/data-model.md), the code on paper is [docs/qr-spec.md](docs/qr-spec.md). IDs are
+  opaque to it.
 - **The master copy of the core is here.** Planbook gets a synced copy that is never edited.
 - **The standalone never writes Planbook's document**; only the module does, and only its own block.
 - **`drive.file` is the only Drive scope** in both forms. Filing needs only a folder id
@@ -44,7 +46,7 @@ commit a real scan or a filled roster. Develop against the fictional sample in
 
 | Folder | What | Published? |
 |---|---|---|
-| `app/` | The site root Cloudflare Pages will publish (no build). `app/spike/` is the Drive folder-access test. | **Yes — only this** |
+| `app/` | The site root Cloudflare Pages publishes (no build). `app/vendor/` holds the pinned libraries ([docs/libraries.md](docs/libraries.md)); `app/spike/` holds the Drive folder-access and tab-export tests. | **Yes — only this** |
 | `plans/` | [`ROADMAP.md`](plans/ROADMAP.md): phases, ships, dashboard, maintenance protocol. Work orders go in `plans/work-orders/` as each phase opens. | No |
 | `docs/` | Design and spike notes | No |
 | `mockups/` | Interface mockup and cover-sheet stamping mockup | No |
@@ -54,12 +56,16 @@ commit a real scan or a filled roster. Develop against the fictional sample in
 Run locally: `node tools/serve.mjs`, then http://localhost:5178/. Keep the port: OAuth origins and browser
 storage are keyed to it.
 
-## Known divergence from the style book, not yet recorded there
+## A served app: the style book's `ARCH-10` fence
 
-`ARCH-04` wants every app to run from `file://` with no dependencies. This one cannot: Google sign-in
-refuses `file://`, and reading scanned PDFs and QR codes needs libraries (pdf.js, a QR reader). The plan is
-served + installable like Planbook and rubricPrint, libraries vendored as plain script files, no build step.
-Per `ARCH-09` that exception belongs in the style book itself, in the same change that first adds a library.
+`ARCH-04` wants every app to run from `file://` with no dependencies. This one cannot, because Google sign-in
+refuses `file://`. It is a **served app** under `ARCH-10`, the fenced exception recorded in the style book
+itself (2026-12-13): served over HTTPS as an installable PWA, ES modules allowed, and libraries vendored as
+plain files in `app/vendor/`, each pinned, with its licence beside it and its checksum in
+[docs/libraries.md](docs/libraries.md). Still no build step, bundler, package manager or framework, and
+nothing from a CDN at runtime except Google's own sign-in and Picker scripts. Mark each module or vendored
+script tag `<!-- conformance-ignore ARCH-04 served app, ARCH-10 -->`. **Adding or upgrading a library means
+updating docs/libraries.md in the same change.**
 
 ## Design
 
@@ -74,4 +80,4 @@ Audit this app from the style book repo: `node tools/conformance.mjs <path-to-th
 
 Five invariants that look like bugs and are not: no CSS custom properties, no dark
 mode, responsive blocks last (coarse → 1024 → 640), no build step or dependencies,
-px not rem. See `ARCH-01` through `ARCH-09`.
+px not rem. See `ARCH-01` through `ARCH-09`, and `ARCH-10` for this app's served-app fence.

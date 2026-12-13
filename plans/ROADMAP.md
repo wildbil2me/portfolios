@@ -50,8 +50,8 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 
 | Phase | What | Status | Progress |
 |---|---|---|---|
-| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 13/15 `[█████████░] 87%` |
-| 1 | Shell, store, roster import | ⬜ NOT STARTED | 0/13 `[░░░░░░░░░░] 0%` |
+| 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
+| 1 | Shell, store, roster import | ⬜ NOT STARTED | 0/15 `[░░░░░░░░░░] 0%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -59,7 +59,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **13/88 `[█░░░░░░░░░] 15%`** |
+| | | **Overall** | **15/90 `[██░░░░░░░░] 17%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -78,7 +78,7 @@ Dates set by the owner on 2026-12-13: a month apart from Jan 3. **Revisit on Dec
 halfway to Ship 1 — against this dashboard, and move a date or cut scope then rather than discovering it on
 Jan 2. *(Gate checklists, as Planbook's `work-orders/gates.md` keeps, are written when Phase 1 opens.)*
 
-**Ship 1 is the tight one.** Phases 0–5 are 65 of the 88 boxes, in three weeks that include the winter
+**Ship 1 is the tight one.** Phases 0–5 are 67 of the 90 boxes, in three weeks that include the winter
 break — and Phase 0 grew by six on 2026-12-13, two of them 🚩. If the Dec 23 review shows it slipping, the candidates to defer past Ship 1 are the ones without a 🚩:
 the Planbook-backup import (CSV alone is enough for one class), tab listing for one-tab Docs, mixed classes
 in one scan, and the resumable upload.
@@ -159,9 +159,11 @@ filed a term of real work, instead of putting an unproven pipeline under Planboo
       decisions. *(Differed from the plan: folder ids sit on the student in both forms, not in the record
       store; prompt snapshots are kept in an app-created Drive folder; and a Google adapter, shared but not
       core, is handed in.)*
-- [ ] **The style-book exception recorded** — the standalone is served, not `file://`, and vendors libraries
+- [x] **The style-book exception recorded** — the standalone is served, not `file://`, and vendors libraries
       (pdf.js, pdf-lib, a QR reader and writer). `ARCH-09` requires the exception in the style book itself,
-      in the same change that adds the first library.
+      in the same change that adds the first library. *(Recorded 2026-12-13 as a new rule, **`ARCH-10`**, the
+      served-app fence, in edu-style-guide, synced into `design/` with the libraries. It covers Planbook and
+      rubricPrint too, which were already served without one.)*
 - [x] **Own data model written** — `docs/data-model.md`: the record (folder ids, prints, filings, run
       reports), keyed by opaque ids, shaped so the module can hold it as a Planbook year-document block.
       [`../docs/data-model.md`](../docs/data-model.md), settled 2026-12-13. *(Folder ids moved onto the
@@ -185,9 +187,14 @@ filed a term of real work, instead of putting an unproven pipeline under Planboo
       *(Outcome differed from the plan, 2026-12-13: it predicted a CORS block; instead the page's own `fetch`
       of the per-tab export URL with a Bearer token returned exactly the chosen tab. Printing exports directly.
       [`../docs/spike-tab-export.md`](../docs/spike-tab-export.md).)*
-- [ ] **Libraries chosen, versioned and licence-checked** — pdf.js, pdf-lib, a QR writer and a QR reader:
+- [x] **Libraries chosen, versioned and licence-checked** — pdf.js, pdf-lib, a QR writer and a QR reader:
       exact versions that run with no build step in both shells, and licences compatible with Apache 2.0,
       because the core and its libraries end up in public Planbook. Recorded with the style-book exception.
+      [`../docs/libraries.md`](../docs/libraries.md), 2026-12-13: pdf-lib 1.17.1 + fontkit 1.1.1, pdf.js
+      6.5.438, jsQR 1.4.0, Noto Sans 2.015, vendored with checksums. *(Differed from the plan: the QR writer
+      is rubricPrint's own, not a library; a font was added for names outside Western European letters;
+      byte-identical stamping and a stamp-to-decode run at the spec's position were proven in a browser
+      before vendoring.)*
 - [x] **A licence for the core** — **Apache 2.0**, `../LICENSE.md`, copied from Planbook with its copyright
       line. The core is copied into public Planbook, so it carries Planbook's licence; this repo stays
       private. *(The owner's call, 2026-12-13.)*
@@ -210,6 +217,17 @@ back.
       from outside it. The seam is enforced from the first commit, not remembered.
 - [ ] 🚩 PWA shell: manifest, service worker, offline shell, installable (rubricPrint §25). Add a file to
       `app/`, add it to the shell cache in the same change.
+- [ ] 🚩 **A Content Security Policy** in `app/_headers` *(added 2026-12-13, the owner's call)*: scripts,
+      workers and fonts from our own site and Google's sign-in and Picker origins only; connections only
+      to our site and Google's APIs (`www.googleapis.com`, `docs.googleapis.com`, `docs.google.com`,
+      `accounts.google.com`); no `unsafe-eval`. Pinning stops a bad library version arriving; this stops
+      any script on the page sending student data anywhere else. The audit found no library needs `eval`
+      ([`../docs/libraries.md`](../docs/libraries.md) § Audit). **Proven on the wire, not in the file**:
+      read the live response headers after deploy, and run sign-in, the Picker, a tab export, a stamp and
+      a decode under the policy (Planbook's `_headers` lesson: a zone setting can silently override the file).
+- [ ] **No student data in any web address** *(added 2026-12-13)*: no name, id or token in a path, query
+      string or fragment, because the host logs addresses and the site already sends Cloudflare its
+      failed-request reports, which include them. Ids travel in request bodies, headers or the store.
 - [ ] 🚩 Store: IndexedDB, one record per school year; `rev` on save. Implements the contract's store
       interface.
 - [ ] 🚩 **Backup: one-click JSON download of the record**, and a nag when it is more than 7 days old and

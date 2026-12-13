@@ -28,8 +28,10 @@ The core has **two layers**, because only one of them can be tested in bare Node
 
 - **`core/logic/`**: pure functions over plain objects. No libraries, no DOM. Tested by dependency-free
   Node scripts before every push (DESIGN.md § Decisions, Testing).
-- **`core/pdf/`**: stamping, splitting and decoding, using the vendored libraries (pdf-lib, pdf.js, a QR
-  writer and reader). It may touch a canvas; it still never touches the network, the store or a shell.
+- **`core/pdf/`**: stamping, splitting and decoding, using the vendored libraries (pdf-lib, fontkit,
+  pdf.js, jsQR, the Noto Sans fonts; [libraries.md](libraries.md)). **The shell loads them and hands them
+  in** as one object, so `core/pdf/` never names a path or reads a global. It may touch a canvas; it still
+  never touches the network, the store or a shell.
   Its decisions are delegated to `core/logic/`. The boundary rule, for example, is a logic function handed
   "page n decoded to this payload, or nothing".
 
@@ -175,7 +177,7 @@ Record shapes are in [data-model.md](data-model.md).
 app/core/logic/   pure, Node-tested                        ← synced to Planbook, never edited there
 app/core/pdf/     libraries, canvas                        ← synced
 app/google/       the adapter (2e)                         ← synced
-app/vendor/       pdf-lib, pdf.js, QR writer/reader        ← synced (Planbook's written exception, Phase 7)
+app/vendor/       pdf-lib, fontkit, pdf.js, jsQR, fonts    ← synced (Planbook's written exception, Phase 7)
 app/shell/        the standalone's screens, store, CSV     ← standalone only
 ```
 

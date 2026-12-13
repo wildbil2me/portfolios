@@ -7,7 +7,7 @@
      instead of grepping tag soup. Where the two differ, the HTML wins and this
      file is stale. -->
 
-**155 rules** — 128 MUST · 23 NEVER · 4 SHOULD. Generated from `style-guide.html`.
+**156 rules** — 129 MUST · 23 NEVER · 4 SHOULD. Generated from `style-guide.html`.
 
 Keywords are literal. **MUST** / **NEVER** have no app-level exception; **NEVER** is
 not "prefer not to". **SHOULD** may be broken with a one-line comment naming the
@@ -73,7 +73,7 @@ Put the responsive blocks last, in this order: `(pointer: coarse)` → `1024px` 
 
 Add a build step, a bundler, a framework, a runtime dependency or an ES module.
 
-> Every app in this suite has to open and run from `file://` on a school iPad with no network and no install rights. ES modules alone fail there — the `file://` origin blocks them. Plain script tags, plain CSS.
+> Every app in this suite has to open and run from `file://` on a school iPad with no network and no install rights. ES modules alone fail there — the `file://` origin blocks them. Plain script tags, plain CSS. The one fenced exception is a **served app**, and only on the terms of ARCH-10.
 
 #### `ARCH-05` NEVER
 
@@ -104,6 +104,12 @@ Write `!important`, except in `.hidden`, the reduced-motion block, and the `@med
 Treat this file as canonical, and change it in the same commit as any intentional design change.
 
 > A style book that lags the apps stops being consulted, and then it is just a file. If you cannot update the book, you are not ready to make the change.
+
+#### `ARCH-10` MUST
+
+Confine any exception to ARCH-04 to a **served app** — one that cannot work from `file://` because it signs in to Google, which refuses that origin — and to these terms only: it runs over HTTPS (or `http://localhost` in development) as an installable PWA; it may use ES modules; and it may vendor a third-party library as plain files in `vendor/`, at a pinned version, with its licence beside it and its name, version, source and SHA-256 recorded in the app's own docs. Still never a build step, a bundler, a package manager at runtime, a framework, or a file fetched from a CDN at runtime, except Google's sign-in and Picker scripts, which Google serves only from its own origin. Never analytics, telemetry or a third-party beacon, including one the host offers to inject: a served app's pages hold student names. A font file read as data and embedded in a generated PDF is not a web font; ARCH-05 still holds for every pixel of the UI. Mark each module or vendored script tag `<!-- conformance-ignore ARCH-04 served app, ARCH-10 -->`.
+
+> Planbook, Rubric Print and Portfolios sign in to Google, so they are served already and the `file://` reason behind ARCH-04 cannot reach them. The rest of ARCH-04 still does: no build step keeps the code diffable and copy-paste compatible across the suite, and vendoring keeps the app working the day a CDN does not. A library is still a cost. Write it yourself when it is small (Rubric Print's QR encoder), and vendor it only when it is not (a PDF renderer). Unfenced, this is permission for `npm install`, which is the drift ARCH-04 exists to stop.
 
 
 ## 1 · Palette

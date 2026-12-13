@@ -16,6 +16,8 @@ const ROOT = normalize(join(dirname(fileURLToPath(import.meta.url)), '..', 'app'
 const PORT = 5178;
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  // pdf.js ships only as .mjs, and a module script with any other type is refused by the browser.
+  '.mjs': 'text/javascript; charset=utf-8', '.ttf': 'font/ttf',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.pdf': 'application/pdf'
 };

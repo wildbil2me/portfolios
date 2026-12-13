@@ -927,7 +927,8 @@ button, input, select, textarea { font-family: inherit; }
             Add a build step, a bundler, a framework, a runtime dependency or an ES module.
             <span class="sg-why">Every app in this suite has to open and run from <code>file://</code> on a
             school iPad with no network and no install rights. ES modules alone fail there — the
-            <code>file://</code> origin blocks them. Plain script tags, plain CSS.</span></div>
+            <code>file://</code> origin blocks them. Plain script tags, plain CSS. The one fenced exception is
+            a <strong>served app</strong>, and only on the terms of <a href="#ARCH-10">ARCH-10</a>.</span></div>
         </div>
         <div class="sg-rule" id="ARCH-05">
           <a class="sg-rid" href="#ARCH-05">ARCH-05</a>
@@ -975,6 +976,30 @@ button, input, select, textarea { font-family: inherit; }
             Treat this file as canonical, and change it in the same commit as any intentional design change.
             <span class="sg-why">A style book that lags the apps stops being consulted, and then it is just a
             file. If you cannot update the book, you are not ready to make the change.</span></div>
+        </div>
+        <div class="sg-rule" id="ARCH-10">
+          <a class="sg-rid" href="#ARCH-10">ARCH-10</a>
+          <div class="sg-rule-body"><span class="sg-kw sg-kw-must">MUST</span>
+            Confine any exception to <a href="#ARCH-04">ARCH-04</a> to a <strong>served app</strong> — one that
+            cannot work from <code>file://</code> because it signs in to Google, which refuses that origin — and
+            to these terms only: it runs over HTTPS (or <code>http://localhost</code> in development) as an
+            installable PWA; it may use ES modules; and it may vendor a third-party library as plain files in
+            <code>vendor/</code>, at a pinned version, with its licence beside it and its name, version, source
+            and SHA-256 recorded in the app's own docs. Still never a build step, a bundler, a package manager
+            at runtime, a framework, or a file fetched from a CDN at runtime, except Google's sign-in and
+            Picker scripts, which Google serves only from its own origin. Never analytics, telemetry or a
+            third-party beacon, including one the host offers to inject: a served app's pages hold student
+            names. A font file read as data and
+            embedded in a generated PDF is not a web font; <a href="#ARCH-05">ARCH-05</a> still holds for every
+            pixel of the UI. Mark each module or vendored script tag
+            <code>&lt;!-- conformance-ignore ARCH-04 served app, ARCH-10 --&gt;</code>.
+            <span class="sg-why">Planbook, Rubric Print and Portfolios sign in to Google, so they are served
+            already and the <code>file://</code> reason behind ARCH-04 cannot reach them. The rest of ARCH-04
+            still does: no build step keeps the code diffable and copy-paste compatible across the suite, and
+            vendoring keeps the app working the day a CDN does not. A library is still a cost. Write it yourself
+            when it is small (Rubric Print's QR encoder), and vendor it only when it is not (a PDF renderer).
+            Unfenced, this is permission for <code>npm install</code>, which is the drift ARCH-04 exists to
+            stop.</span></div>
         </div>
       </div>
     </div>

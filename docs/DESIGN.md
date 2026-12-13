@@ -346,13 +346,15 @@ does not appear as owing.
 
 - **Standalone web app** that runs in the browser. No backend: PDFs are processed locally and go straight
   to Google.
-- **Google sign-in** via Google Identity Services (OAuth, token model). Own Google Cloud project in testing mode,
-  teacher as the only test user. Scopes: `drive` and `spreadsheets`.
-- **Proposed libraries** (to confirm at build time):
-  - TypeScript + Vite
-  - `pdf-lib`: copying pages, stamping, inserting blanks, splitting
-  - `pdf.js`: rendering scanned pages for QR reading and thumbnails
-  - A QR generator (e.g. `qrcode`) and a QR reader (e.g. `zxing-wasm` or `jsQR`)
+- **Google sign-in** via Google Identity Services (OAuth, token model), on Planbook's Google Cloud project.
+  Scope: **`drive.file` only** (§ Direction). *(First "own project, `drive` and `spreadsheets`"; both
+  superseded 2026-12-13.)*
+- **Libraries — chosen 2026-12-13**, vendored in `app/vendor/` under the style book's served-app fence
+  (`ARCH-10`), no build step: pdf-lib 1.17.1 + fontkit 1.1.1 (stamping, splitting), pdf.js 6.5.438
+  (rendering scans), jsQR 1.4.0 (reading codes), Noto Sans 2.015 (names in the stamped PDF). The QR writer
+  is rubricPrint's own, moved into the core. Versions, licences, checksums and what was proven:
+  [libraries.md](libraries.md). *(First proposed as TypeScript + Vite with npm packages; dropped for the
+  suite's no-build rule.)*
 - **Testability**: stamping, splitting, QR reading and review logic sit behind a thin Google layer, so they can
   be built and tested with sample PDFs before any Google setup.
 
