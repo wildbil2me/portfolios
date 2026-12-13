@@ -96,6 +96,9 @@ pattern.
   `localStorage`, `indexedDB`, `fetch` or `XMLHttpRequest` in `app/core/logic/`.
 - `tools/test.mjs`: runs `check-core.mjs` and every `*.test.mjs` under `tools/tests/`, prints one line per
   test file, and exits non-zero on any failure. No framework: `node:assert` and plain functions.
+  It also fails, naming the path, if a dependency manifest appears anywhere outside `.git/`: a
+  `package.json`, a lockfile (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`), `deno.json` or a
+  `node_modules/` folder (ARCH-10: no package manager). Suggested by the WO-1.1 verifier.
 - A first test proving the seam check works: a fixture core file that imports from `app/shell/` is
   refused, and a clean one passes.
 
@@ -105,6 +108,8 @@ pattern.
 - [ ] `node tools/test.mjs` passes on the tree and exits 0.
 - [ ] The fixture core file importing from `app/shell/` makes `check-core.mjs` fail, naming the file and line.
 - [ ] A `fetch(` in `app/core/logic/` makes it fail. The same call in `app/google/` does not.
+- [ ] A `package.json` placed anywhere in the repo makes `node tools/test.mjs` fail, naming its path;
+      removing it brings the run back to 0.
 - [ ] `CLAUDE.md` § Layout names the four folders and says to run `node tools/test.mjs` before every push.
 
 **Traps** — `app/core/pdf/` is allowed a canvas but not a global library: the libraries are handed in
