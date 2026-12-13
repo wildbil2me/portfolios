@@ -46,12 +46,49 @@ same `s_…`, same student; new ids added; missing ids named, never silently del
 **Facts from the owner, 2026-12-13:** the student portfolio folders were made by the teacher and are shared
 with each student as **viewer**. So a filed PDF is visible to the student as soon as it lands.
 
-**Open risk, to settle first with a spike:** under `drive.file`, can the app create a file inside a
-teacher-made folder that the teacher selected once in the Google Picker? Google recommends `drive.file` with
-the Picker, and practitioners report that picking a folder does *not* expose its existing contents (fine:
-filing only adds files). No source confirms that creating a child in a picked folder works. If it does, a
-one-time multi-select of the student folders is the setup. If it does not, the fallback is app-created
-folders, which would mean moving existing portfolios.
+**Drive setup — settled 2026-12-13 by the folder-access spike, on Planbook's Google project.**
+
+| | Picked in the Picker | Never picked, ID pasted |
+|---|---|---|
+| Read the folder's details | ✓ | **refused** |
+| Upload a file into it | ✓ (and still ✓ after a reload, no re-pick) | **✓** |
+| …a child of a picked parent | read refused, upload ✓ | — |
+
+Picking a parent folder grants nothing inside it: the app still cannot see the children, so it cannot list them
+to collect their IDs.
+
+The refused read is the proof that the client holds nothing broader than `drive.file`: any wider Drive scope
+would have let the app read the folder. So under `drive.file` alone, **the app can file into any folder whose ID
+it knows**; picking is needed only to *see* a folder, which filing never does.
+
+**What picking is for, then: collecting IDs, not granting access.** The Picker returns the ID and name of every
+folder selected in one dialog, so the setup is one multi-select of the student portfolio folders, with the app
+proposing a folder-to-student match from the names ("Adeyemi, Joy – Portfolio") and the teacher confirming
+(rubricPrint §6). Pasting a folder link works for one student added mid-year. Existing folders stay where they
+are and keep their student (viewer) sharing; nothing is moved or created.
+
+**The caution:** writing into an unseen folder works today, but no Google documentation found so far states it.
+If Google tightens it, uploads start failing. So a refused upload must be a loud, named failure per student,
+with "pick this folder" as the remedy — picking grants access the documented way, which the spike also showed
+works. *(First recorded as "pick once is the setup" from tests A and B; corrected the same day when the owner
+noticed the never-picked control folder had received the file. The page had logged the refused **read**, and
+that was taken for a refused upload.)*
+
+Consequences to design for:
+
+- **The folder ID is the only Drive thing stored per student**, against the Planbook `s_…` id. It travels with
+  the move into Planbook unchanged.
+- **A folder screen shows who has no folder yet**, with two ways to fill it: a multi-select in the Picker
+  (name-matched, confirmed) or a pasted link.
+- **The app cannot list a folder it was not handed**, so "already filed?" and `(2)` naming come from this app's
+  own filing record, never from reading the folder.
+- **Setup is one selection** (tested 2026-12-13): open the folder holding the student folders in the Picker,
+  click the first, Shift-click the last, Select. Every folder in the range comes back with its ID and name,
+  and uploads into all of them worked. So the folder screen is: one range selection → the app proposes the
+  folder-to-student matches by name → the teacher confirms.
+- **Still untested:** what happens if the teacher removes the app's access in their Google account settings
+  (filing should fail loudly per student and say how to fix it).
+- **Spike details and run steps:** [spike-folder-access.md](spike-folder-access.md).
 
 ---
 

@@ -122,15 +122,15 @@ button, input { font-family: inherit; }
 
   <section class="panel">
     <h2>3 · Run the tests</h2>
-    <p>Each picked folder gets: read its details, then upload a one-page test PDF into it. The control test tries the same upload into a folder you did NOT pick — it is expected to fail, which proves the picked result means something. Uploaded test files can be deleted at the end.</p>
+    <p>Each picked folder gets: read its details, then upload a one-page test PDF into it. <strong>Try a folder by ID</strong> runs the same upload into a folder not picked on this page. Two uses: the control (a folder never picked anywhere — expected to fail, which proves the picked result means something), and the cross-address check (a folder picked on the <em>other</em> address — success means the grant belongs to the Google project). Uploaded test files can be deleted at the end.</p>
     <div id="folderList"><span class="status">No folders yet.</span></div>
     <div class="field field-spaced">
-      <label class="field-label" for="controlId">Control: a folder ID you did NOT pick (optional)</label>
+      <label class="field-label" for="controlId">Folder ID, not picked on this page</label>
       <input class="field-input" id="controlId" type="text" autocomplete="off" placeholder="From the folder's URL: drive.google.com/drive/folders/THIS_PART">
     </div>
     <div class="actions">
       <button class="class-action-btn primary" id="runTests" disabled>Run tests on picked folders</button>
-      <button class="class-action-btn" id="runControl" disabled>Run control</button>
+      <button class="class-action-btn" id="runControl" disabled>Try a folder by ID</button>
       <button class="class-action-btn" id="cleanup" disabled>Delete test files</button>
     </div>
   </section>
@@ -378,13 +378,15 @@ button, input { font-family: inherit; }
 
   $('runControl').addEventListener('click', function () {
     var id = $('controlId').value.trim().replace(/^.*\/folders\//, '').replace(/[?#].*$/, '');
-    if (!id) { log('Control: paste a folder ID you did not pick.'); return; }
+    if (!id) { log('Try by ID: paste a folder ID first.'); return; }
     if (picked.some(function (f) { return f.id === id; }) || rememberedIds().some(function (f) { return f.id === id; })) {
-      log('Control: that folder was picked, so it cannot be the control. Use one you did not pick.'); return;
+      log('Try by ID: that folder was picked on THIS address, so it tells us nothing new. Use test A or B for it.'); return;
     }
-    log('TEST C — control, an UNPICKED folder (expected to be refused):');
-    testFolder({ id: id, name: '(unpicked control)' }, 'control').then(function (ok) {
-      log('TEST C result: ' + (ok ? 'upload WORKED — unexpected; drive.file may not be the only grant on this client.' : 'refused, as expected.'));
+    log('TEST C — folder ' + id + ', not picked on this address (' + location.origin + '):');
+    testFolder({ id: id, name: '(by ID)' }, 'by-id').then(function (ok) {
+      log('TEST C result: ' + (ok
+        ? 'upload WORKED. If this folder was picked on the other address: the grant belongs to the Google project (good). If it was never picked anywhere: drive.file is not the only grant on this client, and the tests prove nothing.'
+        : 'refused. Expected for a never-picked folder (good control). If it WAS picked on the other address: the grant does not carry across addresses.'));
     });
   });
 
