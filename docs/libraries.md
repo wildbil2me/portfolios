@@ -78,11 +78,12 @@ read scanned student work.
     standard fonts, ICC profiles or WebAssembly decoders **from an address it is given**. The core
     hands it bytes and sets none of those addresses, so it fetches nothing. The PDF scripting sandbox
     (`pdf.sandbox.mjs`, QuickJS) is **not vendored**, so JavaScript inside a PDF cannot run at all.
-- **The one open question is the copier's image format.** Without its WebAssembly decoders, pdf.js reads
-  JPEG scans but not JPEG 2000 or, possibly, JBIG2, the black-and-white "high compression" format some
-  copiers use. Phase 4's field test uses the copier's real settings. If it needs a decoder, vendor
-  `pdfjs-dist/wasm/` from **the same version**, served from our own site and recorded here, and allow
-  `'wasm-unsafe-eval'` in the security policy for that alone.
+- **The copier's image format: JPEG or CCITT** (the owner, 2026-12-13). Scans arrive as batch PDFs, one
+  per stack, compressed as JPEG or CCITT fax, and pdf.js reads both with no WebAssembly decoder. So
+  **no decoder is vendored**, and the security policy needs no `'wasm-unsafe-eval'`. Phase 4's field test
+  confirms it on a real scan. If a copier setting ever produces JBIG2 or JPEG 2000 instead, either change
+  the setting, or vendor `pdfjs-dist/wasm/` from **the same version**, served from our own site and
+  recorded here, and allow `'wasm-unsafe-eval'` for that alone.
 
 **Staying current, since pinning means nothing updates by itself:** at the start of each term, and before
 any library change, re-run the OSV query for every row above. pdf.js reads files from outside, so it is
