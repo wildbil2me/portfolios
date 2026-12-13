@@ -1,0 +1,22 @@
+# Never in git — secrets. (Planbook's OAuth client ID and the Picker key are typed into the
+# page and kept in the browser, so nothing here should ever need one.)
+.env
+.env.*
+!.env.example
+
+# Student data. A real Planbook backup carries IEP/504, medical and guardian details; a real scan
+# or roster is a class's work and names. All of it lives in data/, and data/ stays local —
+# except data/samples/, which holds fictional fixtures only.
+data/*
+!data/samples/
+
+# Local HTTPS certificates, if a local cert is ever made (Planbook keeps its own in certs/).
+certs/
+
+# Tooling noise
+node_modules/
+.playwright-mcp/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

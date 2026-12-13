@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Portfolios</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📁</text></svg>">
+<!-- Placeholder for the app root until the app is built. app/ is the published folder. -->
+<style>
+/* ── BASE LAYER — §14. ─────────────────────────────────────────────────── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #f0f2f5; color: #1a1a2e; font-size: 14px; min-height: 100vh;
+  overscroll-behavior-y: contain; padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+button, input, select, textarea { font-family: inherit; }
+:focus-visible { outline: 2px solid #5b6fcc; outline-offset: 2px; }
+.hidden { display: none !important; }
+
+/* ── HEADER — COLOR-01 + COLOR-08. ───────────────────────────────────────── */
+.header {
+  background: linear-gradient(135deg, #0d2137 0%, #1a3c5e 60%, #2a2a6e 100%);
+  border-bottom: 2px solid #e67e22; box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+  padding-top: env(safe-area-inset-top, 0px); position: sticky; top: 0; z-index: 80;
+}
+.header-top {
+  display: flex; align-items: center; gap: 12px; min-height: 52px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.header-logo {
+  width: 34px; height: 34px; background: rgba(255,255,255,0.12); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0;
+}
+.header-title h1 { color: #fff; font-size: 16px; font-weight: 700; }
+.header-title p  { color: rgba(255,255,255,0.5); font-size: 11px; margin-top: 1px; }
+
+/* ── LAYOUT ───────────────────────────────────────────────────────────────── */
+.main {
+  padding: 20px; max-width: 1300px; margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px;
+}
+.panel { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); overflow: hidden; }
+.empty-state { padding: 48px 20px; text-align: center; color: #6b7a8d; font-size: 13px; line-height: 1.6; }
+.empty-state a { color: #4a5fbb; font-weight: 600; }
+
+/* RESPONSIVE — last, in order (ARCH-03). */
+@media (pointer: coarse) {
+  /* TOUCH-01 — the one link gets a 44px target on touch. */
+  .empty-state a { display: inline-block; min-height: 44px; line-height: 44px; }
+}
+@media (max-width: 640px) {
+  .main { padding: 10px; gap: 12px; }
+}
+/* MOTION-04 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-top">
+    <div class="header-logo" aria-hidden="true">📁</div>
+    <div class="header-title">
+      <h1>Portfolios</h1>
+      <p>Cover sheets in, student folders out</p>
+    </div>
+  </div>
+</header>
+
+<main class="main">
+  <div class="panel">
+    <p class="empty-state">
+      Not built yet. The Drive folder-access test is at <a href="spike/">spike/</a>.
+    </p>
+  </div>
+</main>
+
+</body>
+</html>

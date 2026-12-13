@@ -1,0 +1,7 @@
+# LF everywhere, in the repo AND the working tree, regardless of core.autocrlf.
+# Load-bearing: the style book's conformance checker decides whether design/ is STALE by exact
+# string comparison with edu-style-guide, which is LF. CRLF here would report it stale on every
+# fresh clone. Same rule, same reason as edu-style-guide/.gitattributes.
+* text=auto eol=lf
+*.pdf binary
+*.png binary

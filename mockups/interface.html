@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Portfolios</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📁</text></svg>">
+<!--
+  INTERFACE MOCKUP — static data, no Google calls. Built on the suite's
+  starter-template.html. App-only classes use the pf- prefix (CODE-02).
+-->
+<style>
+/* ── BASE LAYER — §14, verbatim. ─────────────────────────────────────────── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #f0f2f5;
+  color: #1a1a2e;
+  font-size: 14px;
+  min-height: 100vh;
+  overscroll-behavior-y: contain;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+button, input, select, textarea { font-family: inherit; }
+/* STATE-02 / STATE-03 */
+:focus-visible { outline: 2px solid #5b6fcc; outline-offset: 2px; }
+.hidden { display: none !important; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* BTN-06, half one. */
+.cls-tab, .q-btn, .pill, .hdr-icon-btn, .class-action-btn, .batch-btn,
+.modal-close, .toggle-btn, .pf-row-btn, .screen-nav-btn {
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+
+/* ── HEADER — COLOR-01 gradient + COLOR-08 amber rule. ───────────────────── */
+.header {
+  background: linear-gradient(135deg, #0d2137 0%, #1a3c5e 60%, #2a2a6e 100%);
+  border-bottom: 2px solid #e67e22;
+  display: flex; flex-direction: column;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+  padding-top: env(safe-area-inset-top, 0px);
+  position: sticky; top: 0; z-index: 80;
+}
+.header-top {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 52px; gap: 12px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.header-bottom {
+  display: flex; align-items: center; gap: 4px;
+  min-height: 48px; background: rgba(0,0,0,0.15);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+}
+.header-bottom::-webkit-scrollbar { display: none; }
+.header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.header-logo {
+  width: 34px; height: 34px; background: rgba(255,255,255,0.12);
+  border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+.header-title h1 { color: #fff; font-size: 16px; font-weight: 700; }
+.header-title p  { color: rgba(255,255,255,0.5); font-size: 11px; margin-top: 1px; }
+.hdr-icon-btn {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.15);
+  border-radius: 7px; color: rgba(255,255,255,0.6);
+  cursor: pointer; transition: all 0.15s; flex-shrink: 0;
+}
+.hdr-icon-btn:hover { background: rgba(255,255,255,0.18); color: #fff; border-color: rgba(255,255,255,0.3); }
+.cls-tab {
+  padding: 4px 14px; border-radius: 6px; border: none; cursor: pointer;
+  font-size: 13px; font-weight: 700; transition: all 0.15s;
+  background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.55);
+  flex-shrink: 0; white-space: nowrap;
+}
+.cls-tab:hover { background: rgba(255,255,255,0.16); color: #fff; }
+.cls-tab:active { transform: scale(0.95); }
+.cls-tab.active { background: #1a1a2e; color: #fff; }
+.cls-tab-home { margin-right: 10px; }
+.hdr-class-tabs { display: flex; align-items: center; gap: 4px; }
+/* The switcher between one class's screens — lifted from Planbook's src/assignments.css
+   `.screen-nav*` unchanged ("copy, don't re-derive"). White on the grey trough is the same
+   "you are here" inversion .cls-tab.active makes on the navy, read the other way up. */
+/* conformance-ignore SHAPE-01 9px trough radius lifted verbatim from Planbook .screen-nav */
+.screen-nav {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px;
+  background: #f0f2f5; border-radius: 9px; margin-bottom: 12px;
+  max-width: 100%;
+}
+.screen-nav-btn {
+  padding: 6px 10px; border-radius: 7px; border: none; background: transparent;
+  font-size: 12px; font-weight: 700; color: #6b7a8d; cursor: pointer;
+  white-space: nowrap; flex-shrink: 0; transition: all 0.15s;
+}
+.screen-nav-btn:hover:not(.active):not(:disabled) { background: rgba(255,255,255,0.7); color: #1a1a2e; }
+.screen-nav-btn:active { transform: scale(0.95); }
+.screen-nav-btn.active {
+  background: #fff; color: #1a1a2e;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.10);
+}
+.pf-hdr-sheet { color: rgba(255,255,255,0.5); font-size: 11px; white-space: nowrap; }
+
+/* ── LAYOUT ───────────────────────────────────────────────────────────────── */
+.main {
+  padding: 20px; max-width: 1300px; margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px;
+}
+.panel { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); overflow: hidden; }
+.panel-header { padding: 16px 20px 0; }
+.panel-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.panel-title h2 { font-size: 15px; font-weight: 700; }
+.panel-title p  { font-size: 11px; color: #6b7a8d; margin-top: 2px; line-height: 1.5; }
+.panel-body { padding: 16px 20px; }
+.date-batch-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: #f8f9fb; border-top: 1px solid #eef0f4; border-bottom: 1px solid #eef0f4;
+  padding: 8px 20px;
+}
+.card { background: #f8f9fc; border: 1.5px solid #e0e4f0; border-radius: 10px; padding: 12px 14px; }
+.stat { background: #f8f9fc; border: 1.5px solid #e0e4f0; border-radius: 10px; padding: 10px 14px; min-width: 116px; }
+.stat-value { font-size: 20px; font-weight: 800; color: #1a1a2e; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stat-label { font-size: 10px; font-weight: 700; color: #6b7a8d; letter-spacing: 0.8px; text-transform: uppercase; margin-top: 3px; }
+/* App layout helpers. */
+.pf-split { display: flex; gap: 20px; align-items: flex-start; }
+.pf-split-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.pf-split-side { flex: 0 0 300px; display: flex; flex-direction: column; gap: 20px; }
+.pf-stats { display: flex; gap: 12px; flex-wrap: wrap; }
+/* TYPE-06 — the one uppercase label. */
+.pf-section-label {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+  color: #6b7a8d; margin-bottom: 8px;
+}
+.pf-group { margin-top: 16px; }
+.panel-title-row + .pf-group { margin-top: 0; }
+.panel-header .pf-group:last-child { margin-bottom: 16px; }
+.panel-header > .pf-stats { margin-bottom: 16px; }
+.panel-header > .pf-stats + .pf-group { margin-top: 0; }
+.pf-doc-row { display: flex; align-items: center; gap: 12px; }
+.pf-doc-main { flex: 1 1 auto; min-width: 0; }
+.pf-doc-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-doc-sub { font-size: 11px; color: #6b7a8d; margin-top: 1px; }
+.pf-note { font-size: 12px; color: #6b7a8d; line-height: 1.5; margin-top: 8px; }
+.pf-bar-spacer { flex: 1 1 auto; }
+.pf-bar-text { font-size: 12px; color: #6b7a8d; }
+
+/* ── ROWS ─────────────────────────────────────────────────────────────────── */
+.row-list { display: flex; flex-direction: column; }
+.row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 9px 20px; border-bottom: 1px solid #f3f4f6; transition: background 0.15s;
+}
+.row:last-child { border-bottom: none; }
+.row:hover { background: #f8f9fb; }
+.row.selected { background: #eef2ff; box-shadow: inset 3px 0 0 #5b6fcc; }
+.row-main { flex: 1 1 auto; min-width: 0; }
+.row-name {
+  font-size: 13px; font-weight: 600; color: #1a1a2e;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.row-sub { font-size: 11px; color: #6b7a8d; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.empty-state { padding: 48px 20px; text-align: center; color: #6b7a8d; font-size: 13px; }
+.pf-row-off .row-name, .pf-row-off .row-sub { opacity: 0.45; }
+.pf-thumbs { display: flex; gap: 4px; flex-shrink: 0; }
+.pf-thumb {
+  width: 22px; height: 28px; border: 1.5px solid #e0e4ea; border-radius: 5px; background: #fff;
+  display: flex; align-items: flex-start; justify-content: flex-end; padding: 2px;
+}
+.pf-thumb-qr { width: 7px; height: 7px; background: #1a1a2e; }
+
+/* ── AVATARS — by id % 10 (AVATAR-01). ───────────────────────────────────── */
+.avatar {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800; color: #fff; flex-shrink: 0;
+}
+.av0{background:#5b6fcc}.av1{background:#27ae60}.av2{background:#e67e22}
+.av3{background:#e74c3c}.av4{background:#8e44ad}.av5{background:#0097a7}
+.av6{background:#c0392b}.av7{background:#1a6b3a}.av8{background:#2471a3}.av9{background:#d4ac0d}
+.pf-avatar-unknown { background: #eef0f4; color: #6b7a8d; }
+/* A whole row that selects something is a real button (BTN-08). */
+.pf-row-btn {
+  width: 100%; border: none; border-bottom: 1px solid #f3f4f6; background: #fff;
+  text-align: left; color: #1a1a2e; cursor: pointer;
+}
+.pf-row-btn:active { transform: scale(0.97); }
+
+/* ── TABLE — LIST-06 / LIST-07. ──────────────────────────────────────────── */
+.pf-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pf-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pf-table th {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+  color: #6b7a8d; text-align: left; padding: 8px 20px; border-bottom: 1px solid #f3f4f6;
+  white-space: nowrap;
+}
+.pf-table td { padding: 9px 20px; border-bottom: 1px solid #f3f4f6; white-space: nowrap; }
+.pf-table tr:last-child td { border-bottom: none; }
+.pf-table .pf-num { text-align: right; font-variant-numeric: tabular-nums; }
+.pf-table td.pf-dim { color: #6b7a8d; }
+
+/* ── CONTROLS ─────────────────────────────────────────────────────────────── */
+.class-action-btn {
+  padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  border: 1.5px solid #e0e4ea; background: #fff; color: #6b7a8d;
+  cursor: pointer; transition: all 0.15s; white-space: nowrap;
+}
+.class-action-btn:hover:not(:disabled) { border-color: #5b6fcc; color: #4a5fbb; }
+.class-action-btn:active:not(:disabled) { transform: scale(0.95); }
+.class-action-btn.primary { background: #5b6fcc; border-color: #5b6fcc; color: #fff; }
+.class-action-btn.primary:hover:not(:disabled) { background: #4a5fbb; border-color: #4a5fbb; }
+.class-action-btn.archive:hover:not(:disabled) { border-color: #e67e22; color: #8a6d1a; }
+.class-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.pills { display: flex; gap: 5px; flex-wrap: wrap; }
+.pill {
+  padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  border: 1.5px solid #e0e4ea; background: #fff; color: #6b7a8d; cursor: pointer; white-space: nowrap;
+  transition: all 0.15s;
+}
+.pill:hover { border-color: #d0d8e4; color: #1a1a2e; }
+.pill:active { transform: scale(0.95); }
+.pill.active { background: #1a6b3a; border-color: #1a6b3a; color: #fff; }
+.toggle-btn {
+  padding: 5px 12px; border-radius: 7px; font-size: 12px; font-weight: 700;
+  border: 1.5px solid #e0e4ea; background: #fff; color: #6b7a8d; cursor: pointer; transition: all 0.15s;
+  white-space: nowrap;
+}
+.toggle-btn:hover { border-color: #5b6fcc; color: #4a5fbb; }
+.toggle-btn:active { transform: scale(0.95); }
+.toggle-btn.active { background: #eef2ff; border-color: #b0bcf0; color: #4a5fbb; }
+
+.field-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 5px; flex: 1 1 220px; min-width: 0; }
+.field-label { font-size: 11px; font-weight: 700; color: #6b7a8d; }
+.field-input, .field-select {
+  border: 1.5px solid #e0e4ea; border-radius: 8px; padding: 8px 11px;
+  font-size: 13px; color: #1a1a2e; background: #fff; width: 100%;
+  transition: border-color 0.15s;
+}
+.field-input::placeholder { color: #a0aab8; }
+.field-input:hover, .field-select:hover { border-color: #d0d8e4; }
+.field-input:focus, .field-select:focus { border-color: #5b6fcc; }
+.field-hint { font-size: 11px; color: #6b7a8d; line-height: 1.45; }
+.form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+/* ── STATUS — wash + deep, always with a glyph (ACCENT-06, CHIP-02). ─────── */
+.badge {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+  padding: 2px 6px; border-radius: 5px; white-space: nowrap; flex-shrink: 0;
+}
+.badge-ok      { background: #eafaf1; color: #1a6b3a; }
+.badge-info    { background: #eef2ff; color: #4a5fbb; }
+.badge-warn    { background: #fef5ea; color: #8a6d1a; }
+.badge-bad     { background: #fdeaea; color: #c0392b; }
+.badge-neutral { background: #eef0f4; color: #6b7a8d; }
+.save-indicator {
+  font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 10px;
+  transition: all 0.2s; white-space: nowrap;
+}
+.save-indicator.saved  { background: #eafaf1; color: #1a6b3a; }
+
+/* ── COVER SHEET PREVIEW — a scaled letter page (8.5 × 11). ──────────────── */
+.pf-page {
+  width: 204px; height: 264px; margin: 0 auto; background: #fff;
+  border: 1.5px solid #e0e4ea; border-radius: 5px; box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+  padding: 8px 18px; display: flex; flex-direction: column; gap: 5px;
+}
+.pf-page-band { display: flex; justify-content: space-between; align-items: flex-start; height: 30px; }
+.pf-page-name { font-size: 10px; font-weight: 700; color: #1a1a2e; line-height: 1.2; }
+.pf-page-block { font-size: 9px; color: #6b7a8d; }
+.pf-page-qr { width: 22px; height: 22px; color: #1a1a2e; }
+.pf-page-title { height: 8px; width: 60%; margin: 2px auto 3px; background: #1a3c5e; }
+.pf-page-line { height: 4px; background: #eef0f4; }
+.pf-page-line.short { width: 70%; }
+.pf-page-head { height: 5px; width: 35%; background: #d0d8e4; margin-top: 4px; }
+.pf-preview-cap { font-size: 11px; color: #6b7a8d; text-align: center; margin-top: 10px; }
+
+/* ── DROP ZONE ────────────────────────────────────────────────────────────── */
+.pf-drop { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pf-drop-icon { color: #6b7a8d; flex-shrink: 0; }
+
+/* ── MODAL ────────────────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 20px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.modal-panel {
+  background: #fff; border-radius: 14px; width: 480px; max-width: 95vw;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.25); overflow: hidden;
+  margin: auto; animation: srIn 0.18s ease;
+}
+@keyframes srIn {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-header {
+  background: linear-gradient(135deg, #0d2137 0%, #1a3c5e 100%);
+  padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.modal-header h2 { color: #fff; font-size: 15px; font-weight: 700; }
+.modal-close {
+  background: rgba(255,255,255,0.12); border: none; color: #fff;
+  width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 14px;
+}
+.modal-close:hover { background: rgba(255,255,255,0.22); }
+.modal-body { padding: 20px; font-size: 13px; line-height: 1.6; color: #6b7a8d; }
+.modal-footer { padding: 0 20px 20px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — LAST, and in this order (ARCH-03).
+   ══════════════════════════════════════════════════════════════════════════════ */
+@media (pointer: coarse) {
+  .hdr-icon-btn { width: 44px; height: 44px; }
+  .cls-tab, .q-btn { min-height: 44px; font-size: 14px; padding: 0 16px; display: flex; align-items: center; }
+  .pill { padding: 10px 16px; font-size: 12px; min-height: 44px; }
+  .class-action-btn, .batch-btn, .toggle-btn { min-height: 44px; font-size: 12px; padding: 0 14px; }
+  .modal-close { width: 44px; height: 44px; }
+  .field-input, .field-select { font-size: 16px; min-height: 44px; }
+  .row { padding: 12px 20px; min-height: 56px; }
+  .pf-row-btn { min-height: 56px; }
+  .screen-nav-btn { min-height: 44px; padding: 6px 10px; }
+}
+@media (max-width: 1024px) {
+  .main { gap: 16px; }
+  .pf-split { flex-direction: column; align-items: stretch; }
+  .pf-split-side { flex: 1 1 auto; }
+}
+@media (max-width: 640px) {
+  .main { padding: 10px; gap: 12px; }
+  .panel-header { padding: 14px 14px 0; }
+  .panel-body { padding: 14px; }
+  .row { padding: 9px 14px; flex-wrap: wrap; }
+  .date-batch-bar { padding: 8px 14px; }
+  .modal-panel { width: 95vw; }
+  .pf-thumbs { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+@media print {
+  .header, .modal-overlay { display: none !important; }
+  body { background: #fff; }
+  .panel { box-shadow: none; border: 1px solid #e0e4ea; break-inside: avoid; }
+  .main { max-width: none; padding: 0; }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-top">
+    <div class="header-left">
+      <div class="header-logo" aria-hidden="true">📁</div>
+      <div class="header-title">
+        <h1>Portfolios</h1>
+        <p>Cover sheets in, student folders out</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="pf-hdr-sheet">Roster 2026-27</span>
+      <span class="save-indicator saved">✓ Signed in</span>
+      <button class="hdr-icon-btn" title="Settings" aria-label="Settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <!-- Classes at the top, as Planbook does it: the class tabs answer "which class", the
+       .screen-nav on the panel answers "which screen of it". -->
+  <div class="header-bottom">
+    <nav class="hdr-class-tabs" aria-label="Classes">
+      <button class="cls-tab cls-tab-home" data-cls="all">All classes</button>
+      <button class="cls-tab" data-cls="Block A">Block A</button>
+      <button class="cls-tab" data-cls="Block B">Block B</button>
+      <button class="cls-tab" data-cls="Block C">Block C</button>
+      <button class="cls-tab" data-cls="Block D">Block D</button>
+      <button class="cls-tab" data-cls="Block E">Block E</button>
+    </nav>
+  </div>
+</header>
+
+<main class="main">
+
+  <!-- ═══════════════════════════ PRINT ═══════════════════════════ -->
+  <section data-screen-panel="print" class="pf-split" aria-label="Print cover sheets">
+    <div class="pf-split-main">
+
+      <div class="panel">
+        <div class="panel-header">
+          <nav class="screen-nav" data-screen-nav aria-label="Screens"></nav>
+          <div class="panel-title-row">
+            <div class="panel-title">
+              <h2>Prompt</h2>
+              <p>The Google Doc students will get. Leave the top corners of page 1 empty.</p>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="field-row">
+            <div class="field">
+              <label class="field-label" for="docLink">Google Doc link</label>
+              <input class="field-input" id="docLink" type="text" placeholder="https://docs.google.com/document/d/…" value="https://docs.google.com/document/d/1e0p1SWb_3iM4oO4pU4tMhtcdBDZpZjhzpD4Appl4z1k/edit">
+            </div>
+            <button class="class-action-btn">Load</button>
+          </div>
+
+          <div class="card pf-group">
+            <div class="pf-doc-row">
+              <div class="pf-doc-main">
+                <div class="pf-doc-title">The Crucible – Essay</div>
+                <div class="pf-doc-sub">8 tabs · edited Dec 11</div>
+              </div>
+              <span class="badge badge-ok">✓ corners clear</span>
+            </div>
+          </div>
+
+          <div class="pf-group">
+            <div class="pf-section-label" id="tabLabel">Tab to print</div>
+            <div class="pills" role="group" aria-labelledby="tabLabel" data-pill-group>
+              <button class="pill" aria-pressed="false">Prompt 1</button>
+              <button class="pill" aria-pressed="false">Prompt 2</button>
+              <button class="pill active" aria-pressed="true">Prompt 3</button>
+              <button class="pill" aria-pressed="false">Prompt 4</button>
+              <button class="pill" aria-pressed="false">Prompt 5</button>
+              <button class="pill" aria-pressed="false">Prompt 6</button>
+              <button class="pill" aria-pressed="false">Prompt 7</button>
+              <button class="pill" aria-pressed="false">Timed Essay Graphic Organizer</button>
+            </div>
+            <p class="pf-note">1 page. A blank page is added after each student so double-sided printing keeps every cover on its own sheet.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <div class="panel-title">
+              <h2>Students</h2>
+              <p id="printCount">24 of 24 will get a cover sheet</p>
+            </div>
+          </div>
+        </div>
+        <div class="date-batch-bar">
+          <span class="pf-bar-text">Tap a student to leave them out.</span>
+          <span class="pf-bar-spacer"></span>
+          <button class="class-action-btn" id="includeAll">Include everyone</button>
+        </div>
+        <div class="row-list" id="printList">
+          <div class="row"><div class="avatar av7" aria-hidden="true">JA</div><div class="row-main"><div class="row-name">Adeyemi, Joy</div><div class="row-sub">26-0107</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av2" aria-hidden="true">MB</div><div class="row-main"><div class="row-name">Brennan, Mason</div><div class="row-sub">26-0112</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av5" aria-hidden="true">AC</div><div class="row-main"><div class="row-name">Chen, Alex</div><div class="row-sub">26-0115</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av8" aria-hidden="true">SD</div><div class="row-main"><div class="row-name">Delgado, Sofia</div><div class="row-sub">26-0118</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av1" aria-hidden="true">EF</div><div class="row-main"><div class="row-name">Fitzgerald, Eamon</div><div class="row-sub">26-0121</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av3" aria-hidden="true">PN</div><div class="row-main"><div class="row-name">Nguyen, Priya</div><div class="row-sub">26-0123</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av5" aria-hidden="true">SO</div><div class="row-main"><div class="row-name">Okafor, Sam</div><div class="row-sub">26-0125</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av9" aria-hidden="true">JR</div><div class="row-main"><div class="row-name">Rivera, Jordan</div><div class="row-sub">26-0129</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pf-split-side">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <div class="panel-title">
+              <h2>Preview</h2>
+              <p>First cover in the stack</p>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="pf-page" aria-hidden="true">
+            <div class="pf-page-band">
+              <div>
+                <div class="pf-page-name">Joy Adeyemi</div>
+                <div class="pf-page-block" data-cls-name>Block B</div>
+              </div>
+              <svg class="pf-page-qr" viewBox="0 0 7 7" fill="currentColor"><rect x="0" y="0" width="3" height="3"/><rect x="4" y="0" width="3" height="3"/><rect x="0" y="4" width="3" height="3"/><rect x="4" y="4" width="1" height="1"/><rect x="5" y="5" width="2" height="1"/><rect x="4" y="6" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/></svg>
+            </div>
+            <div class="pf-page-title"></div>
+            <div class="pf-page-head"></div>
+            <div class="pf-page-line"></div><div class="pf-page-line"></div><div class="pf-page-line short"></div>
+            <div class="pf-page-head"></div>
+            <div class="pf-page-line"></div><div class="pf-page-line"></div><div class="pf-page-line"></div><div class="pf-page-line short"></div>
+            <div class="pf-page-head"></div>
+            <div class="pf-page-line"></div><div class="pf-page-line"></div><div class="pf-page-line"></div><div class="pf-page-line short"></div>
+          </div>
+          <p class="pf-preview-cap">Joy Adeyemi · Prompt 3 · page 1 of 48</p>
+          <div class="pf-stats pf-group">
+            <div class="stat"><div class="stat-value" id="statSheets">24</div><div class="stat-label">Cover sheets</div></div>
+            <div class="stat"><div class="stat-value" id="statPages">48</div><div class="stat-label">Pages</div></div>
+          </div>
+          <div class="form-actions">
+            <button class="class-action-btn primary" id="generateBtn">Make the PDF</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ FILE A SCAN ═══════════════════════════ -->
+  <section data-screen-panel="file" class="pf-split hidden" aria-label="File a scan">
+    <div class="pf-split-main">
+      <div class="panel">
+        <div class="panel-header">
+          <nav class="screen-nav" data-screen-nav aria-label="Screens"></nav>
+          <div class="panel-title-row">
+            <div class="panel-title">
+              <h2>Scan</h2>
+              <p>One PDF from the copier, 300 dpi. Any order, any mix of classes or make-ups — the codes say whose each sheet is.</p>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="card pf-drop">
+            <svg class="pf-drop-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+            <div class="pf-doc-main">
+              <div class="pf-doc-title">Scan_2026-12-13_0942.pdf</div>
+              <div class="pf-doc-sub">74 pages · read in 18 seconds</div>
+            </div>
+            <button class="class-action-btn">Choose another PDF</button>
+          </div>
+          <div class="pf-stats pf-group">
+            <div class="stat"><div class="stat-value">23</div><div class="stat-label">Students found</div></div>
+            <div class="stat"><div class="stat-value">74</div><div class="stat-label">Pages scanned</div></div>
+            <div class="stat"><div class="stat-value">23</div><div class="stat-label">Blank sides, kept</div></div>
+            <div class="stat"><div class="stat-value">3</div><div class="stat-label">Need a look</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <div class="panel-title">
+              <h2>Review</h2>
+              <p>Nothing is saved to Drive until you upload.</p>
+            </div>
+          </div>
+        </div>
+        <div class="date-batch-bar">
+          <div class="pills" role="group" aria-label="Show" data-pill-group data-filter-group>
+            <button class="pill active" aria-pressed="true" data-filter="all">All 24</button>
+            <button class="pill" aria-pressed="false" data-filter="attention">Need a look 3</button>
+          </div>
+        </div>
+        <div class="row-list" id="reviewList">
+          <div class="row" data-attention>
+            <div class="avatar pf-avatar-unknown" aria-hidden="true">?</div>
+            <div class="row-main">
+              <div class="row-name">Unresolved · pages 31–32</div>
+              <div class="row-sub">Pages 31–32 · the QR code on page 31 could not be read</div>
+            </div>
+            <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"></div><div class="pf-thumb"></div></div>
+            <span class="badge badge-bad">✕ no code</span>
+            <div class="row-actions"><button class="class-action-btn" data-modal-open>Assign</button><button class="class-action-btn archive">Leave out</button></div>
+          </div>
+          <div class="row" data-attention>
+            <div class="avatar av3" aria-hidden="true">PN</div>
+            <div class="row-main">
+              <div class="row-name">Nguyen, Priya</div>
+              <div class="row-sub">Block B · 4 pages, most have 2 → The Crucible – Essay - Nguyen, Priya.pdf</div>
+            </div>
+            <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"><div class="pf-thumb-qr"></div></div><div class="pf-thumb"></div><div class="pf-thumb"></div><div class="pf-thumb"></div></div>
+            <span class="badge badge-warn">⚠ 4 pages</span>
+            <div class="row-actions"><button class="class-action-btn">View pages</button></div>
+          </div>
+          <div class="row" data-attention>
+            <div class="avatar av2" aria-hidden="true">MB</div>
+            <div class="row-main">
+              <div class="row-name">Brennan, Mason</div>
+              <div class="row-sub">Block B · 2 pages → The Crucible – Essay - Brennan, Mason (2).pdf</div>
+            </div>
+            <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"><div class="pf-thumb-qr"></div></div><div class="pf-thumb"></div></div>
+            <span class="badge badge-info">↻ saves as (2)</span>
+            <div class="row-actions"><button class="class-action-btn">View pages</button></div>
+          </div>
+          <div class="row">
+            <div class="avatar av7" aria-hidden="true">JA</div>
+            <div class="row-main">
+              <div class="row-name">Adeyemi, Joy</div>
+              <div class="row-sub">Block B · 2 pages → The Crucible – Essay - Adeyemi, Joy.pdf</div>
+            </div>
+            <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"><div class="pf-thumb-qr"></div></div><div class="pf-thumb"></div></div>
+            <span class="badge badge-ok">✓ ready</span>
+            <div class="row-actions"><button class="class-action-btn">View pages</button></div>
+          </div>
+          <div class="row">
+            <div class="avatar av5" aria-hidden="true">AC</div>
+            <div class="row-main">
+              <div class="row-name">Chen, Alex</div>
+              <div class="row-sub">Block B · 2 pages → The Crucible – Essay - Chen, Alex.pdf</div>
+            </div>
+            <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"><div class="pf-thumb-qr"></div></div><div class="pf-thumb"></div></div>
+            <span class="badge badge-ok">✓ ready</span>
+            <div class="row-actions"><button class="class-action-btn">View pages</button></div>
+          </div>
+          <div class="row">
+            <div class="avatar av4" aria-hidden="true">LK</div>
+            <div class="row-main">
+              <div class="row-name">Kowalski, Lena</div>
+              <div class="row-sub">Block D · 2 pages → The Crucible – Essay - Kowalski, Lena.pdf</div>
+            </div>
+            <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"><div class="pf-thumb-qr"></div></div><div class="pf-thumb"></div></div>
+            <span class="badge badge-ok">✓ ready</span>
+            <div class="row-actions"><button class="class-action-btn">View pages</button></div>
+          </div>
+          <div class="row">
+            <div class="avatar av9" aria-hidden="true">JR</div>
+            <div class="row-main">
+              <div class="row-name">Rivera, Jordan</div>
+              <div class="row-sub">Block B · 2 pages → The Crucible – Essay - Rivera, Jordan.pdf</div>
+            </div>
+            <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"><div class="pf-thumb-qr"></div></div><div class="pf-thumb"></div></div>
+            <span class="badge badge-ok">✓ ready</span>
+            <div class="row-actions"><button class="class-action-btn">View pages</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pf-split-side">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <div class="panel-title">
+              <h2>Upload</h2>
+              <p>Each file goes to that student's portfolio folder.</p>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="pf-stats">
+            <div class="stat"><div class="stat-value">22</div><div class="stat-label">Ready</div></div>
+            <div class="stat"><div class="stat-value">1</div><div class="stat-label">Unresolved</div></div>
+          </div>
+          <p class="pf-note">72 pages ready + 2 unresolved = 74 scanned. Unresolved pages stay out of Drive until you assign them.</p>
+          <div class="form-actions">
+            <button class="class-action-btn primary">Upload 22 files</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ ASSIGNMENTS ═══════════════════════════ -->
+  <section data-screen-panel="assignments" class="pf-split hidden" aria-label="Assignments">
+    <div class="pf-split-main">
+      <div class="panel">
+        <div class="panel-header">
+          <!-- The switcher lives top-left in the wide panel on every screen, so it never moves. -->
+          <nav class="screen-nav" data-screen-nav aria-label="Screens"></nav>
+          <div class="panel-title-row">
+            <div class="panel-title">
+              <h2 id="asTitle">The Crucible – Essay</h2>
+              <p id="asSub">First printed Dec 11</p>
+            </div>
+            <div class="row-actions">
+              <button class="class-action-btn">Open the Doc</button>
+              <button class="class-action-btn primary" id="asReprint">Print more sheets</button>
+            </div>
+          </div>
+          <div class="pf-stats">
+            <div class="stat"><div class="stat-value" id="asPrinted">0</div><div class="stat-label">Printed</div></div>
+            <div class="stat"><div class="stat-value" id="asIn">0</div><div class="stat-label">Turned in</div></div>
+            <div class="stat"><div class="stat-value" id="asOwe">0</div><div class="stat-label">Still owe it</div></div>
+          </div>
+          <div class="pf-group" id="asByClassLabel">
+            <div class="pf-section-label">By class</div>
+          </div>
+        </div>
+        <!-- LIST-06 — a real table, in its own scroller (LAYOUT-08). Shown on All classes only;
+             inside one class it would be a table of one row. -->
+        <div class="pf-table-wrap" id="asByClass">
+          <table class="pf-table">
+            <thead>
+              <tr><th scope="col">Class</th><th scope="col">Version</th><th scope="col" class="pf-num">Printed</th><th scope="col" class="pf-num">Turned in</th><th scope="col" class="pf-num">Owe</th></tr>
+            </thead>
+            <tbody id="asTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <div class="panel-title">
+              <h2>Make-up list</h2>
+              <p>Cover sheet printed, nothing filed yet</p>
+            </div>
+          </div>
+        </div>
+        <div class="date-batch-bar" id="asFilterBar">
+          <div class="pills" role="group" aria-label="Class" id="asFilter"></div>
+        </div>
+        <div class="row-list" id="asOweList"></div>
+        <div class="empty-state hidden" id="asOweEmpty">Everyone has turned this in. Nothing to chase.</div>
+      </div>
+    </div>
+
+    <div class="pf-split-side">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title-row">
+            <div class="panel-title">
+              <h2>This year</h2>
+              <p id="asCount">Roster 2026-27</p>
+            </div>
+          </div>
+        </div>
+        <div class="row-list" id="asList"></div>
+        <div class="empty-state hidden" id="asEmpty">No assignments yet. Print cover sheets for one and it shows up here.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ ROSTER ═══════════════════════════ -->
+  <section data-screen-panel="roster" class="hidden" aria-label="Roster">
+    <div class="panel">
+      <div class="panel-header">
+        <nav class="screen-nav" data-screen-nav aria-label="Screens"></nav>
+        <div class="panel-title-row">
+          <div class="panel-title">
+            <h2>Roster · <span data-cls-name>Block B</span></h2>
+            <p>Edit students in the Google Sheet. This screen checks that every folder is reachable.</p>
+          </div>
+          <button class="class-action-btn">Open the sheet</button>
+        </div>
+        <div class="card">
+          <div class="pf-doc-row">
+            <div class="pf-doc-main">
+              <div class="pf-doc-title">Roster 2026-27</div>
+              <div class="pf-doc-sub">5 classes · 118 students · read 2 minutes ago</div>
+            </div>
+            <button class="class-action-btn">Read it again</button>
+          </div>
+        </div>
+        <div class="pf-group"></div>
+      </div>
+      <div class="row-list">
+        <div class="row">
+          <div class="avatar av7" aria-hidden="true">JA</div>
+          <div class="row-main"><div class="row-name">Adeyemi, Joy</div><div class="row-sub">26-0107 · folder “Adeyemi, Joy – Portfolio”</div></div>
+          <span class="badge badge-ok">✓ folder found</span>
+        </div>
+        <div class="row">
+          <div class="avatar av2" aria-hidden="true">MB</div>
+          <div class="row-main"><div class="row-name">Brennan, Mason</div><div class="row-sub">26-0112 · folder “Brennan, Mason – Portfolio”</div></div>
+          <span class="badge badge-ok">✓ folder found</span>
+        </div>
+        <div class="row">
+          <div class="avatar av5" aria-hidden="true">AC</div>
+          <div class="row-main"><div class="row-name">Chen, Alex</div><div class="row-sub">26-0115 · folder ID does not open</div></div>
+          <span class="badge badge-bad">✕ no folder</span>
+        </div>
+        <div class="row">
+          <div class="avatar av8" aria-hidden="true">SD</div>
+          <div class="row-main"><div class="row-name">Delgado, Sofia</div><div class="row-sub">26-0118 · folder “Delgado, Sofia – Portfolio”</div></div>
+          <span class="badge badge-ok">✓ folder found</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="modal-overlay hidden" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h2 id="modalTitle">Assign pages 31–32</h2>
+      <button class="modal-close" id="modalClose" title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-row">
+        <div class="field">
+          <label class="field-label" for="assignStudent">Student</label>
+          <select class="field-select" id="assignStudent">
+            <option>Delgado, Sofia — Block B</option>
+            <option>Fitzgerald, Eamon — Block B</option>
+            <option>Okafor, Sam — Block B</option>
+          </select>
+          <span class="field-hint">Students who have not turned this in are listed first.</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="class-action-btn" data-modal-close>Cancel</button>
+      <button class="class-action-btn primary" data-modal-close>Assign 2 pages</button>
+    </div>
+  </div>
+</div>
+
+<div class="sr-only" role="status" aria-live="polite" id="live"></div>
+
+<script>
+/* CODE-04 — one IIFE, strict mode, plain script tag. */
+(function () {
+  'use strict';
+
+  var STORE_PREFIX = 'portfolios:'; /* CODE-06 — unused in the mockup. */
+  var live = document.getElementById('live');
+
+  /* A11Y-05 */
+  function announce(msg) {
+    live.textContent = '';
+    setTimeout(function () { live.textContent = msg; }, 40);
+  }
+
+  /* ── Navigation: class first, then screen (Planbook's model). ─────────────
+     A class opens on Print. "All classes" carries only the screens that are not
+     about one class: the year's assignments, and filing a scan (a scan mixes
+     classes). File a scan is ALSO on every class's switcher, because the stack
+     is in your hand while that class is open. */
+  var NAV = {
+    cls: [['print', 'Print cover sheets'], ['file', 'File a scan'], ['assignments', 'Assignments'], ['roster', 'Roster']],
+    all: [['assignments', 'Assignments'], ['file', 'File a scan']]
+  };
+  var state = { cls: 'Block B', screen: 'print' };
+
+  function navFor() { return state.cls === 'all' ? NAV.all : NAV.cls; }
+  function hasScreen(s) { return navFor().some(function (n) { return n[0] === s; }); }
+
+  function go(cls, screen) {
+    if (cls !== undefined) state.cls = cls;
+    if (screen !== undefined) state.screen = screen;
+    if (!hasScreen(state.screen)) state.screen = state.cls === 'all' ? 'assignments' : 'print';
+    renderNav();
+  }
+
+  function renderNav() {
+    /* Class tabs — aria-current, as Planbook's src/classes.js does. */
+    document.querySelectorAll('.cls-tab[data-cls]').forEach(function (t) {
+      var on = t.getAttribute('data-cls') === state.cls;
+      t.classList.toggle('active', on);
+      if (on) t.setAttribute('aria-current', 'true'); else t.removeAttribute('aria-current');
+    });
+    /* Every screen draws its own copy of the switcher (Planbook src/screen-nav.js). */
+    document.querySelectorAll('[data-screen-nav]').forEach(function (nav) {
+      nav.innerHTML = '';
+      navFor().forEach(function (n) {
+        var b = document.createElement('button');
+        b.className = 'screen-nav-btn' + (n[0] === state.screen ? ' active' : '');
+        b.textContent = n[1];
+        if (n[0] === state.screen) b.setAttribute('aria-current', 'true');
+        b.addEventListener('click', function () { go(undefined, n[0]); announce(n[1]); });
+        nav.appendChild(b);
+      });
+    });
+    document.querySelectorAll('[data-screen-panel]').forEach(function (p) {
+      p.classList.toggle('hidden', p.getAttribute('data-screen-panel') !== state.screen);
+    });
+    document.querySelectorAll('[data-cls-name]').forEach(function (s) { s.textContent = state.cls; });
+    current = Math.min(current, visibleAssignments().length - 1);
+    if (current < 0) current = 0;
+    oweFilter = 'all';
+    renderList(); renderDetail(); recount();
+  }
+
+  document.querySelectorAll('.cls-tab[data-cls]').forEach(function (t) {
+    t.addEventListener('click', function () {
+      go(t.getAttribute('data-cls'));
+      announce(t.textContent);
+    });
+  });
+
+  /* Pill rows — exactly one chosen (TOGGLE-01). */
+  document.querySelectorAll('[data-pill-group]').forEach(function (group) {
+    var pills = group.querySelectorAll('.pill');
+    pills.forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        pills.forEach(function (p) {
+          var on = p === pill;
+          p.classList.toggle('active', on);
+          p.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        if (group.hasAttribute('data-filter-group')) {
+          var onlyAttention = pill.getAttribute('data-filter') === 'attention';
+          document.querySelectorAll('#reviewList .row').forEach(function (row) {
+            row.classList.toggle('hidden', onlyAttention && !row.hasAttribute('data-attention'));
+          });
+        }
+      });
+    });
+  });
+
+  /* ── Assignments — mock data shaped like the Assignments / Prints /
+     Submissions tabs of the roster sheet. ────────────────────────────────── */
+  var ASSIGNMENTS = [
+    { title: 'The Crucible – Essay', printed: 'Dec 11',
+      classes: [['Block A', 'Prompt 1', 24, 21], ['Block B', 'Prompt 3', 24, 21], ['Block C', 'Prompt 2', 23, 20],
+                ['Block D', 'Prompt 3', 25, 23], ['Block E', 'Prompt 5', 22, 19]],
+      owe: [['Delgado, Sofia', 'Block B', 8], ['Fitzgerald, Eamon', 'Block B', 1], ['Okafor, Sam', 'Block B', 5],
+            ['Hughes, Mia', 'Block A', 4], ['Lindqvist, Nils', 'Block A', 2], ['Moreau, Claire', 'Block A', 6],
+            ['Patel, Arjun', 'Block C', 3], ['Quinn, Riley', 'Block C', 7], ['Santos, Mateo', 'Block C', 0],
+            ['Tanaka, Hana', 'Block D', 9], ['Usman, Bilal', 'Block D', 2],
+            ['Vance, Ellie', 'Block E', 4], ['Walsh, Connor', 'Block E', 1], ['Young, Ava', 'Block E', 8]] },
+    { title: 'Act 2 Reading Check', printed: 'Nov 20',
+      classes: [['Block A', 'Act 2', 24, 24], ['Block B', 'Act 2', 24, 23], ['Block C', 'Act 2', 23, 23],
+                ['Block D', 'Act 2', 25, 24], ['Block E', 'Act 2', 22, 22]],
+      owe: [['Okafor, Sam', 'Block B', 5], ['Tanaka, Hana', 'Block D', 9]] },
+    { title: 'Vocabulary Quiz 4', printed: 'Nov 14',
+      classes: [['Block A', 'Form A', 24, 24], ['Block B', 'Form A', 24, 24], ['Block C', 'Form B', 23, 23],
+                ['Block D', 'Form A', 25, 25], ['Block E', 'Form B', 22, 22]],
+      owe: [] },
+    { title: 'Personal Narrative – Draft', printed: 'Oct 30',
+      classes: [['Block A', 'Draft', 24, 24], ['Block C', 'Draft', 23, 22], ['Block E', 'Draft', 22, 22]],
+      owe: [['Patel, Arjun', 'Block C', 3]] }
+  ];
+  var current = 0;
+  var oweFilter = 'all';
+
+  function sum(rows, i) { return rows.reduce(function (n, r) { return n + r[i]; }, 0); }
+  function initials(name) {
+    var p = name.split(', ');
+    return (p[1] ? p[1][0] : '') + p[0][0];
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  /* Inside one class, an assignment is that class's slice of it: its version, its
+     counts, its make-up list. On All classes it is the whole thing. */
+  function isAll() { return state.cls === 'all'; }
+  function visibleAssignments() {
+    return ASSIGNMENTS.filter(function (a) {
+      return isAll() || a.classes.some(function (c) { return c[0] === state.cls; });
+    });
+  }
+  function sliceOf(a) {
+    if (isAll()) return { classes: a.classes, owe: a.owe };
+    return {
+      classes: a.classes.filter(function (c) { return c[0] === state.cls; }),
+      owe: a.owe.filter(function (o) { return o[1] === state.cls; })
+    };
+  }
+
+  function renderList() {
+    var list = document.getElementById('asList');
+    var shown = visibleAssignments();
+    list.innerHTML = '';
+    document.getElementById('asCount').textContent = shown.length + ' assignments · ' + (isAll() ? 'all classes' : state.cls);
+    document.getElementById('asEmpty').classList.toggle('hidden', shown.length > 0);
+    shown.forEach(function (a, i) {
+      var s = sliceOf(a);
+      var owe = s.owe.length;
+      var btn = el('button', 'row pf-row-btn' + (i === current ? ' selected' : ''));
+      if (i === current) btn.setAttribute('aria-current', 'true');
+      var main = el('div', 'row-main');
+      main.appendChild(el('div', 'row-name', a.title));
+      main.appendChild(el('div', 'row-sub', a.printed + ' · ' + (isAll()
+        ? a.classes.length + (a.classes.length === 1 ? ' class' : ' classes')
+        : s.classes[0][1])));
+      btn.appendChild(main);
+      btn.appendChild(owe ? el('span', 'badge badge-warn', '⏳ ' + owe + ' owe')
+                          : el('span', 'badge badge-ok', '✓ all in'));
+      btn.addEventListener('click', function () {
+        current = i; oweFilter = 'all';
+        renderList(); renderDetail();
+        announce(a.title);
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  function renderDetail() {
+    var whole = visibleAssignments()[current];
+    if (!whole) return;
+    var a = { title: whole.title, printed: whole.printed, classes: sliceOf(whole).classes, owe: sliceOf(whole).owe };
+    var printed = sum(a.classes, 2), turnedIn = sum(a.classes, 3);
+    document.getElementById('asTitle').textContent = a.title;
+    document.getElementById('asSub').textContent = isAll()
+      ? 'First printed ' + a.printed + ' · Google Doc'
+      : state.cls + ' · ' + a.classes[0][1] + ' · printed ' + a.printed;
+    ['asByClass', 'asByClassLabel', 'asFilterBar'].forEach(function (id) {
+      document.getElementById(id).classList.toggle('hidden', !isAll());
+    });
+    document.getElementById('asPrinted').textContent = printed;
+    document.getElementById('asIn').textContent = turnedIn;
+    document.getElementById('asOwe').textContent = printed - turnedIn;
+
+    var body = document.getElementById('asTable');
+    body.innerHTML = '';
+    a.classes.forEach(function (c) {
+      var tr = el('tr');
+      tr.appendChild(el('td', '', c[0]));
+      tr.appendChild(el('td', 'pf-dim', c[1]));
+      tr.appendChild(el('td', 'pf-num', c[2]));
+      tr.appendChild(el('td', 'pf-num', c[3]));
+      tr.appendChild(el('td', 'pf-num', c[2] - c[3]));
+      body.appendChild(tr);
+    });
+
+    /* Class filter — pills, one chosen (TOGGLE-01 / TOGGLE-02). */
+    var filter = document.getElementById('asFilter');
+    filter.innerHTML = '';
+    ['all'].concat(a.classes.map(function (c) { return c[0]; })).forEach(function (key) {
+      var n = key === 'all' ? a.owe.length : a.owe.filter(function (o) { return o[1] === key; }).length;
+      var pill = el('button', 'pill' + (key === oweFilter ? ' active' : ''), (key === 'all' ? 'All classes' : key) + ' · ' + n);
+      pill.setAttribute('aria-pressed', key === oweFilter ? 'true' : 'false');
+      pill.addEventListener('click', function () { oweFilter = key; renderDetail(); });
+      filter.appendChild(pill);
+    });
+
+    var rows = a.owe
+      .filter(function (o) { return oweFilter === 'all' || o[1] === oweFilter; })
+      .sort(function (x, y) { return x[1] === y[1] ? x[0].localeCompare(y[0]) : x[1].localeCompare(y[1]); });
+    var list = document.getElementById('asOweList');
+    list.innerHTML = '';
+    rows.forEach(function (o) {
+      var version = a.classes.filter(function (c) { return c[0] === o[1]; })[0][1];
+      var row = el('div', 'row');
+      var av = el('div', 'avatar av' + o[2], initials(o[0]));
+      av.setAttribute('aria-hidden', 'true');
+      row.appendChild(av);
+      var main = el('div', 'row-main');
+      main.appendChild(el('div', 'row-name', o[0]));
+      main.appendChild(el('div', 'row-sub', o[1] + ' · ' + version + ' · printed ' + a.printed));
+      row.appendChild(main);
+      row.appendChild(el('span', 'badge badge-warn', '⏳ not filed'));
+      var actions = el('div', 'row-actions');
+      var again = el('button', 'class-action-btn', 'Print their sheet');
+      again.addEventListener('click', function () { announce('Mockup only. Would print a sheet for ' + o[0] + '.'); });
+      actions.appendChild(again);
+      row.appendChild(actions);
+      list.appendChild(row);
+    });
+    document.getElementById('asOweEmpty').classList.toggle('hidden', rows.length > 0);
+  }
+
+  /* From All classes, "Print more sheets" has to land in a class — the first one
+     that got this assignment. */
+  document.getElementById('asReprint').addEventListener('click', function () {
+    var a = visibleAssignments()[current];
+    go(isAll() ? a.classes[0][0] : state.cls, 'print');
+    announce('Print cover sheets, ' + state.cls);
+  });
+
+  /* Include / leave out — independent toggles (TOGGLE-01 wash on-state). */
+  var includeBtns = document.querySelectorAll('[data-include]');
+  var TOTAL = 24;
+  function recount() {
+    var off = document.querySelectorAll('[data-include]:not(.active)').length;
+    var n = TOTAL - off;
+    document.getElementById('printCount').textContent = n + ' of ' + TOTAL + ' in ' + state.cls + ' will get a cover sheet';
+    document.getElementById('statSheets').textContent = n;
+    document.getElementById('statPages').textContent = n * 2;
+  }
+  function setInclude(btn, on) {
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? '✓ Print' : 'Left out';
+    btn.closest('.row').classList.toggle('pf-row-off', !on);
+  }
+  includeBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      setInclude(btn, !btn.classList.contains('active'));
+      recount();
+    });
+  });
+  document.getElementById('includeAll').addEventListener('click', function () {
+    includeBtns.forEach(function (b) { setInclude(b, true); });
+    recount();
+    announce('Everyone will get a cover sheet');
+  });
+  document.getElementById('generateBtn').addEventListener('click', function () {
+    announce('Mockup only. The real app would make the PDF here.');
+  });
+
+  /* Modal — MODAL-04, MODAL-05. */
+  var modal = document.getElementById('modal');
+  var modalClose = document.getElementById('modalClose');
+  var opener = null;
+  var FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  function isOpen() { return !modal.classList.contains('hidden'); }
+  function openModal(from) { opener = from; modal.classList.remove('hidden'); modalClose.focus(); }
+  function closeModal() {
+    modal.classList.add('hidden');
+    if (opener) { opener.focus(); opener = null; }
+  }
+  function trapTab(e) {
+    var items = Array.prototype.filter.call(
+      modal.querySelectorAll(FOCUSABLE),
+      function (el) { return el.offsetParent !== null; }
+    );
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (Array.prototype.indexOf.call(items, document.activeElement) === -1) { e.preventDefault(); first.focus(); }
+  }
+  document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
+    btn.addEventListener('click', function () { openModal(btn); });
+  });
+  document.querySelectorAll('[data-modal-close]').forEach(function (btn) {
+    btn.addEventListener('click', closeModal);
+  });
+  modalClose.addEventListener('click', closeModal);
+  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') closeModal();
+    else if (e.key === 'Tab') trapTab(e);
+  });
+
+  go();
+})();
+</script>
+</body>
+</html>
