@@ -45,7 +45,7 @@ class (ROADMAP § Delivery plan).
 
 ## WO-1.1 — `TESTING.md`, `CHANGELOG.md` and the work-order spine
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** nothing
+**Ship** 1 · **Status** ✅ DONE — 2026-12-13 · **Size** S · **Depends on** nothing
 **Closes roadmap** Phase 1 → "Start `TESTING.md` and `CHANGELOG.md`"
 
 **Why it exists.** The maintenance protocol asks for a `TESTING.md` line and a `CHANGELOG.md` entry from
@@ -67,10 +67,10 @@ for that reason.
 **Out of scope** — any app code.
 
 **Acceptance**
-- [ ] `TESTING.md` exists with an environment section naming the laptop browser and iPad Safari.
-- [ ] `CHANGELOG.md` exists with `## [Unreleased]` and a real Phase 0 entry.
-- [ ] No dependency manifest exists anywhere in the repo: no `package.json`, no `node_modules`.
-- [ ] `.claude/dispatch/` holds `WO-1.1-brief.md`, `WO-1.1-result.md` and `WO-1.1-verdict.md`: the
+- [x] `TESTING.md` exists with an environment section naming the laptop browser and iPad Safari.
+- [x] `CHANGELOG.md` exists with `## [Unreleased]` and a real Phase 0 entry.
+- [x] No dependency manifest exists anywhere in the repo: no `package.json`, no `node_modules`.
+- [x] `.claude/dispatch/` holds `WO-1.1-brief.md`, `WO-1.1-result.md` and `WO-1.1-verdict.md`: the
       pipeline's first run, proving the trail is written.
 
 ---

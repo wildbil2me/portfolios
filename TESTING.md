@@ -1,0 +1,69 @@
+# Portfolios — manual test checklist
+
+The regression gate for what a script cannot check: screens, devices, Google sign-in, real paper. The core's
+logic is tested by dependency-free Node scripts (DESIGN.md § Decisions, Testing); this sheet is the
+hand-run half, as Planbook keeps it. **Run a work order's own lines when it lands, and the whole sheet
+before a ship.** A check that is not written down does not get run.
+
+**Conventions** (Planbook's):
+
+- `- [x]` is ticked, `- [ ]` is written but not verified. **Tick only what you actually ran**, and say how
+  in the italic note beneath.
+- **👤** marks a check that needs a person on a real device. No headless run, no device emulator and no
+  agent closes one.
+- An *(italic, dated note)* records a result that differed from what the check predicted. A failure stays
+  on the sheet beside its retest; it is not overwritten.
+- Each work order gets a `### WO-x.y — <title>` section under its phase: its Acceptance lines copied
+  verbatim from [`plans/work-orders/`](plans/work-orders/), each with the evidence for it.
+
+---
+
+## Environment
+
+Two run contexts. The first is the one that decides whether a ship works.
+
+| Context | What | Notes |
+|---|---|---|
+| **Laptop browser** — the primary device | A current Chromium browser (Chrome or Edge) on a laptop, at http://localhost:5178 (`node tools/serve.mjs`) and at https://portfolios.hwgteach.com | **Filing is a laptop job** (DESIGN.md § Lessons from hwg-rubricPrint, "Memory is the real limit"): splitting a class scan needs gigabytes an iPad tab does not have. Printing, splitting, review and filing are verified here. |
+| **iPad Safari** 👤 — the second device | Safari on an iPad, **installed to the home screen**, at https://portfolios.hwgteach.com | For the screens a teacher may use away from the laptop: the roster and the make-up list. Served over HTTPS, because an iPad cannot reach the laptop's `localhost` and a service worker needs a secure origin. Installed, because iOS evicts a non-installed site's storage after about 7 days (rubricPrint §25). A scan is never split here. |
+
+Record each pass:
+
+| Field | Value |
+|---|---|
+| Laptop: OS, browser and version | |
+| Served from | `localhost:5178` / `portfolios.hwgteach.com` |
+| iPad: model and iPadOS version | |
+| Installed to the home screen? | |
+| Date of the pass, and who ran it | |
+
+---
+
+## Phase 1 — Shell, store, roster import
+
+*Goal: the standalone installs, loads a class list, keeps its own record safely, and can hand that record
+back.*
+
+**The pipeline's own check.** `/wo` ran WO-1.1 end to end, and [`.claude/dispatch/`](.claude/dispatch/)
+holds its brief, result and verdict (`WO-1.1-brief.md`, `WO-1.1-result.md`, `WO-1.1-verdict.md`). Every
+later work order leaves the same three files; one without a verdict has not been graded.
+
+### WO-1.1 — `TESTING.md`, `CHANGELOG.md` and the work-order spine
+
+- [x] `TESTING.md` exists with an environment section naming the laptop browser and iPad Safari.
+- [x] `CHANGELOG.md` exists with `## [Unreleased]` and a real Phase 0 entry.
+- [x] No dependency manifest exists anywhere in the repo: no `package.json`, no `node_modules`.
+- [x] `.claude/dispatch/` holds `WO-1.1-brief.md`, `WO-1.1-result.md` and `WO-1.1-verdict.md`: the
+      pipeline's first run, proving the trail is written.
+
+*2026-12-13, the implementer, on the laptop (no device needed: nothing here is a screen).* **Line 1:**
+this file, § Environment, names the laptop browser as the primary device and iPad Safari as the second.
+**Line 2:** `CHANGELOG.md` has `## [Unreleased]` (line 10); its first entry records Phase 0 from the roadmap's
+Phase 0 boxes and their notes, the spike results, the contract, the data model, the QR spec and the
+libraries. **Line 3:** `find . \( -name package.json -o -name package-lock.json -o -name node_modules \)
+-not -path './.git/*'` from the repo root printed nothing. **Line 4 is left open:** when the implementer
+reported, `.claude/dispatch/` held the brief and the result; the verdict is written by the orchestrator
+after the verifier returns, so it cannot be true yet.
+
+*2026-12-13, the owner, on the laptop.* **Line 4:** `ls .claude/dispatch` lists `WO-1.1-brief.md`,
+`WO-1.1-result.md` and `WO-1.1-verdict.md`. WO-1.1 is done.

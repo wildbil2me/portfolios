@@ -53,6 +53,7 @@ commit a real scan or a filled roster. Develop against the fictional sample in
 |---|---|---|
 | `app/` | The site root Cloudflare Pages publishes (no build). `app/vendor/` holds the pinned libraries ([docs/libraries.md](docs/libraries.md)); `app/spike/` holds the Drive folder-access and tab-export tests. | **Yes — only this** |
 | `plans/` | [`ROADMAP.md`](plans/ROADMAP.md): phases, ships, dashboard, maintenance protocol. Work orders go in `plans/work-orders/` as each phase opens. | No |
+| `TESTING.md`, `CHANGELOG.md` | At the root: the hand-run checklist, one `### WO-x.y` per work order; and the changelog, entries under `## [Unreleased]` | No |
 | `docs/` | Design and spike notes | No |
 | `mockups/` | Interface mockup and cover-sheet stamping mockup | No |
 | `tools/` | `serve.mjs`: serves `app/` at http://localhost:5178 | No |

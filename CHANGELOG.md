@@ -1,0 +1,44 @@
+# Changelog
+
+Notable changes to Portfolios, newest first. The shape follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+as Planbook's does; versions will follow Semantic Versioning once there are any.
+
+**Nothing has been released.** Everything goes under `## [Unreleased]` until the owner decides otherwise.
+Entries are written as the work lands ([`plans/ROADMAP.md`](plans/ROADMAP.md) § Maintenance protocol,
+step 4), one `### <what changed> — <date>` per entry, citing the work order that landed it.
+
+## [Unreleased]
+
+### `TESTING.md` and `CHANGELOG.md` started; the first `/wo` run — 2026-12-13
+
+WO-1.1. No app code.
+
+- **`TESTING.md`**: the hand-run checklist, Planbook's shape. The laptop browser is the primary device,
+  because filing is a laptop job. iPad Safari, installed to the home screen, is the second device, for the
+  roster and the make-up list. Each phase gets a section and each work order a `### WO-x.y` with its
+  Acceptance lines and the evidence for them.
+- **`CHANGELOG.md`**: this file, with Phase 0's outcome as its first entry.
+- **The pipeline's first run**: `.claude/dispatch/` holds WO-1.1's brief, result and verdict.
+
+### Phase 0: the architecture decided, the spikes run — 2026-12-13
+
+Roadmap Phase 0, 15/15. No app code yet; what exists is what is expensive to change later, written down.
+
+- **One core, two permanent shells**: the standalone on a CSV roster, and later a module inside Planbook
+  ([`docs/DESIGN.md`](docs/DESIGN.md) § Direction).
+- **Drive access, settled by spike**: `drive.file` uploads into any folder whose id the app knows, picked
+  or not, and one Shift-click range selection in the Picker collects every student folder
+  ([`docs/spike-folder-access.md`](docs/spike-folder-access.md)).
+- **Per-tab export, settled by spike**: the page's own `fetch` of a Doc's per-tab export URL, with the token
+  in the header, returns exactly the chosen tab as a PDF. The predicted browser block did not happen, so
+  printing exports directly ([`docs/spike-tab-export.md`](docs/spike-tab-export.md)).
+- **The core/shell contract and the data model**: what the core is handed and hands back, the store
+  interface both shells implement, and the record keyed by opaque ids. Folder ids sit on the student
+  ([`docs/core-contract.md`](docs/core-contract.md), [`docs/data-model.md`](docs/data-model.md)).
+- **The QR and page spec, frozen**: `PF1|studentId|assignmentId`, version 3, on US Letter only; student ids
+  are the app's own, never school-issued ([`docs/qr-spec.md`](docs/qr-spec.md)).
+- **Libraries vendored** under the style book's new served-app fence, `ARCH-10`: pdf-lib 1.17.1, fontkit
+  1.1.1, pdf.js 6.5.438, jsQR 1.4.0 and Noto Sans 2.015, pinned with checksums. The QR writer is
+  rubricPrint's own ([`docs/libraries.md`](docs/libraries.md)).
+- **Decided**: Apache 2.0 for the core, Planbook's Google project for both forms, Node test scripts for
+  the core and this repo's `TESTING.md` for screens.

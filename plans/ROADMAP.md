@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 0/15 `[░░░░░░░░░░] 0%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 1/15 `[█░░░░░░░░░] 7%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -64,7 +64,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **15/90 `[██░░░░░░░░] 17%`** |
+| | | **Overall** | **16/90 `[██░░░░░░░░] 18%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -261,7 +261,7 @@ back.
 - [ ] The frame: header, class tabs (All classes + each class), `.screen-nav` switcher, lifted from Planbook
       and the mockup. `localStorage` for whitelisted UI prefs only.
 - [ ] Never a default roster: with nothing imported, the app says so and offers the import (rubricPrint §16).
-- [ ] **Start `TESTING.md` and `CHANGELOG.md`**; both accrete from here.
+- [x] **Start `TESTING.md` and `CHANGELOG.md`**; both accrete from here.
 
 ---
 
