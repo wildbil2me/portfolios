@@ -50,7 +50,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 
 | Phase | What | Status | Progress |
 |---|---|---|---|
-| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 9/15 `[██████░░░░] 60%` |
+| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 10/15 `[███████░░░] 67%` |
 | 1 | Shell, store, roster import | ⬜ NOT STARTED | 0/13 `[░░░░░░░░░░] 0%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
@@ -59,7 +59,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **9/88 `[█░░░░░░░░░] 10%`** |
+| | | **Overall** | **10/88 `[█░░░░░░░░░] 11%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -167,11 +167,14 @@ filed a term of real work, instead of putting an unproven pipeline under Planboo
       the stamper and the splitter both take their numbers from this one file (rubricPrint §2, §4).
       *(Paper settled 2026-12-13, the owner's call: **US Letter only**; another size is refused before
       printing.)*
-- [ ] 🚩 **Per-tab export spike** *(moved up from Phase 3, 2026-12-13)*: with the teacher's token and a
+- [x] 🚩 **Per-tab export spike** *(moved up from Phase 3, 2026-12-13)*: with the teacher's token and a
       Picker-granted Doc, download one tab as PDF from the page. If the browser blocks it (CORS) or the API
       cannot do it, the fallback is decided here — the teacher downloads the tab's PDF themselves, or the
       whole Doc is exported and the tab's pages are cut out. Printing is designed around the answer.
       Plan: [`spike-tab-export.md`](spike-tab-export.md).
+      *(Outcome differed from the plan, 2026-12-13: it predicted a CORS block; instead the page's own `fetch`
+      of the per-tab export URL with a Bearer token returned exactly the chosen tab. Printing exports directly.
+      [`../docs/spike-tab-export.md`](../docs/spike-tab-export.md).)*
 - [ ] **Libraries chosen, versioned and licence-checked** — pdf.js, pdf-lib, a QR writer and a QR reader:
       exact versions that run with no build step in both shells, and licences compatible with Apache 2.0,
       because the core and its libraries end up in public Planbook. Recorded with the style-book exception.
@@ -251,8 +254,10 @@ spent.
 - [ ] **The assignment**, through the contract: in the standalone, created at print time (named from the
       Doc, editable) and reused when the same Doc is printed for another class; the module will supply
       Planbook's instead.
-- [ ] Export the chosen tab once, by the route Phase 0's spike chose; **keep that PDF as the snapshot** so a
-      reprint is byte-identical (rubricPrint §7, §13).
+- [ ] Export the chosen tab once — `fetch` `docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>`
+      with the token in the `Authorization` header, never in the URL (Phase 0 spike) — and check the body is
+      a PDF, not a 200 sign-in page; **keep that PDF as the snapshot** so a reprint is byte-identical
+      (rubricPrint §7, §13).
 - [ ] Warn if the stamp corners of page 1 already hold text.
 - [ ] 🚩 Stamp page 1 only: name and class label top left, QR top right in its fixed rectangle,
       `PF1|studentId|assignmentId`, byte mode, capped version (rubricPrint §2, §4).

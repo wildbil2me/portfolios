@@ -1,6 +1,13 @@
 # Tab-export spike
 
-> **Result: pending the owner's run.** Plan: [../plans/spike-tab-export.md](../plans/spike-tab-export.md).
+> **Result, 2026-12-13 (owner's run, Planbook's Google project, https://portfolios.hwgteach.com, the 8-tab
+> Crucible Doc, a tab other than the first):** **route A works.** A page `fetch` of
+> `docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>` with `Authorization: Bearer <token>`
+> (`drive.file` only, Doc picked in the Picker) returned a real PDF that is **exactly the chosen tab**.
+> Printing exports the chosen tab directly. Plan: [../plans/spike-tab-export.md](../plans/spike-tab-export.md).
+>
+> **The trap this run nearly fell into:** "HTTP 200" is not success. Google can answer 200 with a sign-in
+> page. Success is the ✓ (the body starts `%PDF-`) **and** a person opening the PDF and seeing the right tab.
 
 **One question:** with only `drive.file`, can a page get the PDF of **one chosen tab** of a multi-tab Doc the
 teacher picked, and by which route? Printing (Phase 3) is designed around the answer.
@@ -46,9 +53,38 @@ size are both logged, because the design is US Letter only and an A4 Doc must be
 
 ## Results
 
-_To fill in from the owner's run._
+Reported by the owner in the session, not pasted as a log (the run was on another computer).
+
+| Try | Result | Exactly the chosen tab? |
+|---|---|---|
+| A1 · Bearer header | ✓ HTTP 200, a PDF | **Yes** |
+| A2 · token in URL, no preflight | ✓ HTTP 200, a PDF | Yes |
+| A3 · Google cookies, no token | ✕ `Failed to fetch` (expected: Google does not allow credentialed cross-site reads) | — |
+| B1 · Drive `files.export`, whole Doc | Returned a file | No — **all 8 tabs**, as expected (the control for B2) |
+| B2 · B1 + `&tab=<tabId>` (undocumented) | Returned a file | No — all 8 tabs; Drive ignores `&tab=` |
+| D · copy, `deleteTab` the rest, export, delete the copy | ✓, copy deleted (D5) | **Yes** |
+| E · open in Google | Works | Yes (owner) |
+
+Drive's `files.export` always exports every tab: B2's `&tab=` is ignored, as the plan expected. (The owner
+first reported a B file as one tab, then corrected it: both B files hold all 8.) D's copy was deleted with the Drive API, which deletes
+permanently, so it never appears in the trash; a Drive search afterwards found no leftover copy.
+
+So the plan's expectation for A, "blocked by CORS, or 401", was **wrong**: `docs.google.com`'s export answers a
+page's preflighted request and accepts a `drive.file` OAuth token for a picked Doc. A3 failing shows the
+success came from the token, not from the browser's Google cookies.
+
+**Not measured, worth checking when Phase 3 builds it:** bytes, page count and the MediaBox of the export;
+the Docs API's page size per tab (logged by the page, not reported); a one-tab Doc and a nested tab; and the
+control, a Doc never picked (expected to fail, which would prove the `drive.file` grant is what admits it).
 
 ## Decision
 
-_To fill in. Then record it in [DESIGN.md](DESIGN.md) Part 1 § Tabs and versions and § Risk to check early, and
-tick the roadmap's Phase 0 box._
+- **Print exports the chosen tab with route A1**: `fetch` the per-tab export URL, token in the
+  `Authorization` header.
+- **Never A2.** It also works, but it puts the token in a URL, where it can land in logs and history.
+- **The risk**: the per-tab export URL and its CORS behaviour are not a documented API; Google could change
+  them. If A ever breaks, the fallbacks in order are D (copy, `deleteTab` the rest, Drive export, delete
+  the copy; slower, but every call is documented) and E (the teacher downloads the tab). Both returned
+  exactly the chosen tab on 2026-12-13. Drive's export alone (B) is not a fallback: it always gives every
+  tab. The page stays in `app/spike/tab-export/` to re-test them.
+- **No proxy** and no pdf.js for this: route C is not needed.

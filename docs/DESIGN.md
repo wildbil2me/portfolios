@@ -191,6 +191,12 @@ new year means making a new sheet and pointing the app at it.
   pages to expect for each student.
 - Verified with a real 8-tab Doc: exporting the whole Doc gives every tab concatenated, so the app must export
   only the chosen tab. The per-tab export URL works and returns just that tab.
+- **Decided 2026-12-13 by spike** ([spike-tab-export.md](spike-tab-export.md)): the page fetches
+  `docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>` itself, with the teacher's `drive.file` token
+  in the `Authorization` header. It returned exactly the chosen tab from the live site. Never put the token
+  in the URL. Fallbacks if Google changes this, both of which also returned exactly the chosen tab: copy,
+  delete the other tabs, export, delete the copy; else the teacher downloads the tab. Drive's own
+  `files.export` ignores a tab and always gives every tab.
 
 ### Doors left open (not built yet)
 
@@ -346,12 +352,11 @@ does not appear as owing.
 - **Testability**: stamping, splitting, QR reading and review logic sit behind a thin Google layer, so they can
   be built and tested with sample PDFs before any Google setup.
 
-### Risk to check early: exporting a single tab
+### Risk to check early: exporting a single tab — settled 2026-12-13
 
-The Drive API's PDF export may not support choosing a tab. The Docs web export URL does
-(`docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>`; confirmed on a publicly shared Doc), but
-it is untested with the teacher's sign-in, and a browser page may be blocked from calling it directly (CORS). Because the app runs locally, the dev server can relay that request with the
-teacher's token if needed. Verify this in step 3 before relying on it.
+A page can fetch the per-tab export URL directly with the teacher's `drive.file` token (Bearer header); it
+returned exactly the chosen tab, no CORS block, no relay. See [spike-tab-export.md](spike-tab-export.md). The
+remaining risk is that the URL is not a documented API; the fallbacks are recorded there.
 
 ### Build order
 
