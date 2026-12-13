@@ -382,7 +382,24 @@ Its `docs/decisions.md` is the source for the rules marked "rubricPrint §n" abo
 
 ## Decisions
 
-- **Hosting**: runs locally (`npm run dev`). The OAuth client's authorized origin is the local dev URL.
+- **Hosting**: Cloudflare Pages publishes `app/` at https://portfolios.hwgteach.com on every push to `main`;
+  locally, `node tools/serve.mjs` serves `app/` at http://localhost:5178. Both origins are on the OAuth
+  client. *(First recorded as "runs locally (`npm run dev`)", before the Vite plan was dropped and the site
+  was deployed.)*
+- **Licence — 2026-12-13**: Apache 2.0, `LICENSE.md`, copied from Planbook with its copyright line. The core is
+  copied into public Planbook, so it carries Planbook's licence; this repo stays private. Every library must
+  be Apache-2.0-compatible.
+- **Google project — 2026-12-13**: both forms keep using **Planbook's** Google Cloud project: one OAuth client,
+  one verification. Before other teachers use the standalone (Phase 8), the consent screen's app name is
+  changed to one that covers both forms, so a teacher who has never heard of Planbook is not signing in to a
+  screen named for it.
+- **Testing — 2026-12-13**: the core is pure logic, so it gets **dependency-free Node test scripts**, run before
+  every push (rubricPrint's `packets-test.mjs` pattern): the boundary rule and every way it goes wrong,
+  quarantine, naming and `(2)`, the ready + unresolved = scanned arithmetic, CSV column matching and id
+  collisions. Screens get a **`TESTING.md`** checklist, run by hand, as Planbook does. No test framework.
+- **Paper — 2026-12-13**: **US Letter only.** The QR rectangle and every stamp position are fixed on an
+  8.5 × 11 in page (`docs/qr-spec.md`). A Doc set to another size is refused before printing, not stamped in
+  the wrong place.
 - **Scanning**: 300 dpi. Each scan is one PDF; a scan may be the whole class or just a few make-ups, so small
   scans must be as easy to process as full ones.
 - **Subfolders**: not planned, but keep the door open. Upload goes through a single "resolve target folder"

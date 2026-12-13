@@ -50,15 +50,16 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 
 | Phase | What | Status | Progress |
 |---|---|---|---|
-| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 6/9 `[███████░░░] 67%` |
+| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 9/15 `[██████░░░░] 60%` |
 | 1 | Shell, store, roster import | ⬜ NOT STARTED | 0/13 `[░░░░░░░░░░] 0%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
-| 3 | Print cover sheets | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
+| 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **6/75 `[█░░░░░░░░░] 8%`** |
+| 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
+| | | **Overall** | **9/88 `[█░░░░░░░░░] 10%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -71,13 +72,14 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | **Ship 1 — First class filed** 🚩 | **Jan 3, 2027** | One real class, one homework assignment: print the covers, scan the stack, review, file into the real folders, every page accounted for | Standalone | 0–5 |
 | **Ship 2 — The year** | **Feb 3, 2027** | Every class, every assignment: the Assignments screen, make-up list, single-sheet reprints, all-classes view | Standalone | 6 |
 | **Ship 3 — Planbook module** | **Mar 3, 2027** | The same core inside Planbook, reading its classes and tied to its gradebook | Module | 7 |
+| **Ship 4 — Other teachers** | *set at the Dec 23 review* | A stranger sets up the standalone unaided and files a class: verified sign-in, privacy policy, FERPA document, first-run guidance | Standalone | 8 |
 
 Dates set by the owner on 2026-12-13: a month apart from Jan 3. **Revisit on Dec 23, 2026** — about
 halfway to Ship 1 — against this dashboard, and move a date or cut scope then rather than discovering it on
 Jan 2. *(Gate checklists, as Planbook's `work-orders/gates.md` keeps, are written when Phase 1 opens.)*
 
-**Ship 1 is the tight one.** Phases 0–5 are 60 of the 75 boxes, in three weeks that include the winter
-break. If the Dec 23 review shows it slipping, the candidates to defer past Ship 1 are the ones without a 🚩:
+**Ship 1 is the tight one.** Phases 0–5 are 65 of the 88 boxes, in three weeks that include the winter
+break — and Phase 0 grew by six on 2026-12-13, two of them 🚩. If the Dec 23 review shows it slipping, the candidates to defer past Ship 1 are the ones without a 🚩:
 the Planbook-backup import (CSV alone is enough for one class), tab listing for one-tab Docs, mixed classes
 in one scan, and the resumable upload.
 
@@ -112,7 +114,7 @@ never reaches into a shell and only one copy is ever edited (Cross-cutting rules
 
 ## Order of work
 
-**0 → 1 → 2 → 3 → 4 → 5 → 6**, then **7** when its gate opens.
+**0 → 1 → 2 → 3 → 4 → 5 → 6**, then **7** when its gate opens, then **8**.
 
 **Contract before code.** The core/shell contract is written in Phase 0, so the first line of core code is
 already on the right side of the seam. A seam drawn after the fact is drawn around whatever got written.
@@ -158,6 +160,31 @@ filed a term of real work, instead of putting an unproven pipeline under Planboo
       in the same change that adds the first library.
 - [ ] **Own data model written** — `docs/data-model.md`: the record (folder ids, prints, filings, run
       reports), keyed by opaque ids, shaped so the module can hold it as a Planbook year-document block.
+- [ ] 🚩 **The QR and page spec, frozen** — `docs/qr-spec.md`: the payload grammar
+      (`PF1|studentId|assignmentId`, allowed characters, a byte budget that fits Planbook's `s_…`/`a_…` ids
+      and generated `2026-0042` ids), the QR version cap, error correction, module size, and the code's
+      rectangle on the page. **Once a sheet is printed this is on paper**, so every later build must read it;
+      the stamper and the splitter both take their numbers from this one file (rubricPrint §2, §4).
+      *(Paper settled 2026-12-13, the owner's call: **US Letter only**; another size is refused before
+      printing.)*
+- [ ] 🚩 **Per-tab export spike** *(moved up from Phase 3, 2026-12-13)*: with the teacher's token and a
+      Picker-granted Doc, download one tab as PDF from the page. If the browser blocks it (CORS) or the API
+      cannot do it, the fallback is decided here — the teacher downloads the tab's PDF themselves, or the
+      whole Doc is exported and the tab's pages are cut out. Printing is designed around the answer.
+      Plan: [`spike-tab-export.md`](spike-tab-export.md).
+- [ ] **Libraries chosen, versioned and licence-checked** — pdf.js, pdf-lib, a QR writer and a QR reader:
+      exact versions that run with no build step in both shells, and licences compatible with Apache 2.0,
+      because the core and its libraries end up in public Planbook. Recorded with the style-book exception.
+- [x] **A licence for the core** — **Apache 2.0**, `../LICENSE.md`, copied from Planbook with its copyright
+      line. The core is copied into public Planbook, so it carries Planbook's licence; this repo stays
+      private. *(The owner's call, 2026-12-13.)*
+- [x] **Decision: how the core is tested** — dependency-free Node test scripts for the core, run before every
+      push (rubricPrint's `packets-test.mjs` pattern); screens get a hand-run `TESTING.md` (Planbook's). No
+      test framework. DESIGN.md § Decisions. *(The owner's call, 2026-12-13.)*
+- [x] **Decision: the Google project and consent screen for other teachers** — keep **Planbook's** project
+      for both forms: one client, one verification. Before Phase 8, rename the consent screen's app name to
+      one that covers both, so a non-Planbook teacher is not signing in to a screen named for Planbook.
+      DESIGN.md § Decisions. *(The owner's call, 2026-12-13.)*
 
 ---
 
@@ -218,17 +245,14 @@ back.
 **Goal:** one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is
 spent.
 
-- [ ] 🚩 **Spike first: per-tab export with the teacher's token.** The Docs web export URL takes a tab id;
-      confirm it works from the page (CORS) for a Picker-granted Doc, or find the route that does
-      (DESIGN.md § Risk to check early). Decide before building on it.
 - [ ] 🚩 **Choose the prompt Doc in the Picker.** Under `drive.file` the app cannot read a teacher-made Doc by
       id (the spike's refused reads), so picking is what grants it.
 - [ ] List the Doc's tabs, nested included; a one-tab Doc skips the choice.
 - [ ] **The assignment**, through the contract: in the standalone, created at print time (named from the
       Doc, editable) and reused when the same Doc is printed for another class; the module will supply
       Planbook's instead.
-- [ ] Export the chosen tab once; **keep that PDF as the snapshot** so a reprint is byte-identical
-      (rubricPrint §7, §13).
+- [ ] Export the chosen tab once, by the route Phase 0's spike chose; **keep that PDF as the snapshot** so a
+      reprint is byte-identical (rubricPrint §7, §13).
 - [ ] Warn if the stamp corners of page 1 already hold text.
 - [ ] 🚩 Stamp page 1 only: name and class label top left, QR top right in its fixed rectangle,
       `PF1|studentId|assignmentId`, byte mode, capped version (rubricPrint §2, §4).
@@ -319,6 +343,30 @@ work orders in Planbook's `plans/`, not here.
 - [ ] Planbook's no-dependency rule gets its written exception (libraries loaded only on the filing screen).
 - [ ] **Moving a class from the standalone to the module**: import the standalone's record for a class whose
       ids are Planbook's (the backup path in Phase 1); refuse, by name, a class whose ids are not.
+
+---
+
+## Phase 8 — Ready for other teachers
+
+**Goal:** a teacher who has never met the owner can find the standalone, set it up, and trust it with a
+class's work. *(Added 2026-12-13: other teachers are the reason the standalone is permanent.)*
+
+- [ ] **Google verification** for the standalone's sign-in, under the project and consent-screen decision
+      made in Phase 0: privacy policy, verified domain, demo video, one scope and no warning screen.
+- [ ] **Privacy policy** published on the site, reachable from inside the app (an installed app has no
+      address bar — Planbook's lesson).
+- [ ] **`docs/FERPA.md`**: what is stored where (names and ids in the teacher's browser; work in the
+      teacher's own Drive; no server of ours), and what leaves the building and how. Modelled on Planbook's.
+- [ ] **First run with no documentation**: a downloadable CSV template, the folder setup explained on the
+      screen where it happens, and a sample class to practise on.
+- [ ] **A paper-and-copier guide** on one page: duplex settings, 300 dpi, one PDF per stack, cover sheet on
+      top, grade before scanning.
+- [ ] **`README.md` with Known limitations** named out loud — memory per scan, the undocumented
+      unseen-folder write, one class one form.
+- [ ] **Accessibility pass** run, not asserted: keyboard-only, a screen reader, contrast (Planbook's note:
+      the first headless run found 66 unlabelled buttons in an area already ticked done).
+- [ ] **A tester round**: two or three colleagues set it up from the README alone and file a homework
+      assignment; every question they ask becomes a fix or a line in the guide.
 
 ---
 
