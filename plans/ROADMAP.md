@@ -24,6 +24,11 @@ the work is cut, its dependencies, and testable acceptance lines; this roadmap s
 
 Phase 7's work orders live in **Planbook's** `plans/work-orders/`, under Planbook's process.
 
+**They are run by a three-agent pipeline** (`/wo <id>`): an orchestrator, an implementer, and a read-only
+verifier that reads the work cold. It is Planbook's, streamlined: [`work-orders/README.md`](work-orders/README.md)
+§ The pipeline. *(Phase 1's work orders, 2026-12-13: [`work-orders/phase-1-shell-store-roster.md`](work-orders/phase-1-shell-store-roster.md);
+the Ship 1 gate: [`work-orders/gates.md`](work-orders/gates.md).)*
+
 A work order that contradicts this roadmap is wrong. Keep both ticked together.
 
 ---
@@ -51,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | ⬜ NOT STARTED | 0/15 `[░░░░░░░░░░] 0%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 0/15 `[░░░░░░░░░░] 0%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -147,7 +152,11 @@ filed a term of real work, instead of putting an unproven pipeline under Planboo
 - [x] **Drive access settled by spike** — `drive.file` writes into any folder by id; setup is one Shift-click
       range selection in the Picker. [`../docs/spike-folder-access.md`](../docs/spike-folder-access.md).
 - [x] **Interface mockup** — [`../mockups/interface.html`](../mockups/interface.html): Planbook's class tabs
-      and screen switcher; Print, File a scan, Assignments, Roster.
+      and screen switcher; Print, File a scan, Assignments, Roster. *(Updated 2026-12-13 to the Phase 0
+      decisions: Doc chosen in the Picker, assignment named at print, preflight and "I printed it", the
+      app's own ids, the backup banner, CSV import with the column match shown, folder setup by range
+      selection, "folder set" not "found", ids locked once on paper, unresolved pages kept unfiled, and a
+      refused upload named per student.)*
 - [x] **Cover-sheet mockup** — [`../mockups/cover-sheets-mockup.pdf`](../mockups/cover-sheets-mockup.pdf):
       name and class top left, QR top right, blank page padding for duplex.
 - [x] **Repo, hosting, sign-in origins** — `wildbil2me/portfolios` (private), Cloudflare Pages publishing

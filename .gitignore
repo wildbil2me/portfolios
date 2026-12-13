@@ -13,6 +13,10 @@ data/*
 # Local HTTPS certificates, if a local cert is ever made (Planbook keeps its own in certs/).
 certs/
 
+# Claude Code: the agents, the /wo command and the dispatch trail (briefs, results, verdicts) are
+# tracked; a machine's own permission settings are not.
+.claude/settings.local.json
+
 # Tooling noise
 node_modules/
 .playwright-mcp/

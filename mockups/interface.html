@@ -33,7 +33,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 /* BTN-06, half one. */
 .cls-tab, .q-btn, .pill, .hdr-icon-btn, .class-action-btn, .batch-btn,
-.modal-close, .toggle-btn, .pf-row-btn, .screen-nav-btn {
+.modal-close, .toggle-btn, .pf-row-btn, .screen-nav-btn, .backup-nag-btn {
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 
@@ -108,6 +108,20 @@ button, input, select, textarea { font-family: inherit; }
   box-shadow: 0 1px 3px rgba(0,0,0,0.10);
 }
 .pf-hdr-sheet { color: rgba(255,255,255,0.5); font-size: 11px; white-space: nowrap; }
+
+/* ── BANNERS — BANNER-01..03: gold for a standing condition, in normal flow under the header. ── */
+.backup-nag {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap;
+  background: #fff8e6; color: #8a6d1a; border-bottom: 1px solid #f0dfa8;
+  padding: 10px 20px; font-size: 12.5px; line-height: 1.55;
+}
+.backup-nag-btn {
+  border: 1.5px solid #8a6d1a; background: #8a6d1a; color: #fff;
+  border-radius: 6px; padding: 4px 12px; font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: background 0.15s; flex-shrink: 0; white-space: nowrap;
+}
+.backup-nag-btn:hover { background: #6f5715; border-color: #6f5715; }
 
 /* ── LAYOUT ───────────────────────────────────────────────────────────────── */
 .main {
@@ -279,6 +293,7 @@ button, input, select, textarea { font-family: inherit; }
 .pf-page-band { display: flex; justify-content: space-between; align-items: flex-start; height: 30px; }
 .pf-page-name { font-size: 10px; font-weight: 700; color: #1a1a2e; line-height: 1.2; }
 .pf-page-block { font-size: 9px; color: #6b7a8d; }
+.pf-page-id { font-size: 9px; color: #6b7a8d; font-family: ui-monospace, Consolas, monospace; }
 .pf-page-qr { width: 22px; height: 22px; color: #1a1a2e; }
 .pf-page-title { height: 8px; width: 60%; margin: 2px auto 3px; background: #1a3c5e; }
 .pf-page-line { height: 4px; background: #eef0f4; }
@@ -305,6 +320,9 @@ button, input, select, textarea { font-family: inherit; }
   from { opacity: 0; transform: scale(0.96) translateY(8px); }
   to   { opacity: 1; transform: scale(1) translateY(0); }
 }
+.modal-panel.pf-modal-wide { width: 640px; }
+.modal-body .pf-table th, .modal-body .pf-table td { padding-left: 0; }
+.pf-mono { font-family: ui-monospace, Consolas, monospace; }
 .modal-header {
   background: linear-gradient(135deg, #0d2137 0%, #1a3c5e 100%);
   padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -331,6 +349,7 @@ button, input, select, textarea { font-family: inherit; }
   .row { padding: 12px 20px; min-height: 56px; }
   .pf-row-btn { min-height: 56px; }
   .screen-nav-btn { min-height: 44px; padding: 6px 10px; }
+  .backup-nag-btn { min-height: 44px; font-size: 13px; padding: 0 14px; }
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }
@@ -343,8 +362,9 @@ button, input, select, textarea { font-family: inherit; }
   .panel-body { padding: 14px; }
   .row { padding: 9px 14px; flex-wrap: wrap; }
   .date-batch-bar { padding: 8px 14px; }
-  .modal-panel { width: 95vw; }
+  .modal-panel, .modal-panel.pf-modal-wide { width: 95vw; }
   .pf-thumbs { display: none; }
+  .backup-nag { padding: 10px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -354,7 +374,7 @@ button, input, select, textarea { font-family: inherit; }
   }
 }
 @media print {
-  .header, .modal-overlay { display: none !important; }
+  .header, .modal-overlay, .backup-nag { display: none !important; }
   body { background: #fff; }
   .panel { box-shadow: none; border: 1px solid #e0e4ea; break-inside: avoid; }
   .main { max-width: none; padding: 0; }
@@ -373,9 +393,11 @@ button, input, select, textarea { font-family: inherit; }
       </div>
     </div>
     <div class="header-actions">
-      <span class="pf-hdr-sheet">Roster 2026-27</span>
-      <span class="save-indicator saved">✓ Signed in</span>
-      <button class="hdr-icon-btn" title="Settings" aria-label="Settings">
+      <!-- The year is a document in this browser (data-model.md), not a Sheet. Sign-in is
+           drive.file only; the chip is the save state (Planbook's save indicator). -->
+      <span class="pf-hdr-sheet">2026–2027 · signed in to Google</span>
+      <span class="save-indicator saved">✓ Saved</span>
+      <button class="hdr-icon-btn" title="Settings: backup, restore, sign out" aria-label="Settings: backup, restore, sign out">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>
         </svg>
@@ -396,6 +418,15 @@ button, input, select, textarea { font-family: inherit; }
   </div>
 </header>
 
+<!-- BANNER-01: a standing condition, in normal flow under the header. Shown only when the last
+     backup is over 7 days old AND the year holds something to lose (data-model.md, WO-1.7). The
+     install warning (WO-1.4) uses the same spot when the app is not installed. -->
+<div class="backup-nag" role="status">
+  <div><strong>Last backup: 9 days ago.</strong> This browser holds your class lists, folder links and the
+    record of every print and filing. A backup file is the only copy that survives a wiped browser.</div>
+  <button class="backup-nag-btn">Download a backup</button>
+</div>
+
 <main class="main">
 
   <!-- ═══════════════════════════ PRINT ═══════════════════════════ -->
@@ -408,26 +439,30 @@ button, input, select, textarea { font-family: inherit; }
           <div class="panel-title-row">
             <div class="panel-title">
               <h2>Prompt</h2>
-              <p>The Google Doc students will get. Leave the top corners of page 1 empty.</p>
+              <p>The Google Doc students will get, on US Letter. Leave the top corners of page 1 empty.</p>
             </div>
           </div>
         </div>
         <div class="panel-body">
-          <div class="field-row">
-            <div class="field">
-              <label class="field-label" for="docLink">Google Doc link</label>
-              <input class="field-input" id="docLink" type="text" placeholder="https://docs.google.com/document/d/…" value="https://docs.google.com/document/d/1e0p1SWb_3iM4oO4pU4tMhtcdBDZpZjhzpD4Appl4z1k/edit">
-            </div>
-            <button class="class-action-btn">Load</button>
-          </div>
-
-          <div class="card pf-group">
+          <!-- drive.file: the app can open only a Doc chosen in Google's picker, so there is no
+               paste-a-link box (spike-folder-access.md, spike-tab-export.md). -->
+          <div class="card">
             <div class="pf-doc-row">
               <div class="pf-doc-main">
                 <div class="pf-doc-title">The Crucible – Essay</div>
-                <div class="pf-doc-sub">8 tabs · edited Dec 11</div>
+                <div class="pf-doc-sub">8 tabs · US Letter · edited Dec 11</div>
               </div>
               <span class="badge badge-ok">✓ corners clear</span>
+              <button class="class-action-btn">Choose another Doc…</button>
+            </div>
+          </div>
+
+          <div class="field-row pf-group">
+            <div class="field">
+              <label class="field-label" for="asName">Assignment</label>
+              <input class="field-input" id="asName" type="text" value="The Crucible – Essay">
+              <span class="field-hint">Named from the Doc; change it if you like. Block A already printed this Doc,
+                so this joins the same assignment: one make-up list, whichever tab each class got.</span>
             </div>
           </div>
 
@@ -457,20 +492,23 @@ button, input, select, textarea { font-family: inherit; }
             </div>
           </div>
         </div>
+        <!-- "Who has no folder yet" is shown before printing (ROADMAP Phase 2). A sheet can
+             still print for them; their work just can't be filed until the folder is set. -->
         <div class="date-batch-bar">
-          <span class="pf-bar-text">Tap a student to leave them out.</span>
+          <span class="badge badge-warn">⚠ 1 no folder</span>
+          <span class="pf-bar-text">Chen, Alex has no portfolio folder yet. Set it on Roster before you file.</span>
           <span class="pf-bar-spacer"></span>
           <button class="class-action-btn" id="includeAll">Include everyone</button>
         </div>
         <div class="row-list" id="printList">
-          <div class="row"><div class="avatar av7" aria-hidden="true">JA</div><div class="row-main"><div class="row-name">Adeyemi, Joy</div><div class="row-sub">26-0107</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
-          <div class="row"><div class="avatar av2" aria-hidden="true">MB</div><div class="row-main"><div class="row-name">Brennan, Mason</div><div class="row-sub">26-0112</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
-          <div class="row"><div class="avatar av5" aria-hidden="true">AC</div><div class="row-main"><div class="row-name">Chen, Alex</div><div class="row-sub">26-0115</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
-          <div class="row"><div class="avatar av8" aria-hidden="true">SD</div><div class="row-main"><div class="row-name">Delgado, Sofia</div><div class="row-sub">26-0118</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
-          <div class="row"><div class="avatar av1" aria-hidden="true">EF</div><div class="row-main"><div class="row-name">Fitzgerald, Eamon</div><div class="row-sub">26-0121</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
-          <div class="row"><div class="avatar av3" aria-hidden="true">PN</div><div class="row-main"><div class="row-name">Nguyen, Priya</div><div class="row-sub">26-0123</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
-          <div class="row"><div class="avatar av5" aria-hidden="true">SO</div><div class="row-main"><div class="row-name">Okafor, Sam</div><div class="row-sub">26-0125</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
-          <div class="row"><div class="avatar av9" aria-hidden="true">JR</div><div class="row-main"><div class="row-name">Rivera, Jordan</div><div class="row-sub">26-0129</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av7" aria-hidden="true">JA</div><div class="row-main"><div class="row-name">Adeyemi, Joy</div><div class="row-sub pf-mono">K7M3QX</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av2" aria-hidden="true">MB</div><div class="row-main"><div class="row-name">Brennan, Mason</div><div class="row-sub pf-mono">MB2026</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av5" aria-hidden="true">AC</div><div class="row-main"><div class="row-name">Chen, Alex</div><div class="row-sub"><span class="pf-mono">R4TM9P</span> · no folder yet</div></div><span class="badge badge-warn">⚠ no folder</span><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av8" aria-hidden="true">SD</div><div class="row-main"><div class="row-name">Delgado, Sofia</div><div class="row-sub pf-mono">H8WC3D</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av1" aria-hidden="true">EF</div><div class="row-main"><div class="row-name">Fitzgerald, Eamon</div><div class="row-sub pf-mono">Q2NV7K</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av3" aria-hidden="true">PN</div><div class="row-main"><div class="row-name">Nguyen, Priya</div><div class="row-sub pf-mono">T9BX4M</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av5" aria-hidden="true">SO</div><div class="row-main"><div class="row-name">Okafor, Sam</div><div class="row-sub pf-mono">W6JP2R</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
+          <div class="row"><div class="avatar av9" aria-hidden="true">JR</div><div class="row-main"><div class="row-name">Rivera, Jordan</div><div class="row-sub pf-mono">D3KZ8F</div></div><button class="toggle-btn active" aria-pressed="true" data-include>✓ Print</button></div>
         </div>
       </div>
     </div>
@@ -488,9 +526,11 @@ button, input, select, textarea { font-family: inherit; }
         <div class="panel-body">
           <div class="pf-page" aria-hidden="true">
             <div class="pf-page-band">
+              <!-- qr-spec.md § 5: name, class label, student id, all in the name block, top left. -->
               <div>
                 <div class="pf-page-name">Joy Adeyemi</div>
                 <div class="pf-page-block" data-cls-name>Block B</div>
+                <div class="pf-page-id">K7M3QX</div>
               </div>
               <svg class="pf-page-qr" viewBox="0 0 7 7" fill="currentColor"><rect x="0" y="0" width="3" height="3"/><rect x="4" y="0" width="3" height="3"/><rect x="0" y="4" width="3" height="3"/><rect x="4" y="4" width="1" height="1"/><rect x="5" y="5" width="2" height="1"/><rect x="4" y="6" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/></svg>
             </div>
@@ -507,8 +547,27 @@ button, input, select, textarea { font-family: inherit; }
             <div class="stat"><div class="stat-value" id="statSheets">24</div><div class="stat-label">Cover sheets</div></div>
             <div class="stat"><div class="stat-value" id="statPages">48</div><div class="stat-label">Pages</div></div>
           </div>
-          <div class="form-actions">
+          <div class="form-actions" id="genActions">
             <button class="class-action-btn primary" id="generateBtn">Make the PDF</button>
+          </div>
+          <!-- Preflight (qr-spec.md § 7): the app reads its own PDF back through the splitter's
+               crop before printing is allowed. The print is RECORDED only on "I printed it"
+               (data-model.md § Prints): a PDF made and thrown away puts nobody on the make-up list. -->
+          <div class="hidden" id="preflight">
+            <div class="card pf-group">
+              <div class="pf-doc-row">
+                <div class="pf-doc-main">
+                  <div class="pf-doc-title">Checked before printing</div>
+                  <div class="pf-doc-sub" id="preflightSub">24 of 24 codes read back, each in its place</div>
+                </div>
+                <span class="badge badge-ok">✓ ready to print</span>
+              </div>
+            </div>
+            <p class="pf-note">Print double-sided at <strong>Actual size</strong>, not Fit to page.</p>
+            <div class="form-actions">
+              <button class="class-action-btn" id="openPdfBtn">Open the PDF</button>
+              <button class="class-action-btn primary" id="printedBtn">I printed it</button>
+            </div>
           </div>
         </div>
       </div>
@@ -538,10 +597,10 @@ button, input, select, textarea { font-family: inherit; }
             <button class="class-action-btn">Choose another PDF</button>
           </div>
           <div class="pf-stats pf-group">
-            <div class="stat"><div class="stat-value">23</div><div class="stat-label">Students found</div></div>
+            <div class="stat"><div class="stat-value">22</div><div class="stat-label">Students found</div></div>
             <div class="stat"><div class="stat-value">74</div><div class="stat-label">Pages scanned</div></div>
             <div class="stat"><div class="stat-value">23</div><div class="stat-label">Blank sides, kept</div></div>
-            <div class="stat"><div class="stat-value">3</div><div class="stat-label">Need a look</div></div>
+            <div class="stat"><div class="stat-value">4</div><div class="stat-label">Need a look</div></div>
           </div>
         </div>
       </div>
@@ -557,8 +616,8 @@ button, input, select, textarea { font-family: inherit; }
         </div>
         <div class="date-batch-bar">
           <div class="pills" role="group" aria-label="Show" data-pill-group data-filter-group>
-            <button class="pill active" aria-pressed="true" data-filter="all">All 24</button>
-            <button class="pill" aria-pressed="false" data-filter="attention">Need a look 3</button>
+            <button class="pill active" aria-pressed="true" data-filter="all">All 23</button>
+            <button class="pill" aria-pressed="false" data-filter="attention">Need a look 4</button>
           </div>
         </div>
         <div class="row-list" id="reviewList">
@@ -570,7 +629,19 @@ button, input, select, textarea { font-family: inherit; }
             </div>
             <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"></div><div class="pf-thumb"></div></div>
             <span class="badge badge-bad">✕ no code</span>
-            <div class="row-actions"><button class="class-action-btn" data-modal-open>Assign</button><button class="class-action-btn archive">Leave out</button></div>
+            <!-- Every page is kept (rubricPrint §5, §28): an unresolved range is held unfiled,
+                 never dropped, and stays in the run report. -->
+            <div class="row-actions"><button class="class-action-btn" data-modal-open="modal">Assign</button><button class="class-action-btn archive">Keep unfiled</button></div>
+          </div>
+          <div class="row" data-attention>
+            <div class="avatar av5" aria-hidden="true">AC</div>
+            <div class="row-main">
+              <div class="row-name">Chen, Alex</div>
+              <div class="row-sub">Block B · 2 pages · no portfolio folder yet, so this is held, not filed</div>
+            </div>
+            <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"><div class="pf-thumb-qr"></div></div><div class="pf-thumb"></div></div>
+            <span class="badge badge-warn">⚠ no folder</span>
+            <div class="row-actions"><button class="class-action-btn">Set folder</button></div>
           </div>
           <div class="row" data-attention>
             <div class="avatar av3" aria-hidden="true">PN</div>
@@ -597,16 +668,6 @@ button, input, select, textarea { font-family: inherit; }
             <div class="row-main">
               <div class="row-name">Adeyemi, Joy</div>
               <div class="row-sub">Block B · 2 pages → The Crucible – Essay - Adeyemi, Joy.pdf</div>
-            </div>
-            <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"><div class="pf-thumb-qr"></div></div><div class="pf-thumb"></div></div>
-            <span class="badge badge-ok">✓ ready</span>
-            <div class="row-actions"><button class="class-action-btn">View pages</button></div>
-          </div>
-          <div class="row">
-            <div class="avatar av5" aria-hidden="true">AC</div>
-            <div class="row-main">
-              <div class="row-name">Chen, Alex</div>
-              <div class="row-sub">Block B · 2 pages → The Crucible – Essay - Chen, Alex.pdf</div>
             </div>
             <div class="pf-thumbs" aria-hidden="true"><div class="pf-thumb"><div class="pf-thumb-qr"></div></div><div class="pf-thumb"></div></div>
             <span class="badge badge-ok">✓ ready</span>
@@ -648,12 +709,37 @@ button, input, select, textarea { font-family: inherit; }
         </div>
         <div class="panel-body">
           <div class="pf-stats">
-            <div class="stat"><div class="stat-value">22</div><div class="stat-label">Ready</div></div>
-            <div class="stat"><div class="stat-value">1</div><div class="stat-label">Unresolved</div></div>
+            <div class="stat"><div class="stat-value">21</div><div class="stat-label">Ready</div></div>
+            <div class="stat"><div class="stat-value">2</div><div class="stat-label">Held back</div></div>
           </div>
-          <p class="pf-note">72 pages ready + 2 unresolved = 74 scanned. Unresolved pages stay out of Drive until you assign them.</p>
-          <div class="form-actions">
-            <button class="class-action-btn primary">Upload 22 files</button>
+          <p class="pf-note">70 pages ready + 4 held back = 74 scanned. Held pages stay out of Drive until you assign
+            them or set the folder.</p>
+          <div class="form-actions" id="uploadActions">
+            <button class="class-action-btn primary" id="uploadBtn">Upload 21 files</button>
+          </div>
+          <!-- A refused upload fails loudly, for that student, and the rest of the run carries on
+               (DESIGN.md § Direction, the caution; ROADMAP Phase 5). -->
+          <div class="hidden" id="uploadResult">
+            <div class="card pf-group">
+              <div class="pf-doc-row">
+                <div class="pf-doc-main">
+                  <div class="pf-doc-title">20 filed · 1 refused</div>
+                  <div class="pf-doc-sub">Each filed copy is in its student's folder now, where the student can see it.</div>
+                </div>
+              </div>
+            </div>
+            <div class="card pf-group">
+              <div class="pf-doc-row">
+                <div class="pf-doc-main">
+                  <div class="pf-doc-title">Rivera, Jordan: Drive refused the folder</div>
+                  <div class="pf-doc-sub">Nothing was filed for Jordan. Choosing the folder in Google Drive usually fixes it.</div>
+                </div>
+                <span class="badge badge-bad">✕ refused</span>
+              </div>
+              <div class="form-actions">
+                <button class="class-action-btn primary">Pick this folder…</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -739,41 +825,61 @@ button, input, select, textarea { font-family: inherit; }
         <div class="panel-title-row">
           <div class="panel-title">
             <h2>Roster · <span data-cls-name>Block B</span></h2>
-            <p>Edit students in the Google Sheet. This screen checks that every folder is reachable.</p>
+            <p>From a CSV file. A student who leaves is kept, with their id, so work still in a stack files later.</p>
           </div>
-          <button class="class-action-btn">Open the sheet</button>
+          <div class="row-actions">
+            <button class="class-action-btn" data-modal-open="importModal">Import a CSV…</button>
+            <button class="class-action-btn primary" data-modal-open="folderModal">Set up folders…</button>
+          </div>
         </div>
         <div class="card">
           <div class="pf-doc-row">
             <div class="pf-doc-main">
-              <div class="pf-doc-title">Roster 2026-27</div>
-              <div class="pf-doc-sub">5 classes · 118 students · read 2 minutes ago</div>
+              <div class="pf-doc-title">block-b.csv</div>
+              <div class="pf-doc-sub">24 students · imported Dec 12 · re-importing matches students on their ids</div>
             </div>
-            <button class="class-action-btn">Read it again</button>
           </div>
         </div>
-        <div class="pf-group"></div>
+        <div class="pf-stats pf-group">
+          <div class="stat"><div class="stat-value">24</div><div class="stat-label">Students</div></div>
+          <div class="stat"><div class="stat-value">23</div><div class="stat-label">Folders set</div></div>
+          <div class="stat"><div class="stat-value">1</div><div class="stat-label">No folder yet</div></div>
+        </div>
       </div>
+      <!-- Under drive.file the app cannot look inside a folder it was never shown, so it does not
+           claim "folder found": a folder is set (an id it knows) or not set yet. A refused upload
+           is where a bad folder shows itself, loudly (DESIGN.md § Direction).
+           An id can be edited until the student's first print, then it is on paper and locked
+           (data-model.md). -->
       <div class="row-list">
         <div class="row">
           <div class="avatar av7" aria-hidden="true">JA</div>
-          <div class="row-main"><div class="row-name">Adeyemi, Joy</div><div class="row-sub">26-0107 · folder “Adeyemi, Joy – Portfolio”</div></div>
-          <span class="badge badge-ok">✓ folder found</span>
+          <div class="row-main"><div class="row-name">Adeyemi, Joy</div><div class="row-sub"><span class="pf-mono">K7M3QX</span> · random code · folder “Adeyemi, Joy – Portfolio”</div></div>
+          <span class="badge badge-neutral">📋 on paper</span>
+          <span class="badge badge-ok">✓ folder set</span>
         </div>
         <div class="row">
           <div class="avatar av2" aria-hidden="true">MB</div>
-          <div class="row-main"><div class="row-name">Brennan, Mason</div><div class="row-sub">26-0112 · folder “Brennan, Mason – Portfolio”</div></div>
-          <span class="badge badge-ok">✓ folder found</span>
+          <div class="row-main"><div class="row-name">Brennan, Mason</div><div class="row-sub"><span class="pf-mono">MB2026</span> · from the CSV · folder “Brennan, Mason – Portfolio”</div></div>
+          <span class="badge badge-neutral">📋 on paper</span>
+          <span class="badge badge-ok">✓ folder set</span>
         </div>
         <div class="row">
           <div class="avatar av5" aria-hidden="true">AC</div>
-          <div class="row-main"><div class="row-name">Chen, Alex</div><div class="row-sub">26-0115 · folder ID does not open</div></div>
-          <span class="badge badge-bad">✕ no folder</span>
+          <div class="row-main"><div class="row-name">Chen, Alex</div><div class="row-sub"><span class="pf-mono">R4TM9P</span> · random code · joined Dec 10, not printed yet</div></div>
+          <span class="badge badge-warn">⚠ no folder</span>
+          <div class="row-actions"><button class="class-action-btn">Edit id</button><button class="class-action-btn">Paste folder link</button></div>
         </div>
         <div class="row">
           <div class="avatar av8" aria-hidden="true">SD</div>
-          <div class="row-main"><div class="row-name">Delgado, Sofia</div><div class="row-sub">26-0118 · folder “Delgado, Sofia – Portfolio”</div></div>
-          <span class="badge badge-ok">✓ folder found</span>
+          <div class="row-main"><div class="row-name">Delgado, Sofia</div><div class="row-sub"><span class="pf-mono">H8WC3D</span> · random code · folder “Delgado, Sofia – Portfolio”</div></div>
+          <span class="badge badge-neutral">📋 on paper</span>
+          <span class="badge badge-ok">✓ folder set</span>
+        </div>
+        <div class="row pf-row-off">
+          <div class="avatar av6" aria-hidden="true">KL</div>
+          <div class="row-main"><div class="row-name">Lam, Kevin</div><div class="row-sub"><span class="pf-mono">P5GH2N</span> · left the class Nov 30 · kept, so late work still files</div></div>
+          <span class="badge badge-neutral">↩ not on roster</span>
         </div>
       </div>
     </div>
@@ -785,7 +891,7 @@ button, input, select, textarea { font-family: inherit; }
   <div class="modal-panel">
     <div class="modal-header">
       <h2 id="modalTitle">Assign pages 31–32</h2>
-      <button class="modal-close" id="modalClose" title="Close" aria-label="Close">✕</button>
+      <button class="modal-close" data-modal-close title="Close" aria-label="Close">✕</button>
     </div>
     <div class="modal-body">
       <div class="field-row">
@@ -807,6 +913,76 @@ button, input, select, textarea { font-family: inherit; }
   </div>
 </div>
 
+<!-- CSV import (WO-1.9): every column is shown with what it was read as BEFORE anything is
+     saved (rubricPrint §8, §6). Ids are minted only on confirm, and never re-minted. -->
+<div class="modal-overlay hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+  <div class="modal-panel pf-modal-wide">
+    <div class="modal-header">
+      <h2 id="importTitle">Import block-c.csv</h2>
+      <button class="modal-close" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>Each column in the file, and what it was read as. Change any that's wrong before importing.</p>
+      <div class="pf-table-wrap pf-group">
+        <table class="pf-table">
+          <thead><tr><th scope="col">Column in the file</th><th scope="col">Read as</th><th scope="col">First row</th></tr></thead>
+          <tbody>
+            <tr><td>Student Name</td><td><select class="field-select" aria-label="Student Name is read as"><option selected>Full name (Last, First)</option><option>First name</option><option>Last name</option><option>Not imported</option></select></td><td class="pf-dim">Patel, Arjun</td></tr>
+            <tr><td>Section</td><td><select class="field-select" aria-label="Section is read as"><option selected>Class</option><option>Not imported</option></select></td><td class="pf-dim">Block C</td></tr>
+            <tr><td>Portfolio</td><td><select class="field-select" aria-label="Portfolio is read as"><option selected>Folder link</option><option>Not imported</option></select></td><td class="pf-dim">drive.google.com/drive/folders/…</td></tr>
+            <tr><td>Email</td><td><select class="field-select" aria-label="Email is read as"><option selected>Not imported</option></select></td><td class="pf-dim">never stored</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card pf-group">
+        <div class="pf-doc-row">
+          <div class="pf-doc-main">
+            <div class="pf-doc-title">No id column: 23 codes will be made</div>
+            <div class="pf-doc-sub">Each student gets a code like <span class="pf-mono">K7M3QX</span>. You can change one until it's printed; after that it's on paper and stays.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="class-action-btn" data-modal-close>Cancel</button>
+      <button class="class-action-btn primary" data-modal-close>Import 23 students</button>
+    </div>
+  </div>
+</div>
+
+<!-- Folder setup (Phase 2): one range selection in Google's picker returns every folder's name and
+     id; the app PROPOSES a student for each by name and the teacher confirms (rubricPrint §6).
+     Nothing is assigned silently; leftovers on both sides are named. -->
+<div class="modal-overlay hidden" id="folderModal" role="dialog" aria-modal="true" aria-labelledby="folderTitle">
+  <div class="modal-panel pf-modal-wide">
+    <div class="modal-header">
+      <h2 id="folderTitle">Folders for Block B</h2>
+      <button class="modal-close" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>In Google Drive, open the folder that holds the portfolios, click the first, Shift-click the last, and
+        Select. Then check each match below.</p>
+      <div class="form-actions"><button class="class-action-btn">Choose folders in Google Drive…</button></div>
+      <div class="pf-table-wrap pf-group">
+        <table class="pf-table">
+          <thead><tr><th scope="col">Student</th><th scope="col">Folder</th><th scope="col">Match</th></tr></thead>
+          <tbody>
+            <tr><td>Adeyemi, Joy</td><td class="pf-dim">Adeyemi, Joy – Portfolio</td><td><span class="badge badge-ok">✓ by name</span></td></tr>
+            <tr><td>Brennan, Mason</td><td class="pf-dim">Brennan, Mason – Portfolio</td><td><span class="badge badge-ok">✓ by name</span></td></tr>
+            <tr><td>Delgado, Sofia</td><td><select class="field-select" aria-label="Folder for Delgado, Sofia"><option selected>Delgado-Ruiz, Sofia – Portfolio</option><option>Not this one</option></select></td><td><span class="badge badge-warn">⚠ check</span></td></tr>
+            <tr><td>Chen, Alex</td><td class="pf-dim">no folder picked matches</td><td><span class="badge badge-neutral">— none</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="pf-note">1 folder matched no student: “Portfolio – J. Rivera (old)”. It is left alone.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="class-action-btn" data-modal-close>Cancel</button>
+      <button class="class-action-btn primary" data-modal-close>Save 23 folders</button>
+    </div>
+  </div>
+</div>
+
 <div class="sr-only" role="status" aria-live="polite" id="live"></div>
 
 <script>
@@ -814,7 +990,7 @@ button, input, select, textarea { font-family: inherit; }
 (function () {
   'use strict';
 
-  var STORE_PREFIX = 'portfolios:'; /* CODE-06 — unused in the mockup. */
+  var STORE_PREFIX = 'portfolios_'; /* CODE-06 — unused in the mockup. UI preferences only. */
   var live = document.getElementById('live');
 
   /* A11Y-05 */
@@ -900,8 +1076,8 @@ button, input, select, textarea { font-family: inherit; }
     });
   });
 
-  /* ── Assignments — mock data shaped like the Assignments / Prints /
-     Submissions tabs of the roster sheet. ────────────────────────────────── */
+  /* ── Assignments — mock data: what the core derives from the record's prints and
+     filings (data-model.md § Derived, never stored). ─────────────────────── */
   var ASSIGNMENTS = [
     { title: 'The Crucible – Essay', printed: 'Dec 11',
       classes: [['Block A', 'Prompt 1', 24, 21], ['Block B', 'Prompt 3', 24, 21], ['Block C', 'Prompt 2', 23, 20],
@@ -1082,42 +1258,66 @@ button, input, select, textarea { font-family: inherit; }
     recount();
     announce('Everyone will get a cover sheet');
   });
+  /* Print: make the PDF → preflight → "I printed it" records the print. */
+  function show(id, on) { document.getElementById(id).classList.toggle('hidden', !on); }
   document.getElementById('generateBtn').addEventListener('click', function () {
-    announce('Mockup only. The real app would make the PDF here.');
+    var n = document.getElementById('statSheets').textContent;
+    document.getElementById('preflightSub').textContent = n + ' of ' + n + ' codes read back, each in its place';
+    show('genActions', false); show('preflight', true);
+    document.getElementById('printedBtn').focus();
+    announce('PDF made. Checked before printing: every code read back.');
+  });
+  document.getElementById('openPdfBtn').addEventListener('click', function () {
+    announce('Mockup only. The real app opens the PDF to print.');
+  });
+  document.getElementById('printedBtn').addEventListener('click', function () {
+    show('preflight', false); show('genActions', true);
+    document.getElementById('generateBtn').focus();
+    announce('Recorded: ' + document.getElementById('statSheets').textContent + ' cover sheets printed for ' + state.cls + '.');
   });
 
-  /* Modal — MODAL-04, MODAL-05. */
-  var modal = document.getElementById('modal');
-  var modalClose = document.getElementById('modalClose');
-  var opener = null;
+  /* File a scan: upload → per-student result, a refusal named and the rest filed. */
+  document.getElementById('uploadBtn').addEventListener('click', function () {
+    show('uploadActions', false); show('uploadResult', true);
+    announce('20 filed. 1 refused: Rivera, Jordan.');
+  });
+
+  /* Modals — MODAL-04, MODAL-05. Any [data-modal-open="<id>"] opens that dialog; a
+     [data-modal-close] inside a dialog closes it and returns focus to its opener. */
+  var openModalEl = null, opener = null;
   var FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-  function isOpen() { return !modal.classList.contains('hidden'); }
-  function openModal(from) { opener = from; modal.classList.remove('hidden'); modalClose.focus(); }
+  function focusables(m) {
+    return Array.prototype.filter.call(m.querySelectorAll(FOCUSABLE), function (el) { return el.offsetParent !== null; });
+  }
+  function openModal(id, from) {
+    openModalEl = document.getElementById(id); opener = from;
+    openModalEl.classList.remove('hidden');
+    openModalEl.querySelector('.modal-close').focus();
+  }
   function closeModal() {
-    modal.classList.add('hidden');
+    if (!openModalEl) return;
+    openModalEl.classList.add('hidden'); openModalEl = null;
     if (opener) { opener.focus(); opener = null; }
   }
   function trapTab(e) {
-    var items = Array.prototype.filter.call(
-      modal.querySelectorAll(FOCUSABLE),
-      function (el) { return el.offsetParent !== null; }
-    );
+    var items = focusables(openModalEl);
     if (!items.length) return;
     var first = items[0], last = items[items.length - 1];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    else if (Array.prototype.indexOf.call(items, document.activeElement) === -1) { e.preventDefault(); first.focus(); }
+    else if (items.indexOf(document.activeElement) === -1) { e.preventDefault(); first.focus(); }
   }
   document.querySelectorAll('[data-modal-open]').forEach(function (btn) {
-    btn.addEventListener('click', function () { openModal(btn); });
+    btn.addEventListener('click', function () { openModal(btn.getAttribute('data-modal-open'), btn); });
   });
   document.querySelectorAll('[data-modal-close]').forEach(function (btn) {
     btn.addEventListener('click', closeModal);
   });
-  modalClose.addEventListener('click', closeModal);
-  modal.addEventListener('click', function (e) { if (e.target === modal) closeModal(); });
+  document.querySelectorAll('.modal-overlay').forEach(function (m) {
+    m.addEventListener('click', function (e) { if (e.target === m) closeModal(); });
+  });
   document.addEventListener('keydown', function (e) {
-    if (!isOpen()) return;
+    if (!openModalEl) return;
     if (e.key === 'Escape') closeModal();
     else if (e.key === 'Tab') trapTab(e);
   });

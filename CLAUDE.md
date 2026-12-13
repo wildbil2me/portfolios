@@ -31,6 +31,11 @@ Rules that keep it one core:
 
 The plan, phases and dashboard: [plans/ROADMAP.md](plans/ROADMAP.md).
 
+**Work is done by work order**, through the `/wo <id>` pipeline: an orchestrator checks the gates and writes
+a brief, an implementer builds, and a read-only verifier grades the result cold against the Acceptance list.
+Briefs, results and verdicts are kept in `.claude/dispatch/`. Nothing is ticked, committed or pushed without
+the owner's say-so. How it works and why: [plans/work-orders/README.md](plans/work-orders/README.md).
+
 `c:\dev\hwg-rubricPrint` already prints coded sheets and splits scans; its `docs/decisions.md` is the
 field-tested source for the rules DESIGN.md cites as "rubricPrint §n". Read the relevant section before
 re-deciding anything it already decided.
