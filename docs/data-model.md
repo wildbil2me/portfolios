@@ -1,0 +1,209 @@
+# Portfolios data model
+
+> **Settled 2026-12-13.** Roadmap Phase 0. It goes with [core-contract.md](core-contract.md), whose
+> § Decisions settles the points this document depends on. Shapes and conventions follow Planbook's `docs/data-model.md`, because the
+> core's block will live inside Planbook's year document.
+
+Two things are described here:
+
+1. **The core's block**: the `portfolios` key holding prints, filings and runs. It is identical in both
+   forms and written only by the core (core-contract.md § 2c).
+2. **The standalone's year document**: the classes, students and assignments the standalone keeps
+   itself, with the block inside it. The module has no equivalent; Planbook's document already is one.
+
+## Conventions, all Planbook's
+
+- **One JSON document per school year**, in IndexedDB, one record per year. Whole-document save, `rev`
+  bumped per save.
+- **Ids are opaque, prefixed, short base36**: Planbook's `newId(prefix)`. Nothing compares an id to a
+  literal or parses one. The core's prefixes are **`pj_`** (print job), **`fl_`** (filing) and **`rn_`**
+  (run). None of them is among Planbook's `a c e k l p s t tm tr u`.
+- **Timestamps are local ISO with offset** (`2026-12-14T08:40:00-05:00`), never `Z`.
+- **Absent is the default.** Optional keys are absent, not `""` or `null`, unless this document says
+  otherwise. The block itself is absent until its first write.
+- **Records are objects, never bare values**, so a field can be added later without a polymorphic
+  array: Planbook's score-cell rule.
+- **Append-only where it is history.** Prints, filings and runs are appended and never edited,
+  with one exception: a run's `status` and totals are completed in place when it ends (§ Runs).
+- **No student data beyond names and ids**: no accommodations, guardians, contacts or grades
+  (DESIGN.md § The standalone's roster; ROADMAP Ship 1 criterion "Student data contained").
+
+---
+
+## The block
+
+```jsonc
+"portfolios": {
+  "v": 1,                     // the block's own shape version; Planbook's schemaVersion is not touched
+
+  "prints": [{
+    "id": "pj_…",
+    "at": "2026-12-14T07:52:10-05:00",   // when the teacher confirmed printing, not when the PDF was built
+    "assignmentId": "…",                  // opaque; the shell's assignment
+    "classId": "…",
+    "docId": "…",                         // the Google Doc printed from
+    "tabs": [{ "id": "t.mlt5zny3u1ls", "title": "Prompt 3" }],  // in print order; one today
+    "pages": 2,                           // pages in one copy, before padding
+    "padded": true,                       // absent = no blank page added after each copy
+    "snapshot": "…",                      // Drive file id of the exported PDF, in the snapshots folder
+    "sha256": "…",                        // of the snapshot's bytes, so a reprint can prove it is the same
+    "copies": [{ "studentId": "…" }],     // one per student printed, in print order
+    "reprintOf": "pj_…"                   // absent unless this job reprinted sheets from an earlier one
+  }],
+
+  "filings": [{
+    "id": "fl_…",
+    "run": "rn_…",                        // the run's `at` is the filing's date
+    "studentId": "…",
+    "assignmentId": "…",
+    "folderId": "…",                      // where it actually went: the mapping at filing time, as evidence
+    "fileId": "…",                        // Drive's id: the permanent handle, survives a rename or move
+    "name": "Crucible essay - Adeyemi, Joy (2).pdf",   // the name it was given
+    "pages": [7, 12]                      // the scan's page range, inclusive, after review
+  }],
+
+  "runs": [{
+    "id": "rn_…",
+    "at": "2026-12-15T15:30:02-05:00",
+    "status": "filing",                   // "filing" while uploading → "done"; see § Runs
+    "scan": { "name": "Block B 12-15.pdf", "bytes": 48213775, "sha256": "…" },  // the scan is not kept
+    "pagesScanned": 70,
+    "pagesFiled": 64,                     // completed at the end
+    "pagesUnresolved": 6,                 // pagesFiled + pagesUnresolved = pagesScanned, on every run
+    "unresolved": [{ "pages": [1, 2], "reason": "leading_pages" },
+                   { "pages": [41, 44], "reason": "unknown_student", "studentId": "2026-0099" }],
+    "refused": [{ "studentId": "…", "assignmentId": "…", "pages": [13, 16], "why": "upload_refused" }]
+  }]
+}
+```
+
+### Prints
+
+- **One record per print job, with one `copies` entry per student.** One record per student would
+  repeat the Doc, tab, snapshot and date thirty times. One record per class with no per-student entries
+  would close the doors DESIGN.md § Doors left open keeps open. So a copy is an object: today it holds only
+  `studentId`, and per-student tabs or versions later become optional fields on it (`tabs`, `pages`),
+  present only where a student differs from the job.
+- **Written when the teacher confirms printing**, not when the PDF is generated. A PDF made and thrown away
+  printed nothing, and must not put anyone on the make-up list.
+- **A reprint is a new job** with `reprintOf` and the same `snapshot`. It is not an edit to the old one.
+- **`pages` is a minimum, not an expectation.** Students add lined paper, so fewer pages than printed is a
+  firm review flag and more is a soft one (DESIGN.md § Review screen).
+- **Paper size is not recorded.** Every print is US Letter by rule (DESIGN.md § Decisions); a Doc of another
+  size never reaches a print record.
+
+### Filings
+
+- **One record per file uploaded**, written as the upload lands, never in a batch at the end, so a dropped
+  connection keeps what was filed and a resumed run skips it (ROADMAP Phase 5).
+- **`(2)` and `(3)` are counted from here**, never from the folder, which the app cannot list
+  (DESIGN.md § Direction). The number of earlier filings for the same `studentId` + `assignmentId` decides
+  the suffix.
+- **`folderId` is evidence, not a lookup.** The next filing for that student reads the student's current
+  folder (rubricPrint §15). This field records where this file actually went.
+- **A file later deleted in Drive is not removed here.** Phase 5's check against Drive (`appProperties`
+  tags) names it at check time. Whether that check also writes a marker is decided in Phase 5.
+
+### Runs
+
+- **Written at the start, as `"filing"`, and completed at the end** with `"done"`, the page totals and the
+  refusals. Every filing names a run that exists, and a run left at `"filing"` on the next load is shown as
+  interrupted, with its filings intact. This in-place completion is the one edit the block allows.
+- **Written on every run, including one that filed nothing** (rubricPrint §17: the refused run is the one
+  somebody needs to reconstruct).
+- **The scan is not kept.** Its name, size and SHA-256 prove which bytes the run describes; keeping the
+  paper and the scan until the filed copies are checked is a desk rule (ROADMAP § The risk).
+- **Reasons are the core's error names** (`leading_pages`, `unreadable_payload`, `unknown_student`,
+  `unknown_assignment`, `duplicate_code`, `suspicious_length`, `upload_refused`), as in rubricPrint §28.
+
+### Derived, never stored
+
+| Question | Answer, from the block |
+|---|---|
+| Was this student printed this assignment? | A `prints` copy with their `studentId`, on a job with that `assignmentId` |
+| How many pages should come back, at least? | `pages` of the newest such job |
+| Has it been turned in? | Any `filings` entry for that `studentId` + `assignmentId` |
+| **Make-up list** | Printed minus filed. A student never printed a sheet never owes it. |
+| Suffix for the next filing | Count of earlier filings for that pair: 0 → none, 1 → `(2)`, 2 → `(3)` |
+| Assignment totals per class | Count copies and filings, grouped by the print job's `classId` |
+
+### Size
+
+Planbook budgets its whole year document at 3–6 MB. The block's estimated size, for **five classes of 30,
+30 filed assignments a year**:
+
+| | Count | Each | Total |
+|---|---|---|---|
+| Print jobs | 150 + ~50 reprints | ~400 B + ~30 B per copy | ~0.25 MB |
+| Filings | 4,500 | ~220 B | ~1.0 MB |
+| Runs | ~200 | ~400 B | ~0.08 MB |
+| **Block** | | | **~1.3 MB** |
+
+The snapshot PDFs are **not** in the block, since they run from tens of KB to a few MB each
+(core-contract.md § 2d). The owner accepted ~1.3 MB inside Planbook's document, to be measured
+after Ship 1 (core-contract.md decision 2).
+
+### In Planbook (Phase 7, recorded now so it is not missed)
+
+- The block is a new top-level key. Planbook's restore validates top-level keys against
+  `newYearDocument()`, and its backup nag counts collections in `hasSomethingToLose()` (Planbook
+  `docs/data-model.md` § Backups). **Both must learn `portfolios` in the same work order that first writes
+  it**, or a backup holding filings will not restore, or will not nag.
+- The block's `v` is migrated by the core, not by Planbook's `MIGRATIONS`, so a core change never needs a
+  Planbook schema bump.
+
+---
+
+## The standalone's year document
+
+The module never sees this. It is the standalone's roster source and store, in Planbook's shape so that
+moving a class across is a translation of ids, not of structure (rubricPrint §20).
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "docId": "…",                // uuid; stable for the year
+  "year": "2026-2027",
+  "rev": 12,
+  "updatedAt": "…",
+  "lastStudentSeq": 42,        // the last generated id was 2026-0042; never reused, never decremented
+
+  "classes": [{
+    "id": "c_…",
+    "name": "Block B",          // printed on the cover as the class label
+    "archived": false,          // hides the tab, keeps everything (Planbook's rule)
+    "roster": ["<studentId>", …]
+  }],
+
+  "students": [{
+    "id": "…",                  // a school id, a generated 2026-0042, or a Planbook s_…
+    "first": "Joy",
+    "last": "Adeyemi",
+    "folderId": "…",            // absent = no folder yet; the core reads it, never writes it
+    "folderName": "Adeyemi, Joy – Portfolio"   // as the Picker returned it; for display and re-matching
+  }],
+
+  "assignments": [{
+    "id": "a_…",
+    "title": "Crucible essay",
+    "docId": "…",               // reuse on a later print of the same Doc; matched on in a move to Planbook
+    "created": "…"
+  }],
+
+  "portfolios": { /* the block above */ }
+}
+```
+
+- **A student is never deleted while a sheet may be out**: a dropped student leaves the roster and stays
+  in `students` (rubricPrint §20, §21; ROADMAP Phase 1 "re-import reconciles on ids").
+- **Generated ids are `<first year of the school year>-<4-digit seq>`**, from `lastStudentSeq`, as a
+  confirmed act. They are only generated where the CSV has no id column (rubricPrint §21).
+- **`folderId` sits on the student, in both forms.** Planbook will hold it on its `students[]` (ROADMAP
+  Phase 7), so the standalone does the same, and the core's folder lookup reads the same field either way.
+  *(The owner's call, 2026-12-13, core-contract.md decision 5. DESIGN.md § Direction first put the
+  standalone's folder ids in the record store.)*
+- **Assignments are the standalone's own.** The core is handed `{ id, title }` and never writes this array
+  (core-contract.md § 2b).
+- **Backup nag ("something to lose")**: any student, any `folderId`, any print, any filing.
+- **`localStorage`** holds UI preferences only, prefixed `portfolios_`. The `pfspike:` keys belong to the
+  spikes and go when they do.

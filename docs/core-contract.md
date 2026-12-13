@@ -1,0 +1,206 @@
+# The core/shell contract
+
+> **Settled 2026-12-13.** Roadmap Phase 0. The owner's five decisions are at the end. The record it refers to
+> is [data-model.md](data-model.md).
+
+Portfolios ships as **one core and two shells** ([DESIGN.md](DESIGN.md) § Direction): the standalone at
+portfolios.hwgteach.com, and later a module inside Planbook. This document says what crosses the seam
+between them. It is written before any core code exists, so the first line of core code is already on the right side.
+
+**The test for every line of core code:** could it run unchanged inside Planbook, handed Planbook's data?
+If it reads a CSV column, a Planbook field, `localStorage`, IndexedDB, the DOM or the network, it is on the
+wrong side.
+
+---
+
+## 1 · What the core is
+
+| In the core | Not in the core |
+|---|---|
+| The QR payload: encode, parse, validate ids against [qr-spec.md](qr-spec.md) | Where classes, students and assignments come from |
+| Stamping page 1, blank-page padding, preflight decode | Where the record is kept, and how it is saved |
+| Splitting: the boundary rule, blanks kept, quarantine, the arithmetic | Sign-in, tokens, any `fetch` |
+| Review logic: flags, moves, merges, splits, assigning an unresolved range | Screens, the header, class tabs, `.screen-nav` |
+| File naming, `(2)`/`(3)` from the record | The Picker |
+| Building print, filing and run records, and reading them back (make-up list = printed − filed) | CSV parsing, Planbook backup reading |
+
+The core has **two layers**, because only one of them can be tested in bare Node:
+
+- **`core/logic/`**: pure functions over plain objects. No libraries, no DOM. Tested by dependency-free
+  Node scripts before every push (DESIGN.md § Decisions, Testing).
+- **`core/pdf/`**: stamping, splitting and decoding, using the vendored libraries (pdf-lib, pdf.js, a QR
+  writer and reader). It may touch a canvas; it still never touches the network, the store or a shell.
+  Its decisions are delegated to `core/logic/`. The boundary rule, for example, is a logic function handed
+  "page n decoded to this payload, or nothing".
+
+`core/` imports only `core/` and the vendored libraries. The Phase 1 import check enforces that.
+
+## 2 · What the core is handed
+
+Everything comes in as an argument. The core never holds a module-level reference to a shell, a source
+or a store.
+
+### 2a · The roster: a snapshot, not a service
+
+A plain object, the same shape in both forms. It is Planbook's own shape (rubricPrint §20), so the
+module passes slices of its year document almost as they are:
+
+```jsonc
+{
+  "classes":  [{ "id": "…", "label": "Block B", "roster": ["<studentId>", …] }],
+  "students": [{ "id": "…", "first": "Joy", "last": "Adeyemi", "folderId": "…" | null }]
+}
+```
+
+- **Ids are opaque strings.** The core compares them for equality and puts them in the QR code; it never
+  parses, sorts by or derives meaning from one. A standalone id may be a school id, a generated
+  `2026-0042` or a Planbook `s_…`; the core does not know or ask which. The one constraint is
+  [qr-spec.md](qr-spec.md)'s character set and byte budget. The core checks every id against it **before
+  stamping** and refuses by name, not with a truncated code.
+- **`label` is what prints on the cover** under the student's name. The standalone hands in its class
+  `name`; the module hands in Planbook's class `name` (decision 4).
+- **`roster` is membership.** A student in two classes exists once in `students`.
+- **`students` includes dropped students.** A student taken off every roster still has to resolve when
+  their sheet comes back (rubricPrint §20, §21). The core reads "unknown student" as "not in `students`
+  at all", never as "not on a current roster".
+- **`folderId` is the student's current portfolio folder**, or `null`. It is read at filing time,
+  never at print time (rubricPrint §15), and it is never put in the code. The shell decides where it is
+  stored. In both forms it is a field on the student (data-model.md), but the core never writes it.
+  Setting a folder is a shell act through the Picker or a pasted link.
+
+The shell builds the snapshot when a job starts and hands it in. The core does not hold it between jobs,
+so an edit made between printing and filing is simply the next snapshot.
+
+### 2b · The assignment: an id and a title
+
+The core is handed `{ id, title }` for the job at hand and never creates, lists or edits assignments.
+
+- **Standalone:** the shell creates the assignment at first print (title from the Doc, editable) and
+  reuses it when the same Doc is printed for another class. Its assignments live in the standalone's
+  own document, outside the core's block.
+- **Module:** the teacher prints from a Planbook gradebook assignment (`a_…`); its `name` is the title.
+
+Filing needs titles for file names, so for filing the shell hands in a lookup: `titleOf(assignmentId)` →
+string or `null`. A scanned code naming an assignment the shell does not know is quarantined
+(`unknown_assignment`), like an unknown student.
+
+### 2c · The record store: two functions
+
+```js
+store.read()          // → the core's block, or null if nothing has been written yet
+store.update(fn)      // fn(block) mutates it; the shell creates the block if absent, then persists
+```
+
+That is the whole interface. It is Planbook's `update(mutate)` pattern, scoped to one block:
+
+- **Standalone:** the block is the `portfolios` key of its own year document in IndexedDB, saved by
+  the standalone's own store (debounce, `rev`, flush on hide, as Planbook's does).
+- **Module:** the block is the `portfolios` key of Planbook's year document, written through Planbook's
+  `update()`, absent until the first write (Planbook's "never seeded" rule). It is the only key the module
+  writes (rubricPrint §20).
+
+The core does every read-modify-write inside one `update(fn)`. It never keeps a copy of the block across
+an `await`, so a save that lands in between is never overwritten by a stale copy.
+
+### 2d · The snapshot store: PDF bytes kept for reprints
+
+Prompt PDFs are too large for a year document (data-model.md § Size), so they are not in the block:
+
+```js
+snapshots.put(bytes)  // → Promise<ref>   an opaque string the block records
+snapshots.get(ref)    // → Promise<bytes | null>
+```
+
+They live in Drive, in an app-created "Portfolios — print snapshots" folder (decision 1). The `ref` is the
+Drive file id, and the block keeps the SHA-256 beside it.
+
+### 2e · Google: handed in, never imported
+
+Exporting a tab and uploading a file are network calls, so the core asks for them through an adapter
+it is handed:
+
+```js
+google.exportTabPdf(docId, tabId)                       // → Promise<bytes>, refuses a non-PDF body
+google.uploadPdf({ folderId, name, bytes, appProperties }) // → Promise<{ fileId }> or a named refusal
+```
+
+Both shells use the **same** adapter code: one `google/` folder in this repo, synced into Planbook beside
+the core. It is shared, but it is not core, because it holds a token and talks to the network.
+
+- `exportTabPdf` is the route the tab-export spike chose: `docs.google.com/…/export?format=pdf&tab=`
+  with the token in the `Authorization` header ([spike-tab-export.md](spike-tab-export.md)).
+- `uploadPdf` writes into a folder by id under `drive.file` ([spike-folder-access.md](spike-folder-access.md)).
+  A refusal comes back as a value naming the student, never as a thrown error that ends the run (Phase 5,
+  "fails loudly for that student").
+
+### 2f · The clock and ids
+
+`now()` returns a local ISO timestamp with its offset (Planbook's `localStamp()` form, never a `Z`).
+`newId(prefix)` comes from the shell (Planbook's `newId()` in the module). Both are handed in, so tests
+can pin them.
+
+## 3 · What the core hands back
+
+The core returns values. The shell decides what to show and when to save, except for records, which the
+core writes itself through `store.update`, so the two shells cannot record a print differently.
+
+| Job | Core returns | Core writes to the block |
+|---|---|---|
+| **Print** | One PDF (bytes) for the class, a preflight result per student (decoded ✓ / failed, in its rectangle ✓ / not), and the expected page count per student | One **print** record, written only when the teacher confirms printing, not when the PDF is generated. A reprint writes another. |
+| **Split** | Sections: ready or unresolved, each with page range, student, assignment, flags and page count; plus the arithmetic (ready + unresolved = scanned) | Nothing. A split is a proposal (rubricPrint §6). |
+| **Review** | The sections after each move, merge, split or assignment, with the arithmetic recomputed | Nothing |
+| **File** | Per section: filed (file id, name) or refused (why, which student); a run summary | One **run** record at the start, completed at the end, also on a run that files nothing. One **filing** per uploaded file, written as each upload lands, so a dropped connection loses nothing already filed. |
+| **Make-up list, assignment totals** | Derived on demand from prints and filings | Nothing |
+
+Record shapes are in [data-model.md](data-model.md).
+
+## 4 · Rules either side can break, and the other must not cover for
+
+- **The shell never stamps, splits, names a file or counts `(2)`.** If a screen needs one of those, it asks
+  the core.
+- **The core never writes outside its block.** It does not set `folderId` or clear Planbook's `missing`
+  flag. Offering to clear that flag (Phase 7) is the module shell's act, after filing returns.
+- **The core never files an unconfirmed section.** The file job takes only sections the review marked
+  confirmed. An unresolved section handed to it is refused, by page range, not skipped silently.
+- **No student data beyond names and ids crosses into the core.** The roster snapshot has no field
+  for accommodations, guardians, grades or contact details, and the module builds the snapshot field by
+  field, never by spreading a Planbook student.
+- **Errors are values, by name.** `unknown_student`, `unknown_assignment`, `id_not_encodable`,
+  `upload_refused`, `export_not_pdf` and the rest are returned as data naming the student or page range.
+  A thrown error means a bug.
+
+## 5 · Where the code lives
+
+```
+app/core/logic/   pure, Node-tested                        ← synced to Planbook, never edited there
+app/core/pdf/     libraries, canvas                        ← synced
+app/google/       the adapter (2e)                         ← synced
+app/vendor/       pdf-lib, pdf.js, QR writer/reader        ← synced (Planbook's written exception, Phase 7)
+app/shell/        the standalone's screens, store, CSV     ← standalone only
+```
+
+Plain ES modules, `kebab-case.js`, one concern per file, relative imports, no build step: Planbook's
+`src/README.md` convention, so the synced folders drop in unchanged.
+
+---
+
+## Decisions — the owner, 2026-12-13
+
+Asked as open questions in the draft and settled the same day, each as recommended.
+
+1. **Prompt snapshots live in Drive, app-created**, in one "Portfolios — print snapshots" folder the app
+   creates in the teacher's Drive. `drive.file` can always read files the app made, so a reprint is
+   byte-identical from any device and in both forms (rubricPrint §7). The cost is one extra folder in the
+   teacher's Drive. The browser-only option was rejected: after an eviction or on another device, a reprint
+   would re-export the Doc as it is now, not as it was printed.
+2. **The block may add ~1.3 MB a year to Planbook's year document** (data-model.md § Size). Measure it after
+   Ship 1. If it strains Planbook's sync, the fallback is a separate app-created Drive file for the module's
+   block.
+3. **Moving a class to the module maps assignments by hand, once.** The codes on paper carry the
+   standalone's assignment ids, so the teacher matches each to a Planbook `a_…` and the mapping is kept for
+   late work. The details are Phase 7's. The standalone records each assignment's `docId` from the start,
+   because that is what the teacher matches on.
+4. **The module prints Planbook's class `name` as the label.** A short-label field waits until a teacher
+   asks for one.
+5. **Folder ids sit on the student in both forms** (data-model.md), so the core reads one field either way
+   and the block holds only history. DESIGN.md § Direction is corrected to match.

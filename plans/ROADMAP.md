@@ -50,7 +50,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 
 | Phase | What | Status | Progress |
 |---|---|---|---|
-| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 10/15 `[███████░░░] 67%` |
+| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 12/15 `[████████░░] 80%` |
 | 1 | Shell, store, roster import | ⬜ NOT STARTED | 0/13 `[░░░░░░░░░░] 0%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
@@ -59,7 +59,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **10/88 `[█░░░░░░░░░] 11%`** |
+| | | **Overall** | **12/88 `[█░░░░░░░░░] 14%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -152,14 +152,21 @@ filed a term of real work, instead of putting an unproven pipeline under Planboo
       name and class top left, QR top right, blank page padding for duplex.
 - [x] **Repo, hosting, sign-in origins** — `wildbil2me/portfolios` (private), Cloudflare Pages publishing
       `app/` at portfolios.hwgteach.com, both origins on Planbook's OAuth client.
-- [ ] **The core/shell contract** — `docs/core-contract.md`: what the core is handed (classes, students,
+- [x] **The core/shell contract** — `docs/core-contract.md`: what the core is handed (classes, students,
       assignments, a folder lookup), what it hands back (prints, sections, filings), and the store
       interface both shells implement. Ids are opaque. Written before the first line of core code.
+      [`../docs/core-contract.md`](../docs/core-contract.md), settled 2026-12-13 with the owner's five
+      decisions. *(Differed from the plan: folder ids sit on the student in both forms, not in the record
+      store; prompt snapshots are kept in an app-created Drive folder; and a Google adapter, shared but not
+      core, is handed in.)*
 - [ ] **The style-book exception recorded** — the standalone is served, not `file://`, and vendors libraries
       (pdf.js, pdf-lib, a QR reader and writer). `ARCH-09` requires the exception in the style book itself,
       in the same change that adds the first library.
-- [ ] **Own data model written** — `docs/data-model.md`: the record (folder ids, prints, filings, run
+- [x] **Own data model written** — `docs/data-model.md`: the record (folder ids, prints, filings, run
       reports), keyed by opaque ids, shaped so the module can hold it as a Planbook year-document block.
+      [`../docs/data-model.md`](../docs/data-model.md), settled 2026-12-13. *(Folder ids moved onto the
+      student; the block is ~1.3 MB a year, accepted, to be measured after Ship 1. Phase 7 must teach
+      Planbook's restore check and backup nag the new `portfolios` key.)*
 - [ ] 🚩 **The QR and page spec, frozen** — `docs/qr-spec.md`: the payload grammar
       (`PF1|studentId|assignmentId`, allowed characters, a byte budget that fits Planbook's `s_…`/`a_…` ids
       and generated `2026-0042` ids), the QR version cap, error correction, module size, and the code's

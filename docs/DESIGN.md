@@ -33,13 +33,15 @@ standalone on CSV.)*
 |---|---|---|---|
 | **Core** — identical in both | Stamping, QR encode/decode, the boundary rule, quarantine, review logic, filing, file naming | ✓ | ✓ |
 | **Roster source** | Classes, students, assignments | CSV import (+ app-authored assignments) | Planbook's live year document |
-| **Record store** | Folder ids, prints, filings, run reports | Its own IndexedDB record | A block in Planbook's year document |
+| **Record store** | Prints, filings, run reports (the `portfolios` block) | Its own IndexedDB record | A block in Planbook's year document |
+| **Folder ids** | The student's current portfolio folder | On its own `students[]` | On Planbook's `students[]` |
 | **Shell** | Header, class tabs, `.screen-nav`, screens | Its own | Planbook's |
 
 Rules that keep the split honest:
 
 - **The core never imports a shell, a roster source or a store.** It is handed data and handed a store
-  through a small, written contract (the core/shell contract, a Phase 0 deliverable). A core function that
+  through a small, written contract: [core-contract.md](core-contract.md), with the record's shapes in
+  [data-model.md](data-model.md). A core function that
   reaches for a CSV column or a Planbook field is the seam breaking.
 - **IDs are opaque to the core.** A student id may be Planbook's `s_…` or the standalone's own; an
   assignment id may be Planbook's `a_…` or the standalone's own. The QR payload `PF1|studentId|assignmentId`
@@ -95,7 +97,7 @@ the standalone's student ids are Planbook's (the backup path above).
 | `Assignments` / `Prints` / `Submissions` tabs | The record store, through the core/shell contract: IndexedDB in the standalone, a Planbook block in the module. |
 | Assignments | Standalone: created in the app when printing (title from the Doc, or typed). Module: a Planbook gradebook assignment. |
 | Make-up list | Computed by the core from the record: printed minus filed. The module may also **offer** to clear Planbook's `missing` flag; never sets one. |
-| Student `folderId` | In the record store, keyed by student id; on Planbook's `students[]` in the module. |
+| Student `folderId` | On the student, in both forms: the standalone's own `students[]`, Planbook's in the module. *(First "in the record store" for the standalone; changed 2026-12-13, core-contract.md decision 5.)* |
 
 **Facts from the owner, 2026-12-13:** the student portfolio folders were made by the teacher and are shared
 with each student as **viewer**. So a filed PDF is visible to the student as soon as it lands.
