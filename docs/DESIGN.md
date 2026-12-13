@@ -59,8 +59,10 @@ Following rubricPrint's roster rules, which it field-tested (§8, §15, §16, §
 
 - **Columns matched on their headers, and the match shown on screen**, so a wrong guess is visible before a
   name lands on the wrong sheet. Quote-aware parsing: `Last, First` values carry commas.
-- **Student ids: pre-assigned beats generated.** A school id column is used if present. Otherwise the app
-  generates year-unique, readable ids (`2026-0042`), as a confirmed act, never silently — and refuses a CSV
+- **Student ids are the app's own codes, never school-issued** (the owner, 2026-12-13). In order of
+  preference: a Planbook `s_…` (backup import) or an id column in the CSV; otherwise a random code
+  (`K7M3QX`, [qr-spec.md](qr-spec.md) § 1) generated at creation or import, as a confirmed act, never
+  silently. The teacher may override any id by hand **until the student's first print**. It refuses a CSV
   whose ids collide (`roster_id_collision`).
 - **An id is permanent once printed.** Never regenerated; a dropped student is kept, so their late work still
   resolves.

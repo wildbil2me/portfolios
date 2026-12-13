@@ -53,8 +53,8 @@ module passes slices of its year document almost as they are:
 ```
 
 - **Ids are opaque strings.** The core compares them for equality and puts them in the QR code; it never
-  parses, sorts by or derives meaning from one. A standalone id may be a school id, a generated
-  `2026-0042` or a Planbook `s_…`; the core does not know or ask which. The one constraint is
+  parses, sorts by or derives meaning from one. A standalone id may be a Planbook `s_…`, one
+  from the CSV, a generated random code or one typed by hand; the core does not know or ask which. The one constraint is
   [qr-spec.md](qr-spec.md)'s character set and byte budget. The core checks every id against it **before
   stamping** and refuses by name, not with a truncated code.
 - **`label` is what prints on the cover** under the student's name. The standalone hands in its class

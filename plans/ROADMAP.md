@@ -50,7 +50,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 
 | Phase | What | Status | Progress |
 |---|---|---|---|
-| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 12/15 `[████████░░] 80%` |
+| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 13/15 `[█████████░] 87%` |
 | 1 | Shell, store, roster import | ⬜ NOT STARTED | 0/13 `[░░░░░░░░░░] 0%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
@@ -59,7 +59,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **12/88 `[█░░░░░░░░░] 14%`** |
+| | | **Overall** | **13/88 `[█░░░░░░░░░] 15%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -167,13 +167,16 @@ filed a term of real work, instead of putting an unproven pipeline under Planboo
       [`../docs/data-model.md`](../docs/data-model.md), settled 2026-12-13. *(Folder ids moved onto the
       student; the block is ~1.3 MB a year, accepted, to be measured after Ship 1. Phase 7 must teach
       Planbook's restore check and backup nag the new `portfolios` key.)*
-- [ ] 🚩 **The QR and page spec, frozen** — `docs/qr-spec.md`: the payload grammar
+- [x] 🚩 **The QR and page spec, frozen** — `docs/qr-spec.md`: the payload grammar
       (`PF1|studentId|assignmentId`, allowed characters, a byte budget that fits Planbook's `s_…`/`a_…` ids
-      and generated `2026-0042` ids), the QR version cap, error correction, module size, and the code's
+      and the app's own student ids), the QR version cap, error correction, module size, and the code's
       rectangle on the page. **Once a sheet is printed this is on paper**, so every later build must read it;
       the stamper and the splitter both take their numbers from this one file (rubricPrint §2, §4).
       *(Paper settled 2026-12-13, the owner's call: **US Letter only**; another size is refused before
-      printing.)*
+      printing.)* [`../docs/qr-spec.md`](../docs/qr-spec.md), frozen 2026-12-13. *(Differed from the plan:
+      version fixed at 3, not rubricPrint's 4, since the payload has no folder id; the student id prints
+      in the name block, not under the code; student ids are the app's own, never school-issued. The
+      Phase 4 field test may still move the symbol's size or position before the first real print.)*
 - [x] 🚩 **Per-tab export spike** *(moved up from Phase 3, 2026-12-13)*: with the teacher's token and a
       Picker-granted Doc, download one tab as PDF from the page. If the browser blocks it (CORS) or the API
       cannot do it, the fallback is decided here — the teacher downloads the tab's PDF themselves, or the
@@ -217,8 +220,11 @@ back.
       after ~7 days).
 - [ ] 🚩 **CSV import**: columns matched on their headers and the match shown on screen; quote-aware
       (`Last, First`); a class column or one class per file; optional folder column (rubricPrint §8).
-- [ ] 🚩 **Student ids**: a school id column used when present; otherwise year-unique readable ids
-      (`2026-0042`) generated as a confirmed act; colliding ids refused (rubricPrint §15, §21).
+- [ ] 🚩 **Student ids**: the app's own codes, never school-issued. A Planbook `s_…` or the CSV's id column
+      first; otherwise a random 6-character code (`K7M3QX`) generated as a confirmed act; manual override
+      until the student's first print, locked after; every id checked against qr-spec.md § 1; colliding
+      ids refused (rubricPrint §15, §21; data-model.md). *(Changed 2026-12-13, the owner's call: was "a
+      school id column, else `2026-0042`".)*
 - [ ] **Planbook year backup, the second import route** *(the owner's call, 2026-12-13 — DESIGN.md
       § The standalone's roster)*: non-archived classes offered, a roster id with no student refused, and **only** class and
       student ids and names copied — accommodations, medical, guardian and grade data never read into the

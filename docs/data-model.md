@@ -166,7 +166,6 @@ moving a class across is a translation of ids, not of structure (rubricPrint §2
   "year": "2026-2027",
   "rev": 12,
   "updatedAt": "…",
-  "lastStudentSeq": 42,        // the last generated id was 2026-0042; never reused, never decremented
 
   "classes": [{
     "id": "c_…",
@@ -176,7 +175,8 @@ moving a class across is a translation of ids, not of structure (rubricPrint §2
   }],
 
   "students": [{
-    "id": "…",                  // a school id, a generated 2026-0042, or a Planbook s_…
+    "id": "…",                  // a Planbook s_…, a CSV id, a random K7M3QX, or typed by hand
+    "idFrom": "csv",            // "planbook" | "csv" | "random" | "manual"; how the id was set
     "first": "Joy",
     "last": "Adeyemi",
     "folderId": "…",            // absent = no folder yet; the core reads it, never writes it
@@ -196,8 +196,21 @@ moving a class across is a translation of ids, not of structure (rubricPrint §2
 
 - **A student is never deleted while a sheet may be out**: a dropped student leaves the roster and stays
   in `students` (rubricPrint §20, §21; ROADMAP Phase 1 "re-import reconciles on ids").
-- **Generated ids are `<first year of the school year>-<4-digit seq>`**, from `lastStudentSeq`, as a
-  confirmed act. They are only generated where the CSV has no id column (rubricPrint §21).
+- **Student ids are the app's own codes, never school-issued** (the owner, 2026-12-13). Preference:
+  Planbook's `s_…` or the CSV's id column, then a **random code**, generated as a confirmed act at
+  creation or import (rubricPrint §21). The teacher may override any id by hand.
+  - **A random code is 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ`**: no `0 O 1 I L`, so it can
+    be read off a sheet and typed without a mix-up. That is 887 million codes; each is checked against
+    every student in the year and redrawn on a clash.
+  - **An id is permanent from the student's first print** (rubricPrint §21). A manual override is allowed
+    only before then. After it, the field is locked and says why: the old id is on paper, and a changed id
+    would turn that sheet into `unknown_student`.
+  - **Overriding a Planbook `s_…` warns** that the student will no longer reconcile with Planbook if the
+    class moves to the module (core-contract.md decision 3).
+  - **Every id must meet [qr-spec.md](qr-spec.md) § 1** (24 characters, the id alphabet), checked on
+    import and on manual entry, and refused by name. Ids that clash are refused (`roster_id_collision`).
+  - `idFrom` records how each id was set. It is what lets a re-import know a CSV id from a generated one.
+  - In the **module**, every id is Planbook's `s_…`, and Planbook owns it; there is no override.
 - **`folderId` sits on the student, in both forms.** Planbook will hold it on its `students[]` (ROADMAP
   Phase 7), so the standalone does the same, and the core's folder lookup reads the same field either way.
   *(The owner's call, 2026-12-13, core-contract.md decision 5. DESIGN.md § Direction first put the
