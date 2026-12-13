@@ -84,13 +84,14 @@ verify against every Acceptance line, then the maintenance.
 | Field | Meaning |
 |---|---|
 | **Ship** | `1`, `2`, `3` or `4`, the ship whose delivery depends on it ([`../ROADMAP.md`](../ROADMAP.md) § Delivery plan). `—` means in no ship. |
-| **Status** | One of the vocabulary below. `✅ DONE`, `🚫 STRUCK` and `⏳ DEFERRED` carry `— <date>`; `🔒 GATED` carries `— <what it waits for>`. |
+| **Status** | One of the vocabulary below. `✅ DONE`, `🚫 STRUCK` and `⏳ DEFERRED` carry `— <date>`; `🔨 IN PROGRESS` carries `— dispatched <date>` or `— <what is owed>`; `🔍 AWAITING VERDICT` carries `— <date>`; `🔒 GATED` carries `— <what it waits for>`. |
 | **Size** | `S` ≈ a sitting · `M` ≈ a day · `L` ≈ several days, and a candidate for splitting if it sprawls. |
 | 🚩 | A **first-filing blocker**: it must work before a real class's work is filed into real folders. |
 | **Depends on** | Work order ids, or `nothing`. |
 | **Closes roadmap** | The roadmap box or boxes it ticks, quoted, not paraphrased. **One box, one work order.** `(no box)` when it closes none. |
 
-**Status vocabulary:** `⬜ NOT STARTED` · `🔨 IN PROGRESS` · `🔍 AWAITING VERDICT` · `✅ DONE — <date>` · `🚧 BLOCKED` ·
+**Status vocabulary:** `⬜ NOT STARTED` · `🔨 IN PROGRESS — dispatched <date>` or `— <what is owed>` ·
+`🔍 AWAITING VERDICT — <date>` · `✅ DONE — <date>` · `🚧 BLOCKED` ·
 `🔒 GATED — <what it waits for>` · `🚫 STRUCK — <date>` · `⏳ DEFERRED — <date>`. `🚫` is *whether*
 (the owner decided it should not be built). `⏳` is *when* (not now; it comes back the first time
 somebody wants it). Neither counts toward a dashboard.
