@@ -89,9 +89,12 @@ fail and E is unacceptable.
 
 ## Owner's one-time setup (Google Cloud, Planbook's project)
 
-- **Enable the Google Docs API** (APIs & Services → Library). The Drive API and Picker API are already on;
+- ✅ **Google Docs API enabled** — done by the owner, 2026-12-13. The Drive API and Picker API were already on;
   the OAuth client already lists both origins; the API key is already restricted to both.
 - Nothing else. The values are already saved in the browser on each origin where the folder spike ran.
+  (The API key's *API restrictions* name the Picker API only; the Docs and Drive calls go with the OAuth
+  token, not the key, so the key needs no change. If a Docs call does come back refused for the key, that
+  is the place to look.)
 
 ## What the owner runs, and reports
 
