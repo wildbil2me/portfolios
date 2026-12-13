@@ -13,35 +13,89 @@ Single user (the teacher). The app is granted full read/write access to Drive an
 
 ---
 
-## Direction — decided 2026-12-13: a Planbook sibling now, a Planbook module later
+## Direction — decided 2026-12-13: one core, two shells, both permanent
 
-**The destination** is a module inside Planbook (`github.com/wildbil2me/planbook`, planbook.hwgteach.com),
-under Planbook's work-order process and rules, tied to its gradebook assignments.
+Portfolios ships in **two forms, both maintained for good**:
 
-**For now** it lives outside Planbook as its own app and **reads Planbook's year backup file** (the JSON
-Planbook's Backup button writes) — the route hwg-rubricPrint already proved (its decisions §18). It copies
-Planbook's data shapes, ids and rules wherever that is cheap, so the later move is a merge rather than a
-translation (rubricPrint §20 made the same argument). It never writes to Planbook's document: another app
-writing Planbook's record was rejected in rubricPrint §20, and the rule stands here.
+- **The Planbook module** — inside Planbook (`github.com/wildbil2me/planbook`, planbook.hwgteach.com), under
+  Planbook's work-order process and rules. Classes, students and assignments come from Planbook's live year
+  document, and printing is tied to its gradebook assignments.
+- **The standalone app** — portfolios.hwgteach.com, for any teacher, Planbook or not. Classes and students
+  come from a **CSV**; assignments are created in the app.
 
-What that changes in the sections below:
+*(First recorded the same day as "a Planbook sibling now, a module later", with the standalone reading
+Planbook's backup file and retiring after the move. The owner then chose both, permanently, with the
+standalone on CSV.)*
 
-| Section below | Now (sibling) | Later (module) |
-|---|---|---|
-| The roster spreadsheet | **Planbook backup file**, dropped in and re-read when rosters change. Classes, rosters, students and their `s_…` ids come from it. No Sheet, no `spreadsheets` scope. Archived classes are not offered; a roster id with no student is refused (rubricPrint §18). | Planbook's live year document. |
-| Student `folderId` | Stored in this app, keyed by Planbook `s_…` id. | A field on Planbook's `students[]` (nested, no schema bump). |
-| Assignments | Printed **for a Planbook assignment** read from the backup's `assignments[]` (`a_…` id, class, name, due date). Prints and submissions are this app's own record, keyed by `a_…` and `s_…`. | Same record, moved into the year document as a block created by its first write. |
-| QR payload `PF1\|studentId\|assignmentId` | `s_…` and `a_…` ids. Unchanged when it moves. | Unchanged. |
-| Make-up list | Computed here: printed minus filed. | Planbook's missing-work tracking; filing may **offer** to clear `missing`, never set it. |
-| A Planbook assignment created after the last backup | Not visible until the next backup is dropped in. | Live. |
-| Navigation | Planbook's pattern, as in the mockup: class tabs in the header, `.screen-nav` switcher. | A segment on Planbook's class switcher. |
-| Scopes | **`drive.file` only**, from day one, so the folder strategy does not change on the move. See the open risk below. | Same. |
-| Code and storage | Planbook's conventions where cheap: no build step, no framework, IndexedDB for records, a `localStorage` whitelist for prefs only, served and installable. | Ported into Planbook's `src/`. |
-| Libraries (pdf-lib, pdf.js, QR reader) | Vendored into the app. | Need a written exception to Planbook's no-dependency rule. |
+### The shape: one core, two shells
 
-**The cost of the sibling period** is drift: the backup is a snapshot, so a roster change or a new
-assignment in Planbook is invisible here until the next backup is dropped in. Re-import reconciles on ids —
-same `s_…`, same student; new ids added; missing ids named, never silently deleted (rubricPrint §20).
+| Layer | Holds | Standalone | Planbook module |
+|---|---|---|---|
+| **Core** — identical in both | Stamping, QR encode/decode, the boundary rule, quarantine, review logic, filing, file naming | ✓ | ✓ |
+| **Roster source** | Classes, students, assignments | CSV import (+ app-authored assignments) | Planbook's live year document |
+| **Record store** | Folder ids, prints, filings, run reports | Its own IndexedDB record | A block in Planbook's year document |
+| **Shell** | Header, class tabs, `.screen-nav`, screens | Its own | Planbook's |
+
+Rules that keep the split honest:
+
+- **The core never imports a shell, a roster source or a store.** It is handed data and handed a store
+  through a small, written contract (the core/shell contract, a Phase 0 deliverable). A core function that
+  reaches for a CSV column or a Planbook field is the seam breaking.
+- **IDs are opaque to the core.** A student id may be Planbook's `s_…` or the standalone's own; an
+  assignment id may be Planbook's `a_…` or the standalone's own. The QR payload `PF1|studentId|assignmentId`
+  is the same in both.
+- **The core is written in Planbook's conventions** (its `src/` style, no build step), so it drops into
+  Planbook unchanged.
+- **One master copy of the core.** It lives in this repo; a sync script copies it into Planbook, the way
+  edu-style-guide's `tools/sync.mjs` vendors the style book into each app. Never edit the copy in Planbook.
+- **Never write to Planbook's document from the standalone** (rubricPrint §20). Only the module writes
+  Planbook's document, and only its own block.
+
+### The standalone's roster: CSV
+
+Following rubricPrint's roster rules, which it field-tested (§8, §15, §16, §21):
+
+- **Columns matched on their headers, and the match shown on screen**, so a wrong guess is visible before a
+  name lands on the wrong sheet. Quote-aware parsing: `Last, First` values carry commas.
+- **Student ids: pre-assigned beats generated.** A school id column is used if present. Otherwise the app
+  generates year-unique, readable ids (`2026-0042`), as a confirmed act, never silently — and refuses a CSV
+  whose ids collide (`roster_id_collision`).
+- **An id is permanent once printed.** Never regenerated; a dropped student is kept, so their late work still
+  resolves.
+- **Optional folder column**: a CSV may carry each student's folder link or id; otherwise folders are set by
+  the Picker range selection (Phase 2), the same in both forms.
+- **Never a default roster** (§16): with nothing imported, the app says so.
+- **A Planbook year backup is the second import route** (the owner's call, 2026-12-13), as rubricPrint does
+  (§18): it is cheap once the CSV path exists, and it keeps Planbook's `s_…` ids, so a teacher who later
+  moves to the module reconciles instead of starting over. Only class and student ids and names are read;
+  accommodations, medical, guardian and grade data never enter the standalone's store.
+
+### Using both
+
+**One class, one form.** Each form keeps its own record of prints and filings. Run both on the same class
+and they disagree about who owes what and when to add `(2)`. Moving a class from the standalone to the
+module is a one-time import of the standalone's record into Planbook — which only reconciles cleanly when
+the standalone's student ids are Planbook's (the backup path above).
+
+### Shared across both forms
+
+- **Google**: Planbook's Google Cloud project, `drive.file` only, both origins on the one OAuth client
+  (see [spike-folder-access.md](spike-folder-access.md)). The consent screen therefore carries that
+  project's name for both forms — worth checking reads sensibly to a teacher who has never heard of
+  Planbook.
+- **Libraries** (pdf.js, pdf-lib, a QR reader and writer): vendored in both. The standalone needs the
+  style-book exception (`ARCH-09`); the module needs a written exception to Planbook's no-dependency rule.
+- **Navigation**: Planbook's pattern in both — class tabs in the header, `.screen-nav` on the panel.
+
+### What the earlier sections become
+
+| Section below | Becomes |
+|---|---|
+| The roster spreadsheet | **Retired.** Standalone: CSV (+ Planbook backup). Module: Planbook's year document. No Sheet, no `spreadsheets` scope. |
+| `Assignments` / `Prints` / `Submissions` tabs | The record store, through the core/shell contract: IndexedDB in the standalone, a Planbook block in the module. |
+| Assignments | Standalone: created in the app when printing (title from the Doc, or typed). Module: a Planbook gradebook assignment. |
+| Make-up list | Computed by the core from the record: printed minus filed. The module may also **offer** to clear Planbook's `missing` flag; never sets one. |
+| Student `folderId` | In the record store, keyed by student id; on Planbook's `students[]` in the module. |
 
 **Facts from the owner, 2026-12-13:** the student portfolio folders were made by the teacher and are shared
 with each student as **viewer**. So a filed PDF is visible to the student as soon as it lands.
@@ -301,10 +355,7 @@ teacher's token if needed. Verify this in step 3 before relying on it.
 
 ### Build order
 
-1. Core PDF logic with local files: stamp + merge, then QR read + split. Test with a printed-and-scanned sample.
-2. Review screen.
-3. Google layer: sign-in, read the roster sheet, export Doc, upload files, write `Assignments` / `Submissions`.
-4. Assignments screen and make-up list.
+Superseded by the phased roadmap: [`../plans/ROADMAP.md`](../plans/ROADMAP.md).
 
 ---
 

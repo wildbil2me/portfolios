@@ -8,14 +8,25 @@ portfolio folder.
 
 ## Where this is going
 
-**A Planbook sibling now, a Planbook module later** (`github.com/wildbil2me/planbook`). Until the move:
+**One core, two shells, both permanent** ([docs/DESIGN.md](docs/DESIGN.md) § Direction):
 
-- **Rosters and assignments come from a Planbook year backup file**, dropped in by the teacher. Copy
-  Planbook's shapes and ids (`s_…` students, `c_…` classes, `a_…` assignments) so the move is a merge.
-- **Never write to Planbook's document.** This app keeps its own record (folder ids, prints, filings),
-  keyed by Planbook ids.
-- **`drive.file` is the only Drive scope**, as in Planbook. The open question it raises is
-  [docs/spike-folder-access.md](docs/spike-folder-access.md).
+- **Standalone** (this repo, portfolios.hwgteach.com): roster from a **CSV**, assignments created in the
+  app. A Planbook year backup is the second way to import students.
+- **Ship dates**: Jan 3, Feb 3, Mar 3, 2027; reviewed Dec 23, 2026 ([plans/ROADMAP.md](plans/ROADMAP.md)
+  § Delivery plan).
+- **Planbook module** (`github.com/wildbil2me/planbook`): reads Planbook's live year document, tied to its
+  gradebook. Built last, under Planbook's work-order process (roadmap Phase 7).
+
+Rules that keep it one core:
+
+- **The core never imports a shell, a roster source or a store.** It is handed them through the core/shell
+  contract (`docs/core-contract.md`, Phase 0). IDs are opaque to it.
+- **The master copy of the core is here.** Planbook gets a synced copy that is never edited.
+- **The standalone never writes Planbook's document**; only the module does, and only its own block.
+- **`drive.file` is the only Drive scope** in both forms. Filing needs only a folder id
+  ([docs/spike-folder-access.md](docs/spike-folder-access.md)).
+
+The plan, phases and dashboard: [plans/ROADMAP.md](plans/ROADMAP.md).
 
 `c:\dev\hwg-rubricPrint` already prints coded sheets and splits scans; its `docs/decisions.md` is the
 field-tested source for the rules DESIGN.md cites as "rubricPrint §n". Read the relevant section before
@@ -33,6 +44,7 @@ commit a real scan or a filled roster. Develop against the fictional sample in
 | Folder | What | Published? |
 |---|---|---|
 | `app/` | The site root Cloudflare Pages will publish (no build). `app/spike/` is the Drive folder-access test. | **Yes — only this** |
+| `plans/` | [`ROADMAP.md`](plans/ROADMAP.md): phases, ships, dashboard, maintenance protocol. Work orders go in `plans/work-orders/` as each phase opens. | No |
 | `docs/` | Design and spike notes | No |
 | `mockups/` | Interface mockup and cover-sheet stamping mockup | No |
 | `tools/` | `serve.mjs`: serves `app/` at http://localhost:5178 | No |

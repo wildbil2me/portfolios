@@ -1,0 +1,357 @@
+# Portfolios — Roadmap
+
+Goal: take a class stack from paper to each student's Drive portfolio with no hand-sorting, and never put
+one student's work where another student can see it — **as a standalone app any teacher can use, and as a
+Planbook module.**
+
+The arc: **load the class → print a coded cover sheet per student → scan the stack → split it by the codes
+→ review → file each student's pages into their portfolio folder → know who still owes work → the same core
+inside Planbook, tied to its gradebook.**
+
+Both forms are permanent: **one core, two shells** ([`../docs/DESIGN.md`](../docs/DESIGN.md) § Direction).
+The standalone reads a CSV; the module reads Planbook. The core is built and proven in the standalone first.
+
+Decisions borrowed from hwg-rubricPrint are cited as "rubricPrint §n" (its `docs/decisions.md`). Format and
+discipline follow Planbook's `plans/ROADMAP.md`, because half of this ships inside Planbook.
+
+---
+
+## Work orders
+
+Each phase is cut into work orders in [`work-orders/`](work-orders/) **when the phase opens**, not before —
+a work order written two phases early describes a codebase that does not exist yet. A work order says how
+the work is cut, its dependencies, and testable acceptance lines; this roadmap says what and why.
+
+Phase 7's work orders live in **Planbook's** `plans/work-orders/`, under Planbook's process.
+
+A work order that contradicts this roadmap is wrong. Keep both ticked together.
+
+---
+
+## Maintenance protocol — read before working a phase
+
+1. Tick the box (`- [ ]` → `- [x]`) when the work lands **and** its `TESTING.md` items pass.
+2. Append an *(italic paren note)* whenever the outcome differed from what the plan predicted.
+3. Update the phase's row in the dashboard.
+4. Add a `CHANGELOG.md` entry under `## [Unreleased]`.
+5. **If the work changed what a cold reader needs to know, update `CLAUDE.md` in the same sitting.**
+   (Planbook added this step after nine days of a briefing that still said "no app code exists yet".)
+
+**Do not tick a box for work that is written but unverified.** Written-but-unproven is still `- [ ]`.
+
+**Status vocabulary** (Planbook's): `⬜ NOT STARTED` · `🔨 IN PROGRESS` · `✅ DONE — <date>` ·
+`🚧 BLOCKED` · `🔒 GATED — <what it waits for>` · `🚫 STRUCK — <date>` · `⏳ DEFERRED — <date>`
+
+🚩 marks a **first-filing blocker** — it must work before a real class's work is filed into real folders.
+
+---
+
+## Progress dashboard
+
+| Phase | What | Status | Progress |
+|---|---|---|---|
+| 0 | Architecture, decisions, spikes | 🔨 IN PROGRESS | 6/9 `[███████░░░] 67%` |
+| 1 | Shell, store, roster import | ⬜ NOT STARTED | 0/13 `[░░░░░░░░░░] 0%` |
+| 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
+| 3 | Print cover sheets | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
+| 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
+| 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
+| 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
+| 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
+| | | **Overall** | **6/75 `[█░░░░░░░░░] 8%`** |
+
+*This table is maintained by hand (protocol step 3). Recount rather than trust it.*
+
+---
+
+## Delivery plan
+
+| Ship | By | What must work | Form | Phases |
+|---|---|---|---|---|
+| **Ship 1 — First class filed** 🚩 | **Jan 3, 2027** | One real class, one homework assignment: print the covers, scan the stack, review, file into the real folders, every page accounted for | Standalone | 0–5 |
+| **Ship 2 — The year** | **Feb 3, 2027** | Every class, every assignment: the Assignments screen, make-up list, single-sheet reprints, all-classes view | Standalone | 6 |
+| **Ship 3 — Planbook module** | **Mar 3, 2027** | The same core inside Planbook, reading its classes and tied to its gradebook | Module | 7 |
+
+Dates set by the owner on 2026-12-13: a month apart from Jan 3. **Revisit on Dec 23, 2026** — about
+halfway to Ship 1 — against this dashboard, and move a date or cut scope then rather than discovering it on
+Jan 2. *(Gate checklists, as Planbook's `work-orders/gates.md` keeps, are written when Phase 1 opens.)*
+
+**Ship 1 is the tight one.** Phases 0–5 are 60 of the 75 boxes, in three weeks that include the winter
+break. If the Dec 23 review shows it slipping, the candidates to defer past Ship 1 are the ones without a 🚩:
+the Planbook-backup import (CSV alone is enough for one class), tab listing for one-tab Docs, mixed classes
+in one scan, and the resumable upload.
+
+*(Phase 7 was gated on "Ship 2 surviving a term" until the dates were set; a month between Ship 2 and
+Ship 3 cannot hold a term, so the gate became "Ship 2 delivered and in use". The argument for proving the
+core in the standalone first stands; the length of the proof is what the dates shortened.)*
+
+**Rollout is laddered** (rubricPrint, Known limits): homework first, where a mis-file costs little and is
+caught the same day; major assessments only after a few clean runs.
+
+### The risk, stated plainly
+
+**The folders are shared with the students.** A filed PDF is visible to its student the moment it lands, so
+a mis-filed section is not an inconvenience — **it shows one student another student's graded work.** Three
+things make that acceptable rather than reckless, and all three are load-bearing:
+
+1. **Nothing is filed without the review screen**, and anything the app is unsure of is quarantined as
+   unresolved rather than filed (rubricPrint §6, §28). Filing is a human act, every time.
+2. **The join is the student id in the code, never a guess** (rubricPrint §3, §15), and the folder is
+   looked up from a mapping the teacher confirmed once (Phase 2).
+3. **The paper is the fallback.** Keep the stack and the scan until the filed copies have been checked
+   (rubricPrint §17). If a run looks wrong, nothing has been lost but time.
+
+The second risk is quieter: **writing into a folder the app cannot see is not documented by Google**
+([`../docs/spike-folder-access.md`](../docs/spike-folder-access.md)). If it is ever tightened, uploads fail.
+That failure must be loud and per student, with "pick this folder" as the fix — never a silent skip.
+
+The third is structural: **two forms means two places the core can drift.** It stays one core only if it
+never reaches into a shell and only one copy is ever edited (Cross-cutting rules, below).
+
+---
+
+## Order of work
+
+**0 → 1 → 2 → 3 → 4 → 5 → 6**, then **7** when its gate opens.
+
+**Contract before code.** The core/shell contract is written in Phase 0, so the first line of core code is
+already on the right side of the seam. A seam drawn after the fact is drawn around whatever got written.
+
+**Store before features.** The app's own record (folder mapping, prints, filings) is the only thing that
+cannot be rebuilt from a roster or from Drive, so backup and restore come before anything writes it — the
+rule Planbook made from Roll Call!: *no feature that writes data lands before the path that gets it back out.*
+
+**Folders before printing.** A cover sheet printed for a student with no folder is a stack that cannot be
+filed. Phase 2's "who has no folder yet" is checked before Phase 3 prints.
+
+**Print before split, and split before upload.** The splitter needs real printed sheets to be tested
+against, and the review screen must exist before anything can reach Drive.
+
+**Standalone first, module second.** The standalone is where the core is proven, under this repo's lighter
+process and with nobody else's data at stake. The module then adds a shell around a core that has already
+filed a term of real work, instead of putting an unproven pipeline under Planbook's process and its users.
+
+---
+
+## Phase 0 — Architecture, decisions, spikes
+
+**Goal:** decide what is expensive to change later, and write down why.
+
+- [x] **Design** — [`../docs/DESIGN.md`](../docs/DESIGN.md): print, file, review, assignments, and the
+      rules carried over from hwg-rubricPrint.
+- [x] **Direction** — one core, two permanent shells: the standalone on CSV, the module on Planbook.
+      DESIGN.md § Direction, 2026-12-13. *(First recorded as "sibling now, module later"; changed the same
+      day on the owner's call.)*
+- [x] **Drive access settled by spike** — `drive.file` writes into any folder by id; setup is one Shift-click
+      range selection in the Picker. [`../docs/spike-folder-access.md`](../docs/spike-folder-access.md).
+- [x] **Interface mockup** — [`../mockups/interface.html`](../mockups/interface.html): Planbook's class tabs
+      and screen switcher; Print, File a scan, Assignments, Roster.
+- [x] **Cover-sheet mockup** — [`../mockups/cover-sheets-mockup.pdf`](../mockups/cover-sheets-mockup.pdf):
+      name and class top left, QR top right, blank page padding for duplex.
+- [x] **Repo, hosting, sign-in origins** — `wildbil2me/portfolios` (private), Cloudflare Pages publishing
+      `app/` at portfolios.hwgteach.com, both origins on Planbook's OAuth client.
+- [ ] **The core/shell contract** — `docs/core-contract.md`: what the core is handed (classes, students,
+      assignments, a folder lookup), what it hands back (prints, sections, filings), and the store
+      interface both shells implement. Ids are opaque. Written before the first line of core code.
+- [ ] **The style-book exception recorded** — the standalone is served, not `file://`, and vendors libraries
+      (pdf.js, pdf-lib, a QR reader and writer). `ARCH-09` requires the exception in the style book itself,
+      in the same change that adds the first library.
+- [ ] **Own data model written** — `docs/data-model.md`: the record (folder ids, prints, filings, run
+      reports), keyed by opaque ids, shaped so the module can hold it as a Planbook year-document block.
+
+---
+
+## Phase 1 — Shell, store, roster import
+
+**Goal:** the standalone installs, loads a class list, keeps its own record safely, and can hand that record
+back.
+
+- [ ] 🚩 **Core and shell in separate folders**, and a check that fails if anything in the core imports
+      from outside it. The seam is enforced from the first commit, not remembered.
+- [ ] 🚩 PWA shell: manifest, service worker, offline shell, installable (rubricPrint §25). Add a file to
+      `app/`, add it to the shell cache in the same change.
+- [ ] 🚩 Store: IndexedDB, one record per school year; `rev` on save. Implements the contract's store
+      interface.
+- [ ] 🚩 **Backup: one-click JSON download of the record**, and a nag when it is more than 7 days old and
+      holds something to lose.
+- [ ] 🚩 **Restore: drop a backup file**, with a confirmation naming what is replaced.
+      *Nothing that writes the record lands before this works.*
+- [ ] 🚩 Install detection and a plain warning when not installed (iOS evicts a non-installed site's storage
+      after ~7 days).
+- [ ] 🚩 **CSV import**: columns matched on their headers and the match shown on screen; quote-aware
+      (`Last, First`); a class column or one class per file; optional folder column (rubricPrint §8).
+- [ ] 🚩 **Student ids**: a school id column used when present; otherwise year-unique readable ids
+      (`2026-0042`) generated as a confirmed act; colliding ids refused (rubricPrint §15, §21).
+- [ ] **Planbook year backup, the second import route** *(the owner's call, 2026-12-13 — DESIGN.md
+      § The standalone's roster)*: non-archived classes offered, a roster id with no student refused, and **only** class and
+      student ids and names copied — accommodations, medical, guardian and grade data never read into the
+      store (rubricPrint §18).
+- [ ] 🚩 **Re-import reconciles on ids**: same id is the same student; new ids added; missing ids named and
+      kept, never deleted, because a printed sheet may still come back (rubricPrint §20, §21).
+- [ ] The frame: header, class tabs (All classes + each class), `.screen-nav` switcher, lifted from Planbook
+      and the mockup. `localStorage` for whitelisted UI prefs only.
+- [ ] Never a default roster: with nothing imported, the app says so and offers the import (rubricPrint §16).
+- [ ] **Start `TESTING.md` and `CHANGELOG.md`**; both accrete from here.
+
+---
+
+## Phase 2 — Google sign-in & portfolio folders
+
+**Goal:** every student has a confirmed portfolio folder before a sheet is printed for them.
+
+- [ ] Google sign-in, browser-only token flow, **`drive.file` and nothing else**. The token lives in memory
+      only (Planbook `docs/sync.md`).
+- [ ] 🚩 **Folder setup by range selection**: the Picker opens on folders in list view; one Shift-click
+      selection returns every folder's id and name.
+- [ ] 🚩 **The app proposes, the teacher confirms**: folders matched to students by name, each match shown
+      for confirmation; unmatched folders and unmatched students listed, nothing assigned silently.
+- [ ] Paste a folder link for one student (the mid-year arrival); a CSV's folder column fills the same field.
+- [ ] 🚩 "Who has no folder yet", per class — shown before printing, and on the Roster screen.
+- [ ] Change a student's folder later; filing always uses the current mapping, never the one at print time
+      (rubricPrint §15).
+- [ ] Sign-out and expired token handled as a foreground act: no background work assumed.
+
+---
+
+## Phase 3 — Print cover sheets
+
+**Goal:** one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is
+spent.
+
+- [ ] 🚩 **Spike first: per-tab export with the teacher's token.** The Docs web export URL takes a tab id;
+      confirm it works from the page (CORS) for a Picker-granted Doc, or find the route that does
+      (DESIGN.md § Risk to check early). Decide before building on it.
+- [ ] 🚩 **Choose the prompt Doc in the Picker.** Under `drive.file` the app cannot read a teacher-made Doc by
+      id (the spike's refused reads), so picking is what grants it.
+- [ ] List the Doc's tabs, nested included; a one-tab Doc skips the choice.
+- [ ] **The assignment**, through the contract: in the standalone, created at print time (named from the
+      Doc, editable) and reused when the same Doc is printed for another class; the module will supply
+      Planbook's instead.
+- [ ] Export the chosen tab once; **keep that PDF as the snapshot** so a reprint is byte-identical
+      (rubricPrint §7, §13).
+- [ ] Warn if the stamp corners of page 1 already hold text.
+- [ ] 🚩 Stamp page 1 only: name and class label top left, QR top right in its fixed rectangle,
+      `PF1|studentId|assignmentId`, byte mode, capped version (rubricPrint §2, §4).
+- [ ] Odd page count: a blank page after each student so duplex keeps every cover on its own sheet.
+- [ ] Choose students (leave someone out; one extra copy).
+- [ ] 🚩 **Preflight**: decode the generated PDF through the splitter's own crop; block printing if any code
+      fails or sits outside its rectangle (rubricPrint's `verify-sheet`).
+- [ ] Record each print per student: assignment, tab, page count, date.
+
+---
+
+## Phase 4 — Split & review a scan
+
+**Goal:** a scan becomes per-student sections the teacher has checked, with every page accounted for.
+
+- [ ] 🚩 **Field test on real paper before building the full pipeline**: print, mark, scan at 300 dpi on the
+      school copier, decode in the browser. Measure hit rate, time and memory per page.
+- [ ] Decode the fixed rectangle first, Otsu-threshold the crop, then decode; a deep full-page pass only for
+      pages that fail (rubricPrint §12).
+- [ ] 🚩 The boundary rule: a code starts a section; every page after it belongs to that student until the
+      next code. Nothing else is inferred (rubricPrint §3).
+- [ ] 🚩 Every page kept, blanks labelled, never dropped (rubricPrint §5).
+- [ ] 🚩 **Quarantine, don't refuse**: unreadable code, unknown or other-year student, pages before the first
+      code, suspicious length → unresolved, shown by page range, never filed until resolved (rubricPrint §28).
+- [ ] 🚩 The arithmetic on screen: pages ready + pages unresolved = pages scanned.
+- [ ] Review screen: thumbnails, target file name, flags (short count is firm, long count is soft).
+- [ ] Move pages between sections, merge, split, assign an unresolved range to a student.
+- [ ] Mixed classes and mixed assignments in one scan.
+- [ ] Memory: one reused canvas, render the crop not the page where possible, release each page. State the
+      limit found in the field test in the app's own words.
+- [ ] Students already filed for this assignment marked `(2)` from the record.
+
+---
+
+## Phase 5 — File to Drive
+
+**Goal:** confirmed sections land in the right folders, and the app can say exactly what it did.
+
+- [ ] 🚩 Upload one PDF per confirmed section into the student's current folder; name from the pattern.
+- [ ] 🚩 `(2)`, `(3)` for resubmissions, from the filing record. Never overwrite.
+- [ ] 🚩 **A refused upload fails loudly for that student**, names them, and offers "pick this folder"; the
+      rest of the run continues (DESIGN.md § Direction, the caution).
+- [ ] Progress shown per file; a dropped connection mid-run resumes without re-uploading what landed.
+- [ ] 🚩 **Record each filing**: Drive file id, student, assignment, folder, file name, pages, run, date.
+      The file id is the permanent handle: it survives the teacher renaming or moving the file.
+- [ ] **Tag every upload** with Drive `appProperties` (`studentId`, `assignmentId`, `runId`), as Planbook tags
+      its synced document with `appProperties.docId`. The files then describe themselves, in Drive.
+- [ ] **Rebuild and check the record from Drive**: list this app's own files by their tags — `drive.file`
+      can always see files the app created — to restore a lost filing record, and to name any filed file
+      since deleted or trashed rather than counting it as turned in.
+- [ ] Run report kept: what was filed where, what stayed unresolved, the scan's hash — not the scan
+      (rubricPrint §17).
+- [ ] 🚩 **Ship 1 run**: one real class, one homework assignment, end to end, every page reconciled, the
+      filed PDFs opened and checked in three students' folders.
+
+---
+
+## Phase 6 — Assignments & make-up
+
+**Goal:** the year at a glance: what was printed, what came back, who still owes it.
+
+- [ ] Assignments screen per class: version printed, printed / turned in / owe.
+- [ ] All-classes view: the by-class table and the class filter.
+- [ ] Make-up list: printed minus filed; a student never printed a sheet never shows as owing.
+- [ ] "Print their sheet": one student's cover, byte-identical from the snapshot.
+- [ ] "Print more sheets" lands on Print with the assignment loaded.
+- [ ] Re-import keeps history: a student or class gone from a newer roster is named, never dropped from the
+      record.
+
+---
+
+## Phase 7 — The Planbook module 🔒
+
+**Gated on Ship 2 delivered and in use** (Delivery plan, the note on the gate), and worked under Planbook's own process: these boxes are planned as
+work orders in Planbook's `plans/`, not here.
+
+- [ ] Planbook work orders written for this phase, in Planbook's `plans/work-orders/`.
+- [ ] **The core sync**: a script copies the core from this repo into Planbook. The copy in Planbook is
+      never edited; a change to the core lands here first.
+- [ ] **Planbook roster source**: classes, students and assignments read from Planbook's live year document
+      through the contract.
+- [ ] **Planbook record store**: the record as a year-document block, created by its first write; folder ids
+      on Planbook's `students[]` (nested, no schema bump).
+- [ ] **Planbook shell**: a segment on Planbook's class `.screen-nav`; filing a scan reachable from
+      wherever Planbook puts cross-class work.
+- [ ] Printing starts from a Planbook gradebook assignment (`a_…`); the QR payload is unchanged.
+- [ ] Filing may **offer** to clear a `missing` flag; never sets one (Planbook: the teacher marks missing).
+- [ ] Planbook's no-dependency rule gets its written exception (libraries loaded only on the filing screen).
+- [ ] **Moving a class from the standalone to the module**: import the standalone's record for a class whose
+      ids are Planbook's (the backup path in Phase 1); refuse, by name, a class whose ids are not.
+
+---
+
+## What "Ship 1" means
+
+Judged on criteria, not on how finished it feels.
+
+| Criterion | Bar |
+|---|---|
+| Wrong-folder filing | **Not possible without a human confirming it.** Nothing files from an unconfirmed section or an unconfirmed folder match. The only absolute blocker. |
+| Every page accounted for | Ready + unresolved = scanned, on every run, checkable by hand. |
+| The record recoverable | Backup and restore proven before the first real filing. |
+| Codes decode on real paper | Field-tested on the school copier at 300 dpi, preflight passing on the printed run. |
+| Failure is loud | A refused upload, an unreadable code and an unknown student each name the student or page range. |
+| Student data contained | No accommodation, medical, guardian or grade data in the store or the repo. |
+| The seam holds | The core-import check passes: nothing in the core reaches into a shell. |
+
+---
+
+## Cross-cutting rules
+
+- **One core, two shells.** The core never imports a shell, a roster source or a store; it is handed them
+  through the contract. One master copy of the core, in this repo; Planbook's is a synced copy, never edited.
+- **`drive.file` is the only Drive scope, ever**, in both forms. No `spreadsheets`, no `drive`.
+- **The standalone never writes Planbook's document.** Only the module does, and only its own block.
+- **One class, one form.** Never run both forms on the same class: each keeps its own record.
+- **The app proposes, a person confirms** (rubricPrint §6): column matches, folder matches, section
+  boundaries, filing.
+- **No real student data in the repo.** Develop against fictional fixtures; `data/` is ignored except
+  `data/samples/`.
+- **No build step and no framework.** Libraries are vendored as plain files, each recorded where the
+  style-book exception is. The core follows Planbook's `src/` conventions so it drops in unchanged.
+- **Every visible element comes from the style book** in `design/`, or from Planbook where Planbook has the
+  surface. Run the conformance check before calling a screen done.
+- **`TESTING.md` and `CHANGELOG.md` start in Phase 1 and accrete.**
+- **`main` deploys.** Every push to `main` goes live at portfolios.hwgteach.com, so `main` stays shippable.
