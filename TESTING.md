@@ -67,3 +67,30 @@ after the verifier returns, so it cannot be true yet.
 
 *2026-12-13, the owner, on the laptop.* **Line 4:** `ls .claude/dispatch` lists `WO-1.1-brief.md`,
 `WO-1.1-result.md` and `WO-1.1-verdict.md`. WO-1.1 is done.
+
+### WO-1.2 — Core and shell folders, the seam check, and the test runner
+
+- [x] `node tools/test.mjs` passes on the tree and exits 0.
+- [x] The fixture core file importing from `app/shell/` makes `check-core.mjs` fail, naming the file and line.
+- [x] A `fetch(` in `app/core/logic/` makes it fail. The same call in `app/google/` does not.
+- [x] A `package.json` placed anywhere in the repo makes `node tools/test.mjs` fail, naming its path;
+      removing it brings the run back to 0.
+- [x] `CLAUDE.md` § Layout names the four folders and says to run `node tools/test.mjs` before every push.
+
+*2026-12-13, the implementer, on the laptop (no device needed: nothing here is a screen).* **Line 1:**
+`node tools/test.mjs` printed four `ok` lines (`check-core.mjs: 0 file(s) under app/core/`, the manifest
+check, `tools/tests/check-core.test.mjs`, `tools/tests/manifests.test.mjs`) and `all passed`; exit 0.
+**Line 2:** `node tools/check-core.mjs tools/tests/fixtures/imports-shell/app/core` printed
+`tools/tests/fixtures/imports-shell/app/core/logic/imports-shell.js:4  import '../../shell/screen.js' leaves …`
+and exited 1; `check-core.test.mjs` asserts the same file and line on every run. The same import planted in
+the real `app/core/logic/` was refused at its line, then removed. **Line 3:** a one-line
+`fetch(u)` planted at `app/core/logic/planted.js` made `node tools/check-core.mjs` print
+`app/core/logic/planted.js:1  fetch: core/logic/ is pure …` and exit 1; the same file at
+`app/google/planted.js` left it at `ok` and exit 0. Both removed. The fixture tree
+`tools/tests/fixtures/fetch-in-logic/` holds the pair permanently and the test asserts it. **Line 4:**
+`app/core/package.json` and, separately, a root `package.json` each made `node tools/test.mjs` print
+`FAIL  no dependency manifest outside .git/` with the path beneath, and exit 1; after removing it the run
+printed `all passed`, exit 0. `manifests.test.mjs` covers every lockfile kind, `deno.json`, `node_modules/`
+and the `.git/` exclusion in a temporary folder. **Line 5:** `CLAUDE.md` § Layout, the `app/` row names
+`app/core/logic/`, `app/core/pdf/`, `app/google/` and `app/shell/`; the paragraph under the table says
+**Run `node tools/test.mjs` before every push.**

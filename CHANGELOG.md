@@ -9,6 +9,22 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Core and shell folders, the seam check and the test runner — 2026-12-13
+
+WO-1.2. No core feature yet; the folders and the check that keeps them apart.
+
+- **The folders**: `app/core/logic/`, `app/core/pdf/`, `app/google/` and `app/shell/`, each with a README
+  saying what belongs there (core-contract.md § 5).
+- **`tools/check-core.mjs`**: fails, naming file and line, on any import that leaves `app/core/`, on
+  `document`, `window`, `localStorage`, `indexedDB`, `fetch` or `XMLHttpRequest` in the core's logic, and on
+  a vendored library (`PDFLib`, `pdfjsLib`, `jsQR`, `fontkit`) read as a global rather than handed in.
+- **`tools/test.mjs`**: runs the seam check and every `tools/tests/*.test.mjs`, and fails if a dependency
+  manifest (`package.json`, a lockfile, `deno.json`, `node_modules/`) appears anywhere outside `.git/`
+  (ARCH-10). Run it before every push.
+- **`app/_redirects`**: the four folder READMEs are developer notes, so Cloudflare Pages sends each one's
+  address to the app instead of serving it. Pages has no 404 rule or ignore file; a redirect wins over a
+  matching file. A README added under `app/` later needs its own line.
+
 ### `TESTING.md` and `CHANGELOG.md` started; the first `/wo` run — 2026-12-13
 
 WO-1.1. No app code.

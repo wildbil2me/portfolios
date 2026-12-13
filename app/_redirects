@@ -1,0 +1,7 @@
+# Cloudflare Pages reads this file and does not serve it.
+# The folder READMEs are developer notes, not pages: send each one to the app.
+# Pages has no 404 rule and no ignore file; a redirect wins over a matching file.
+/core/logic/README.md  /  301
+/core/pdf/README.md    /  301
+/google/README.md      /  301
+/shell/README.md       /  301

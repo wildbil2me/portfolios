@@ -77,7 +77,7 @@ for that reason.
 
 ## WO-1.2 — Core and shell folders, the seam check, and the test runner
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-1.1
+**Ship** 1 · **Status** ✅ DONE — 2026-12-13 · **Size** S · 🚩 · **Depends on** WO-1.1
 **Closes roadmap** Phase 1 → "**Core and shell in separate folders**"
 
 **Why it exists.** The core is copied into Planbook unchanged (core-contract.md § 5). It stays one core only
@@ -105,12 +105,12 @@ pattern.
 **Out of scope** — any core feature. The id rules are WO-1.8's.
 
 **Acceptance**
-- [ ] `node tools/test.mjs` passes on the tree and exits 0.
-- [ ] The fixture core file importing from `app/shell/` makes `check-core.mjs` fail, naming the file and line.
-- [ ] A `fetch(` in `app/core/logic/` makes it fail. The same call in `app/google/` does not.
-- [ ] A `package.json` placed anywhere in the repo makes `node tools/test.mjs` fail, naming its path;
+- [x] `node tools/test.mjs` passes on the tree and exits 0.
+- [x] The fixture core file importing from `app/shell/` makes `check-core.mjs` fail, naming the file and line.
+- [x] A `fetch(` in `app/core/logic/` makes it fail. The same call in `app/google/` does not.
+- [x] A `package.json` placed anywhere in the repo makes `node tools/test.mjs` fail, naming its path;
       removing it brings the run back to 0.
-- [ ] `CLAUDE.md` § Layout names the four folders and says to run `node tools/test.mjs` before every push.
+- [x] `CLAUDE.md` § Layout names the four folders and says to run `node tools/test.mjs` before every push.
 
 **Traps** — `app/core/pdf/` is allowed a canvas but not a global library: the libraries are handed in
 (docs/libraries.md § How the core gets them). A `PDFLib.` reference there is the seam breaking in a

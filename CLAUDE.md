@@ -51,16 +51,22 @@ commit a real scan or a filled roster. Develop against the fictional sample in
 
 | Folder | What | Published? |
 |---|---|---|
-| `app/` | The site root Cloudflare Pages publishes (no build). `app/vendor/` holds the pinned libraries ([docs/libraries.md](docs/libraries.md)); `app/spike/` holds the Drive folder-access and tab-export tests. | **Yes — only this** |
+| `app/` | The site root Cloudflare Pages publishes (no build). Four code folders, each with a `README.md` saying what belongs in it ([docs/core-contract.md](docs/core-contract.md) § 5): **`app/core/logic/`** (the pure core: plain objects, no DOM, storage, network or library), **`app/core/pdf/`** (stamping, splitting, decoding, with the libraries handed in), **`app/google/`** (the Google adapter, shared but not core) and **`app/shell/`** (the standalone's screens, store and roster import). `app/vendor/` holds the pinned libraries ([docs/libraries.md](docs/libraries.md)); `app/spike/` holds the Drive folder-access and tab-export tests. | **Yes — only this** |
 | `plans/` | [`ROADMAP.md`](plans/ROADMAP.md): phases, ships, dashboard, maintenance protocol. Work orders go in `plans/work-orders/` as each phase opens. | No |
 | `TESTING.md`, `CHANGELOG.md` | At the root: the hand-run checklist, one `### WO-x.y` per work order; and the changelog, entries under `## [Unreleased]` | No |
 | `docs/` | Design and spike notes | No |
 | `mockups/` | Interface mockup and cover-sheet stamping mockup | No |
-| `tools/` | `serve.mjs`: serves `app/` at http://localhost:5178 | No |
+| `tools/` | `serve.mjs`: serves `app/` at http://localhost:5178. `test.mjs`: the test runner. `check-core.mjs`: the seam check. `tests/`: the `*.test.mjs` scripts and their fixtures | No |
 | `design/` | The vendored style book (below) | No |
 
 Run locally: `node tools/serve.mjs`, then http://localhost:5178/. Keep the port: OAuth origins and browser
 storage are keyed to it.
+
+**Run `node tools/test.mjs` before every push.** It runs the seam check (`tools/check-core.mjs`: nothing
+under `app/core/` imports outside it, `core/logic/` touches no DOM, storage or network, and no library is
+read as a global), fails on any `package.json`, lockfile, `deno.json` or `node_modules/` (`ARCH-10`), and
+runs every `tools/tests/*.test.mjs`. It exits non-zero on any failure. No framework: `node:assert` and
+plain functions.
 
 ## A served app: the style book's `ARCH-10` fence
 

@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 1/15 `[█░░░░░░░░░] 7%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 2/15 `[█░░░░░░░░░] 13%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -64,7 +64,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **16/90 `[██░░░░░░░░] 18%`** |
+| | | **Overall** | **17/90 `[██░░░░░░░░] 19%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -222,7 +222,7 @@ filed a term of real work, instead of putting an unproven pipeline under Planboo
 **Goal:** the standalone installs, loads a class list, keeps its own record safely, and can hand that record
 back.
 
-- [ ] 🚩 **Core and shell in separate folders**, and a check that fails if anything in the core imports
+- [x] 🚩 **Core and shell in separate folders**, and a check that fails if anything in the core imports
       from outside it. The seam is enforced from the first commit, not remembered.
 - [ ] 🚩 PWA shell: manifest, service worker, offline shell, installable (rubricPrint §25). Add a file to
       `app/`, add it to the shell cache in the same change.
