@@ -56,15 +56,15 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 12/15 `[████████░░] 80%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 12/16 `[████████░░] 75%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
+| 6 | Assignments & make-up | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **27/90 `[███░░░░░░░] 30%`** |
+| | | **Overall** | **27/92 `[███░░░░░░░] 29%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -261,6 +261,10 @@ back.
 - [x] The frame: header, class tabs (All classes + each class), `.screen-nav` switcher, lifted from Planbook
       and the mockup. `localStorage` for whitelisted UI prefs only.
 - [x] Never a default roster: with nothing imported, the app says so and offers the import (rubricPrint §16).
+- [ ] **A class made by hand** *(added 2026-12-14, the owner's call)*: a **+** on the class tabs names a new,
+      empty class, as Planbook does. Until the class's first print it is filled by importing a CSV into it,
+      by adding students one at a time, or both, through the same checks as the import; an empty class can
+      be deleted. Adding a student after the first print is Phase 6.
 - [x] **Start `TESTING.md` and `CHANGELOG.md`**; both accrete from here.
 
 ---
@@ -366,6 +370,9 @@ spent.
 - [ ] "Print more sheets" lands on Print with the assignment loaded.
 - [ ] Re-import keeps history: a student or class gone from a newer roster is named, never dropped from the
       record.
+- [ ] **Add a student to a class already printed for** *(added 2026-12-14, the owner's call; Phase 1 covers
+      a class before its first print)*: a student who joins a running class gets an id the same way, and the
+      Assignments screen shows them as owing nothing printed before they arrived.
 
 ---
 

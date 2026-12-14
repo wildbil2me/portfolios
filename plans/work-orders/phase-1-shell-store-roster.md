@@ -34,9 +34,14 @@ not the code.
 | 7 | [WO-1.7](#wo-17--backup-and-restore) Backup and restore | M | 🚩 | WO-1.6 |
 | 8 | [WO-1.8](#wo-18--the-id-rules-in-code) The id rules, in code | S | 🚩 | WO-1.2 |
 | 9 | [WO-1.9](#wo-19--csv-import-and-the-roster-screen) CSV import and the Roster screen | L | 🚩 | WO-1.5, WO-1.7, WO-1.8 |
-| 10 | [WO-1.10](#wo-110--an-id-typed-by-hand-locked-at-first-print) An id typed by hand, locked at first print | S | 🚩 | WO-1.9 |
-| 11 | [WO-1.11](#wo-111--re-import-reconciles-on-ids) Re-import reconciles on ids | M | 🚩 | WO-1.9 |
-| 12 | [WO-1.12](#wo-112--import-from-a-planbook-year-backup) Import from a Planbook year backup | M | | WO-1.11 |
+| 10 | [WO-1.13](#wo-113--a--for-a-new-class-filled-by-import-or-by-hand) A + for a new class, filled by import or by hand | M | | WO-1.9 |
+| 11 | [WO-1.10](#wo-110--an-id-typed-by-hand-locked-at-first-print) An id typed by hand, locked at first print | S | 🚩 | WO-1.9 |
+| 12 | [WO-1.11](#wo-111--re-import-reconciles-on-ids) Re-import reconciles on ids | M | 🚩 | WO-1.9, WO-1.13 |
+| 13 | [WO-1.12](#wo-112--import-from-a-planbook-year-backup) Import from a Planbook year backup | M | | WO-1.11 |
+
+*WO-1.13 was added 2026-12-14 (the owner's call) and runs before WO-1.10 and WO-1.11. It settles what
+importing into an existing class means while that class is still empty, so WO-1.11 only has to handle a
+class that already has students. Work orders keep their numbers; the # column is the running order.*
 
 **At the Dec 23 review**, WO-1.12 is the first candidate to defer past Ship 1: CSV alone is enough for one
 class (ROADMAP § Delivery plan).
@@ -450,7 +455,7 @@ changed id would make that sheet unreadable (rubricPrint §21).
 
 ## WO-1.11 — Re-import reconciles on ids
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.9
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.9, WO-1.13
 **Closes roadmap** Phase 1 → "🚩 **Re-import reconciles on ids**: same id is the same student…"
 
 **Why it exists.** Rosters change during the year. A printed sheet may still come back for a student who
@@ -508,3 +513,66 @@ IEP/504, medical and guardian data, which **must never enter the standalone's st
 **Traps** — A Planbook backup is also a year document with `schemaVersion`, `year`, `classes` and
 `students`, so it can pass a loose check for our own format. Detect our own format first, by `docId` and the
 absence of Planbook-only keys (rubricPrint §26's detection-order lesson).
+
+---
+
+## WO-1.13 — A + for a new class, filled by import or by hand
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-1.9
+**Closes roadmap** Phase 1 → "**A class made by hand**…"
+*(Added 2026-12-14, the owner's call. Runs before WO-1.10 and WO-1.11: see § Running order.)*
+
+**Why it exists.** In WO-1.9 a class exists only because a CSV named it. A teacher starting the year thinks
+the other way round, as Planbook has her do: make the class, then fill it. Filling it by hand also covers a
+small class, or one with no spreadsheet to export. **Until the class's first print** it can be filled by
+import, by hand, or both. After that, adding a student is Phase 6's work ("Add a student to a class already
+printed for"), because a late student has to fit around sheets already out.
+
+**Reference:** Planbook's add-class control in its class tabs (`src/`, on GitHub), the mockup's class tabs,
+WO-1.9's import (`app/shell/roster-csv.js`, `roster.js`), and data-model.md § The standalone's year document.
+
+**Deliverables**
+- **A + at the end of the class tabs** opens a small dialog: the class name, required. A name already in
+  the year is refused, **ignoring case**, by one rule used everywhere a class name is compared (this
+  settles the WO-1.9 verifier's note: a file with `Period 1` and `period 1` makes one class, not two). Saving
+  makes an **empty class**, `roster: []`, and opens its Roster screen.
+- **An empty class's Roster screen** says it has no students yet and offers both **Import a class list…**
+  and **Add a student…**. The other screens of that class say the same and offer the same two.
+- **Import into this class.** The class is fixed to the one she is in: a class column in the file is shown
+  as not imported, and every row goes into this class. Everything else is WO-1.9 as it stands: the column
+  check on screen, the refusals by row and id, the count of codes, made only on confirm, and nothing saved
+  before it. WO-1.9's `class_exists` refusal does not apply to the class she is importing into.
+- **Add a student.** A dialog with first name and last name (both required), an id (optional: blank means
+  a random code, made on save, `idFrom: "random"`; typed means `idFrom: "manual"`, checked by WO-1.8's
+  rules and against every id in the year) and a folder link or id (optional, read by WO-1.9's
+  `folderFrom`, a malformed one named and not stored). One save per student.
+- **Import and add, mixed.** A class that has students and no print may take either again: an import into
+  it **adds** the file's students alongside the ones there, and refuses any id already in the year by row
+  and id. Reconciling a class against a newer file is WO-1.11's, not this.
+- **The line is the class's first print.** Once any student of the class is in the `portfolios` block's
+  `prints`, *Add a student…* is not offered and the screen says adding to a class already printed for comes
+  later. *(No prints exist until Phase 3; the test writes one through the store.)*
+- **Delete an empty class**: a class with no students and no prints can be deleted, after a confirmation
+  naming it. A class with any student cannot, and is not offered the button. Renaming is not in scope.
+- Nothing here invents a student: the + makes no one, so "never a default roster" still holds, and a year
+  with only empty classes still shows each screen's empty state.
+
+**Acceptance**
+- [ ] The + makes an empty class with the typed name; a name already in the year, in any letter case, is
+      refused by name and nothing is saved.
+- [ ] A CSV imported into an empty class lands every row in that class, a class column in the file
+      notwithstanding, with the column check shown before anything is saved.
+- [ ] A student added by hand with no id gets one random code on save; with an id, it is checked by
+      WO-1.8's rules and against the year, and a bad or clashing id is refused by name with nothing saved.
+- [ ] Import and add mix in one class before its first print; an id clash between them is refused by row
+      and id, and nothing is saved.
+- [ ] With a print record for a student of the class, *Add a student…* is not offered and the screen says
+      why.
+- [ ] An empty class can be deleted after a confirmation; a class with a student cannot.
+- [ ] Node tests for the class-name rule (case), the add-student checks and the import into a fixed class;
+      `node tools/test.mjs` passes.
+
+**Traps** — WO-1.9's verifier found class names grouped by exact case in one place (`roster-csv.js:396-402`)
+and compared ignoring case in another (`classKey`). One function decides whether two class names are the
+same, and every caller uses it. An *add* through the import must never reconcile by name: two students
+called the same thing are two students until WO-1.11 says otherwise.

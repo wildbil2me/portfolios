@@ -69,6 +69,10 @@ Following rubricPrint's roster rules, which it field-tested (§8, §15, §16, §
 - **Optional folder column**: a CSV may carry each student's folder link or id; otherwise folders are set by
   the Picker range selection (Phase 2), the same in both forms.
 - **Never a default roster** (§16): with nothing imported, the app says so.
+- **A class can also be made by hand** (the owner's call, 2026-12-14): a **+** on the class tabs names an
+  empty class, as Planbook does. Until its first print it is filled by importing a CSV into it, by adding
+  students one at a time, or both, through the same id and folder checks; an empty class can be deleted.
+  Adding a student to a class already printed for is later work (ROADMAP Phase 6).
 - **A Planbook year backup is the second import route** (the owner's call, 2026-12-13), as rubricPrint does
   (§18): it is cheap once the CSV path exists, and it keeps Planbook's `s_…` ids, so a teacher who later
   moves to the module reconciles instead of starting over. Only class and student ids and names are read;
