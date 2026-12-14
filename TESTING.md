@@ -31,11 +31,11 @@ Record each pass:
 
 | Field | Value |
 |---|---|
-| Laptop: OS, browser and version | |
+| Laptop: OS, browser and version | Windows 11 Pro, Chrome 158.0.8127.108 (read from the installed `chrome.exe`, 2026-12-13) |
 | Served from | `localhost:5178` / `portfolios.hwgteach.com` |
-| iPad: model and iPadOS version | |
-| Installed to the home screen? | |
-| Date of the pass, and who ran it | |
+| iPad: model and iPadOS version | iPad (A16), iPadOS 26.5.2: the same iPad as Planbook, whose TESTING.md § Environment recorded it last on 2026-08-18. Re-read in Settings → General → About if it has updated since. |
+| Installed to the home screen? | Yes, from WO-1.4 (2026-12-13) |
+| Date of the pass, and who ran it | 2026-12-13, the owner (WO-1.4 sitting) |
 
 ---
 
@@ -144,11 +144,11 @@ tall, ✕ 44 × 44, Close 60 × 44). Emulation is not the device.
 
 ### WO-1.4 — PWA shell, install detection and the eviction warning
 
-- [ ] 👤 Installs from the live site on the laptop browser and on iPad Safari, and opens without browser chrome.
-- [ ] 👤 With the network off, the installed app opens and every built screen works.
-- [ ] 👤 Uninstalled, the warning appears and gives the install steps; installed, it does not.
+- [x] 👤 Installs from the live site on the laptop browser and on iPad Safari, and opens without browser chrome.
+- [x] 👤 With the network off, the installed app opens and every built screen works.
+- [x] 👤 Uninstalled, the warning appears and gives the install steps; installed, it does not.
 - [x] A deploy that changes the shell updates the service worker and deletes the old cache.
-- [ ] **On the wire:** the live `/sw.js` is served `no-cache`. If not, the Cloudflare zone is not set to
+- [x] **On the wire:** the live `/sw.js` is served `no-cache`. If not, the Cloudflare zone is not set to
       *Respect Existing Headers* (Planbook's WO-8.7 lesson), so check that setting.
 
 *2026-12-13, the implementer, on the laptop: Node, and headless Chrome driven over the DevTools protocol
@@ -203,3 +203,8 @@ the iPad model and iPadOS version in § Environment.
 8. **A deploy reaches the device**: after the next push that bumps `CACHE` in `app/sw.js`, open the
    installed app on the laptop online, then DevTools → Application → Cache storage: only the new
    `portfolios-shell-v<n>` is listed.
+
+*2026-12-13, the owner, on the live site: steps 1–7 done with no flags (step 1 also confirmed by `curl`:
+`/sw.js` and `/` both `no-cache`). The laptop install ran in a Chrome launched with an automation flag;
+the installed window showed no banner. Lines 1, 2, 3 and 5 ticked. Step 8 waits for the next push that
+bumps `CACHE`.*

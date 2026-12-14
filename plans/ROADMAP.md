@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 3/15 `[██░░░░░░░░] 20%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 5/15 `[███░░░░░░░] 33%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -64,7 +64,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **18/90 `[██░░░░░░░░] 20%`** |
+| | | **Overall** | **20/90 `[██░░░░░░░░] 22%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -224,7 +224,7 @@ back.
 
 - [x] 🚩 **Core and shell in separate folders**, and a check that fails if anything in the core imports
       from outside it. The seam is enforced from the first commit, not remembered.
-- [ ] 🚩 PWA shell: manifest, service worker, offline shell, installable (rubricPrint §25). Add a file to
+- [x] 🚩 PWA shell: manifest, service worker, offline shell, installable (rubricPrint §25). Add a file to
       `app/`, add it to the shell cache in the same change.
 - [ ] 🚩 **A Content Security Policy** in `app/_headers` *(added 2026-12-13, the owner's call)*: scripts,
       workers and fonts from our own site and Google's sign-in and Picker origins only; connections only
@@ -243,7 +243,7 @@ back.
       holds something to lose.
 - [ ] 🚩 **Restore: drop a backup file**, with a confirmation naming what is replaced.
       *Nothing that writes the record lands before this works.*
-- [ ] 🚩 Install detection and a plain warning when not installed (iOS evicts a non-installed site's storage
+- [x] 🚩 Install detection and a plain warning when not installed (iOS evicts a non-installed site's storage
       after ~7 days).
 - [ ] 🚩 **CSV import**: columns matched on their headers and the match shown on screen; quote-aware
       (`Last, First`); a class column or one class per file; optional folder column (rubricPrint §8).
