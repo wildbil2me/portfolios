@@ -766,3 +766,64 @@ after the push that deploys this work order), in the **empty 2027-2028 year** us
    preview table scrolls sideways inside the dialog, not the page. Press the update button: the roster
    shows the four students. Swipe Portfolios away and relaunch from the icon: still four, Felix gone from
    the roster. Write the date and the result in a note below.
+
+### WO-1.14 — Corrections from the WO-1.10 and WO-1.11 verdicts
+
+- [x] No `id` appears twice in `app/index.html`, and a Node test fails if one does.
+- [x] Opening Edit id sets the Edit-id dialog's own heading ("Edit id", or "This id is on paper" for a
+      locked student), and its `aria-labelledby` names that heading. The import dialog's Ids card is
+      untouched by it.
+- [x] An import with a bad id in a row for a class that has students is refused with a message that does
+      not suggest leaving the cell empty. The same bad id in a row for a new class still offers it.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+
+*2026-12-14, the implementer, on the laptop: Node 24.18.0, and headless Chrome driven over the DevTools
+protocol at http://localhost:5178 (the Content Security Policy in force), a fresh profile, each CSV chosen
+through the dialog's real file input. Every class, name and id was fictional, and the backup restored was
+`data/samples/portfolios-2025-2026-id-edit-backup.json`. Nothing was run on the live site or the iPad. The
+boxes are left for the verifier: the evidence for each is below.* **Line 1:** the import dialog's Ids card
+is now `rosterImportIdTitle` / `rosterImportIdSub`; the Edit-id heading keeps `rosterIdTitle`. The new
+`tools/tests/html-ids.test.mjs` reads every `id` in `app/index.html` (comments left out) and fails on a
+repeat. Run on the file as it was at `4d4d3ce` (`node tools/tests/html-ids.test.mjs <copy of the old
+index.html>`) it printed `FAIL no id appears twice in app/index.html — ids used more than once:
+"rosterIdTitle" on lines 385, 425` and exited 1; on the file now, `all passed`. In Chrome, a count of
+every `[id]` in the live page found none twice. **Line 2:** the same test checks that every dialog's
+`aria-labelledby` names an element inside that dialog, that roster.js's `ID_TITLE_ID` is the Edit-id
+dialog's `<h2>`, and that the Ids card is read through `IMPORT_ID_TITLE_ID` and `IMPORT_ID_SUB_ID`, inside
+the import dialog (three checks that failed on the old file). In Chrome: after importing a two-student
+class, the Ids card read *Ids from the “ID” column*; *Edit id* on a row opened the dialog with its `<h2>`
+reading *Edit id*, `aria-labelledby="rosterIdTitle"` resolving to that `<h2>` inside `#rosterIdModal`, and
+the dialog's accessible name (Chrome's accessibility tree) *Edit id*; the Ids card still read *Ids from the
+“ID” column*. After restoring the id-edit backup, *Edit id* on `W3XK8N` (on paper) gave the heading and
+accessible name *This id is on paper*, the Ids card unchanged. **Line 3:** `node
+tools/tests/roster-csv.test.mjs`, the check *a bad id offers "leave the cell empty" only where an empty
+cell would get a new code*: `2026|0042` for *Sample Block A* (it has students) is refused
+`id_not_encodable` with *Fix the id in the spreadsheet. “Sample Block A” is already in 2026-2027 and is
+matched on each student’s id, so an empty id cell there would be refused*, nothing saved, and the same row
+with an empty cell is indeed refused `reimport_row_no_id` with 0 codes; for a new class, and for a class in
+the year with no students, the message still offers *leave the cell empty for a new code*, and the empty
+cell there would make a code; one file with both kinds of row tells each its own. Run against the old
+`roster-csv.js`, that check failed on the first message. In Chrome, a file with `RL 2026` for the class
+just made and `OE|2026` for a new class showed both refusals in the red box with those two wordings, and
+the import button disabled. **Line 4:** `node tools/test.mjs` printed `all passed` (19 test files, with the
+new `html-ids.test.mjs`); `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip
+design/` printed `PASS — 0 violations`, with the one existing warning (`mockups/interface.html:96
+[SHAPE-01]`). The console held only Chrome's existing `apple-mobile-web-app-capable` deprecation warning.
+No control was added, so the coarse block is unchanged.
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`, in a **Guest window**
+so the fictional classes are thrown away when it closes).
+
+1. **The two dialogs keep their own headings.** *Import a class list…* →
+   `data/samples/roster-two-periods-with-ids.csv` → import it. Open a class's Roster screen and press *Edit
+   id* on a row: the dialog's heading reads *Edit id*. Cancel, then *Import a CSV…* and choose the same
+   file: the Ids card has its own title (about the id column), not *Edit id*. Cancel.
+2. **A bad id, told the truth.** In a text editor make a CSV of two rows,
+   `Name,ID,Class` / `Test Student,TS 01,<a class you just imported>` / `Other Student,OS|01,Block New`,
+   and choose it. The first row's refusal says to fix the id in the spreadsheet and that an empty cell
+   would be refused; the second's offers leaving the cell empty for a new code. The import button is grey.
+
+**👤 With a screen reader** (laptop, Windows Narrator and Edge, or VoiceOver and Safari on the iPad).
+
+3. After step 1's import, move to a row's *Edit id* and press it: the reader announces the dialog as *Edit
+   id* (not the import dialog's Ids title). Write the date and the result in a note below.

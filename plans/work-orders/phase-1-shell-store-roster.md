@@ -598,7 +598,7 @@ called the same thing are two students.
 
 ## WO-1.14 — Corrections from the WO-1.10 and WO-1.11 verdicts
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-1.11
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** S · **Depends on** WO-1.11
 **Closes roadmap** (no box)
 *(Added 2026-12-14, the owner's call, from WO-1.11's verdict. Runs next, ahead of WO-1.12: both defects
 are in code already on `main`.)*
@@ -634,13 +634,13 @@ store's 800 ms save delay (WO-1.6's store, not yet investigated). Any message ot
 stands.
 
 **Acceptance**
-- [ ] No `id` appears twice in `app/index.html`, and a Node test fails if one does.
-- [ ] Opening Edit id sets the Edit-id dialog's own heading ("Edit id", or "This id is on paper" for a
+- [x] No `id` appears twice in `app/index.html`, and a Node test fails if one does.
+- [x] Opening Edit id sets the Edit-id dialog's own heading ("Edit id", or "This id is on paper" for a
       locked student), and its `aria-labelledby` names that heading. The import dialog's Ids card is
       untouched by it.
-- [ ] An import with a bad id in a row for a class that has students is refused with a message that does
+- [x] An import with a bad id in a row for a class that has students is refused with a message that does
       not suggest leaving the cell empty. The same bad id in a row for a new class still offers it.
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
 
 **Traps** — Don't rename the Edit-id heading's id and leave the card's. `roster.js:400` reads the card by
 the literal `'rosterIdTitle'`, and both readers must move together. Don't fork the "would this row get a

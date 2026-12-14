@@ -58,6 +58,9 @@ const COMMIT_ID = 'rosterCommitBtn';
 const CLASS_FIELD_ID = 'rosterClassField';
 const CLASS_INPUT_ID = 'rosterClassName';
 const CLASS_ERROR_ID = 'rosterClassError';
+/* The import dialog's Ids card. Its own ids: the Edit-id dialog's heading is ID_TITLE_ID (WO-1.14). */
+const IMPORT_ID_TITLE_ID = 'rosterImportIdTitle';
+const IMPORT_ID_SUB_ID = 'rosterImportIdSub';
 
 const ID_MODAL_ID = 'rosterIdModal';
 const ID_TITLE_ID = 'rosterIdTitle';
@@ -397,8 +400,8 @@ function renderPlan(store) {
   }
 
   /* Where the ids come from, and how many codes will be made, and why. */
-  const idTitle = $('rosterIdTitle');
-  const idSub = $('rosterIdSub');
+  const idTitle = $(IMPORT_ID_TITLE_ID);
+  const idSub = $(IMPORT_ID_SUB_ID);
   const n = plan.codesToMake;
   if (idTitle && idSub) {
     if (!plan.rows.length) {

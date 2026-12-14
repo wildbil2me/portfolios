@@ -395,16 +395,6 @@ export function planImport(doc, file, mapping, className) {
     }
   }
 
-  /* An id that cannot go in a code (qr-spec.md § 1), checked exactly as the cell holds it. */
-  for (const r of plan.rows) {
-    if (!r.id) continue;
-    const check = checkStudentId(r.id);
-    if (check.ok) continue;
-    refuse('id_not_encodable', [r.row], r.id, 'Row ' + r.row + ': the id ' + quoted(r.id) + ' ' + whyNotAnId(check)
-      + '. ' + ID_RULE_WORDS + '. Fix the id in '
-      + 'the spreadsheet, or leave the cell empty for a new code; Portfolios never changes an id to make it fit.');
-  }
-
   /* The classes the file names, one per name by class-name.js's rule, so `Period 1` and `period 1` in
      one file are one class, named as it first appears. A name the year already has is that class: its
      rows are reconciled into it on their ids (roster-reconcile.js), never made into a second class. */
@@ -475,6 +465,29 @@ export function planImport(doc, file, mapping, className) {
     if (g) r.className = g.name;
   }
 
+  /* Would this row, with its id cell empty, be given a new code? Yes for a new class, or a class the
+     year has with no students yet (the reconcile's `canMint`); no for a class with students, where an
+     empty cell is refused (reimport_row_no_id), or a class refused above. One question, asked by the
+     id_not_encodable advice below and by codesToMake, so the two cannot disagree (WO-1.14). */
+  const emptyCellMints = (r) => {
+    const g = groupOf(r);
+    return !g || !g.existing || !!(g.reconcile && g.reconcile.canMint);
+  };
+
+  /* An id that cannot go in a code (qr-spec.md § 1), checked exactly as the cell holds it. Leaving the
+     cell empty is offered only where that would make a new code; anywhere else it would be refused too. */
+  for (const r of plan.rows) {
+    if (!r.id) continue;
+    const check = checkStudentId(r.id);
+    if (check.ok) continue;
+    refuse('id_not_encodable', [r.row], r.id, 'Row ' + r.row + ': the id ' + quoted(r.id) + ' ' + whyNotAnId(check)
+      + '. ' + ID_RULE_WORDS + '. ' + (emptyCellMints(r)
+        ? 'Fix the id in the spreadsheet, or leave the cell empty for a new code'
+        : 'Fix the id in the spreadsheet. ' + quoted(r.className) + ' is already in ' + year + ' and is matched on '
+          + 'each student’s id, so an empty id cell there would be refused')
+      + '; Portfolios never changes an id to make it fit.');
+  }
+
   /* Two rows with one id, and a row for a NEW class whose id is already a student's in the year
      (roster_id_collision). Compared exactly, as the core compares ids. A row for a class the year
      already has is not a clash: the same id there is the same student (roster-reconcile.js). */
@@ -517,11 +530,7 @@ export function planImport(doc, file, mapping, className) {
   plan.refusals.sort((a, b) => a.rows[0] - b.rows[0]);
   /* A code is made only for a row with no id going into a NEW class, or into a class with no students
      yet. A row with no id for a class that has students is refused above, never given a code. */
-  plan.codesToMake = plan.rows.filter((r) => {
-    if (r.id) return false;
-    const g = groupOf(r);
-    return !g || !g.existing || !!(g.reconcile && g.reconcile.canMint);
-  }).length;
+  plan.codesToMake = plan.rows.filter((r) => !r.id && emptyCellMints(r)).length;
   plan.changes = plan.rows.filter((r) => { const g = groupOf(r); return !g || !g.existing; }).length
     + [...groups.values()].reduce((n, g) => n + (g.reconcile ? g.reconcile.changes : 0), 0);
   plan.ready = !plan.problems.length && !plan.refusals.length && plan.rows.length > 0;

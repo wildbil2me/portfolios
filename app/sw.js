@@ -38,8 +38,9 @@
    chooses is read in the page and its students go to IndexedDB, never to this cache. v7 (WO-1.10): an
    id typed by hand, shell/roster-id-edit.js, and the id dialog in index.html. v8 (WO-1.11): a class
    list brought in again, shell/class-name.js and shell/roster-reconcile.js, and what it changes shown in
-   the import dialog. */
-const CACHE = 'portfolios-shell-v8';
+   the import dialog. v9 (WO-1.14): the import dialog's Ids card given its own ids, and the
+   id_not_encodable advice asked of the planner. */
+const CACHE = 'portfolios-shell-v9';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

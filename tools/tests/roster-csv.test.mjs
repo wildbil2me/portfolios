@@ -328,6 +328,45 @@ await check('an id that breaks qr-spec.md § 1 is refused, naming the row, the i
   assert.match(r[2].message, /^Row 4: the id “ABCDEFGHIJKLMNOPQRSTUVWXY” is 25 characters long, and an id can be at most 24/);
 });
 
+await check('a bad id offers "leave the cell empty" only where an empty cell would get a new code (WO-1.14)', async () => {
+  const { store, backend } = await sampleYear();
+  const EMPTY = 'leave the cell empty';
+  /* Sample Block A has students: it matches on ids, and an empty cell there is refused. */
+  const file = readCsvFile('Name,ID,Class\nJoy Adeyemi,2026|0042,Sample Block A\n');
+  const out = await assertUnchanged(store, backend, () => importRoster(store, file, matchHeaders(file.headers), ''));
+  assert.equal(out.ok, false);
+  assert.deepEqual(out.plan.refusals.map((x) => [x.code, x.rows, x.id]), [['id_not_encodable', [2], '2026|0042']]);
+  const said = out.plan.refusals[0].message;
+  assert.ok(!said.includes(EMPTY), said);
+  assert.match(said, /Fix the id in the spreadsheet\. “Sample Block A” is already in 2026-2027 and is matched on each student’s id, so an empty id cell there would be refused/);
+  /* What it warns of is so: the same row with the cell empty is refused, and gets no code. */
+  const empty = readCsvFile('Name,ID,Class\nJoy Adeyemi,,Sample Block A\n');
+  const emptyPlan = planImport(store.getDoc(), empty, matchHeaders(empty.headers), '');
+  assert.deepEqual(emptyPlan.refusals.map((x) => x.code), ['reimport_row_no_id']);
+  assert.equal(emptyPlan.codesToMake, 0);
+
+  /* The same bad id for a new class still offers it, and that empty cell would get a code. */
+  const fresh = readCsvFile('Name,ID,Class\nJoy Adeyemi,2026|0042,Block Z\n');
+  const freshPlan = planImport(store.getDoc(), fresh, matchHeaders(fresh.headers), '');
+  assert.deepEqual(freshPlan.refusals.map((x) => x.code), ['id_not_encodable']);
+  assert.ok(freshPlan.refusals[0].message.includes(EMPTY + ' for a new code'), freshPlan.refusals[0].message);
+  const freshEmpty = readCsvFile('Name,ID,Class\nJoy Adeyemi,,Block Z\n');
+  assert.equal(planImport(store.getDoc(), freshEmpty, matchHeaders(freshEmpty.headers), '').codesToMake, 1);
+
+  /* A class the year has with no students yet mints, so it offers it too (the reconcile's canMint). */
+  const doc = structuredClone(store.getDoc());
+  doc.classes.push({ id: 'c_emptytest', name: 'Empty Block', archived: false, roster: [] });
+  const intoEmpty = readCsvFile('Name,ID,Class\nJoy Adeyemi,2026|0042,Empty Block\n');
+  const emptyClassPlan = planImport(doc, intoEmpty, matchHeaders(intoEmpty.headers), '');
+  assert.equal(emptyClassPlan.classes[0].reconcile.canMint, true);
+  assert.ok(emptyClassPlan.refusals[0].message.includes(EMPTY + ' for a new code'), emptyClassPlan.refusals[0].message);
+
+  /* One file, both kinds of row: each told what is true for its own class. */
+  const both = readCsvFile('Name,ID,Class\nJoy Adeyemi,2026|0042,Sample Block A\nAlex Chen,AC 01,Block Z\n');
+  const bothPlan = planImport(store.getDoc(), both, matchHeaders(both.headers), '');
+  assert.deepEqual(bothPlan.refusals.map((x) => [x.rows[0], x.message.includes(EMPTY)]), [[2, false], [3, true]]);
+});
+
 await check('an id is never cleaned up: a padded id is refused for its space, not trimmed to pass', () => {
   const file = readCsvFile('Name,ID,Class\nJoy Adeyemi, K7M3QX,B\nAlex Chen,   ,B\n');
   const plan = planImport({ year: '2026-2027', classes: [], students: [] }, file, matchHeaders(file.headers), '');

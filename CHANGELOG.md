@@ -9,6 +9,20 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Corrections from the WO-1.10 and WO-1.11 verdicts — 2026-12-14
+
+WO-1.14.
+
+- The Edit-id dialog's heading now reads "Edit id" or "This id is on paper", and a screen reader names the
+  dialog by it. The import dialog's Ids card shared its id, so the heading was being written into the
+  import dialog instead; the card now has its own ids.
+- A refused id in a class list no longer suggests leaving the cell empty for a class that already has
+  students, where an empty cell is refused too. It still offers it for a new class or an empty one, asking
+  the same question the import does (`canMint`).
+- `tools/tests/html-ids.test.mjs`: fails if any id appears twice in `app/index.html`, or a dialog's
+  `aria-labelledby` names something outside it.
+- Shell cache `portfolios-shell-v9`.
+
 ### Re-import reconciles on ids — 2026-12-14
 
 WO-1.11. Re-importing a class list into a class that already exists updates it, matched on student ids.
