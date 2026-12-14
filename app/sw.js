@@ -32,8 +32,9 @@
    precached with. v2 (WO-1.5): the first precache to carry the Content Security Policy. v3 (WO-1.6):
    the year document store, year-document.js and the year picker; the cache still never holds the
    document itself, which is IndexedDB's. v4 (WO-1.7): backup and restore, backup.js and backup-file.js;
-   a backup file is made in the page and handed to the browser's downloads, never cached. */
-const CACHE = 'portfolios-shell-v4';
+   a backup file is made in the page and handed to the browser's downloads, never cached. v5 (WO-1.8):
+   the id rules, core/logic/ids.js and shell/ids.js, on the list before any screen imports them. */
+const CACHE = 'portfolios-shell-v5';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -73,6 +74,8 @@ const SHELL = [
   './shell/year-picker.js',
   './shell/backup.js',
   './shell/backup-file.js',
+  './shell/ids.js',
+  './core/logic/ids.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',

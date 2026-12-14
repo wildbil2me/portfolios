@@ -488,3 +488,31 @@ steps 3–5 done; the file Chrome downloaded to Downloads, dragged from File Exp
 after the site's data was cleared, restored, and *Sample Block A* and *Sample Block B* came back. The
 students are in the record (the confirmation counted 4) but no screen lists them until WO-1.9's Roster
 screen. The 👤 line is ticked.*
+
+### WO-1.8 — The id rules, in code
+
+- [x] `node tools/test.mjs` runs the id tests and passes.
+- [x] Every id example in qr-spec.md and data-model.md (`K7M3QX`, `s_0a9z8y7x6w`, `a_k3j9x0q2mz`) passes,
+      and `2026|0042`, `Joy Adeyemi` and a 25-byte id each fail with the right reason.
+- [x] `check-core.mjs` passes: `ids.js` in the core uses nothing outside the core.
+
+*2026-12-14, the implementer, on the laptop, Node 24.18.0. Nothing here has a screen, so every line is a
+Node check and there is no 👤 line.* **Line 1:** `node tools/test.mjs` printed `ok    tools/tests/ids.test.mjs`
+among its lines and ended `all passed`, exit 0. `node tools/tests/ids.test.mjs` on its own prints 21 `ok`
+lines: every reason (`empty` for `""`, `undefined` and `null`; `bad_character`; `too_long`), the 24-byte
+edge (24 `A`s pass, 25 are `too_long` with `bytes: 25, max: 24`) and the 12-byte edge (`a_` + 10 passes,
+`a_` + 11 is `too_long` with `max: 12`), non-ASCII letters (`Nguyễn` → `ễ`, `José` → `é`, an emoji named
+whole), invisible characters named by code point (tab, no-break space, zero-width space), an id never
+cleaned up (a leading or trailing space is refused, `k7m3qx` passes as itself), a forced clash
+(`crypto.getRandomValues` stubbed to draw `222222`, which is taken, then `AAAAAA`: two draws, `AAAAAA`
+returned), bytes 248–255 thrown away, and 10,000 real draws that are all 6 characters from the alphabet,
+pass `checkStudentId` and are all unique. A source check holds `app/shell/ids.js` to
+`crypto.getRandomValues` with no `Math.random`. **Line 2:** the test *"every id example in qr-spec.md and
+data-model.md passes"* (`K7M3QX` and `s_0a9z8y7x6w` as student ids, `a_k3j9x0q2mz` as an assignment id, all
+`{ ok: true }`); `2026|0042` → `{ ok: false, reason: 'bad_character', character: '|', codePoint: 'U+007C' }`;
+`Joy Adeyemi` → `bad_character`, `' '`, `U+0020`; 25 bytes → `too_long`, `bytes: 25`, `max: 24`.
+**Line 3:** `node tools/check-core.mjs` printed `check-core: ok, 1 file(s) under app/core/, nothing reaches
+outside the core` (the one file is `app/core/logic/ids.js`, which has no import at all), exit 0.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/ids.test.mjs` to see
+the 21 checks by name. Pass: both end without a `FAIL`, and the second shows the lines above.

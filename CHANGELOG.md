@@ -9,6 +9,18 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### The id rules, in code — 2026-12-14
+
+WO-1.8. What a student or assignment id may be is decided in one place and tested.
+
+- `app/core/logic/ids.js`: `checkStudentId` (1–24 bytes) and `checkAssignmentId` (1–12 bytes) against
+  qr-spec.md § 1 (`A–Z a–z 0–9 - _ .`, ASCII only). They refuse by name: `empty`, `bad_character` (naming
+  the character and its code point) or `too_long`. An id is never trimmed or re-cased to pass.
+- `app/shell/ids.js`: `randomStudentCode(taken)` draws 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ`
+  with `crypto.getRandomValues`, redrawn on a clash; `findCollisions(ids)` finds repeated ids.
+- New Node test: `ids.test.mjs` (21 checks: both byte edges, non-ASCII, a forced clash, 10,000 draws).
+  Service worker cache `v5`.
+
 ### Backup and restore — 2026-12-14
 
 WO-1.7. The year document can be downloaded as a file and restored from one, the only recovery that

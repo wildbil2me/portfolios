@@ -339,7 +339,7 @@ first real filing.
 
 ## WO-1.8 — The id rules, in code
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-1.2
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** S · 🚩 · **Depends on** WO-1.2
 **Closes roadmap** (no box — the rules WO-1.9 and WO-1.10 apply; the Student ids box closes at WO-1.10)
 
 **Why it exists.** An id is on paper once printed, so what an id may be has to be decided in one place and
@@ -362,10 +362,10 @@ document (the id bullets).
 **Out of scope** — any screen.
 
 **Acceptance**
-- [ ] `node tools/test.mjs` runs the id tests and passes.
-- [ ] Every id example in qr-spec.md and data-model.md (`K7M3QX`, `s_0a9z8y7x6w`, `a_k3j9x0q2mz`) passes,
+- [x] `node tools/test.mjs` runs the id tests and passes.
+- [x] Every id example in qr-spec.md and data-model.md (`K7M3QX`, `s_0a9z8y7x6w`, `a_k3j9x0q2mz`) passes,
       and `2026|0042`, `Joy Adeyemi` and a 25-byte id each fail with the right reason.
-- [ ] `check-core.mjs` passes: `ids.js` in the core uses nothing outside the core.
+- [x] `check-core.mjs` passes: `ids.js` in the core uses nothing outside the core.
 
 **Traps** — `Math.random` is not for ids. And never "clean up" an id (trim, upper-case, strip a character)
 to make it valid: an id typed by a teacher that is silently changed no longer matches what she typed, or
