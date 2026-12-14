@@ -1,6 +1,7 @@
 /*
   Boot, and the wiring for the frame: the class tabs, the `.screen-nav` switcher, the modals, and the
-  year document store with its save chip and year picker (WO-1.6), and backup and restore (WO-1.7). The only module index.html loads; everything else it imports, so the load order
+  year document store with its save chip and year picker (WO-1.6), backup and restore (WO-1.7), and the
+  roster: the Roster screen, the CSV import and what an empty year says (WO-1.9). The only module index.html loads; everything else it imports, so the load order
   is stated in one place. Lifted in shape from Planbook's src/shell.js (Apache 2.0, same owner).
 
   A CONVENTION THIS FILE SETS, as Planbook's did, because every later work order copies what it finds
@@ -28,10 +29,15 @@
     data-backup-keep             in the restore confirmation: downloads the year about to be replaced
     data-backup-cancel           in the restore confirmation: no
     data-backup-confirm          in the restore confirmation: yes, the one write a restore makes
+    data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9): on the
+                                 Roster screen, and in every screen's "no class list yet" state
+    data-roster-again            in the import's check view: back to choosing a file, nothing kept
+    data-roster-commit           in the import's check view: the import, the one write it makes
 
-  Two more hooks are not clicks, and have their own delegated listeners further down, for the same
-  reason: `data-backup-file` (the file input's `change`) and `data-backup-drop` (the drop target's
-  drag events).
+  More hooks are not clicks, and have their own delegated listeners further down, for the same
+  reason: `data-backup-file` and `data-roster-file` (a file input's `change`), `data-roster-map` (a
+  column's menu, `change`), `data-roster-class-name` (the class name, `input`, and Enter to import)
+  and `data-backup-drop` (the drop target's drag events).
 
   EVERY SCREEN DRAWS ITS OWN COPY OF THE SWITCHER, in its own panel header (Planbook's
   src/screen-nav.js; the mockup's `<nav class="screen-nav" data-screen-nav>`). All copies are
@@ -43,11 +49,12 @@
   the truthful markup.
 
   WHERE THE CLASS LIST COMES FROM. The open year document's `classes` (WO-1.6), handed to
-  setClasses() after the store opens a year at launch and after every year switch. Nothing adds a
-  class yet (the roster is WO-1.9), so the list is empty and the strip shows All classes and "No
-  classes yet." setClasses() is also how tools/ checks the tab behaviour without shipping a class
-  (TESTING.md § WO-1.3): there is no default roster in this file or anywhere in app/ (DESIGN.md
-  § The standalone's roster).
+  setClasses() after the store opens a year at launch, after every year switch or restore, and after a
+  CSV import adds classes (WO-1.9). With none, the strip shows All classes and "No classes yet.", and
+  every screen says there is no class list and offers the import (roster.js, paintNoRoster()).
+  setClasses() is also how tools/ checks the tab behaviour without shipping a class (TESTING.md
+  § WO-1.3): there is no default roster in this file or anywhere in app/ (DESIGN.md § The
+  standalone's roster).
 
   THE STORE IS MADE HERE, ONCE, AND EXPORTED. createStore() (app/shell/store.js) is handed IndexedDB,
   the save chip and the `openYear` preference. `store` is exported, and nothing is put on `window`:
@@ -73,6 +80,10 @@ import {
   openSettings, downloadBackup, downloadReplaced, confirmRestore, cancelRestore, handleChosenFile,
   handleDropped, setDropActive, refreshBackupNag,
 } from './backup.js';
+import {
+  paintNoRoster, paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
+  chooseAnotherFile, commitImport, forgetImport,
+} from './roster.js';
 
 /* The one year document store (see the header). */
 export const store = createStore({
@@ -84,6 +95,9 @@ export const store = createStore({
 
 /* The class list, as the store hands it over: id, name and archived, and nothing else is kept. */
 let classes = [];
+/* Whether the store has opened a year yet. Until it has, nobody knows if there is a roster, and the
+   "no class list yet" state is not shown (roster.js, paintNoRoster()). */
+let yearOpened = false;
 
 function stored() {
   return { openClassId: getPref('openClassId'), openScreen: getPref('openScreen') };
@@ -167,6 +181,8 @@ function paint() {
   const sel = current();
   paintClassTabs(sel);
   paintScreenNavs(sel);
+  paintNoRoster(visibleClasses(classes).length > 0, yearOpened);
+  paintRoster(store, sel.classId);
   return sel;
 }
 
@@ -247,6 +263,11 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const importer = target.closest('[data-roster-import]');
+  if (importer) { openImport(store, importer); return; }
+  if (target.closest('[data-roster-again]')) { chooseAnotherFile(); return; }
+  if (target.closest('[data-roster-commit]')) { afterImport(commitImport(store)); return; }
+
   const opener = target.closest('[data-modal-open]');
   if (opener) { openModal(opener.getAttribute('data-modal-open'), opener); return; }
 
@@ -257,11 +278,50 @@ document.addEventListener('click', (e) => {
   }
 });
 
-/* The file input: a file chosen is read and checked, and the restore confirmation drawn (backup.js). */
+/* The file inputs and the import's column menus. A backup chosen is read and checked, and the restore
+   confirmation drawn (backup.js); a CSV chosen is read and its columns shown (roster.js); a column's
+   menu changed re-reads the file with the new mapping. None of them writes anything. */
 document.addEventListener('change', (e) => {
-  const input = e.target instanceof Element ? e.target.closest('[data-backup-file]') : null;
-  if (input) handleChosenFile(store, input);
+  const target = e.target instanceof Element ? e.target : null;
+  if (!target) return;
+  const backupInput = target.closest('[data-backup-file]');
+  if (backupInput) { handleChosenFile(store, backupInput); return; }
+  const csvInput = target.closest('[data-roster-file]');
+  if (csvInput) { handleImportFile(store, csvInput); return; }
+  const column = target.closest('[data-roster-map]');
+  if (column) changeMapping(store, column);
 });
+
+/* The class name in the import, as it is typed; and Enter in it presses the import button (FORM-07). */
+document.addEventListener('input', (e) => {
+  const field = e.target instanceof Element ? e.target.closest('[data-roster-class-name]') : null;
+  if (field) changeClassName(store, field);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const field = e.target instanceof Element ? e.target.closest('[data-roster-class-name]') : null;
+  if (!field) return;
+  e.preventDefault();
+  const button = document.getElementById('rosterCommitBtn');
+  if (button && !button.disabled) button.click();
+});
+
+/* An import landed (roster.js, commitImport()): the new classes go to the strip, and the first of them
+   opens on its Roster screen, so the teacher sees the students she just imported, with their ids. The
+   dialog has closed and given focus back to a button that may be in a hidden panel; focus goes to the
+   switcher of the screen now shown (A11Y-07). The year now has something to lose, so the backup nag is
+   asked again. */
+function afterImport(result) {
+  if (!result || !result.classIds.length) return;
+  const doc = store.getDoc();
+  setClasses(doc ? doc.classes : []);
+  const sel = chooseClass(current(), result.classIds[0], classes);
+  remember({ classId: sel.classId, screen: 'roster' });
+  paint();
+  const here = document.querySelector('[data-screen-panel]:not(.hidden) [data-screen-nav] [aria-current]');
+  if (here) here.focus({ preventScroll: true });
+  refreshBackupNag(store);
+}
 
 /*
   The drop target (WO-1.7). A file dragged over the PAGE is always stopped from being opened in place
@@ -299,6 +359,8 @@ document.addEventListener('drop', (e) => {
    header's year button, and whether it is due a backup to the nag (WO-1.7). */
 function afterYearChange() {
   const doc = store.getDoc();
+  yearOpened = !!doc;
+  forgetImport();
   setClasses(doc ? doc.classes : []);
   refreshYearButton(store);
   refreshBackupNag(store);

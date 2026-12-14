@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import {
   checkStudentId, checkAssignmentId, STUDENT_ID_MAX_BYTES, ASSIGNMENT_ID_MAX_BYTES,
 } from '../../app/core/logic/ids.js';
-import { randomStudentCode, findCollisions, CODE_ALPHABET, CODE_LENGTH } from '../../app/shell/ids.js';
+import { randomStudentCode, findCollisions, newId, CODE_ALPHABET, CODE_LENGTH } from '../../app/shell/ids.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -210,6 +210,26 @@ check('findCollisions: every repeated id, with where it occurs, in first-appeara
 check('findCollisions compares exactly: case and padding make different ids', () => {
   assert.deepEqual(findCollisions(['K7M3QX', 'k7m3qx', 'K7M3QX ']), []);
   assert.deepEqual(findCollisions(new Set(['A', 'B'])), []);
+});
+
+/* ── record ids: newId(prefix) (WO-1.9, a class's id) ───────────────────── */
+
+check('newId: the prefix, _, and 10 base-36 characters; inside the id alphabet and its 12-byte limit', () => {
+  const seen = new Set();
+  for (let i = 0; i < 2000; i++) {
+    const id = newId('c');
+    assert.match(id, /^c_[0-9a-z]{10}$/);
+    assert.deepEqual(checkAssignmentId(id), OK);
+    seen.add(id);
+  }
+  assert.equal(seen.size, 2000);
+});
+
+check('newId: a clash with `taken` is redrawn, and a bad prefix is a bug that throws', () => {
+  const { result } = withRandom([(a) => a.fill(0), (a) => a.fill(1)], () => newId('c', ['c_0000000000']));
+  assert.equal(result, 'c_1111111111');
+  assert.throws(() => newId('Class'), TypeError);
+  assert.throws(() => newId(''), TypeError);
 });
 
 if (failures) { console.log(`\n${failures} failed`); process.exitCode = 1; }

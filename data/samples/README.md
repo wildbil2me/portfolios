@@ -18,3 +18,34 @@ Read by `tools/tests/backup.test.mjs`, and dropped by hand in [TESTING.md](../..
 | `planbook-shaped-backup.json` | A small hand-made Planbook year backup (`deviceId`, `letterScale`, `teacher`, `scores`, `attendance`) | Refused by name: a Planbook backup, which is WO-1.12's import |
 
 Every refusal ends "Nothing on this computer has been changed."
+
+## Class lists for the CSV import (WO-1.9)
+
+Read by `tools/tests/csv.test.mjs` and `tools/tests/roster-csv.test.mjs`, and chosen by hand in
+[TESTING.md](../../TESTING.md) § WO-1.9. The names are the interface mockup's, made up; the emails end in
+`.invalid`, which cannot be a real address; the folder ids start `fake`. `.gitattributes` keeps these files
+byte for byte, so the first one keeps the byte-order mark and CRLF endings Excel's "CSV UTF-8" writes.
+
+| File | Headers, and what they are read as | What the import does with it |
+|---|---|---|
+| `roster-block-c-no-ids.csv` | `Student Name` full name · `Section` class · `Portfolio` folder · `Email` not imported. BOM, CRLF, quoted `Last, First` names, a doubled quote, an empty last line | No id column: 5 codes, made only on import. Three folder links and ids stored as folder ids; row 4's link to a *file* is named and not stored |
+| `roster-two-periods-with-ids.csv` | `First Name` · `Last Name` · `Student ID` · `Period` class · `Folder ID`. LF, no final line break | Two classes (*Period 1*, *Period 2*), ids from the file |
+| `roster-last-first-header.csv` | `"Last, First"` full name · `ID` · `Class` | Ids from the file, and 1 code for the row whose id cell is empty |
+| `roster-given-surname.csv` | `Given name` first · `Surname` last · `Student number` id · `Block` class · `Drive folder` folder. Row 3 is missing its last column | Imports; the short row has no folder |
+| `roster-name-only.csv` | `Name` full name, written `First Last`; no class column | The teacher names the class; 3 codes |
+| `roster-refused-bad-id.csv` | `"Last, First"` · `Student ID` · `Class` | Refused: `2026\|0042`, `Mason Brennan` and a 25-character id break qr-spec.md § 1 |
+| `roster-refused-id-clash.csv` | the same | Refused: rows 3 and 4 share `MB2026`, and row 5's `K7M3QX` is already a student in the sample backup's year |
+| `roster-refused-no-name.csv` | the same | Refused: row 3 has an id and no name |
+
+Every refusal names the row and the id, and nothing is saved.
+
+### Demo class lists, for trying the app by hand
+
+No test reads these. Each one imports cleanly, and the three can go into the same year: no class name or id
+in them is used by another demo file, by the files above or by the sample backup.
+
+| File | Headers, and what they are read as | What the import does with it |
+|---|---|---|
+| `roster-demo-three-periods.csv` | `Student Name` full name (`Last, First`) · `Period` class · `Email` not imported. Excel's "CSV UTF-8": BOM and CRLF. Accents, hyphens and an apostrophe in names | Three classes (*Period 3* 8, *Period 4* 9, *Period 5* 9): 26 codes, made only on import. A class-sized Roster screen |
+| `roster-demo-honors-with-ids.csv` | `First Name` · `Last Name` · `Student ID` · `Class` · `Drive Folder` (links, a bare id, blanks) | One class, *English 9 Honors*, 8 students with ids from the file; 3 folders stored as folder ids |
+| `roster-demo-step5-three-students.csv` | `Name` full name (`Last, First`) · `Class` | One class, *Step 5 Demo*, 3 codes. The shape [TESTING.md](../../TESTING.md) § WO-1.9 step 5 asks for, for a dry run. Step 5 itself still wants a file exported from Excel or Sheets |

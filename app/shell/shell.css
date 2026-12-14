@@ -1,6 +1,6 @@
 /*
   The frame's stylesheet: base layer, header, class tabs, the install banner, the `.screen-nav`
-  switcher, panels, the modal, the save chip, and backup and restore (WO-1.7). Lifted from mockups/interface.html, which is built on the style book's
+  switcher, panels, the modal, the save chip, backup and restore (WO-1.7), and the roster and its CSV import (WO-1.9). Lifted from mockups/interface.html, which is built on the style book's
   starter template, and from Planbook's src/shell.css where the mockup had less (the empty class
   strip, the long class name). Every value is from design/tokens.json.
 
@@ -37,7 +37,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 /* BTN-06 / TOUCH-03, half one: every tappable class, in one grouped selector. */
 .cls-tab, .screen-nav-btn, .hdr-icon-btn, .hdr-year-btn, .class-action-btn, .modal-close, .install-banner-btn,
-.backup-nag-btn, .backup-file {
+.backup-nag-btn, .backup-file, .roster-file, .field-select {
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 
@@ -179,6 +179,9 @@ button, input, select, textarea { font-family: inherit; }
 .panel-title p  { font-size: 11px; color: #6b7a8d; margin-top: 2px; line-height: 1.5; }
 /* EMPTY-01. */
 .empty-state { padding: 48px 20px; text-align: center; color: #6b7a8d; font-size: 13px; line-height: 1.6; }
+/* The empty state that says what to do also offers it (WO-1.9, "no class list yet"): the action under
+   the sentence, spaced from it. */
+.empty-state .class-action-btn { margin-top: 12px; }
 
 /* ── THE SCREEN SWITCHER ──────────────────────────────────────────────────
    Lifted from Planbook's src/assignments.css `.screen-nav*` by way of the mockup, unchanged. White on
@@ -337,15 +340,16 @@ button, input, select, textarea { font-family: inherit; }
 }
 .backup-drop.active { border-color: #5b6fcc; background: #eef2ff; }
 .backup-drop-hint { display: block; font-size: 12px; color: #6b7a8d; margin-bottom: 8px; }
-.backup-file { display: block; width: 100%; font-size: 12px; color: #6b7a8d; }
+/* The roster import's CSV input (WO-1.9) is the same control, so it shares every rule here. */
+.backup-file, .roster-file { display: block; width: 100%; font-size: 12px; color: #6b7a8d; }
 /* The file input's own button, as an outline `.class-action-btn`, so it belongs to the family. Native,
    so a tap opens the iPad's Files sheet. */
-.backup-file::file-selector-button {
+.backup-file::file-selector-button, .roster-file::file-selector-button {
   border: 1.5px solid #e0e4ea; border-radius: 6px; background: #fff; color: #6b7a8d;
   padding: 4px 12px; margin-right: 10px;
   font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s;
 }
-.backup-file::file-selector-button:hover { border-color: #5b6fcc; color: #4a5fbb; }
+.backup-file::file-selector-button:hover, .roster-file::file-selector-button:hover { border-color: #5b6fcc; color: #4a5fbb; }
 /* One status line per view, two tones, each with its glyph (✕ or ✓) in the text. Deep tone on its own
    wash (ACCENT-06), where Planbook's success line is the mid green. */
 .modal-body .backup-status {
@@ -374,6 +378,95 @@ button, input, select, textarea { font-family: inherit; }
   background: #eef2ff; color: #4a5fbb; font-size: 12px; line-height: 1.5;
 }
 
+/* ── THE ROSTER AND THE CLASS LIST IMPORT (WO-1.9) ────────────────────────────
+   The Roster screen (the mockup's § ROSTER) and the import dialog (the mockup's #importModal, which is
+   rubricPrint's column check). Every value is the style book's, by way of the mockup, which is built
+   on it; the mockup's `pf-` names are kept, so the mockup and the app can be read side by side. */
+
+/* FORM-01, FORM-02: a field is label → control → hint or error, 5px apart. The class name is the app's
+   first text control (FORM-03's 16px and 44px are in the coarse block). */
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field-label { font-size: 11px; font-weight: 700; color: #6b7a8d; }
+.field-label .req { color: #c0392b; }
+.field-input, .field-select {
+  border: 1.5px solid #e0e4ea; border-radius: 8px; padding: 8px 11px;
+  font-size: 13px; color: #1a1a2e; background: #fff; width: 100%;
+  transition: border-color 0.15s;
+}
+.field-input::placeholder { color: #a0aab8; }
+.field-input:hover, .field-select:hover { border-color: #d0d8e4; }
+.field-input:focus, .field-select:focus { border-color: #5b6fcc; }
+.field-hint { font-size: 11px; color: #6b7a8d; line-height: 1.45; }
+/* FORM-04: border, wash and the ✕ line, so it is wrong in greyscale too. */
+.field.invalid .field-input { border-color: #e74c3c; background: #fdeaea; }
+.modal-body .field .field-error { margin-top: 0; }
+
+/* LIST-06, LIST-07: a real table, 10px uppercase headings, hairline rows, in its own scroller so a wide
+   one never takes the page sideways (LAYOUT-08). */
+.pf-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pf-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pf-table th {
+  font-size: 10px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+  color: #6b7a8d; text-align: left; padding: 8px 20px; border-bottom: 1px solid #f3f4f6;
+  white-space: nowrap;
+}
+.pf-table td { padding: 9px 20px; border-bottom: 1px solid #f3f4f6; white-space: nowrap; color: #1a1a2e; }
+.pf-table tr:last-child td { border-bottom: none; }
+.pf-table .pf-num { text-align: right; font-variant-numeric: tabular-nums; }
+.pf-table td.pf-dim { color: #6b7a8d; }
+/* LIST-04: a name is cut with an ellipsis, never wrapped, and its cell's title carries the whole of it. */
+.pf-table td.pf-name { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.pf-folder {
+  display: inline-block; max-width: 260px; vertical-align: bottom;
+  overflow: hidden; text-overflow: ellipsis; color: #6b7a8d;
+}
+.pf-mono { font-family: ui-monospace, Consolas, monospace; }
+/* Inside a dialog the body's own padding is the left edge. */
+.modal-body .pf-table th, .modal-body .pf-table td { padding-left: 0; }
+.modal-body .pf-table td .field-select { min-width: 200px; }
+
+/* The subdued card and the stat tiles (TYPE-04, TYPE-05), the style book's values. */
+.card { background: #f8f9fc; border: 1.5px solid #e0e4f0; border-radius: 10px; padding: 12px 14px; }
+.pf-doc-title { font-size: 13px; font-weight: 600; color: #1a1a2e; }
+.pf-doc-sub { font-size: 11px; color: #6b7a8d; margin-top: 2px; line-height: 1.5; }
+.pf-stats { display: flex; gap: 12px; flex-wrap: wrap; }
+.pf-group { margin-top: 16px; }
+.panel-title-row + .pf-group { margin-top: 0; }
+.panel-header > .pf-stats { margin-bottom: 16px; }
+.stat { background: #f8f9fc; border: 1.5px solid #e0e4f0; border-radius: 10px; padding: 10px 14px; min-width: 116px; }
+.stat-value { font-size: 20px; font-weight: 800; color: #1a1a2e; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stat-label { font-size: 10px; font-weight: 700; color: #6b7a8d; letter-spacing: 0.8px; text-transform: uppercase; margin-top: 3px; }
+
+/* CHIP-01: the badges, wash and deep tone (ACCENT-06), each used with a glyph (CHIP-02). */
+.badge-ok      { background: #eafaf1; color: #1a6b3a; }
+.badge-warn    { background: #fff3cd; color: #8a6d1a; }
+.badge-bad     { background: #fdeaea; color: #c0392b; }
+.badge-neutral { background: #eef0f4; color: #6b7a8d; }
+
+/* What the last import did, on the Roster screen of a class it made: the success tone. */
+.roster-status {
+  margin: 0 20px 12px; padding: 8px 11px; border-radius: 8px;
+  background: #eafaf1; color: #1a6b3a; font-size: 12px; line-height: 1.5;
+}
+
+/* The import dialog. Wider than the 480px default, for the two tables (the mockup's pf-modal-wide). */
+.modal-panel.modal-wide { width: 640px; }
+.modal-body .modal-section-label { margin-top: 18px; }
+.modal-body > .modal-section-label:first-child { margin-top: 0; }
+.file-pick {
+  margin-top: 12px; padding: 14px; border-radius: 10px;
+  border: 1.5px dashed #d0d8e4; background: #f8f9fb;
+}
+.file-pick-hint { display: block; font-size: 12px; color: #6b7a8d; margin-bottom: 8px; }
+/* What blocks the import (danger tone) and the folder cells that are not folders (caution tone, as the
+   backup notice). Each line names its row and its id. */
+.import-refusals, .import-notes { margin-top: 14px; padding: 10px 12px; border-radius: 8px; }
+.import-refusals { background: #fdeaea; color: #c0392b; }
+.import-notes { background: #fff8e6; color: #8a6d1a; border: 1.5px solid #f0dfa8; }
+.modal-body .import-box-head { font-size: 12px; font-weight: 700; line-height: 1.5; color: inherit; }
+.import-box-list { margin: 6px 0 0 18px; font-size: 12px; line-height: 1.5; }
+.import-box-list li + li { margin-top: 4px; }
+
 /* ══════════════════════════════════════════════════════════════════════════════
    RESPONSIVE — LAST, and in this order (ARCH-03): coarse → 1024 → 640.
    ══════════════════════════════════════════════════════════════════════════════ */
@@ -392,13 +485,16 @@ button, input, select, textarea { font-family: inherit; }
   .backup-nag { font-size: 13.5px; }
   .backup-nag-btn { min-height: 44px; font-size: 13px; padding: 0 14px; }
   /* The file input, both halves: the input's box and its own button (WO-1.7). */
-  .backup-file { min-height: 44px; font-size: 13px; }
-  .backup-file::file-selector-button { min-height: 44px; padding: 8px 14px; font-size: 12px; }
+  .backup-file, .roster-file { min-height: 44px; font-size: 13px; }
+  .backup-file::file-selector-button, .roster-file::file-selector-button { min-height: 44px; padding: 8px 14px; font-size: 12px; }
   .backup-drop-hint, .modal-body .backup-status, .modal-body .restore-note { font-size: 13px; }
   .restore-side-line { font-size: 13px; }
-  /* TOUCH-04: no text control exists yet. The first one (WO-1.9) is already 16px here, so iOS
-     cannot zoom the page on its focus; its 44px height (FORM-03) comes with its own class. */
+  /* TOUCH-04, FORM-03: every text control and menu at 16px, so iOS cannot zoom the page on its focus,
+     and 44px tall. The first of them are WO-1.9's: the class name, and a menu per column in the import. */
   input, select, textarea { font-size: 16px; }
+  /* Repeated on the classes, which out-rank the bare elements above and set 13px. */
+  .field-input, .field-select { min-height: 44px; font-size: 16px; }
+  .file-pick-hint, .import-box-list, .modal-body .import-box-head, .roster-status { font-size: 13px; }
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }
@@ -411,7 +507,8 @@ button, input, select, textarea { font-family: inherit; }
     padding-left: max(14px, env(safe-area-inset-left, 0px));
     padding-right: max(14px, env(safe-area-inset-right, 0px));
   }
-  .modal-panel { width: 95vw; }
+  .modal-panel, .modal-panel.modal-wide { width: 95vw; }
+  .roster-status { margin: 0 14px 12px; }
 }
 /* MOTION-04 */
 @media (prefers-reduced-motion: reduce) {

@@ -375,7 +375,7 @@ what is already printed. Refuse it, by name.
 
 ## WO-1.9 — CSV import and the Roster screen
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** L · 🚩 · **Depends on** WO-1.5, WO-1.7, WO-1.8
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** L · 🚩 · **Depends on** WO-1.5, WO-1.7, WO-1.8
 **Closes roadmap** Phase 1 → "**CSV import**: columns matched on their headers and the match shown on
 screen…" and "Never a default roster: with nothing imported, the app says so and offers the import…"
 
@@ -409,12 +409,12 @@ quote-aware parser and the confirm-before-save flow; the mockup's Roster screen.
 (Phase 2: the folder column only stores what the file holds).
 
 **Acceptance**
-- [ ] Node tests: quotes, commas in names, CRLF, a byte-order mark, an empty trailing line, a missing column.
-- [ ] Each header variant in the fixtures is matched, and the match is on screen before anything is saved.
-- [ ] A file without an id column shows the count of codes to be generated, and mints them only on confirm.
-- [ ] Each refusal above leaves the year document unchanged, and the message names the row and the id.
-- [ ] With nothing imported, the app says so on every screen and offers the import.
-- [ ] A folder link in the CSV is stored as its folder id; a malformed one is named, not stored.
+- [x] Node tests: quotes, commas in names, CRLF, a byte-order mark, an empty trailing line, a missing column.
+- [x] Each header variant in the fixtures is matched, and the match is on screen before anything is saved.
+- [x] A file without an id column shows the count of codes to be generated, and mints them only on confirm.
+- [x] Each refusal above leaves the year document unchanged, and the message names the row and the id.
+- [x] With nothing imported, the app says so on every screen and offers the import.
+- [x] A folder link in the CSV is stored as its folder id; a malformed one is named, not stored.
 
 **Traps** — Don't guess a column silently, even a "certain" one: show every match. And don't let the
 importer invent sequential ids, as rubricPrint's once did with `1001 + i`: two sections then number

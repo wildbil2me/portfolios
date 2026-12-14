@@ -516,3 +516,102 @@ outside the core` (the one file is `app/core/logic/ids.js`, which has no import 
 
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/ids.test.mjs` to see
 the 21 checks by name. Pass: both end without a `FAIL`, and the second shows the lines above.
+
+### WO-1.9 — CSV import and the Roster screen
+
+- [x] Node tests: quotes, commas in names, CRLF, a byte-order mark, an empty trailing line, a missing column.
+- [x] Each header variant in the fixtures is matched, and the match is on screen before anything is saved.
+- [x] A file without an id column shows the count of codes to be generated, and mints them only on confirm.
+- [x] Each refusal above leaves the year document unchanged, and the message names the row and the id.
+- [x] With nothing imported, the app says so on every screen and offers the import.
+- [x] A folder link in the CSV is stored as its folder id; a malformed one is named, not stored.
+
+*2026-12-14, the implementer, on the laptop: Node 24.18.0, and headless Chrome 158.0.8127.108 driven over
+the DevTools protocol at http://localhost:5178 (`node tools/serve.mjs`, so the Content Security Policy was in
+force) with a fresh profile and the real file input (`DOM.setFileInputFiles`). The files chosen are the
+fictional fixtures in [`data/samples/`](data/samples/README.md). Nothing was run on the live site or the
+iPad: the 👤 steps below are open.* **Line 1:** `node tools/tests/csv.test.mjs`, 14 checks: a quoted
+`"Adeyemi, Joy"` is one cell; `"Rivera Jr., Jordan, Lee"` keeps both commas; `""` is one quote
+(`Okafor, Sam "Sammy"`); a line break inside quotes stays in the cell; CRLF is one ending and leaves no `\r`;
+a lone CR ends a row; a byte-order mark is dropped, so the first header is `Student Name` exactly; a file
+ending in a line break adds no row; a short row stays short; and the Excel-style fixture (BOM, CRLF, empty
+last line) reads whole. `node tools/tests/roster-csv.test.mjs` holds the import's side of a missing column:
+a short row reads its missing cells as empty and still imports (`roster-given-surname.csv` row 3), and a
+file with no name column is refused by name (`no_name_column`). **Line 2:** in Node, every header in the
+five importable fixtures is matched (`Student Name`, `"Last, First"` and `Name` → full name; `First Name` and
+`Given name` → first; `Last Name` and `Surname` → last; `Student ID`, `ID` and `Student number` → id;
+`Section`, `Period`, `Class` and `Block` → class; `Portfolio`, `Folder ID` and `Drive folder` → folder;
+`Email` → not imported). In Chrome, each file's check view listed every column, its menu and its first
+value (`Student Name | Full name (Last, First) | Adeyemi, Joy`, `Section | Class | Block C`, `Portfolio |
+Folder (link or id) | https://drive.google.com/drive/folders/…`, `Email | Not imported | …`) while the
+open document and the IndexedDB record still held 0 students and `rev` 1. Changing *Section* to *Not
+imported* showed the class name field, and *Import* with it empty marked it invalid (`✕ This file has no
+class column, so name the class it is for.`), focused it and wrote nothing. **Line 3:** the dialog said
+*No id column: 5 codes will be made*, why, and *Make 5 codes and import 5 students*; with
+`crypto.getRandomValues` wrapped in a counter, choosing the file, changing two menus and the refused press
+made 0 calls, and the import made 6 (5 codes and the class id). The 5 students were saved with
+`idFrom: "random"` and 6-character codes from the alphabet, and the IndexedDB record matched memory. Node
+proves the same (*"…COUNTS its codes when read and draws none; the import draws them"*) and that a drawn
+code is checked against the year, the file and the codes before it, with no counter in the file.
+**Line 4:** after the sample backup was restored through Settings: `roster-refused-bad-id.csv` → *"Row 2:
+the id “2026|0042” has “|” (U+007C) in it…"*, *"Row 3: the id “Mason Brennan” has a space (U+0020)…"*,
+*"Row 4: the id “ABCDEFGHIJKLMNOPQRSTUVWXY” is 25 characters long…"*; `roster-refused-id-clash.csv` →
+*"Rows 3 and 4 both have the id “MB2026”…"* and *"Row 5: the id “K7M3QX” already belongs to Sample, Ivy in
+2026-2027…"*; `roster-refused-no-name.csv` → *"Row 3 has no name (it has the id “NN2026”)…"*; and a class
+named *Sample Block A* → *"“Sample Block A” is already a class in 2026-2027…"*. For each, the button was
+disabled, a click on it and a forced `commitImport()` from the console both returned nothing, and the
+IndexedDB record and the open document were identical before and after, `rev` 8 → 8. Node holds each
+refusal against the real store on an in-memory backend: document, stored record, `rev` and write count
+unchanged. **Line 5:** a fresh profile opened on *All classes* with *No classes yet.* in the strip; all four
+panels showed their *No class list yet* state (Print, File a scan, Assignments, Roster), each with *Import a
+class list…*, and Assignments and File a scan (the two reachable with no class) each showed it on screen;
+the button opened the import. **Line 6:** `roster-block-c-no-ids.csv` stored `fakeFolderIdForSampleRosterJA01`
+from a link with `?usp=sharing`, `…MB02` from a `/drive/u/0/folders/` link and `…JR05` from a bare id; row 4's
+link to a file was named before import (*"Row 4: “https://drive.google.com/file/d/…/view” is not a Drive
+folder link or folder id, so no folder is stored for Chen, Alex…"*), Chen was saved with no `folderId`, and
+`drive.google.com` appears nowhere in the saved document. **Also seen:** with touch emulated (`(pointer:
+coarse)` true) every class tab, segment, import button, the dialog's ✕, *Cancel*, *Choose another file*,
+the import button, the file input, each column menu and the class name field measured 44 px tall, the
+menus and the field at 16 px. `location.href` stayed `http://localhost:5178/` throughout. The console held
+only Chrome's existing `apple-mobile-web-app-capable` deprecation warning: no error, no CSP refusal.
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`). Use a **Guest window**
+(Chrome's profile menu → *Guest*), so the fictional classes are thrown away when it closes.
+
+1. **Nothing imported.** The strip says *No classes yet.*; Assignments says *No class list yet…* and offers
+   *Import a class list…*. Choose *File a scan*: it says the same, in its own words.
+2. **The column check.** Press *Import a class list…* and choose `data/samples/roster-block-c-no-ids.csv`.
+   The dialog lists the four columns with what each was read as (*Email* is *Not imported*), *No id column: 5
+   codes will be made*, a gold note naming row 4's folder link, and five rows with *a new code*. Press
+   *Cancel*. The strip still says *No classes yet.*
+3. **Import.** Choose the file again and press *Make 5 codes and import 5 students*. The strip shows *Block
+   C*, open on its Roster screen: 5 students, each with a 6-character id and *Random code*, Chen and Okafor
+   with *No folder yet*. Then import `roster-two-periods-with-ids.csv`: tabs *Period 1* and *Period 2*, ids
+   *From the CSV*.
+4. **A refusal.** Import `roster-refused-id-clash.csv`. The red box names rows 3 and 4 and `MB2026`, the
+   import button is disabled, and *Cancel* leaves the tabs as they were.
+
+**👤 On the laptop** (Chrome, a Guest window, at http://localhost:5178 or, after the push that deploys this
+work order, https://portfolios.hwgteach.com; write which):
+
+5. In Excel or Google Sheets, make a class list of three made-up students (a *Name* column written *Last,
+   First* and a *Class* column), save or download it as CSV, and import it. The check view shows your
+   column headings matched, and the students as you typed them. Import, and check the Roster screen.
+
+**👤 On the iPad** (Safari, Portfolios installed to the home screen, from https://portfolios.hwgteach.com
+after the push that deploys this work order). Do this in the **empty 2027-2028 year WO-1.6 left on the
+iPad** (the year button → *Open* 2027-2028), so the fictional class never sits in the real 2026-2027: years
+cannot be deleted yet, and nor can a class.
+
+6. Save `data/samples/roster-name-only.csv` to the iPad's Files (AirDrop or iCloud Drive). In Portfolios,
+   press *Import a class list…*, then the file input: the Files sheet opens. Choose the file. The check view
+   shows *Name* read as *Full name (Last, First)* and asks for the class name; type *Practice* and press
+   *Make 3 codes and import 3 students*. The keyboard does not zoom the page when the field is tapped.
+7. Tap every control on the way: the import button, the file input, the column menu, the class name field,
+   the dialog's buttons, and then the new *Practice* class tab and each switcher segment. Each is at least a
+   fingertip (44 px), and none needs a second tap. *This is TESTING.md § WO-1.3 step 2's class tab check,
+   deferred until there was a class to tap.*
+8. Swipe Portfolios away in the app switcher and relaunch it from the icon. The *Practice* tab and its three
+   students are still there. *This is the change that lands in IndexedDB that TESTING.md § WO-1.6 step 7
+   waited for, when the year dialog had nothing to offer.* Switch back to 2026-2027 with the year button,
+   and write the date and the result in a note below.

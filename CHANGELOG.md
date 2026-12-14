@@ -9,6 +9,24 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### CSV import and the Roster screen — 2026-12-14
+
+WO-1.9. A class list comes in from a CSV, with every column's match shown before anything is saved.
+
+- `app/shell/csv.js`: a quote-aware parser (`"Adeyemi, Joy"` is one cell; doubled quotes; CRLF, LF and a
+  lone CR; a UTF-8 byte-order mark dropped; no row from an empty last line).
+- `app/shell/roster-csv.js`: headers matched to full name (`Last, First`), first, last, id, class and folder,
+  each shown with its first value and changeable before import; a class column or one named class per file.
+  No id column: the count of random codes is shown, and they are made only when the teacher confirms.
+  Refusals by name, and nothing saved: a bad id, an id clash within the file or with the year, a row with
+  no name, a class that already exists, a row with no class. A folder link is stored as its folder id; a
+  malformed one is named and not stored.
+- `app/shell/roster.js`: the Roster screen, with classes as tabs and each student's name, id, folder and how
+  the id was set. With nothing imported, every screen says so and offers the import; there is no sample class.
+- `newId('c')` for class ids. Eight fictional fixtures in `data/samples/`, kept byte-exact by
+  `.gitattributes`, and three demo class lists for trying the app by hand. New Node tests: `csv.test.mjs`
+  (14), `roster-csv.test.mjs` (28). Service worker cache `v6`.
+
 ### The id rules, in code — 2026-12-14
 
 WO-1.8. What a student or assignment id may be is decided in one place and tested.

@@ -12,9 +12,10 @@
     filing a scan (a scan can mix classes). It opens on Assignments. File a scan is on both, because
     the stack is in the teacher's hand whichever tab is open.
 
-  So with no roster, which is every install until WO-1.9, only Assignments and File a scan can be
-  reached. That is the design rather than a gap: Print and Roster are screens OF a class, and there
-  is none. WO-1.9 owns what an empty app says and offers ("Never a default roster").
+  So with no roster, which is every install until its first CSV import, only Assignments and File a
+  scan can be reached. That is the design rather than a gap: Print and Roster are screens OF a class,
+  and there is none. What an empty year says, and the import it offers on every screen, is
+  app/shell/roster.js's (WO-1.9, "Never a default roster").
 
   THE STORED VALUES ARE RESOLVED, NEVER TRUSTED. A stored class id that names no current class (not
   loaded yet, archived, or deleted) resolves to All classes; a stored screen the tab does not carry

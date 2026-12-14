@@ -58,6 +58,44 @@ export function randomStudentCode(taken) {
   throw new Error(`randomStudentCode: ${MAX_DRAWS} draws all clashed with the ids taken`);
 }
 
+/*
+  ── RECORD IDS: newId(prefix) ──
+
+  The id of a record that is never printed: a class (`c_…`) now, an assignment (`a_…`) later. Planbook's
+  newId(): the prefix, `_`, and 10 base-36 characters, so 12 characters in all, inside qr-spec.md § 1's
+  alphabet and its 12-byte assignment limit. It is the `newId(prefix)` the shell hands the core
+  (core-contract.md § 2). Drawn with crypto.getRandomValues by rejection, as drawCode() is (a byte of 252
+  or more is redrawn: 36 × 7 = 252), and redrawn on a clash with `taken`. 36^10 makes a clash a
+  theoretical event; the check is there so the answer never depends on the odds.
+
+  Not for students: a student's id is printed and has its own shape (randomStudentCode() above).
+*/
+const BASE36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+const BASE36_ACCEPT_BELOW = 256 - (256 % BASE36.length);   // 252
+const RECORD_ID_LENGTH = 10;
+
+export function newId(prefix, taken) {
+  if (typeof prefix !== 'string' || !/^[a-z]{1,4}$/.test(prefix)) {
+    throw new TypeError(`newId: the prefix is 1–4 lower-case letters, not ${JSON.stringify(prefix)}`);
+  }
+  const seen = taken instanceof Set ? taken : new Set(taken || []);
+  const bytes = new Uint8Array(16);
+  for (let n = 0; n < MAX_DRAWS; n++) {
+    let tail = '';
+    while (tail.length < RECORD_ID_LENGTH) {
+      globalThis.crypto.getRandomValues(bytes);
+      for (const b of bytes) {
+        if (b >= BASE36_ACCEPT_BELOW) continue;
+        tail += BASE36[b % BASE36.length];
+        if (tail.length === RECORD_ID_LENGTH) break;
+      }
+    }
+    const id = prefix + '_' + tail;
+    if (!seen.has(id)) return id;
+  }
+  throw new Error(`newId: ${MAX_DRAWS} draws all clashed with the ids taken`);
+}
+
 /* Every id that occurs more than once in `ids`, as [{ id, indexes }], in order of first appearance;
    `indexes` are the positions in `ids` where it occurs. [] when every id is unique. */
 export function findCollisions(ids) {

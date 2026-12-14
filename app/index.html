@@ -119,8 +119,13 @@
 <main class="main">
 
   <!-- The four screens, each a stack of panels (LAYOUT-03), each drawing its own copy of the
-       switcher into its [data-screen-nav]. Shown one at a time by shell/shell.js. Empty in WO-1.3:
-       what each screen holds is its own work order's. -->
+       switcher into its [data-screen-nav]. Shown one at a time by shell/shell.js.
+
+       NEVER A DEFAULT ROSTER (WO-1.9, rubricPrint §16). Each panel carries a [data-no-roster] empty state
+       (EMPTY-01: what is missing and what to do about it) that shell/roster.js shows while the open year
+       has no class, and hides its [data-with-roster] content. Both are left alone until the store has
+       opened a year, so a teacher with classes never sees "no class list yet" flash at launch. There is
+       no sample class anywhere in app/: a practice class is a file the teacher imports (Phase 8). -->
   <section data-screen-panel="print" class="hidden" aria-label="Print cover sheets">
     <div class="panel">
       <div class="panel-header">
@@ -129,7 +134,11 @@
           <div class="panel-title"><h2>Print cover sheets</h2></div>
         </div>
       </div>
-      <p class="empty-state">Not built yet. A Google Doc prompt will become one cover sheet per student here.</p>
+      <div class="empty-state hidden" data-no-roster>
+        <p>No class list yet, so there is nobody to print a cover sheet for. Import your class from a CSV file to start. Portfolios has no sample class.</p>
+        <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
+      </div>
+      <p class="empty-state" data-with-roster>Not built yet. A Google Doc prompt will become one cover sheet per student here.</p>
     </div>
   </section>
 
@@ -141,7 +150,11 @@
           <div class="panel-title"><h2>File a scan</h2></div>
         </div>
       </div>
-      <p class="empty-state">Not built yet. A scanned stack will be split by its codes and filed in each student's folder here.</p>
+      <div class="empty-state hidden" data-no-roster>
+        <p>No class list yet, so a scanned page has no student to be matched to and nothing could be filed. Import your class from a CSV file first. Portfolios has no sample class.</p>
+        <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
+      </div>
+      <p class="empty-state" data-with-roster>Not built yet. A scanned stack will be split by its codes and filed in each student's folder here.</p>
     </div>
   </section>
 
@@ -155,19 +168,38 @@
           <div class="panel-title"><h2>Assignments</h2></div>
         </div>
       </div>
-      <p class="empty-state">Not built yet. Every assignment printed this year will be listed here, with who has turned it in.</p>
+      <div class="empty-state hidden" data-no-roster>
+        <p>No class list yet. Import your class from a CSV file: a spreadsheet saved as CSV, with each student's name, and their class and id if you have them. Portfolios has no sample class.</p>
+        <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
+      </div>
+      <p class="empty-state" data-with-roster>Not built yet. Every assignment printed this year will be listed here, with who has turned it in.</p>
     </div>
   </section>
 
+  <!-- The Roster screen of a class (WO-1.9; the mockup's § ROSTER): the class's students in a real table
+       (LIST-06), drawn by shell/roster.js into #rosterBody with textContent, never innerHTML. Which class
+       is the class tab in the header, a preference holding a class id; nothing about it is in the URL. -->
   <section data-screen-panel="roster" class="hidden" aria-label="Roster">
     <div class="panel">
       <div class="panel-header">
         <nav class="screen-nav" data-screen-nav aria-label="Screens"></nav>
         <div class="panel-title-row">
-          <div class="panel-title"><h2>Roster</h2></div>
+          <div class="panel-title">
+            <h2>Roster<span id="rosterTitleClass"></span></h2>
+            <p>The class's students, in the order of its list. Each student's id is what the code on their cover sheet carries.</p>
+          </div>
+          <div class="row-actions" data-with-roster>
+            <button class="class-action-btn" type="button" data-roster-import>Import a CSV…</button>
+          </div>
         </div>
+        <div class="pf-stats pf-group" id="rosterStats" data-with-roster></div>
       </div>
-      <p class="empty-state">Not built yet. A class list will be imported from a CSV file here.</p>
+      <p class="roster-status hidden" id="rosterStatus"></p>
+      <div class="empty-state hidden" data-no-roster>
+        <p>No class list yet. Import one from a CSV file. Portfolios has no sample class.</p>
+        <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
+      </div>
+      <div id="rosterBody" data-with-roster></div>
     </div>
   </section>
 
@@ -283,6 +315,91 @@
     <div class="modal-footer">
       <button class="class-action-btn" type="button" data-modal-close>Close</button>
       <button class="class-action-btn primary hidden" type="button" id="yearCreateBtn">Start a year</button>
+    </div>
+  </div>
+</div>
+
+<!-- The class list import (WO-1.9). Two views in one dialog (MODAL-06), switched by shell/roster.js:
+     #rosterImportChoose asks for the file, and #rosterImportCheck replaces it once the file is read.
+     The check view is rubricPrint's column check and the mockup's import dialog: every column in the
+     file beside what it was read as, in a menu the teacher can change; the class; where the ids come
+     from and how many codes will be made; what blocks the import, row by row; every row as it will be
+     imported. The empty containers are filled from the file. Nothing is written until the import
+     button, and it is disabled while anything is refused. -->
+<div class="modal-overlay hidden" id="rosterImportModal">
+  <div class="modal-panel modal-wide" role="dialog" aria-modal="true" aria-labelledby="rosterImportTitle">
+    <div class="modal-header">
+      <h2 id="rosterImportTitle">Import a class list</h2>
+      <button class="modal-close" type="button" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+
+    <div id="rosterImportChoose">
+      <div class="modal-body">
+        <p>
+          Choose a CSV file: a spreadsheet saved as CSV, with a row of column headings at the top. Each
+          student needs a name. A class column, an id column and a Drive folder column are read too, if
+          the file has them; without a class column, the file is one class and you name it.
+        </p>
+        <p>
+          Portfolios shows how it read each column, and every student, before anything is saved.
+        </p>
+        <div class="file-pick">
+          <label class="file-pick-hint" for="rosterFile">Choose a CSV file:</label>
+          <input class="roster-file" type="file" id="rosterFile" accept=".csv,text/csv" data-roster-file>
+        </div>
+        <div class="field-error hidden" id="rosterChooseError"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="class-action-btn" type="button" data-modal-close>Cancel</button>
+      </div>
+    </div>
+
+    <div class="hidden" id="rosterImportCheck">
+      <div class="modal-body">
+        <p id="rosterCheckLead"></p>
+
+        <div class="modal-section-label">Columns</div>
+        <div class="pf-table-wrap">
+          <table class="pf-table">
+            <thead><tr><th scope="col">Column in the file</th><th scope="col">Read as</th><th scope="col">First row</th></tr></thead>
+            <tbody id="rosterColumns"></tbody>
+          </table>
+        </div>
+
+        <div class="modal-section-label">Class</div>
+        <p class="hidden" id="rosterClassSummary"></p>
+        <div class="field hidden" id="rosterClassField">
+          <label class="field-label" for="rosterClassName">Class name <span class="req" aria-hidden="true">*</span></label>
+          <input class="field-input" type="text" id="rosterClassName" data-roster-class-name autocomplete="off"
+                 required aria-describedby="rosterClassHint rosterClassError">
+          <div class="field-hint" id="rosterClassHint">No column is read as the class, so this file is one class. Its name is printed on each cover sheet.</div>
+          <div class="field-error hidden" id="rosterClassError"></div>
+        </div>
+
+        <div class="modal-section-label">Ids</div>
+        <div class="card">
+          <div class="pf-doc-title" id="rosterIdTitle"></div>
+          <div class="pf-doc-sub" id="rosterIdSub"></div>
+        </div>
+
+        <div class="import-refusals hidden" id="rosterRefusals"></div>
+        <div class="import-notes hidden" id="rosterFolderNotes"></div>
+
+        <div id="rosterPreviewWrap">
+          <div class="modal-section-label">Students, as they will be imported</div>
+          <div class="pf-table-wrap">
+            <table class="pf-table">
+              <thead><tr><th scope="col" class="pf-num">Row</th><th scope="col">Name</th><th scope="col">Id</th><th scope="col">Class</th><th scope="col">Folder</th></tr></thead>
+              <tbody id="rosterPreview"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="class-action-btn" type="button" data-roster-again>Choose another file</button>
+        <button class="class-action-btn" type="button" data-modal-close>Cancel</button>
+        <button class="class-action-btn primary" type="button" id="rosterCommitBtn" data-roster-commit>Import</button>
+      </div>
     </div>
   </div>
 </div>

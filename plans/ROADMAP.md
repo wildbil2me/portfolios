@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 10/15 `[███████░░░] 67%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 12/15 `[████████░░] 80%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -64,7 +64,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **25/90 `[███░░░░░░░] 28%`** |
+| | | **Overall** | **27/90 `[███░░░░░░░] 30%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -245,7 +245,7 @@ back.
       *Nothing that writes the record lands before this works.*
 - [x] 🚩 Install detection and a plain warning when not installed (iOS evicts a non-installed site's storage
       after ~7 days).
-- [ ] 🚩 **CSV import**: columns matched on their headers and the match shown on screen; quote-aware
+- [x] 🚩 **CSV import**: columns matched on their headers and the match shown on screen; quote-aware
       (`Last, First`); a class column or one class per file; optional folder column (rubricPrint §8).
 - [ ] 🚩 **Student ids**: the app's own codes, never school-issued. A Planbook `s_…` or the CSV's id column
       first; otherwise a random 6-character code (`K7M3QX`) generated as a confirmed act; manual override
@@ -260,7 +260,7 @@ back.
       kept, never deleted, because a printed sheet may still come back (rubricPrint §20, §21).
 - [x] The frame: header, class tabs (All classes + each class), `.screen-nav` switcher, lifted from Planbook
       and the mockup. `localStorage` for whitelisted UI prefs only.
-- [ ] Never a default roster: with nothing imported, the app says so and offers the import (rubricPrint §16).
+- [x] Never a default roster: with nothing imported, the app says so and offers the import (rubricPrint §16).
 - [x] **Start `TESTING.md` and `CHANGELOG.md`**; both accrete from here.
 
 ---

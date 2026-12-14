@@ -5,3 +5,6 @@
 * text=auto eol=lf
 *.pdf binary
 *.png binary
+# The CSV fixtures are kept byte for byte (WO-1.9): one is written as Excel's "CSV UTF-8" writes it, with
+# a byte-order mark and CRLF endings, and the reader's tests need those bytes, not LF.
+data/samples/*.csv -text
