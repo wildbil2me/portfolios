@@ -24,7 +24,7 @@
 # Cache TTL) or nothing here binds. Check it on the wire after every zone change:
 #   curl -sI https://portfolios.hwgteach.com/sw.js     (expect: cache-control: no-cache)
 #
-# WO-1.5 adds the security headers to this file.
+# The security headers, for every path, are the last rule (WO-1.5).
 
 /sw.js
   Cache-Control: no-cache
@@ -34,3 +34,94 @@
 
 /
   Cache-Control: no-cache
+
+# ── SECURITY HEADERS, EVERY PATH (WO-1.5) ─────────────────────────────────────────────────────────
+#
+# WHY. Pinning (docs/libraries.md) stops a bad library version arriving. This policy stops any
+# script on the page sending student data anywhere but this site and Google, and stops any script
+# running that this site did not serve (the owner's call, 2026-12-13). The library audit found
+# nothing that needs `eval` and no copier format that needs WebAssembly, so the script policy is
+# strict: no 'unsafe-eval', no 'unsafe-inline', no 'wasm-unsafe-eval' (docs/libraries.md § Audit).
+# Inline styles are allowed, for Google's sake (style-src below).
+#
+# `/*` matches every path, `/` included, and Pages gives a request the headers of every rule it
+# matches, so the no-cache rules above still apply. Never set one of these headers in a second rule:
+# Pages joins repeated values with a comma, and two policies joined that way is a different policy.
+#
+# THE COMMENTS ARE UP HERE, NOT BETWEEN THE HEADER LINES. Pages documents a comment only on its own
+# line outside a rule, and a file it cannot parse is ignored without a word: a green file and no
+# policy on the wire. tools/tests/headers.test.mjs refuses a comment inside a rule. A policy has to
+# be one line (each line up to 2,000 characters), so each directive is explained here, in order:
+#
+#   default-src 'self'      Anything not named below: this site only.
+#   script-src 'self' https://accounts.google.com https://apis.google.com
+#                           Our own files, Google sign-in (accounts.google.com/gsi/client) and the
+#                           Picker's loader (apis.google.com/js/api.js), which loads the Picker
+#                           from the same origin. No inline script and no inline event handler:
+#                           every page's script is a file (the spike pages moved theirs in WO-1.5).
+#   style-src 'self' 'unsafe-inline'
+#                           Stylesheets from this site, and inline styles, BECAUSE GOOGLE'S SCRIPTS
+#                           INJECT THEM. Added 2026-12-13 (WO-1.5) from the console, under
+#                           style-src 'self' alone, on /spike/ in Chrome 158:
+#                             "Applying inline style violates the following Content Security Policy
+#                             directive 'style-src 'self''" from apis.google.com (the Picker's
+#                             loader: a <style> holding .picker-dialog and .picker-dialog-frame)
+#                             and from accounts.google.com/gsi/client (its button styles).
+#                           Refused, the Picker opened unstyled: its dialog not positioned and its
+#                           frame 150 px tall instead of 480. The console offered a hash instead;
+#                           not taken, because Google changes that CSS without notice and a stale
+#                           hash breaks the Picker silently (no report endpoint, see below). The
+#                           cost is small: a style can only leak data by loading something, and
+#                           img-src, font-src and connect-src still confine every load to this
+#                           site and Google. Our own pages keep no inline style or <style>
+#                           (tools/tests/headers.test.mjs), so this can be tightened if Google
+#                           ever stops injecting.
+#   connect-src 'self' https://www.googleapis.com https://docs.googleapis.com https://docs.google.com https://accounts.google.com
+#                           THE FENCE. Where fetch may send anything: this site (the vendored
+#                           fonts), the Drive API and its uploads (www.googleapis.com), the Docs
+#                           API's tab list (docs.googleapis.com), a Doc's per-tab PDF export
+#                           (docs.google.com) and sign-in (accounts.google.com).
+#   frame-src https://docs.google.com https://accounts.google.com
+#                           The Picker is a frame from docs.google.com; sign-in may frame
+#                           accounts.google.com. No frame from this site is ever needed.
+#   worker-src 'self'       The service worker (/sw.js) and pdf.js's worker, which it starts
+#                           straight from /vendor/pdfjs-6.5.438/pdf.worker.min.mjs: a same-origin
+#                           URL, so no blob: (pdf.js wraps a worker in a blob only when its URL is
+#                           on another origin).
+#   font-src 'self'         No web font is loaded from anywhere else. The Noto files are fetched as
+#                           bytes for stamping (connect-src), never applied to the page.
+#   img-src 'self' data: blob:
+#                           The icons; data: for the favicon, which is an inline SVG (BASE-02);
+#                           blob: for an image the app makes in the page (a preview of a page or
+#                           a crop it rendered).
+#   object-src 'none'       No plugins, <object> or <embed>.
+#   base-uri 'self'         A <base> tag cannot point the page's relative URLs at another site.
+#   form-action 'none'      Nothing in the app submits a form to an address; forms are handled
+#                           in script.
+#   frame-ancestors 'none'  No other site may put this app in a frame (clickjacking).
+#
+# NO report-uri OR report-to: a report endpoint would be a server of ours, which the design rules out
+# (WO-1.5 Out of scope). A refusal is reported in the browser's console, naming the directive.
+#
+# WIDENING IT. Google's scripts may need more than this (the Picker and sign-in use frames and pop-ups,
+# and a policy too tight looks like Google being down). Add exactly the origin the console names, to
+# exactly the directive it names, one at a time, and record it above with the date and the console
+# line. tools/tests/headers.test.mjs holds the policy as a list, so widening it means editing that
+# list in the same change, on purpose.
+#
+#   Referrer-Policy: no-referrer
+#                           A request from this site carries no Referer, so no address of ours,
+#                           query string and fragment included, is ever sent to another site.
+#   X-Content-Type-Options: nosniff
+#                           A file runs or styles only if it is served as the type that does that.
+#
+# ON THE WIRE, NOT IN THE FILE (Planbook WO-8.7). After every deploy that changes this rule:
+#   curl -sI https://portfolios.hwgteach.com/         (expect: content-security-policy: default-src 'self'; ...)
+#   curl -sI https://portfolios.hwgteach.com/sw.js    (expect the same three headers, and no-cache)
+# then, with the console open, sign in, pick, export a tab, upload, stamp and decode (TESTING.md
+# § WO-1.5). tools/serve.mjs applies this file on localhost too, so local and live are told alike.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.googleapis.com https://docs.googleapis.com https://docs.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com; worker-src 'self'; font-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff

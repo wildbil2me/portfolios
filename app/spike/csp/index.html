@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Security policy test</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>">
+<!--
+  TEST PAGE (WO-1.5), not the app: not linked from it and not precached by sw.js. Two questions.
+
+  1. Does the browser hold this site to its Content Security Policy (app/_headers)? The page tries two
+     things the policy forbids, an inline script and a fetch to https://example.com, and shows which
+     directive refused each. The console names the directive as well.
+  2. Do the vendored libraries work under it? It stamps a fictional name and a QR onto a new PDF with
+     pdf-lib, fontkit and Noto Sans, renders the page with pdf.js in its worker, and reads the code
+     back with jsQR. Nothing leaves the page, and nothing on it is a real student.
+
+  Its style is the folder access test's sheet, which is the spike pages' copy of the style book.
+-->
+<link rel="stylesheet" href="../spike.css">
+<!-- Classic and first, so it is listening before the inline probe below is refused. -->
+<script src="csp-watch.js"></script>
+</head>
+<body>
+
+<header class="header">
+  <h1>Security policy test</h1>
+  <p>What this site's policy refuses, and the libraries working under it · <a href="../">Folder access test</a> · <a href="../tab-export/">Tab export test</a></p>
+</header>
+
+<main class="main">
+
+  <section class="panel">
+    <h2>1 · Refused on purpose</h2>
+    <p>Run when the page opens. Each should be refused, and the badge names the part of the policy that refused it. "Ran" or "sent" means no policy reached this browser: check the response headers.</p>
+    <div id="refusals"><span class="status">Waiting for the page to finish loading…</span></div>
+  </section>
+
+  <section class="panel">
+    <h2>2 · Allowed: a stamp and a decode</h2>
+    <p>Stamps "Joy Adeyemi", a fictional name, and a test QR code onto a new one-page PDF, renders it at 300 dpi with pdf.js, and decodes the code with jsQR. Nothing is uploaded.</p>
+    <div class="actions">
+      <button class="class-action-btn primary" id="runStamp" type="button">Stamp and decode</button>
+      <span class="status" id="stampStatus"></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Results</h2>
+    <p>Safe to copy into the chat: nothing here is a student, a token or a key.</p>
+    <div class="actions actions-spaced">
+      <button class="class-action-btn" id="copyLog" type="button">Copy results</button>
+      <span class="status" id="copyStatus"></span>
+    </div>
+    <div class="log" id="log" role="log" aria-live="polite"></div>
+  </section>
+
+</main>
+
+<!-- conformance-ignore ARCH-04 the probe: an inline script this site's policy must refuse (WO-1.5) -->
+<script>window.__cspInlineRan = true;</script>
+<!-- conformance-ignore ARCH-04 served app, ARCH-10 -->
+<script src="../../vendor/pdf-lib-1.17.1/pdf-lib.min.js"></script>
+<!-- conformance-ignore ARCH-04 served app, ARCH-10 -->
+<script src="../../vendor/fontkit-1.1.1/fontkit.umd.min.js"></script>
+<!-- conformance-ignore ARCH-04 served app, ARCH-10 -->
+<script src="../../vendor/jsqr-1.4.0/jsQR.js"></script>
+<!-- conformance-ignore ARCH-04 served app, ARCH-10 -->
+<script type="module" src="csp.js"></script>
+</body>
+</html>

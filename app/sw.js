@@ -24,8 +24,13 @@
 /* Bump on every deploy that changes any file in SHELL; tools/tests/sw.test.mjs fails until you do.
    The name is the version: every lookup below reads this cache and no other, and every older copy
    under SHELL_PREFIX is deleted, in `activate` and again on each launch (clearOldShells). That is what
-   makes a deploy replace the shell rather than layer on top of it. */
-const CACHE = 'portfolios-shell-v1';
+   makes a deploy replace the shell rather than layer on top of it.
+
+   Bump, too, when app/_headers changes what the shell is SERVED WITH, though no file in SHELL changed
+   and the test cannot see it. The cache keeps each response's headers with its body, and the document
+   a launch gets is the cached `./`, so the policy an installed app runs under is the one it was
+   precached with. v2 (WO-1.5): the first precache to carry the Content Security Policy. */
+const CACHE = 'portfolios-shell-v2';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

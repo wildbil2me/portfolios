@@ -1,0 +1,65 @@
+/* The spike pages' stylesheet: the folder access test's, moved out of its page in WO-1.5 because the
+   site's Content Security Policy keeps our pages free of inline <style>. The security policy test
+   (csp/) uses it too. Not the app's stylesheet and not precached. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; color: #1a1a2e; font-size: 14px; }
+button, input { font-family: inherit; }
+:focus-visible { outline: 2px solid #5b6fcc; outline-offset: 2px; }
+.hidden { display: none !important; }
+.header {
+  background: linear-gradient(135deg, #0d2137 0%, #1a3c5e 60%, #2a2a6e 100%);
+  border-bottom: 2px solid #e67e22; padding: 14px 20px;
+}
+.header h1 { color: #fff; font-size: 16px; font-weight: 700; }
+.header p { color: rgba(255,255,255,0.5); font-size: 11px; margin-top: 1px; }
+.header a { color: rgba(255,255,255,0.7); }
+.main { max-width: 900px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+.panel { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); padding: 16px 20px; }
+.panel h2 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+.panel > p { font-size: 12px; color: #6b7a8d; line-height: 1.5; margin-bottom: 12px; }
+.field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.field-label { font-size: 11px; font-weight: 700; color: #6b7a8d; }
+.field-input { border: 1.5px solid #e0e4ea; border-radius: 8px; padding: 8px 11px; font-size: 13px; width: 100%; }
+.field-input:focus { border-color: #5b6fcc; }
+.field-hint { font-size: 11px; color: #6b7a8d; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.class-action-btn {
+  padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  border: 1.5px solid #e0e4ea; background: #fff; color: #6b7a8d; cursor: pointer;
+}
+.class-action-btn:hover:not(:disabled) { border-color: #5b6fcc; color: #4a5fbb; }
+.class-action-btn.primary { background: #5b6fcc; border-color: #5b6fcc; color: #fff; }
+.class-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.status { font-size: 12px; color: #6b7a8d; }
+.row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f3f4f6; }
+.row:last-child { border-bottom: none; }
+.row-main { flex: 1; min-width: 0; }
+.row-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-sub { font-size: 11px; color: #6b7a8d; font-family: ui-monospace, Consolas, monospace; }
+.badge { font-size: 9px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; padding: 2px 6px; border-radius: 5px; white-space: nowrap; }
+.badge-ok { background: #eafaf1; color: #1a6b3a; }
+.badge-bad { background: #fdeaea; color: #c0392b; }
+.badge-neutral { background: #eef0f4; color: #6b7a8d; }
+.log {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; line-height: 1.5;
+  background: #f8f9fc; border: 1.5px solid #e0e4f0; border-radius: 10px; padding: 12px 14px;
+  white-space: pre-wrap; word-break: break-word; max-height: 420px; overflow-y: auto;
+}
+.field-spaced { margin-top: 12px; }
+.actions-spaced { margin-bottom: 12px; }
+
+/* RESPONSIVE — last, in order (ARCH-03). */
+@media (pointer: coarse) {
+  /* TOUCH-01 / FORM-03 */
+  .class-action-btn { min-height: 44px; padding: 0 14px; }
+  .field-input { font-size: 16px; min-height: 44px; }
+  .header a { display: inline-flex; align-items: center; min-height: 44px; }   /* the header links (WO-1.5) */
+}
+/* MOTION-04 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

@@ -47,6 +47,20 @@ commit a real scan or a filled roster. Develop against the fictional sample in
 `c:\dev\hwg-rubricPrint\data\planbook-sample-backup.json`. `.gitignore` keeps `data/` out except
 `data/samples/`; anything real goes in `data/` and nowhere else.
 
+**No student data in any web address** (WO-1.5): **no name, id or token in a path, query string or
+fragment.** The host logs addresses, and the site sends Cloudflare its failed-request reports, which
+include them. Ids travel in request bodies, headers or the store; the Google token only in the
+`Authorization` header. The one thing an address may carry is a Google resource id (a Drive file or folder
+id) in the path of a call to Google's own API, which has no other form, and that goes only to Google; never
+a student's name or the record's student id. `Referrer-Policy: no-referrer` keeps our addresses out of
+every request to another site. `tools/tests/addresses.test.mjs` lists every place in `app/` that sends or
+navigates to an address, with why it carries none; a new one fails the tests until it is read and listed.
+
+**The Content Security Policy** in `app/_headers` (WO-1.5) refuses inline scripts, inline event handlers
+(`onclick=`, `onload=`), `eval` and any connection outside this site and Google. Every script is a file;
+`tools/tests/headers.test.mjs` holds the file to the policy, and `tools/serve.mjs` applies it on localhost.
+Widen it only by what the console names, one origin at a time, recorded in `_headers`.
+
 ## Layout
 
 | Folder | What | Published? |

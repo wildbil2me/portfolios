@@ -7,10 +7,17 @@
 // origins" and the browser's storage are keyed to it. Keep it 5178.
 // Only app/ is served, so docs/, mockups/ and tools/ are never reachable — the same boundary the
 // deployed site has (rubricPrint docs/deploy.md: "app/ only").
+//
+// app/_headers is applied here too (WO-1.5), read afresh on every request, so the Content Security
+// Policy is in force on localhost as it is on the live site and a page the policy breaks breaks here
+// first. The one difference: Cache-Control stays no-store locally, whatever _headers says, because a
+// dev server's files change between reloads. A _headers file that does not parse stops the request
+// with a 500 naming the line, rather than serving with no policy (which is what Pages would do).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, dirname, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseHeaders, headersFor } from './pages-headers.mjs';
 
 const ROOT = normalize(join(dirname(fileURLToPath(import.meta.url)), '..', 'app'));
 const PORT = 5178;
@@ -23,17 +30,26 @@ const TYPES = {
 };
 
 createServer(async (req, res) => {
-  let path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  let extra;
+  try {
+    extra = headersFor(parseHeaders(await readFile(join(ROOT, '_headers'), 'utf8')), pathname);
+  } catch (e) {
+    res.writeHead(500, { 'Content-Type': 'text/plain' });
+    return res.end(`app/_headers: ${e.message}`);
+  }
+  delete extra['cache-control'];
+  let path = decodeURIComponent(pathname);
   if (path.endsWith('/')) path += 'index.html';
   const file = normalize(join(ROOT, path));
-  if (file !== ROOT && !file.startsWith(ROOT + sep)) { res.writeHead(403); return res.end(); }
+  if (file !== ROOT && !file.startsWith(ROOT + sep)) { res.writeHead(403, extra); return res.end(); }
   try {
     const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    res.writeHead(200, { ...extra, 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(body);
   } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found');
+    res.writeHead(404, { ...extra, 'Content-Type': 'text/plain' }); res.end('Not found');
   }
 }).listen(PORT, 'localhost', () => {
-  console.log(`Portfolios: http://localhost:${PORT}/   (folder-access test: /spike/)`);
+  console.log(`Portfolios: http://localhost:${PORT}/   (folder-access test: /spike/, security policy test: /spike/csp/)`);
 });

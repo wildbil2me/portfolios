@@ -208,3 +208,79 @@ the iPad model and iPadOS version in § Environment.
 `/sw.js` and `/` both `no-cache`). The laptop install ran in a Chrome launched with an automation flag;
 the installed window showed no banner. Lines 1, 2, 3 and 5 ticked. Step 8 waits for the next push that
 bumps `CACHE`.*
+
+### WO-1.5 — Security headers, and no student data in addresses
+
+- [ ] **On the wire:** the live site's response headers carry the policy. Read them with `curl -I`; a green
+      `_headers` file proves nothing about what a browser was told (Planbook's lesson).
+- [ ] 👤 Under the policy, on the live site: sign-in, the Picker, a tab export (the tab-export spike), an
+      upload (the folder spike), a stamp and a decode (the vendored libraries) all work, with no violation
+      in the console.
+- [x] A test page that tries `fetch('https://example.com')` and an inline script is refused by the browser,
+      and the console names the directive that refused it.
+- [x] No page in `app/` puts a student name, id or token in an address. Checked by reading every `href`,
+      `location` write and `fetch` URL built from data.
+
+*2026-12-13, the implementer, on the laptop: Node, and headless Chrome 158 driven over the DevTools
+protocol at http://localhost:5178. `tools/serve.mjs` now applies `app/_headers` (Cache-Control aside, which
+stays `no-store` locally), so the policy was in force exactly as written; `curl -sI http://localhost:5178/`
+and `/sw.js` both printed the `content-security-policy`, `referrer-policy: no-referrer` and
+`x-content-type-options: nosniff` lines. Nothing was run on the live site: it changes only on a push.*
+**Line 3:** the test page is `/spike/csp/` (not linked from the app, not precached). Opened under the
+policy, its badges read *✓ refused by script-src-elem* and *✓ refused by connect-src*, and the console
+printed `Executing inline script violates the following Content Security Policy directive 'script-src
+'self' https://accounts.google.com https://apis.google.com'…` and `Connecting to 'https://example.com/'
+violates the following Content Security Policy directive: "connect-src 'self' https://www.googleapis.com
+…"`. The page also says *✕ ran* / *✕ sent* if no policy reaches it, so it tells a missing header apart
+from a refusal. **Line 4:** read every sink in `app/` outside `vendor/`: one `fetch(req)` in `sw.js`
+(forwards the browser's own request), the spikes' Drive and Docs API `fetch` calls (Google's file or
+folder id in Google's path; the token in the `Authorization` header), the tab-export spike's blob: link
+and its route E `window.open` of a teacher's Doc on docs.google.com, and the test page's fetch of the
+constant example.com. No `location` or `history` write anywhere. The one token in an address, the
+tab-export spike's route A2 (`&access_token=`), is removed. `tools/tests/addresses.test.mjs` now lists
+each sink with its reason and fails on a new, unlisted one, on a token or key in a query string, and on
+any write to the page's own address. **Desk evidence for line 2, which stays open:** on the test page,
+*Stamp and decode* made a 3,808-byte PDF with pdf-lib, fontkit and Noto Sans, pdf.js rendered it in its
+worker (started straight from `/vendor/pdfjs-6.5.438/pdf.worker.min.mjs`, no fake worker) and jsQR read
+`PF1|CSPPROBE|a_csp_probe`, with no refusal during the run. Both spike pages loaded Google's scripts to
+*Google libraries loaded* with no refusal. A Picker opened with a dummy key under `style-src 'self'` alone
+came up unstyled (dialog `position: static`, frame 150 px tall), because Google's Picker loader and
+sign-in script inject inline `<style>`; with `'unsafe-inline'` added to `style-src` it was positioned and
+its frame 480 px tall, and the console was clean. Sign-in, a real Picker, a tab export and an upload need
+a Google account and were not run.
+
+**The 👤 sitting**, after the push that deploys this work order. Laptop: Chrome or Edge (record the version
+in § Environment). Keep DevTools open on the **Console** tab throughout; a red line that starts *"…violates
+the following Content Security Policy directive"* is a failure, whatever the page shows.
+
+1. **On the wire**, from any terminal:
+   `curl -sI https://portfolios.hwgteach.com/` and `curl -sI https://portfolios.hwgteach.com/sw.js`.
+   Each must show `content-security-policy: default-src 'self'; script-src 'self' https://accounts.google.com
+   https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src …; frame-ancestors 'none'` (one
+   line, the same as `app/_headers`), `referrer-policy: no-referrer` and `x-content-type-options: nosniff`;
+   and still `cache-control: no-cache`. Also `curl -sI https://portfolios.hwgteach.com/spike/csp/`: the same
+   three. If the security headers are missing, check the Cloudflare zone for a Transform Rule or other
+   setting that rewrites response headers; if `cache-control` is wrong, the zone's *Browser Cache TTL* is no
+   longer *Respect Existing Headers* (Caching → Configuration). Paste the output into the note below.
+2. **The policy test**: open https://portfolios.hwgteach.com/spike/csp/. Both badges green (*refused by
+   script-src-elem*, *refused by connect-src*), and the console names those two directives. Click *Stamp
+   and decode*: *✓ Stamped and decoded*, and Results says *Policy refusals during the run: none.*
+3. **The app**: open https://portfolios.hwgteach.com/ (installed or not). It loads as before, with no red
+   policy line. If installed, check it is on the new shell: DevTools → Application → Cache storage lists only
+   `portfolios-shell-v2` (the bump is what puts the policy on the installed app's cached document).
+4. **Sign-in**: open https://portfolios.hwgteach.com/spike/. *Google libraries loaded* appears in Results.
+   Sign in. The Google window opens and returns; Results says *Signed in*.
+5. **The Picker and an upload**: *Pick folders…*, pick a throwaway test folder. The Picker opens centred over
+   the page, at full size, and closes on pick. *Run tests on picked folders*: *✓ WORKED*. *Delete test files*.
+6. **A tab export**: open https://portfolios.hwgteach.com/spike/tab-export/, sign in, pick a Doc with several
+   tabs, choose a later tab, run **A**, **B** and **D**. **A1 is the route Print will use**
+   (docs/spike-tab-export.md § Decision) and must end *✓ HTTP 200*. A3 fails with *Failed to fetch* as it
+   did in the spike (Google refuses credentialed cross-site reads), and its console line must name CORS, not
+   the Content Security Policy. A2 now only logs that it was removed. If A1 is refused by `connect-src` for
+   another Google host (the export may redirect to a `*.googleusercontent.com` address), that is step 7.
+   B and D each end with a PDF listed; open one with its link (a `blob:` tab; if it shows blank, note it,
+   since that would be the policy inherited by the blob page).
+7. **If any step shows a policy line**, do not loosen anything by guesswork. Copy the console line; it names
+   the directive and the blocked origin. The fix is that one origin added to that one directive in
+   `app/_headers`, with the line quoted beside it, and in `POLICY` in `tools/tests/headers.test.mjs`
+   (Google may need `*.gstatic.com` or `content.googleapis.com`; add only what is named).

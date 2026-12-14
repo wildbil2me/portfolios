@@ -198,7 +198,7 @@ IndexedDB owns data, the cache owns the shell.
 
 ## WO-1.5 — Security headers, and no student data in addresses
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.4
+**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-13 · **Size** M · 🚩 · **Depends on** WO-1.4
 **Closes roadmap** Phase 1 → "**A Content Security Policy** in `app/_headers`…" and "**No student data in
 any web address**…"
 
