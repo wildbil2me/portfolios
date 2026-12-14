@@ -36,11 +36,14 @@ not the code.
 | 9 | [WO-1.9](#wo-19--csv-import-and-the-roster-screen) CSV import and the Roster screen | L | 🚩 | WO-1.5, WO-1.7, WO-1.8 |
 | 10 | [WO-1.10](#wo-110--an-id-typed-by-hand-locked-at-first-print) An id typed by hand, locked at first print | S | 🚩 | WO-1.9 |
 | 11 | [WO-1.11](#wo-111--re-import-reconciles-on-ids) Re-import reconciles on ids | M | 🚩 | WO-1.9 |
-| 12 | [WO-1.12](#wo-112--import-from-a-planbook-year-backup) Import from a Planbook year backup | M | | WO-1.11 |
-| 13 | [WO-1.13](#wo-113--a--for-a-new-class-filled-by-import-or-by-hand) A + for a new class, filled by import or by hand | M | | WO-1.11 |
+| 12 | [WO-1.14](#wo-114--corrections-from-the-wo-110-and-wo-111-verdicts) Corrections from the WO-1.10 and WO-1.11 verdicts | S | | WO-1.11 |
+| 13 | [WO-1.12](#wo-112--import-from-a-planbook-year-backup) Import from a Planbook year backup | M | | WO-1.11 |
+| 14 | [WO-1.13](#wo-113--a--for-a-new-class-filled-by-import-or-by-hand) A + for a new class, filled by import or by hand | M | | WO-1.11 |
 
 *WO-1.13 was added 2026-12-14 (the owner's call). It was first placed ahead of WO-1.10 and WO-1.11, then
 moved last the same day: it has no 🚩, and a CSV import already brings in Ship 1's one class.*
+*WO-1.14 was added 2026-12-14 (the owner's call), from WO-1.11's verdict, and runs next: it corrects
+two defects already on `main`. It closes no roadmap box.*
 
 **At the Dec 23 review**, WO-1.12 and WO-1.13 are the first candidates to defer past Ship 1: CSV alone is
 enough for one class (ROADMAP § Delivery plan).
@@ -590,3 +593,55 @@ WO-1.9's import (`app/shell/roster-csv.js`, `roster.js`), and data-model.md § T
 **Traps** — The + compares class names with WO-1.11's rule, never a second copy of it: two rules for "the
 same class" is the bug WO-1.9's verifier found. And adding by hand never matches by name: two students
 called the same thing are two students.
+
+---
+
+## WO-1.14 — Corrections from the WO-1.10 and WO-1.11 verdicts
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-1.11
+**Closes roadmap** (no box)
+*(Added 2026-12-14, the owner's call, from WO-1.11's verdict. Runs next, ahead of WO-1.12: both defects
+are in code already on `main`.)*
+
+**Why it exists.** WO-1.11's implementer and verifier each found two defects in earlier work orders,
+outside WO-1.11's scope (`.claude/dispatch/WO-1.11-verdict.md`).
+
+1. **Two elements share `id="rosterIdTitle"`** in `app/index.html`: the Ids card's title in the import
+   dialog (`:385`, WO-1.9) and the Edit-id dialog's heading (`:425`, WO-1.10). `getElementById` returns the
+   first, the import card. So `openIdEdit` (`app/shell/roster.js:756`) writes "Edit id" or "This id is on
+   paper" into the **import** dialog's card, and never sets the Edit-id heading. The Edit-id dialog's
+   `aria-labelledby` points a screen reader at the wrong element.
+2. **WO-1.9's `id_not_encodable` message** (`app/shell/roster-csv.js:403-405`) says "or leave the cell empty
+   for a new code". Since WO-1.11, a row with an empty id cell for a class that already has students is
+   refused (`reimport_row_no_id`). Following the advice there leads to a second refusal.
+
+**Deliverables**
+- Every `id` in `app/index.html` is unique. The import dialog's Ids card gets its own id. `roster.js` reads
+  it through a named constant, like the others at `:58-66`, and `ID_TITLE_ID` names only the Edit-id
+  heading.
+- The `id_not_encodable` message for an import row offers "leave the cell empty for a new code" only when
+  that row's class would get one: a new class, or one with no students. That uses the same test as
+  WO-1.11's `canMint`, not a second copy of it. For a class with students, it says to fix the id in the
+  spreadsheet, because that class matches on ids and an empty cell is refused.
+- A test that fails if any `id` appears twice in `app/index.html`, so the next duplicate is caught by
+  `node tools/test.mjs`, not by a verifier.
+- Shell cache version bumped.
+
+**Out of scope** — the other notes in WO-1.11's verdict: a no-id file that also renames the class
+(settle with WO-1.13), `canMint` and empty classes (WO-1.13), and the lost import on reload within the
+store's 800 ms save delay (WO-1.6's store, not yet investigated). Any message other than
+`id_not_encodable`'s import wording. `roster-id-edit.js`'s own `id_not_encodable` message is correct as it
+stands.
+
+**Acceptance**
+- [ ] No `id` appears twice in `app/index.html`, and a Node test fails if one does.
+- [ ] Opening Edit id sets the Edit-id dialog's own heading ("Edit id", or "This id is on paper" for a
+      locked student), and its `aria-labelledby` names that heading. The import dialog's Ids card is
+      untouched by it.
+- [ ] An import with a bad id in a row for a class that has students is refused with a message that does
+      not suggest leaving the cell empty. The same bad id in a row for a new class still offers it.
+- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+
+**Traps** — Don't rename the Edit-id heading's id and leave the card's. `roster.js:400` reads the card by
+the literal `'rosterIdTitle'`, and both readers must move together. Don't fork the "would this row get a
+new code" rule into the message: ask the planner the same question the refusal does.
