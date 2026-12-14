@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 3,
+  "docId": "samplepbdoc2",
+  "year": "2026-2027",
+  "rev": 4,
+  "deviceId": "samplepbdev2",
+  "updatedAt": "2026-12-01T12:00:00.000Z",
+  "teacher": {
+    "name": "Sample Teacher",
+    "school": "Sample School",
+    "email": "",
+    "adminEmail": "",
+    "defaultCc": true
+  },
+  "classes": [
+    {
+      "id": "c_samplepbd1",
+      "name": "Sample Period D1",
+      "archived": false,
+      "roster": [
+        "s_samplepbd1",
+        "s_samplepbd2"
+      ]
+    },
+    {
+      "id": "c_samplepbd2",
+      "name": "Sample Period D2",
+      "archived": false,
+      "roster": [
+        "s_samplepbd2",
+        "s_samplegone",
+        "s_samplepbd3"
+      ]
+    }
+  ],
+  "letterScale": [
+    {
+      "letter": "A",
+      "min": 93
+    },
+    {
+      "letter": "F",
+      "min": 0
+    }
+  ],
+  "students": [
+    {
+      "id": "s_samplepbd1",
+      "first": "Ada",
+      "last": "Specimen",
+      "guardians": []
+    },
+    {
+      "id": "s_samplepbd2",
+      "first": "Basil",
+      "last": "Exemplar",
+      "guardians": []
+    },
+    {
+      "id": "s_samplepbd3",
+      "first": "Cleo",
+      "last": "Placeholder",
+      "guardians": []
+    }
+  ],
+  "assignments": [],
+  "scores": {},
+  "attendance": [],
+  "log": [],
+  "openPasses": [],
+  "passes": [],
+  "events": [],
+  "templates": [],
+  "signals": {}
+}

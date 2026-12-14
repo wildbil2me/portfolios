@@ -33,7 +33,8 @@
   only then call a file unknown. Ours is recognised by its `docId` and by its shape: a `docId`, and
   none of the keys Planbook's newYearDocument() always seeds and this app's never has (PLANBOOK_ONLY).
   A Planbook backup is refused by name, because bringing a Planbook class across is WO-1.12's import,
-  a different act from replacing a year.
+  a different act from replacing a year. That import (roster-planbook.js) asks the same two questions
+  below in the same order, so "which file is this" has one answer in both places.
 
   Recognition is deliberately loose and validation deliberately precise (rubricPrint §26): a damaged
   Portfolios backup is recognised as ours and then told exactly what is wrong with it, rather than
@@ -171,8 +172,9 @@ export function parseBackup(text, fileName) {
   if (!isPortfoliosDocument(raw)) {
     if (looksLikePlanbookBackup(raw)) {
       throw refuse('planbook', what + ' is a Planbook backup, not a Portfolios one. Restoring it '
-        + 'here would replace a Portfolios school year with a gradebook. Bringing a class across from '
-        + 'Planbook is a separate step, an import on the Roster screen, which is not built yet.');
+        + 'here would replace a Portfolios school year with a gradebook. To bring its classes and students '
+        + 'across, use Import a class list on the Roster screen and choose this file there: it reads only '
+        + 'their names and ids.');
     }
     throw refuse('not-portfolios', what + ' is JSON, but it is not a Portfolios backup: it has no '
       + 'document id (`docId`), which every Portfolios school year carries. Choose the file '

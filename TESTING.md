@@ -827,3 +827,85 @@ so the fictional classes are thrown away when it closes).
 
 3. After step 1's import, move to a row's *Edit id* and press it: the reader announces the dialog as *Edit
    id* (not the import dialog's Ids title). Write the date and the result in a note below.
+
+### WO-1.12 — Import from a Planbook year backup
+
+- [x] The fictional sample imports, and its classes and students appear with their `s_…` ids.
+- [x] **After import, the year document contains none of the sample's sensitive fields**: no `supports`,
+      `guardians`, `medical`, `email`, `phone` or `notes` anywhere. Checked by a test that searches the
+      saved JSON, not by reading the code.
+- [x] A roster id with no student is refused with the id named, and nothing is saved.
+- [x] Re-importing the same backup reconciles (WO-1.11) and changes nothing.
+
+*2026-12-14, the implementer, on the laptop: Node 24.18.0, and headless Chrome 158 driven over the
+DevTools protocol at http://localhost:5178 (`node tools/serve.mjs`, the Content Security Policy in force),
+a fresh profile, each file chosen through the import dialog's real file input. Every file was a fictional
+fixture from `data/samples/`. Nothing was run on the live site or the iPad.* The sample is
+`data/samples/planbook-sample-backup.json`: rubricPrint's fictional sample, its teacher block made generic,
+and five students given fictional `supports` (IEP/504, accommodations, `medical`), `guardians`,
+`counselor`, `notes`, `email` and `phone`, so the search below has something to find.
+**Line 1:** `node tools/tests/roster-planbook.test.mjs`, *ACCEPTANCE: the fictional sample imports*: the
+three classes that are not archived are made with Planbook's class ids, names and rosters in order; the 54
+students are in the year as exactly `{ id, idFrom: "planbook", first, last }` with ids matching
+`^s_[a-z0-9]{10}$`; the archived class and the 6 students only on it are not brought in; nothing already
+in the year changed. In Chrome: the dialog offered *Period 1 — English 10* (24), *Period 3 — English 10*
+(18) and *Period 6 — English 9* (12), each *＋ New class* and toggled on, "1 archived class is in the
+backup and not offered", 54 preview rows, and the button *Import 3 classes (54 students)*. After it, the
+tabs read *All classes, Period 1 — English 10, Period 3 — English 10, Period 6 — English 9*, the Roster
+screen showed 24 rows starting *Achebe, Chinua · s_zp93op6hib · From Planbook*, and the save chip *✓
+Saved*. **Line 2:** the same file, *ACCEPTANCE: after import, the saved year holds none of the sample's
+sensitive fields*: it first proves the fixture holds each key and the marker values, then searches the
+record the store wrote and the backup file `backupText()` would download for `"supports":`,
+`"guardians":`, `"medical":`, `"email":`, `"phone":`, `"notes":` (and `phone2`, `counselor`,
+`caseManager`, `accommodations`, `nickname`, `gradYear`, `scores`, `attendance`, `teacher`…) and for the
+values (`SAMPLE MEDICAL`, `SAMPLE GUARDIAN`, `example.invalid`, `555-01`, `IEP`…): none found. Every class
+and student record holds only this app's keys. With the reader and the reconcile temporarily changed to
+spread the Planbook record, that check failed (*the stored record holds "supports"*), and passed again
+with the code restored. In Chrome, the IndexedDB record read back from the page: 54 students, all
+`idFrom: "planbook"`, student keys only `id, idFrom, first, last`, and none of the six keys or the marker
+values in its JSON. **Line 3:** *ACCEPTANCE: a roster id with no student*, over
+`data/samples/planbook-dangling-roster-backup.json`: one refusal, `roster_id_missing`, *“Sample Period
+D2” lists 1 student id with no student in this backup: “s_samplegone”…*; the import with both classes
+chosen leaves the open document, the stored record and the write count unchanged (and does not make the
+good class either); with D2 left out, D1 imports. In Chrome: D2's row read *✕ Cannot import*, the red box
+named `s_samplegone`, the button was disabled, a click on it left the stored `rev` at 2; toggling D2 off
+cleared the refusal and the button read *Import Sample Period D1 (2 students)*. **Line 4:** *ACCEPTANCE:
+re-importing the same backup*: the second plan has every class `existing`, every entry `same` with no
+rename, 0 changes; the import returns `unchanged` and the document, the stored record and the write count
+are unchanged. In Chrome: every class *✓ Already here … nothing to change*, the reconcile cards *This
+backup matches it exactly*, and the button *Nothing to change*, disabled. Also checked: a changed backup
+reconciles on ids (a rename applied, a dropped student off the roster and kept in the year, a new
+student `idFrom: "planbook"`, no existing `idFrom` changed); a bad id, a name the year already has, an
+archived class and a backup with nothing to offer are each refused. A Portfolios backup chosen in the
+import is sent to Settings, other JSON is refused, a CSV still opens the column check, and the restore's
+Planbook refusal now points at *Import a class list on the Roster screen*. With touch emulated
+(`(pointer: coarse)` true), the Import toggle, the import button and *Choose another file* measured 44px.
+`node tools/test.mjs` printed `all passed` (18 test files, with the new `roster-planbook.test.mjs`); the conformance check printed `PASS — 0
+violations`, with the one existing warning (`mockups/interface.html:96 [SHAPE-01]`). The console held only
+Chrome's existing `apple-mobile-web-app-capable` deprecation warning.
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`, in a **Guest window**
+so the fictional classes are thrown away when it closes).
+
+1. **The sample imports.** *Import a class list…* → choose `data/samples/planbook-sample-backup.json`. The
+   dialog lists three classes, each toggled *✓ Import*, and says one archived class is not offered. The
+   *What is read* card says only names and ids are read. Every student is listed with an `s_…` id. Press
+   *Import 3 classes (54 students)*: three class tabs appear, and the Roster screen shows each student's
+   `s_…` id, *From Planbook*.
+2. **Nothing sensitive was kept.** Settings → *Download backup*, open the file in a text editor and search
+   for `supports`, `guardians`, `medical`, `email`, `phone`, `notes` and `SAMPLE MEDICAL`: none is there.
+3. **Choosing it again changes nothing.** *Import a class list…* → the same file. Every class reads *✓
+   Already here … nothing to change* and the button reads *Nothing to change*, greyed out. Cancel.
+4. **A dangling id is refused.** *Import a class list…* → `data/samples/planbook-dangling-roster-backup.json`.
+   *Sample Period D2* reads *✕ Cannot import*, the red box names `s_samplegone`, and the button is grey.
+   Press *✓ Import* on D2 to leave it out: the red box goes and the button reads *Import Sample Period D1
+   (2 students)*. Cancel, and check no *Sample Period D1* tab appeared.
+
+*2026-12-14, the owner, at the desk: steps 1–4 pass.*
+
+**👤 On the iPad** (installed to the home screen, at https://portfolios.hwgteach.com, once this is pushed).
+
+5. *Import a class list…* → in the Files sheet, choose a copy of `planbook-sample-backup.json` (AirDrop it
+   or save it to Files first). The Files sheet lets a `.json` be chosen; the classes are listed; each
+   *Import* toggle is easy to hit with a finger, and its row turns blue-washed with a bar when on. Import,
+   and the Roster screen shows the `s_…` ids. Write the date and the result in a note below.

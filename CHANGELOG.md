@@ -9,6 +9,21 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Import from a Planbook year backup — 2026-12-14
+
+WO-1.12.
+
+- *Import a class list…* now also takes a Planbook year backup. Its classes that are not archived are
+  listed, each with an Import toggle; the chosen ones are made, or, chosen again, reconciled on ids through
+  WO-1.11's path. Students keep Planbook's `s_…` ids, marked *From Planbook*; classes keep Planbook's ids.
+- Only class and student ids and names are read. Accommodations, medical notes, guardians, contact details
+  and grades never enter the store, and `tools/tests/roster-planbook.test.mjs` searches the saved year for them.
+- A roster id with no student, an id that breaks qr-spec § 1, or a class whose name the year already has
+  is refused by name, and nothing is saved.
+- Restoring a Planbook backup now points at the import instead of saying it is not built.
+- Fixtures `data/samples/planbook-sample-backup.json` and `planbook-dangling-roster-backup.json`.
+- Shell cache `portfolios-shell-v10`.
+
 ### Corrections from the WO-1.10 and WO-1.11 verdicts — 2026-12-14
 
 WO-1.14.

@@ -77,3 +77,16 @@ import those two into one year by hand unless a re-import is what you want.
 
 The same id is the same student, so a re-import changes no id; a file with no id column over a class with
 students is refused (try `roster-block-c-no-ids.csv` twice), and no code is made.
+
+## A Planbook year backup (WO-1.12)
+
+Read by `tools/tests/roster-planbook.test.mjs`, and chosen by hand in [TESTING.md](../../TESTING.md)
+§ WO-1.12 through *Import a class list…*. Planbook's ids (`s_…`, `c_…`) are made up like everything else.
+
+| File | What it is | What the import does with it |
+|---|---|---|
+| `planbook-sample-backup.json` | rubricPrint's fictional sample (`c:\dev\hwg-rubricPrint\data\planbook-sample-backup.json`): 4 classes, one archived, 60 students named for writers. Copied with two changes: the `teacher` block reads *Sample Teacher*, *Sample School*; and five students are given **fictional sensitive data** in Planbook's shapes (`supports` with an IEP or 504 plan, accommodations and `medical`; `guardians`; `counselor`; `notes`; an `email` ending `.invalid`; a `phone` of `555-01xx`), so a test that searches the saved year for them is searching for something | 3 classes offered (*Period 1 — English 10* 24, *Period 3 — English 10* 18, *Period 6 — English 9* 12); the archived *Period 2* is not. Imports 54 students with their `s_…` ids and `idFrom: "planbook"`, and none of the sensitive fields. Chosen again, every class is *Already here* and the button reads *Nothing to change* |
+| `planbook-dangling-roster-backup.json` | A small hand-made backup: *Sample Period D1* (2 students) and *Sample Period D2*, whose roster lists `s_samplegone`, an id with no student | Refused while D2 is chosen, naming `s_samplegone`; nothing is saved. Leave D2 out and D1 imports |
+
+`planbook-shaped-backup.json` (above, WO-1.7) is a Planbook backup too: the restore refuses it and points
+at this import, and the import offers its one class.

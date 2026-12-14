@@ -135,7 +135,7 @@
         </div>
       </div>
       <div class="empty-state hidden" data-no-roster>
-        <p>No class list yet, so there is nobody to print a cover sheet for. Import your class from a CSV file to start. Portfolios has no sample class.</p>
+        <p>No class list yet, so there is nobody to print a cover sheet for. Import your class from a CSV file or a Planbook backup to start. Portfolios has no sample class.</p>
         <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
       </div>
       <p class="empty-state" data-with-roster>Not built yet. A Google Doc prompt will become one cover sheet per student here.</p>
@@ -151,7 +151,7 @@
         </div>
       </div>
       <div class="empty-state hidden" data-no-roster>
-        <p>No class list yet, so a scanned page has no student to be matched to and nothing could be filed. Import your class from a CSV file first. Portfolios has no sample class.</p>
+        <p>No class list yet, so a scanned page has no student to be matched to and nothing could be filed. Import your class from a CSV file or a Planbook backup first. Portfolios has no sample class.</p>
         <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
       </div>
       <p class="empty-state" data-with-roster>Not built yet. A scanned stack will be split by its codes and filed in each student's folder here.</p>
@@ -169,7 +169,7 @@
         </div>
       </div>
       <div class="empty-state hidden" data-no-roster>
-        <p>No class list yet. Import your class from a CSV file: a spreadsheet saved as CSV, with each student's name, and their class and id if you have them. Portfolios has no sample class.</p>
+        <p>No class list yet. Import your class from a CSV file: a spreadsheet saved as CSV, with each student's name, and their class and id if you have them. A Planbook year backup works too. Portfolios has no sample class.</p>
         <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
       </div>
       <p class="empty-state" data-with-roster>Not built yet. Every assignment printed this year will be listed here, with who has turned it in.</p>
@@ -189,14 +189,14 @@
             <p>The class's students, in the order of its list. Each student's id is what the code on their cover sheet carries.</p>
           </div>
           <div class="row-actions" data-with-roster>
-            <button class="class-action-btn" type="button" data-roster-import>Import a CSV…</button>
+            <button class="class-action-btn" type="button" data-roster-import>Import a class list…</button>
           </div>
         </div>
         <div class="pf-stats pf-group" id="rosterStats" data-with-roster></div>
       </div>
       <p class="roster-status hidden" id="rosterStatus"></p>
       <div class="empty-state hidden" data-no-roster>
-        <p>No class list yet. Import one from a CSV file. Portfolios has no sample class.</p>
+        <p>No class list yet. Import one from a CSV file or a Planbook backup. Portfolios has no sample class.</p>
         <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
       </div>
       <div id="rosterBody" data-with-roster></div>
@@ -319,8 +319,9 @@
   </div>
 </div>
 
-<!-- The class list import (WO-1.9). Two views in one dialog (MODAL-06), switched by shell/roster.js:
-     #rosterImportChoose asks for the file, and #rosterImportCheck replaces it once the file is read.
+<!-- The class list import (WO-1.9). Three views in one dialog (MODAL-06), switched by shell/roster.js:
+     #rosterImportChoose asks for the file; #rosterImportCheck replaces it once a CSV is read, and
+     #rosterImportPlanbook once a Planbook year backup is (WO-1.12).
      The check view is rubricPrint's column check and the mockup's import dialog: every column in the
      file beside what it was read as, in a menu the teacher can change; the class; where the ids come
      from and how many codes will be made; what blocks the import, row by row; what the file changes in a
@@ -345,11 +346,16 @@
           student missing from the file is taken off the roster and kept in the year.
         </p>
         <p>
+          Or choose a <strong>Planbook year backup</strong> (the JSON file Planbook’s backup button
+          downloads): you choose which of its classes to bring in, and each student keeps their Planbook id.
+          Only names and ids are read from it.
+        </p>
+        <p>
           Portfolios shows how it read each column, and every student, before anything is saved.
         </p>
         <div class="file-pick">
-          <label class="file-pick-hint" for="rosterFile">Choose a CSV file:</label>
-          <input class="roster-file" type="file" id="rosterFile" accept=".csv,text/csv" data-roster-file>
+          <label class="file-pick-hint" for="rosterFile">Choose a CSV file or a Planbook backup:</label>
+          <input class="roster-file" type="file" id="rosterFile" accept=".csv,text/csv,.json,application/json" data-roster-file>
         </div>
         <div class="field-error hidden" id="rosterChooseError"></div>
       </div>
@@ -409,6 +415,53 @@
         <button class="class-action-btn" type="button" data-roster-again>Choose another file</button>
         <button class="class-action-btn" type="button" data-modal-close>Cancel</button>
         <button class="class-action-btn primary" type="button" id="rosterCommitBtn" data-roster-commit>Import</button>
+      </div>
+    </div>
+
+    <!-- A Planbook year backup (WO-1.12): its classes that are not archived, each a row (LIST-01, LIST-02)
+         with a toggle (TOGGLE-01: several independent switches, so a wash on-state) saying whether it is
+         imported, the chosen rows marked twice (LIST-03); what is read from the file and nothing else;
+         every refusal, naming the class and the id; what changes in a class already in the year (the
+         CSV's cards, WO-1.11); every student as they will be imported. Filled by shell/roster.js from
+         shell/roster-planbook.js, which reads only names and ids. Nothing is written until the button. -->
+    <div class="hidden" id="rosterImportPlanbook">
+      <div class="modal-body">
+        <p id="rosterPbLead"></p>
+
+        <div class="modal-section-label" id="rosterPbClassesLabel">Classes in the backup</div>
+        <div class="row-list pick-list" id="rosterPbClasses" role="group" aria-labelledby="rosterPbClassesLabel"></div>
+        <p class="pick-note hidden" id="rosterPbArchived"></p>
+
+        <div class="modal-section-label">What is read</div>
+        <div class="card">
+          <div class="pf-doc-title">Names and ids only, and each student keeps their Planbook id</div>
+          <div class="pf-doc-sub">Each class’s name and id, and each student’s first and last name and id
+            (like s_k2m9x4p7qa), are copied. Nothing else in the backup is read or kept: no accommodations,
+            medical notes, guardians, contact details, grades or attendance. The id is in the QR on every
+            cover sheet, and keeping Planbook’s means this class can later move to Planbook and still match.</div>
+        </div>
+
+        <div class="import-refusals hidden" id="rosterPbRefusals"></div>
+
+        <div class="hidden" id="rosterPbReconcileWrap">
+          <div class="modal-section-label">What changes in classes already in the year</div>
+          <div id="rosterPbReconcile"></div>
+        </div>
+
+        <div class="hidden" id="rosterPbPreviewWrap">
+          <div class="modal-section-label">Students, as they will be imported</div>
+          <div class="pf-table-wrap">
+            <table class="pf-table">
+              <thead><tr><th scope="col">Name</th><th scope="col">Change</th><th scope="col">Id</th><th scope="col">Class</th></tr></thead>
+              <tbody id="rosterPbPreview"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="class-action-btn" type="button" data-roster-again>Choose another file</button>
+        <button class="class-action-btn" type="button" data-modal-close>Cancel</button>
+        <button class="class-action-btn primary" type="button" id="rosterPbCommitBtn" data-roster-commit>Import</button>
       </div>
     </div>
   </div>

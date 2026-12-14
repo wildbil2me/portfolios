@@ -501,7 +501,7 @@ same children, with sheets already printed under the first. That is the failure 
 
 ## WO-1.12 — Import from a Planbook year backup
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-1.11
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** M · **Depends on** WO-1.11
 **Closes roadmap** Phase 1 → "**Planbook year backup, the second import route**…"
 
 **Why it exists.** It keeps Planbook's `s_…` ids, so a teacher who later moves a class to the module
@@ -519,12 +519,12 @@ IEP/504, medical and guardian data, which **must never enter the standalone's st
 - A roster id with no matching student is refused by name.
 
 **Acceptance**
-- [ ] The fictional sample imports, and its classes and students appear with their `s_…` ids.
-- [ ] **After import, the year document contains none of the sample's sensitive fields**: no `supports`,
+- [x] The fictional sample imports, and its classes and students appear with their `s_…` ids.
+- [x] **After import, the year document contains none of the sample's sensitive fields**: no `supports`,
       `guardians`, `medical`, `email`, `phone` or `notes` anywhere. Checked by a test that searches the
       saved JSON, not by reading the code.
-- [ ] A roster id with no student is refused with the id named, and nothing is saved.
-- [ ] Re-importing the same backup reconciles (WO-1.11) and changes nothing.
+- [x] A roster id with no student is refused with the id named, and nothing is saved.
+- [x] Re-importing the same backup reconciles (WO-1.11) and changes nothing.
 
 **Traps** — A Planbook backup is also a year document with `schemaVersion`, `year`, `classes` and
 `students`, so it can pass a loose check for our own format. Detect our own format first, by `docId` and the

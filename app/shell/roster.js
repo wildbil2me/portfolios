@@ -33,6 +33,17 @@
   row of the preview carries a badge saying what happens to it. The teacher saves all of it or cancels:
   nothing is ticked one by one. A file that changes nothing says so, and its button is disabled.
 
+  ── A PLANBOOK YEAR BACKUP, THE SECOND WAY IN (WO-1.12) ──
+
+  The same file input takes a Planbook backup: a file that starts like JSON is never read as a CSV, and
+  roster-planbook.js says what it is (a Portfolios backup is sent to Settings first; rubricPrint §26's
+  order). A Planbook backup opens #rosterImportPlanbook in place of the column check: its classes that are
+  not archived, each a row with a toggle saying whether it is imported (all of them to start, the whole
+  timetable being what a September afternoon wants, rubricPrint §27); every refusal, naming the class and
+  the id; the CSV's reconcile cards for a class already in the year; and every student, with their
+  Planbook id. Proposal, then confirm: nothing is written until the button, which plans again against the
+  year as it is then. Only names and ids ever reach this file: roster-planbook.js copied nothing else.
+
   ── NEVER A DEFAULT ROSTER (rubricPrint §16) ──
 
   There is no sample class anywhere in app/. While the open year has no class, every screen's panel
@@ -47,11 +58,17 @@ import {
   readCsvFile, matchHeaders, planImport, importRoster, FIELDS, displayName, plural, MAX_FILE_BYTES,
 } from './roster-csv.js';
 import { idsOnPaper, describeIdEdit, planIdEdit, editStudentId } from './roster-id-edit.js';
+import {
+  looksLikeJson, readPlanbookText, planPlanbookImport, importPlanbook, offeredClasses,
+  MAX_FILE_BYTES as PLANBOOK_MAX_BYTES,
+} from './roster-planbook.js';
 
 const MODAL_ID = 'rosterImportModal';
 const TITLE_ID = 'rosterImportTitle';
 const CHOOSE_ID = 'rosterImportChoose';
 const CHECK_ID = 'rosterImportCheck';
+const PLANBOOK_ID = 'rosterImportPlanbook';
+const PB_COMMIT_ID = 'rosterPbCommitBtn';
 const FILE_ID = 'rosterFile';
 const CHOOSE_ERROR_ID = 'rosterChooseError';
 const COMMIT_ID = 'rosterCommitBtn';
@@ -233,8 +250,10 @@ export function paintRoster(store, classId) {
 function showView(which, title) {
   const choose = $(CHOOSE_ID);
   const check = $(CHECK_ID);
+  const planbook = $(PLANBOOK_ID);
   if (choose) choose.classList.toggle('hidden', which !== 'choose');
   if (check) check.classList.toggle('hidden', which !== 'check');
+  if (planbook) planbook.classList.toggle('hidden', which !== 'planbook');
   const heading = $(TITLE_ID);
   if (heading) heading.textContent = title || 'Import a class list';
 }
@@ -279,10 +298,13 @@ export async function handleImportFile(store, input) {
   const clear = () => { if (input) input.value = ''; };
   if (!file) { clear(); return false; }
   showChooseError('');
-  if (file.size > MAX_FILE_BYTES) {
+  /* A Planbook year runs to a few MB (WO-1.12); a class list never does. */
+  const json = /\.json$/i.test(file.name) || file.type === 'application/json';
+  if (file.size > (json ? PLANBOOK_MAX_BYTES : MAX_FILE_BYTES)) {
     clear();
     showChooseError('“' + file.name + '” is ' + Math.round(file.size / (1024 * 1024)) + ' MB, far larger '
-      + 'than a class list ever is, so Portfolios has not read it. Nothing has been imported.');
+      + 'than ' + (json ? 'a Planbook backup' : 'a class list') + ' ever is, so Portfolios has not read it. '
+      + 'Nothing has been imported.');
     return false;
   }
   let text;
@@ -305,9 +327,11 @@ export function checkText(store, text, fileName) {
       + 'year in the header first. Nothing has been imported.');
     return false;
   }
+  /* JSON is never read as a CSV: it is a Planbook backup, or it is refused by name (WO-1.12). */
+  if (looksLikeJson(text)) return checkPlanbookText(store, text, fileName);
   const read = readCsvFile(text);
   if (!read.ok) { showChooseError(read.message); return false; }
-  pending = { fileName: fileName || 'the file', file: read, mapping: matchHeaders(read.headers), className: '' };
+  pending = { kind: 'csv', fileName: fileName || 'the file', file: read, mapping: matchHeaders(read.headers), className: '' };
   const input = $(CLASS_INPUT_ID);
   if (input) input.value = '';
   setClassInvalid('');
@@ -446,7 +470,7 @@ function renderPlan(store) {
       + ' not a Drive folder. The rest imports; these students show “no folder yet”:' : '');
 
   /* What the file changes in each class the year already has (WO-1.11), before anything is saved. */
-  renderReconcile(updating, doc);
+  renderReconcile(updating, doc, CSV_CARDS);
 
   /* Every row, as it will be imported, and what happens to it. */
   const tbody = $('rosterPreview');
@@ -544,9 +568,19 @@ function changeList(box, heading, items) {
   ticked or unticked: the teacher saves all of it or cancels, and a student who should stay is put back
   in the spreadsheet (the drop is the change the file makes, shown, not a choice made here).
 */
-function renderReconcile(updating, doc) {
-  const wrap = $('rosterReconcileWrap');
-  const box = $('rosterReconcile');
+const CSV_CARDS = {
+  wrapId: 'rosterReconcileWrap', boxId: 'rosterReconcile', source: 'file',
+  keep: (one) => 'To keep ' + (one ? 'them' : 'one') + ' on the roster, add them to the spreadsheet and choose the file again.',
+};
+const PLANBOOK_CARDS = {
+  wrapId: 'rosterPbReconcileWrap', boxId: 'rosterPbReconcile', source: 'backup',
+  keep: (one) => 'To keep ' + (one ? 'them' : 'one') + ' on the roster, put them back on the class in Planbook and '
+    + 'choose a new backup.',
+};
+
+function renderReconcile(updating, doc, cards) {
+  const wrap = $(cards.wrapId);
+  const box = $(cards.boxId);
   if (!wrap || !box) return;
   box.textContent = '';
   /* A class whose rows cannot be matched (no ids) is refused, and the refusal says why: a card listing
@@ -569,7 +603,7 @@ function renderReconcile(updating, doc) {
     if (k.removed) said.push(k.removed + ' taken off the roster');
     card.append(el('div', 'pf-doc-sub', rec.changes
       ? 'Matched on each student’s id: ' + said.join(', ') + '. No id changes.'
-      : 'This file matches it exactly: every student is here, with the same name and id. Nothing to change.'));
+      : 'This ' + cards.source + ' matches it exactly: every student is here, with the same name and id. Nothing to change.'));
 
     const entries = rec.entries;
     changeList(card, '＋ New to the year (' + k.added + ')', entries.filter((e) => e.status === 'new')
@@ -580,20 +614,19 @@ function renderReconcile(updating, doc) {
         ? 'also in ' + listWords(e.classNames) : 'in no class now')));
     changeList(card, '✎ Name changes (' + k.renamed + ')', entries.filter((e) => e.rename)
       .map((e) => displayName(e.rename.from) + ' → ' + displayName(e.rename.to) + ' · ' + e.id));
-    changeList(card, '✎ Folders the file sets (' + k.folders + ')', entries.filter((e) => e.folder)
+    changeList(card, '✎ Folders the ' + cards.source + ' sets (' + k.folders + ')', entries.filter((e) => e.folder)
       .map((e) => studentWords(e.student, e.id) + ' · ' + (e.folder.from ? e.folder.from + ' → ' : 'no folder yet → ')
         + e.folder.to));
     if (rec.removed.length) {
       const note = el('div', 'import-notes');
-      note.append(el('p', 'import-box-head', '⚠ Not in this file, so taken off the ' + c.name + ' roster ('
+      note.append(el('p', 'import-box-head', '⚠ Not in this ' + cards.source + ', so taken off the ' + c.name + ' roster ('
         + rec.removed.length + ')'));
       const list = el('ul', 'import-box-list');
       rec.removed.forEach((r) => list.append(el('li', '', studentWords(r.student, r.id))));
       note.append(list);
       note.append(el('p', 'reconcile-note', (rec.removed.length === 1 ? 'They stay' : 'Each stays') + ' in ' + year
-        + ' with the same id and folder, so a sheet already printed for them still files. To keep '
-        + (rec.removed.length === 1 ? 'them' : 'one') + ' on the roster, add them to the spreadsheet and choose '
-        + 'the file again.'));
+        + ' with the same id and folder, so a sheet already printed for them still files. '
+        + cards.keep(rec.removed.length === 1)));
       card.append(note);
     }
     box.append(card);
@@ -601,7 +634,7 @@ function renderReconcile(updating, doc) {
 }
 
 export function changeMapping(store, select) {
-  if (!pending) return;
+  if (!pending || pending.kind !== 'csv') return;
   const i = Number(select.getAttribute('data-roster-map'));
   if (!(i >= 0 && i < pending.mapping.length)) return;
   pending.mapping[i] = select.value;
@@ -609,7 +642,7 @@ export function changeMapping(store, select) {
 }
 
 export function changeClassName(store, input) {
-  if (!pending) return;
+  if (!pending || pending.kind !== 'csv') return;
   pending.className = input.value;
   /* Once the field has an error, it clears as soon as the name is there (FORM-08). */
   if (input.value.trim()) setClassInvalid('');
@@ -633,6 +666,7 @@ export function chooseAnotherFile() {
 */
 export function commitImport(store) {
   if (!pending) return null;
+  if (pending.kind === 'planbook') return commitPlanbook(store);
   /* The import plans again against the year as it is now. If that would change a class in a way the
      dialog did not show (a student taken off who was not listed), nothing is saved: the dialog is
      drawn again from the year as it is, and the teacher presses the button on what she can see. */
@@ -699,6 +733,234 @@ function importMessage(out, fileName, doc) {
   }
   if (!said.length) said.push('“' + fileName + '” matches the year exactly, so nothing was changed.');
   return said.join(' ');
+}
+
+
+/* ── a Planbook year backup (WO-1.12) ──────────────────────────────────────── */
+
+/*
+  A JSON file chosen in the import dialog. roster-planbook.js recognises it (ours first, then Planbook's)
+  and reads only names and ids out of it; the parsed file is not kept. A refusal is the choose view's
+  error line, as a CSV's is. Every class offered starts chosen.
+*/
+function checkPlanbookText(store, text, fileName) {
+  const name = fileName || 'the file';
+  const read = readPlanbookText(text, name);
+  if (!read.ok) { showChooseError(read.message); return false; }
+  const ids = offeredClasses(read.book).map((c) => c.id).filter((id) => typeof id === 'string' && id !== '');
+  pending = { kind: 'planbook', fileName: name, book: read.book, chosen: new Set(ids) };
+  const plan = renderPlanbook(store);
+  showView('planbook', 'Import from “' + name + '”');
+  const first = document.querySelector('#rosterPbClasses [data-roster-pb-class]');
+  if (first) first.focus({ preventScroll: true });
+  announce('A Planbook backup' + (read.book.year ? ' of ' + read.book.year : '') + ', with '
+    + plural(plan.offered.length, 'class', 'classes') + ' to choose from. Every one is chosen. Nothing has been '
+    + 'imported yet.');
+  return true;
+}
+
+/* What happens to one student, as a badge with its glyph (CHIP-02): roster-reconcile.js's answer. */
+function entryChange(e) {
+  if (e.status === 'new') return { text: '＋ New', tone: 'badge-info' };
+  if (e.rename) {
+    return { text: '✎ Name change', tone: 'badge-warn', title: displayName(e.rename.from) + ' → ' + displayName(e.rename.to) };
+  }
+  if (e.status === 'joins') {
+    return { text: '＋ Joins', tone: 'badge-info', title: e.classNames && e.classNames.length
+      ? 'Already in ' + listWords(e.classNames) : 'Already in this year, in no class' };
+  }
+  return { text: '✓ Already here', tone: 'badge-neutral' };
+}
+
+/* One row per class offered (LIST-02: name and sub, status badge, then the toggle in .row-actions). */
+function classRow(offer, planned, year) {
+  const row = el('div', 'row' + (offer.chosen ? ' selected' : ''));
+  const main = el('div', 'row-main');
+  const name = el('div', 'row-name', offer.name || '(no name)');
+  name.title = offer.name;
+  const sub = [plural(offer.count, 'student', 'students')];
+  if (offer.existing) {
+    sub.push('already in ' + year + (offer.existingName !== offer.name ? ' as ' + offer.existingName : '')
+      + ', from this backup before');
+  }
+  if (offer.chosen && planned && planned.reconcile) {
+    const n = planned.reconcile.changes;
+    if (offer.existing) sub.push(n ? plural(n, 'change', 'changes') : 'nothing to change');
+  }
+  main.append(name, el('div', 'row-sub', sub.join(' · ')));
+  row.append(main);
+
+  let badge;
+  if (offer.noId) badge = el('span', 'badge badge-bad', '✕ No id');
+  else if (offer.refused) badge = el('span', 'badge badge-bad', '✕ Cannot import');
+  else if (offer.existing) badge = el('span', 'badge badge-neutral', '✓ Already here');
+  else badge = el('span', 'badge badge-info', '＋ New class');
+  row.append(badge);
+
+  const actions = el('div', 'row-actions');
+  const toggle = el('button', 'toggle-btn' + (offer.chosen ? ' active' : ''), offer.chosen ? '✓ Import' : 'Import');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-pressed', offer.chosen ? 'true' : 'false');
+  /* The visible word first, then the class (WCAG 2.5.3). */
+  toggle.setAttribute('aria-label', 'Import ' + (offer.name || 'this class'));
+  if (offer.noId) toggle.disabled = true;
+  else toggle.setAttribute('data-roster-pb-class', offer.id);
+  actions.append(toggle);
+  row.append(actions);
+  return row;
+}
+
+/* The Planbook view, from the plan made against the open year: the lead, the classes, the refusals, the
+   reconcile cards, every student and the button. Returns the plan. */
+function renderPlanbook(store) {
+  if (!pending || pending.kind !== 'planbook') return null;
+  const doc = store.getDoc();
+  const plan = planPlanbookImport(doc, pending.book, [...pending.chosen]);
+  const year = plan.year;
+
+  const lead = $('rosterPbLead');
+  if (lead) {
+    let words = '“' + pending.fileName + '” is a Planbook backup' + (plan.backupYear ? ' of ' + plan.backupYear : '')
+      + ', with ' + plural(plan.offered.length, 'class', 'classes') + ' to bring into ' + year + '. Choose the ones '
+      + 'to import. Nothing is saved until you press the import button at the bottom.';
+    if (plan.backupYear && doc && plan.backupYear !== String(doc.year)) {
+      words += ' ⚠ The backup is of ' + plan.backupYear + ', and the year open here is ' + year + '.';
+    }
+    lead.textContent = words;
+  }
+
+  const byId = new Map(plan.classes.map((c) => [c.id, c]));
+  const list = $('rosterPbClasses');
+  if (list) {
+    list.textContent = '';
+    plan.offered.forEach((o) => list.append(classRow(o, byId.get(o.id), year)));
+  }
+  const archived = $('rosterPbArchived');
+  if (archived) {
+    archived.textContent = plan.archived
+      ? plural(plan.archived, 'archived class is', 'archived classes are') + ' in the backup and not offered.'
+      : '';
+    archived.classList.toggle('hidden', !plan.archived);
+  }
+
+  lines('rosterPbRefusals', plan.refusals.map((r) => r.message), plan.refusals.length
+    ? '✕ Nothing can be imported while ' + (plan.refusals.length === 1 ? 'this is' : 'these are') + ' chosen. '
+      + 'Leave the class out with its Import toggle, or fix it in Planbook and choose a new backup:'
+    : '');
+
+  const ready = plan.classes.filter((c) => c.reconcile);
+  renderReconcile(ready.filter((c) => c.existing), doc, PLANBOOK_CARDS);
+
+  const tbody = $('rosterPbPreview');
+  if (tbody) {
+    tbody.textContent = '';
+    for (const c of ready) {
+      for (const e of c.reconcile.entries) {
+        const tr = el('tr');
+        const name = displayName(e.row);
+        cell(tr, 'pf-name', name, name);
+        const change = entryChange(e);
+        const td = el('td');
+        if (change.title) td.title = change.title;
+        td.append(el('span', 'badge ' + change.tone, change.text));
+        tr.append(td);
+        cell(tr, 'pf-mono', e.id, e.id);
+        cell(tr, 'pf-name', c.name, c.name);
+        tbody.append(tr);
+      }
+    }
+  }
+  const previewWrap = $('rosterPbPreviewWrap');
+  if (previewWrap) previewWrap.classList.toggle('hidden', !ready.length);
+
+  /* The button says what it will do (VOICE-07); disabled while nothing is chosen, anything is refused,
+     or nothing would change (BTN-03). */
+  const button = $(PB_COMMIT_ID);
+  if (button) {
+    const made = plan.classes.filter((c) => !c.existing);
+    const updating = plan.classes.filter((c) => c.existing && c.reconcile && c.reconcile.changes);
+    const nothing = plan.ready && !plan.changes;
+    button.disabled = !plan.ready || nothing;
+    if (!plan.classes.length) button.textContent = 'Choose a class to import';
+    else if (nothing) button.textContent = 'Nothing to change';
+    else {
+      const verbs = [];
+      if (made.length) {
+        const students = made.reduce((n, c) => n + c.rows.length, 0);
+        verbs.push('import ' + (made.length === 1 ? made[0].name : plural(made.length, 'class', 'classes'))
+          + ' (' + plural(students, 'student', 'students') + ')');
+      }
+      if (updating.length) verbs.push('update ' + (updating.length === 1 ? updating[0].name : plural(updating.length, 'class', 'classes')));
+      if (!verbs.length) verbs.push('import');
+      const words = listWords(verbs);
+      button.textContent = words.charAt(0).toUpperCase() + words.slice(1);
+    }
+  }
+  pending.shown = planbookKey(plan);
+  return plan;
+}
+
+/* A class's Import toggle: in or out of the import, and the view drawn again. Focus goes back to the
+   same class's toggle, found by its attribute rather than by a selector built from the id. */
+export function togglePlanbookClass(store, button) {
+  if (!pending || pending.kind !== 'planbook' || !button) return;
+  const id = button.getAttribute('data-roster-pb-class');
+  if (!id) return;
+  if (pending.chosen.has(id)) pending.chosen.delete(id);
+  else pending.chosen.add(id);
+  renderPlanbook(store);
+  const again = Array.from(document.querySelectorAll('#rosterPbClasses [data-roster-pb-class]'))
+    .find((b) => b.getAttribute('data-roster-pb-class') === id);
+  if (again) again.focus({ preventScroll: true });
+}
+
+/* What a Planbook plan would change, as a string to compare, as changeKey() is for a CSV. */
+function planbookKey(plan) {
+  return JSON.stringify(plan.classes.map((c) => [c.id, c.existing, c.reconcile
+    ? [c.reconcile.entries.map((e) => [e.id, e.status, !!e.rename]), c.reconcile.removed.map((r) => r.id)]
+    : null]));
+}
+
+/* The import button in the Planbook view: the one write, through roster-planbook.js's importPlanbook(). */
+function commitPlanbook(store) {
+  const doc = store.getDoc();
+  if (doc && pending.shown !== planbookKey(planPlanbookImport(doc, pending.book, [...pending.chosen]))) {
+    renderPlanbook(store);
+    announce('The school year changed while this was open, so nothing has been imported. What the backup '
+      + 'changes is shown again: check it, then press the button.');
+    return null;
+  }
+  const out = importPlanbook(store, pending.book, [...pending.chosen]);
+  if (!out.ok || out.unchanged) {
+    renderPlanbook(store);
+    announce(out.unchanged ? 'The chosen classes already match the backup, so nothing was changed.'
+      : 'Nothing has been imported. The reasons are listed in the dialog.');
+    return null;
+  }
+  const said = [];
+  const added = out.made.reduce((n, d) => n + d.added.length + d.joined.length, 0);
+  const classes = Array.isArray(store.getDoc().classes) ? store.getDoc().classes : [];
+  const nameOf = (id) => { const c = classes.find((x) => x && x.id === id); return c ? c.name : 'the class'; };
+  if (out.made.length) {
+    said.push('Imported ' + plural(added, 'student', 'students') + ' from Planbook (“' + pending.fileName + '”) into '
+      + listWords(out.made.map((d) => nameOf(d.classId))) + ', each with their Planbook id.');
+  }
+  for (const u of out.updated) {
+    const bits = [];
+    if (u.added.length) bits.push(u.added.length + ' added');
+    if (u.joined.length) bits.push(u.joined.length + ' joined');
+    if (u.renamed.length) bits.push(plural(u.renamed.length, 'name', 'names') + ' changed');
+    if (u.removed.length) bits.push(u.removed.length + ' taken off the roster and kept in the year');
+    /* A class chosen that already matched the backup is not reported as updated. */
+    if (bits.length) said.push('Updated ' + nameOf(u.classId) + ' from Planbook: ' + listWords(bits) + '. No id changed.');
+  }
+  const message = said.join(' ');
+  /* In the backup's order, so the first class the teacher sees is the first she chose. */
+  lastStatus = { classIds: out.plan.classes.map((c) => c.id), message };
+  pending = null;
+  closeModal(MODAL_ID);
+  announce(message);
+  return { classIds: lastStatus.classIds };
 }
 
 /* A year switch or a restore: the dialog's file was checked against a year that is no longer open, and

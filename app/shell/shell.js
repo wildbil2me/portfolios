@@ -1,7 +1,7 @@
 /*
   Boot, and the wiring for the frame: the class tabs, the `.screen-nav` switcher, the modals, and the
   year document store with its save chip and year picker (WO-1.6), backup and restore (WO-1.7), and the
-  roster: the Roster screen, the CSV import and what an empty year says (WO-1.9), and an id typed by hand (WO-1.10). The only module index.html loads; everything else it imports, so the load order
+  roster: the Roster screen, the CSV import and what an empty year says (WO-1.9), an id typed by hand (WO-1.10) and the Planbook backup import (WO-1.12). The only module index.html loads; everything else it imports, so the load order
   is stated in one place. Lifted in shape from Planbook's src/shell.js (Apache 2.0, same owner).
 
   A CONVENTION THIS FILE SETS, as Planbook's did, because every later work order copies what it finds
@@ -32,7 +32,11 @@
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9): on the
                                  Roster screen, and in every screen's "no class list yet" state
     data-roster-again            in the import's check view: back to choosing a file, nothing kept
-    data-roster-commit           in the import's check view: the import, the one write it makes
+    data-roster-commit           in the import's check view: the import, the one write it makes (the
+                                 CSV's or, in the Planbook view, the backup's, WO-1.12)
+    data-roster-pb-class="<id>"  in the import's Planbook view: a class's Import toggle, in or out of
+                                 the import (roster.js, WO-1.12). The class id is in the page, never
+                                 the URL
     data-roster-edit-id="<id>"   a Roster row's "Edit id": opens the id dialog for the student with
                                  that id (roster.js, WO-1.10). The id is in the page, never the URL
     data-roster-id-save          in the id dialog: Save, the one write it makes
@@ -87,6 +91,7 @@ import {
 import {
   paintNoRoster, paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
   chooseAnotherFile, commitImport, forgetImport, openIdEdit, changeIdInput, commitIdEdit,
+  togglePlanbookClass,
 } from './roster.js';
 
 /* The one year document store (see the header). */
@@ -271,6 +276,8 @@ document.addEventListener('click', (e) => {
   if (importer) { openImport(store, importer); return; }
   if (target.closest('[data-roster-again]')) { chooseAnotherFile(); return; }
   if (target.closest('[data-roster-commit]')) { afterImport(commitImport(store)); return; }
+  const pbClass = target.closest('[data-roster-pb-class]');
+  if (pbClass) { togglePlanbookClass(store, pbClass); return; }
   const idEdit = target.closest('[data-roster-edit-id]');
   if (idEdit) { openIdEdit(store, idEdit, current().classId); return; }
   if (target.closest('[data-roster-id-save]')) { afterIdEdit(commitIdEdit(store)); return; }
