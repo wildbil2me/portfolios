@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — all work orders done; WO-1.13's iPad step owed | 16/16 `[██████████] 100%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — WO-1.13's iPad step and the review's WO-1.15–1.17 owed | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -348,6 +348,9 @@ spent.
 - [ ] Progress shown per file; a dropped connection mid-run resumes without re-uploading what landed.
 - [ ] 🚩 **Record each filing**: Drive file id, student, assignment, folder, file name, pages, run, date.
       The file id is the permanent handle: it survives the teacher renaming or moving the file.
+      *(Phase 1 review, 2026-12-14: the core cannot yet wait for a write to land — `update()` only starts
+      the store's 800 ms debounce — so a filing made just before the app is killed is lost and uploaded
+      again. This box needs an awaitable write and a core-contract amendment.)*
 - [ ] **Tag every upload** with Drive `appProperties` (`studentId`, `assignmentId`, `runId`), as Planbook tags
       its synced document with `appProperties.docId`. The files then describe themselves, in Drive.
 - [ ] **Rebuild and check the record from Drive**: list this app's own files by their tags — `drive.file`

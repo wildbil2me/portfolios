@@ -11,7 +11,7 @@ manual checks are the point of it.
 
 ## WO-G1 — Ship 1 gate: first class filed
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.1 … WO-1.12, and every
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.1 … WO-1.12, WO-1.14, WO-1.15, WO-1.16, WO-1.17, and every
 Phase 2–5 work order once written
 **Target** Jan 3, 2027 · reviewed Dec 23, 2026
 **Closes roadmap** (no box — it checks the bar in ROADMAP § What "Ship 1" means; Phase 5's "🚩 **Ship 1

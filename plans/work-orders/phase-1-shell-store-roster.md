@@ -39,11 +39,18 @@ not the code.
 | 12 | [WO-1.14](#wo-114--corrections-from-the-wo-110-and-wo-111-verdicts) Corrections from the WO-1.10 and WO-1.11 verdicts | S | | WO-1.11 |
 | 13 | [WO-1.12](#wo-112--import-from-a-planbook-year-backup) Import from a Planbook year backup | M | | WO-1.11 |
 | 14 | [WO-1.13](#wo-113--a--for-a-new-class-filled-by-import-or-by-hand) A + for a new class, filled by import or by hand | M | | WO-1.11 |
+| 15 | [WO-1.15](#wo-115--corrections-from-the-phase-1-review-the-roster) Corrections from the Phase 1 review: the roster | M | 🚩 | WO-1.14 |
+| 16 | [WO-1.16](#wo-116--corrections-from-the-phase-1-review-the-store) Corrections from the Phase 1 review: the store | M | 🚩 | WO-1.14 |
+| 17 | [WO-1.17](#wo-117--corrections-from-the-phase-1-review-the-checks-and-tools) Corrections from the Phase 1 review: the checks and tools | S | | WO-1.14 |
 
 *WO-1.13 was added 2026-12-14 (the owner's call). It was first placed ahead of WO-1.10 and WO-1.11, then
 moved last the same day: it has no 🚩, and a CSV import already brings in Ship 1's one class.*
 *WO-1.14 was added 2026-12-14 (the owner's call), from WO-1.11's verdict, and runs next: it corrects
 two defects already on `main`. It closes no roadmap box.*
+*WO-1.15, WO-1.16 and WO-1.17 were added 2026-12-14 (the owner's call), from the code review held
+before closing Phase 1. They close no roadmap box, but WO-1.15 and WO-1.16 carry 🚩: the first stops a
+class list putting one student on another's record, the second stops the record being lost. Phase 1 is
+not closed until both pass. WO-1.17 tightens the tests that guard the rules.*
 
 **At the Dec 23 review**, WO-1.12 and WO-1.13 are the first candidates to defer past Ship 1: CSV alone is
 enough for one class (ROADMAP § Delivery plan).
@@ -645,3 +652,311 @@ stands.
 **Traps** — Don't rename the Edit-id heading's id and leave the card's. `roster.js:400` reads the card by
 the literal `'rosterIdTitle'`, and both readers must move together. Don't fork the "would this row get a
 new code" rule into the message: ask the planner the same question the refusal does.
+
+---
+
+## WO-1.15 — Corrections from the Phase 1 review: the roster
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.14
+**Closes roadmap** (no box)
+*(Added 2026-12-14, the owner's call, from the Phase 1 code review held before closing the phase. Runs
+first of the three review work orders: its first item puts one student on another's record.)*
+
+**Why it exists.** The review found two ways for a class list to put the wrong student on a record, and
+one way for a file to lose students without saying so. Each was reproduced against the real modules.
+
+1. **A CSV id that belongs to another student joins and renames that student.**
+   `roster-reconcile.js:86-97` treats any id already in the year as the same student (`joins`), and a
+   different name as a rename. `roster-csv.js:526` skips the year-wide `roster_id_collision` check for any
+   class already in the year (`if (g && g.existing) continue;`), and since WO-1.13 that includes an empty
+   class made with +.
+   - Example: Period 1 has Joy Adeyemi, id `1`, folder F_JOY. The teacher makes an empty Period 2 with +
+     and imports `No.,Last Name,First Name` / `1,Smith,Bob` into it. The `No.` header is proposed as the
+     id (`roster-csv.js:104` accepts `number|no.`).
+   - The plan is `ready: true`. Joy's record becomes "Smith, Bob", keeps F_JOY and sits on both rosters.
+     Bob's work would file into Joy's folder. The screen shows only a "Joins" badge and a "Name change"
+     badge.
+   - The same file into a *new* class is refused with `roster_id_collision`. This is rubricPrint §15/§21's
+     `1001+i` trap, getting in by the + route.
+2. **An unclosed quote swallows the rest of the file.** `csv.js:37-59` never checks for still being inside
+   quotes at the end of the file. For example, `ID,Name` / `A1,"Smith, Bob` / `A2,"Jones, Ann"` is read as
+   one row whose name holds a line break. A2 and every row after it vanish: on a first import silently, and
+   on a re-import they show up as "removed". The broken name would be stamped on a cover sheet.
+3. **A cancelled file read lands in the next import dialog.** `roster.js:331-355` (`handleImportFile`)
+   awaits `file.text()` and never checks that the same dialog is still open. If the teacher cancels while a
+   large Planbook backup is read, then opens another import, the late read fills the new dialog with a file
+   she never chose there.
+4. **A hand-edited id breaks the next re-import with no warning.** Say CSV student `1001` is edited by hand
+   to `K7M3QX` (WO-1.10, `idFrom: "manual"`), and the original CSV is imported again. `1001` comes in as a
+   new student with no folder, and `K7M3QX` is taken off the roster. That is one child with two records,
+   shown only as one add and one removal.
+5. **A Planbook backup with one class id twice** fills one class with the other's students
+   (`roster-planbook.js:256-309`, `:339-342`). Planbook doesn't write such a file. A hand-edited or damaged
+   one does.
+
+**Deliverables**
+- **In a CSV import, a join whose name differs is refused.** The refusal code is `joins_other_name`. It
+  names both people: the row's name, and the name and classes of the student who already has the id. It
+  tells the teacher to give this row its own id or leave the cell empty for a new code.
+  - This holds for an empty class made with + as well as for one with students.
+  - A join with the same name is still allowed: one student, two classes.
+  - A rename of a student already on *this* class's roster (`same` plus `rename`, WO-1.11) is still
+    allowed.
+- **The id column rule no longer accepts `No.` or `Number`** (`roster-csv.js:104`). A list's row-number
+  column is not an id, and that header is what made item 1 easy to hit. `ID`, `Student ID`, `Student
+  Number` and `Code` still match. Check the rule against the fixtures in
+  `tools/tests/roster-csv.test.mjs` before narrowing it.
+- **`parseCsv` reports an unclosed quote.** It gives the row the quote opened on, and `readCsvFile` refuses
+  the file with a message naming that row.
+- **A name cell holding a line break is refused**, with the row named, for any file that gets past the
+  parser.
+- **`handleImportFile` does nothing if its dialog has closed or been reopened since the read began.**
+  `openImport` bumps a counter; the handler remembers it before the await and compares it after.
+- **A re-import warns on a probable hand-edited id.** When a re-import would add a new id and take off the
+  roster a student with `idFrom: "manual"` and the same name, the check view says so for that pair, before
+  anything is saved. It names the edited id and the file's id. A warning, not a refusal: the teacher may
+  mean it.
+- **A Planbook backup with a class id more than once is refused** (`class_id_twice`), naming the classes.
+- A test for each item above. The join tests use **different** names: the existing ones
+  (`roster-reconcile.test.mjs:350`, `roster-planbook.test.mjs:336`) use the same name, which is why the
+  hole went unseen.
+- Shell cache version bumped.
+
+**Out of scope**
+- **Planbook joins.** A Planbook backup's ids are Planbook's own, and a different name on one of them is a
+  real rename made in Planbook. Planbook keeps today's behaviour.
+- **Recording an old id on the student** (an `idWas` field). That is a data-model change; the warning
+  above is enough for now.
+- **The review's other roster nits.** These are: splitting a name with no comma at the last space, spaces
+  inside a class name not being folded, the new-class clash check looking only at `students` and not at
+  roster entries without a record, and semicolon- or tab-separated files being refused without naming the
+  separator.
+
+**Acceptance**
+- [ ] The review's example (an empty Period 2 made with +, a file whose row gives Joy's id with Bob's name)
+      is refused with `joins_other_name`, and Joy's record, rosters and folder are unchanged. The same with
+      Period 2 holding students.
+- [ ] A CSV row with an existing student's id **and** name still joins that student to the class.
+- [ ] A file whose id header is `No.` gets no id column proposed. A file whose header is `Student ID`
+      still does.
+- [ ] A file with an unclosed quote is refused, naming the row it opened on, and nothing is imported.
+- [ ] A name holding a line break is refused, naming the row.
+- [ ] 🙋 Picking a large Planbook backup, cancelling during the read, then opening a class's import: the
+      second dialog shows its own choose view, and nothing is announced about the first file.
+- [ ] Re-importing the original CSV after a hand id edit shows the warning that names both ids.
+- [ ] A Planbook backup with a repeated class id is refused with `class_id_twice`.
+- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+
+**Traps**
+- Don't put the name check in `planReconcile` alone. Both importers call it (`roster-planbook.js:305`,
+  `:341`), and Planbook joins must keep working. Pass the choice in, or refuse in `roster-csv.js` where
+  `g.existing` is known.
+- Compare names the way a rename is detected today (`roster-reconcile.js:89-91`), not with a looser test:
+  a refusal and a "Name change" badge must not disagree about the same row.
+- Don't drop the year-wide collision skip for existing classes wholesale. The same id with the same name in
+  another class is a legitimate join.
+
+---
+
+## WO-1.16 — Corrections from the Phase 1 review: the store
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.14
+**Closes roadmap** (no box)
+*(Added 2026-12-14, the owner's call, from the Phase 1 code review. Can run alongside WO-1.15: no file in
+common. The owner chose one editing window over refuse-and-reload the same day, because a refusal comes
+only after the teacher has made a change it then throws away.)*
+
+**Why it exists.** The review found that the record can be lost without the chip going red.
+
+1. **Two open windows overwrite each other.** Each window loads the year once and later writes its whole
+   copy (`store.js:142-185`, `:432-449`). Nothing compares `rev` with what is stored, and nothing in `app/`
+   uses BroadcastChannel, `navigator.locks` or `storage` events.
+   - Example: the installed app and a forgotten browser tab both have 2026-2027 open. Window A imports a
+     class and saves. Window B renames a class and saves its own older copy over A's.
+   - The import is gone, the chip says "✓ Saved", and both copies carry the same `rev`, so the loss can't
+     even be detected afterwards. In Phase 5 the same thing would lose filing records.
+2. **The browser is never asked to keep the storage.** Nothing calls `navigator.storage.persist()`. The
+   eviction warning (`backup-file.js:15-18`) names the risk, but the store does nothing about it.
+3. **An edit made while a year switches or a backup restores is dropped.** `openYear` (`store.js:219-225`)
+   awaits `leaveCurrent()` and `backend.get()`, then sets `dirty = false`, which throws away an `update()`
+   made in between. `restore` and `createYear` have the same window. The dialogs make this unlikely today;
+   nothing enforces it.
+4. **No warning on closing with unsaved changes.** If the chip is red (storage full) and the teacher closes
+   the tab, the last change is gone without a prompt. Only `visibilitychange` and `pagehide` flush.
+5. **A restore skips the id checks.** `parseBackup` (`backup-file.js:235-247`) accepts duplicate student
+   ids and ids that fail `checkStudentId` (qr-spec § 1). It also keeps any extra fields inside a student
+   record. data-model.md requires the id checks "on import and on manual entry", and a restore is a third
+   way in.
+
+**Deliverables**
+- **Only one window edits at a time.** The editing window holds one Web Locks lock
+  (`navigator.locks.request`) for the whole app, not one per year: switching years, starting a year and
+  restoring all write.
+  - The first window to open takes the lock and edits as today.
+  - A window that can't get the lock opens **read-only**. The store refuses `update()`, `createYear` and
+    `restore` there with a named error. The screens disable every control that would write: import, +,
+    add student, edit id, delete, new year, restore. A banner says: *"This year is open in another
+    window. Edit here instead?"* Exact wording follows design/RULES.md.
+  - **Edit here instead** asks the editing window, over a BroadcastChannel, to let go. That window flushes,
+    goes read-only with the same banner, and releases the lock. The asking window then gets the lock,
+    reloads the year from storage, and becomes the editor.
+  - If the editing window doesn't answer within a few seconds (frozen in the background, or crashed), the
+    banner offers **Edit here anyway**. That takes the lock with `steal: true`, and the backstop below
+    stops the old window's writes.
+  - When the editing window closes, its lock is freed. A read-only window takes it, reloads, and becomes
+    the editor without the teacher doing anything.
+  - A read-only window redraws when the editing window saves (a BroadcastChannel message after each landed
+    write), so what it shows is never older than the store.
+- **Backstop: a write never overwrites a newer copy.** Inside `put()`'s readwrite transaction, read the
+  stored record first. If its `rev` isn't the one this window last loaded or wrote, abort with a named
+  error. The chip goes red, saying another window changed this year, and the window drops to read-only.
+  This catches anything that gets past the lock: a stolen lock, a browser without Web Locks, or an older
+  version of the app still open during an update.
+- **`navigator.storage.persist()` is called once after boot.** Settings shows, next to the backup line,
+  whether the storage is kept or best-effort, worded per design/RULES.md.
+- **`update()` throws while a year is switching or a backup is restoring**, with a message naming the
+  switch. Nothing is silently dropped.
+- **A `beforeunload` handler asks before closing** when `store.hasUnsaved()` is true.
+- **A restore refuses a file with duplicate student ids, or ids that fail `checkStudentId`.** It is
+  refused as `shape`, naming the id, and the open year is left as it was. Fields inside a student record
+  that data-model.md doesn't name are dropped, and the restore confirmation says how many were removed.
+- **Tests** for each, using a fake backend whose `put()` can be held open, and fakes for the lock and the
+  channel. These also cover the save-loop paths no test reaches today: an edit while a write is in flight,
+  a timer firing during a write, `flush()` during a write, and an edit during the retry wait
+  (`store.test.mjs:74-77` resolves at once).
+- **Shell cache version bumped.**
+
+**Out of scope**
+- **Letting the core wait for a write to land.** A filing record must be durable as the upload lands
+  (data-model.md § Filings), and `core.update()` only starts the debounce. That needs a core-contract
+  amendment, and it belongs with Phase 5's "Record each filing" box (a note is left there).
+- **Merging two windows' changes.** Only one window ever edits, so there is nothing to merge.
+- **The review's store nits.** These are: `newId` accepting a prefix that makes a 13-byte assignment id,
+  `sw.js` not falling back to the network when Cache Storage fails, the fallback uuid without dashes, and
+  `core.update` creating `portfolios: {}` before `fn` runs.
+
+**Acceptance**
+- [ ] 🙋 With the app open, a second tab opens read-only: the banner shows, and every writing control is
+      disabled.
+- [ ] 🙋 **Edit here instead** in the second tab: the first tab saves, goes read-only and shows the
+      banner. The second tab loads that save and can edit. An import made in the first tab just before is
+      still there.
+- [ ] 🙋 Closing the editing tab lets the read-only tab become the editor by itself, holding the latest
+      save.
+- [ ] 🙋 A read-only tab shows a change saved in the editing tab without a reload.
+- [ ] 🙋 On the iPad: the installed app and a Safari tab on the same device behave as above, including a
+      takeover from a tab left in the background.
+- [ ] A test steals the lock while the old editor has a write pending. The old editor's write is refused
+      by the `rev` check, and the stored copy is the new editor's.
+- [ ] `update()`, `createYear` and `restore` in a read-only window throw a named error and write nothing.
+- [ ] `navigator.storage.persist()` is called once at boot, and Settings shows the result.
+- [ ] An `update()` during `openYear`, `createYear` or `restore` throws a named error; a test holds
+      `backend.get()` open to prove it.
+- [ ] 🙋 Closing the tab with the chip red asks first; with nothing unsaved it doesn't.
+- [ ] A backup with two students sharing an id, or an id holding a space, is refused, and the open year is
+      unchanged. A backup with an extra field inside a student restores without that field.
+- [ ] The four in-flight save paths each have a test.
+- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+
+**Traps**
+- **Takeover is asked for, not taken.** A `steal: true` straight away leaves the old window's pending save
+  landing after the new window has loaded, and only the backstop stops it. Ask first, and steal only when
+  no answer comes.
+- **The new editor reloads from storage after it gets the lock**, never trusting the copy it read while
+  read-only. The old editor's last flush lands between the two.
+- **iPad Safari freezes background tabs.** A frozen editor can't answer the takeover request, which is why
+  **Edit here anyway** exists. Check too whether a page in the back-forward cache keeps its lock. Prove it
+  on the device, not in desktop Chrome.
+- **The `rev` check:**
+  - `writeCurrent` bumps `rev` **before** `put()` (`store.js:146`), so the stored record should hold
+    `doc.rev - 1`, not `doc.rev`. A retry is the same save and must pass the same check.
+  - A newly created year has no stored record yet. A missing record is not a conflict for `createYear`'s
+    first write, but it is one for any other write: the year was deleted elsewhere.
+  - Read and write in **one** transaction. A `get()` in its own transaction followed by a `put()` leaves
+    open the gap the check is meant to close.
+  - Restore writes a new `rev` (max + 1). A read-only window must treat that as a change like any other
+    save.
+- **Keep the lock and the channel testable in Node.** Put them behind the store's injected dependencies, as
+  the timers are, so the tests in Node can fake them.
+
+---
+
+## WO-1.17 — Corrections from the Phase 1 review: the checks and tools
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-1.14
+**Closes roadmap** (no box)
+*(Added 2026-12-14, the owner's call, from the Phase 1 code review. Nothing breaks today. These are holes
+in the tests that guard the rules, and they matter before Phase 3 puts real code in the core.)*
+
+**Why it exists.** The review fed each check inputs it should catch, and it let them through.
+
+1. **The seam check passes computed and indirect escapes** (`tools/check-core.mjs:31`, `:115-118`).
+   - The `import()` literal branch accepts a template holding `${…}`, so ``import(`./${p}`)`` is judged as
+     a path inside the core and passes.
+   - It also passes `globalThis['fetch']`, `navigator.sendBeacon`, `new WebSocket`, `sessionStorage`,
+     `new Worker(new URL('../../shell/w.js', import.meta.url))` and `import.meta.resolve('../../shell/…')`.
+2. **The address test misses ways to send an address** (`tools/tests/addresses.test.mjs:34-46`).
+   - It misses an address inside `innerHTML`, `outerHTML` or `insertAdjacentHTML`.
+   - It misses `formAction`, `srcset`, a `ping` set by `setAttribute`, and `Object.assign(a, { href })`.
+   - It misses `importScripts`, `self.open` and `history?.pushState`, and `location .hash` with a space
+     before the dot.
+   - Nothing in `app/` uses any of these today.
+3. **One bad address stops the local server.** `tools/serve.mjs:42` decodes the path outside any `try`, so
+   `/%E0` throws inside an async handler and Node exits.
+4. **The Phase 0 spike pages are still published.** `app/spike/` holds working Google sign-in and
+   Drive-write test pages. They keep a client id and an API key in this origin's `localStorage`, which
+   the app shares. Phase 0 is closed, and the owner decided on 2026-12-14 that they need not be on the
+   live site.
+5. **`connect-src` lets data reach other people's accounts.**
+   - `https://docs.google.com` serves Google Forms, and `https://www.googleapis.com` serves Cloud Storage
+     uploads. An injected script could post the roster to a stranger's Form.
+   - CSP can't close this while it lists whole Google hosts, and the policy's comments don't say so.
+
+**Deliverables**
+- **The seam check refuses:**
+  - an `import()` template containing `${`;
+  - `globalThis`, `self` or `window` followed by `[`;
+  - in `logic/`, the bare names `navigator`, `sessionStorage`, `caches`, `WebSocket`, `EventSource`,
+    `Worker`, `SharedWorker`, `importScripts`, `location` and `open`;
+  - the path in `new URL('…', import.meta.url)` and `import.meta.resolve('…')`, judged as an import.
+- **The address test's sink list catches** every form in item 2. Each is added to its "the sink grep sees
+  what it is for" fixtures.
+- **`serve.mjs` answers 400** to an address it cannot decode, and keeps running.
+- **The live site stops serving `/spike/`.** Add `/spike/*  /  301` to `app/_redirects`, with a
+  comment saying why. On Pages a redirect wins over a matching file, as the README rules there
+  already rely on. `serve.mjs` doesn't apply `_redirects`, so the pages still run on localhost for
+  re-running a Phase 0 test. Update the CLAUDE.md Layout row and the `serve.mjs` start-up line to say
+  the spike pages are localhost only.
+- **The limit is written down.** `app/_headers` (beside `connect-src`) and DESIGN.md § Architecture state that the Google hosts it allows also accept data from anyone. They also state what keeps
+  that acceptable: every script is a vendored, checksummed file, and there are no inline scripts and no
+  `eval`.
+- **A test checks the vendored files against `docs/libraries.md`'s checksums**, so a changed library file
+  or a line-ending change fails `node tools/test.mjs` rather than a hand `sha256sum -c`.
+- A test for each check change, failing first against the current check.
+
+**Out of scope**
+- Narrowing `connect-src` below whole hosts; CSP has no way to.
+- Applying `_redirects` in `serve.mjs`.
+- The `sw.test.mjs` base on a branch with no upstream.
+- Deleting `app/spike/`. The pages stay in the repo as Phase 0's evidence; they are only no longer
+  published.
+
+**Acceptance**
+- [ ] Each escape in item 1, put in a scratch `core/logic/` file, fails `tools/check-core.mjs`, and
+      `check-core.test.mjs` holds each case.
+- [ ] Each form in item 2 is matched by the sink list, with a fixture for each.
+- [ ] `curl http://localhost:5178/%E0` returns 400, and the server still answers the next request.
+- [ ] `_headers` and DESIGN.md state the Google-host limit.
+- [ ] `app/_redirects` sends `/spike/*` to `/`, and a test reads the file and fails if that rule goes.
+- [ ] 🙋 After deploying, `https://portfolios.hwgteach.com/spike/` and `/spike/csp/` land on the app.
+      `http://localhost:5178/spike/` still serves the folder-access test.
+- [ ] Changing one byte of a vendored file fails `node tools/test.mjs`.
+- [ ] `node tools/test.mjs` passes on `main` as it stands with these changes; nothing in `app/` is newly
+      refused.
+
+**Traps**
+- Don't ban `open` or `location` as property names (`doc.location`, `dialog.open`). Ban them as bare
+  identifiers or as properties of a global object, the way `LIBRARY_GLOBALS` is handled
+  (`check-core.mjs:32-35`).
+- A broader sink regex will hit the comments and strings in `app/` that explain the rule. Fix that with the
+  test's own allow-list and its reasons, not by loosening the regex.
