@@ -1,8 +1,8 @@
 /*
   The year document store: IndexedDB, and the save loop that keeps it current. Lifted from Planbook's
   src/store.js (Apache 2.0, same owner) WITHOUT ITS DRIVE SYNC PARTS (no sync store, no bookmark, no
-  adopt, no restore: backup and restore are WO-1.7's). What is Planbook's is said where it is; what
-  differs is said where it differs.
+  adopt). Restore (readStored() and restore()) came with WO-1.7, from Planbook's readStoredDocument()
+  and restoreDocument(). What is Planbook's is said where it is; what differs is said where it differs.
 
   ── ONE OBJECT STORE, ONE RECORD PER YEAR, AND NOTHING NORMALIZED ──
 
@@ -260,6 +260,62 @@ export function createStore(deps) {
     return createYear(currentSchoolYear(now()));
   }
 
+  /* ── restore (WO-1.7), lifted from Planbook's readStoredDocument() and restoreDocument() ── */
+
+  /* The stored record for a year exactly as it sits on disk: NOT migrated, NOT opened, NOT made
+     current. For the restore confirmation, which has to describe the record it is about to replace,
+     and that record is sometimes one openYear() would refuse (a year written by a newer build still
+     has a roster worth counting). Undefined when there is no record for that year. */
+  function readStored(year) { return backend.get(year); }
+
+  /*
+    Replace one year's record with a document that app/shell/backup-file.js's parseBackup() has
+    already read, migrated and checked, and open it. THE SWAP, and the order of its lines is WO-1.7's
+    Traps line: never restore into the open document in place.
+
+      - Whatever is pending for the open year is written first, and if it will not write the restore
+        is refused, for the reason a year switch is (leaveCurrent()). It also means a restore of the
+        SAME year does not race a debounced save of the document it replaces.
+      - The incoming document is COPIED. Neither the caller's object nor the open document is ever
+        the thing that changes, so a failure at any line below leaves both exactly as they were.
+      - Nothing in memory moves until the backend has said the new record has landed (put() resolves
+        on the transaction's `complete`). If the write throws, this throws, and the open document,
+        the header and the stored record are all as they were: there is no half-restored state.
+
+    WHICH YEAR: the one named in the file, never the one that happens to be open. A 2025-2026 backup
+    restored while 2026-2027 is open replaces (or adds) 2025-2026 and opens it; 2026-2027 is not
+    touched, and is not quietly relabelled either (Planbook).
+
+    WHAT rev BECOMES: max(this computer's rev for the year, the file's) + 1, and updatedAt is now
+    (Planbook, with this app's local stamp). rev never goes backwards for a year on a device, so a
+    later sync never meets a rev this document never had. The content comes back exactly as the file
+    holds it; rev and updatedAt are save bookkeeping, which is why WO-1.7's round trip is "identical
+    in content".
+
+    The save chip is left alone: a restore is not a save, as a year switch is not (Planbook). The
+    restore reports in its own dialog, where the teacher is looking.
+  */
+  async function restore(incoming) {
+    await leaveCurrent();
+    const doc = structuredClone(incoming);
+    const year = normalizeYear(doc && doc.year);
+    if (!year || year !== doc.year) {
+      throw new Error('store: the document to restore has no school year it can be filed under.');
+    }
+    const existing = await backend.get(year);
+    const priorRev = Math.max(Number(existing && existing.rev) || 0, Number(doc.rev) || 0);
+    doc.rev = priorRev + 1;
+    doc.updatedAt = localStamp(now());
+
+    await backend.put(doc);
+
+    clearTimers();
+    current = doc;
+    dirty = false;
+    rememberYear(current.year);
+    return current;
+  }
+
   /* ── the contract's store for the core (core-contract.md § 2c) ── */
 
   const core = {
@@ -287,7 +343,7 @@ export function createStore(deps) {
   };
 
   return {
-    getDoc, update, flush, hasUnsaved, listYears, openYear, createYear, boot, core,
+    getDoc, update, flush, hasUnsaved, listYears, openYear, createYear, boot, readStored, restore, core,
   };
 }
 

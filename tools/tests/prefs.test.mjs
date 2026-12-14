@@ -34,9 +34,38 @@ const check = (label, fn) => {
 /* The refusals log on purpose; keep the test output to the verdicts. */
 const quiet = (fn) => { const e = console.error; console.error = () => {}; try { return fn(); } finally { console.error = e; } };
 
-check('the prefix is portfolios_ and the whitelist is the four UI preferences', () => {
+check('the prefix is portfolios_ and the whitelist is the five UI preferences', () => {
   assert.equal(PREFIX, 'portfolios_');
-  assert.deepEqual(Object.keys(PREFS).sort(), ['installBannerDismissedAt', 'openClassId', 'openScreen', 'openYear']);
+  assert.deepEqual(Object.keys(PREFS).sort(),
+    ['installBannerDismissedAt', 'lastBackupAt', 'openClassId', 'openScreen', 'openYear']);
+});
+
+check('the last-backup times are year labels and whole timestamps, and nothing else (WO-1.7)', () => {
+  store.clear();
+  assert.deepEqual(getPref('lastBackupAt'), {});
+  assert.ok(Object.isFrozen(getPref('lastBackupAt')), 'the default cannot be changed through a read');
+  const times = { '2026-2027': 1765720800000, '2027-2028': 0 };
+  assert.equal(setPref('lastBackupAt', times), true);
+  assert.deepEqual(getPref('lastBackupAt'), times);
+  assert.equal(store.get('portfolios_lastBackupAt'), JSON.stringify(times));
+  store.clear();
+  quiet(() => {
+    assert.equal(setPref('lastBackupAt', 1765720800000), false);
+    assert.equal(setPref('lastBackupAt', [1765720800000]), false);
+    assert.equal(setPref('lastBackupAt', null), false);
+    assert.equal(setPref('lastBackupAt', { 'Test Student': 1765720800000 }), false);
+    assert.equal(setPref('lastBackupAt', { '2026-2028': 1 }), false);
+    assert.equal(setPref('lastBackupAt', { '2026-2027': 'Test Student' }), false);
+    assert.equal(setPref('lastBackupAt', { '2026-2027': -1 }), false);
+    assert.equal(setPref('lastBackupAt', { '2026-2027': 1.5 }), false);
+    assert.equal(setPref('lastBackupAt', { '2026-2027': { students: ['Test Student'] } }), false);
+    const many = {};
+    for (let y = 2000; y < 2051; y++) many[y + '-' + (y + 1)] = 1;
+    assert.equal(setPref('lastBackupAt', many), false);
+  });
+  assert.equal(store.size, 0);
+  store.set('portfolios_lastBackupAt', JSON.stringify({ 'Test block 1': 5 }));
+  assert.deepEqual(getPref('lastBackupAt'), {});
 });
 
 check('the open year is a school-year label and nothing else (WO-1.6)', () => {

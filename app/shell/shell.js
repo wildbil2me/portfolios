@@ -1,6 +1,6 @@
 /*
   Boot, and the wiring for the frame: the class tabs, the `.screen-nav` switcher, the modals, and the
-  year document store with its save chip and year picker (WO-1.6). The only module index.html loads; everything else it imports, so the load order
+  year document store with its save chip and year picker (WO-1.6), and backup and restore (WO-1.7). The only module index.html loads; everything else it imports, so the load order
   is stated in one place. Lifted in shape from Planbook's src/shell.js (Apache 2.0, same owner).
 
   A CONVENTION THIS FILE SETS, as Planbook's did, because every later work order copies what it finds
@@ -20,6 +20,18 @@
                                  IndexedDB before the dialog opens, or it would open empty
     data-year-switch="<year>"    opens that school year's document
     data-year-create="<year>"    starts that school year, empty, and opens it
+    data-settings-open           fills in, then opens, the Settings dialog: backup and restore
+                                 (app/shell/backup.js, WO-1.7). Not `data-modal-open`, for the
+                                 year picker's reason: the dialog states facts, and it would open
+                                 and then change
+    data-backup-download         downloads the open year's backup (the dialog's button and the nag's)
+    data-backup-keep             in the restore confirmation: downloads the year about to be replaced
+    data-backup-cancel           in the restore confirmation: no
+    data-backup-confirm          in the restore confirmation: yes, the one write a restore makes
+
+  Two more hooks are not clicks, and have their own delegated listeners further down, for the same
+  reason: `data-backup-file` (the file input's `change`) and `data-backup-drop` (the drop target's
+  drag events).
 
   EVERY SCREEN DRAWS ITS OWN COPY OF THE SWITCHER, in its own panel header (Planbook's
   src/screen-nav.js; the mockup's `<nav class="screen-nav" data-screen-nav>`). All copies are
@@ -57,6 +69,10 @@ import { createStore, indexedDbBackend, flushWhenHidden } from './store.js';
 import {
   refreshYearButton, openYearPicker, switchYear, createOfferedYear, showBootFailure,
 } from './year-picker.js';
+import {
+  openSettings, downloadBackup, downloadReplaced, confirmRestore, cancelRestore, handleChosenFile,
+  handleDropped, setDropActive, refreshBackupNag,
+} from './backup.js';
 
 /* The one year document store (see the header). */
 export const store = createStore({
@@ -218,6 +234,19 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const settings = target.closest('[data-settings-open]');
+  if (settings) { openSettings(store, settings); return; }
+
+  if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
+  if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
+  if (target.closest('[data-backup-cancel]')) { cancelRestore(); return; }
+  if (target.closest('[data-backup-confirm]')) {
+    /* A restore can open a different year, and always replaces the open one's document object, so
+       everything that describes the open year is redrawn. */
+    confirmRestore(store).then((changed) => { if (changed) afterYearChange(); });
+    return;
+  }
+
   const opener = target.closest('[data-modal-open]');
   if (opener) { openModal(opener.getAttribute('data-modal-open'), opener); return; }
 
@@ -228,13 +257,51 @@ document.addEventListener('click', (e) => {
   }
 });
 
+/* The file input: a file chosen is read and checked, and the restore confirmation drawn (backup.js). */
+document.addEventListener('change', (e) => {
+  const input = e.target instanceof Element ? e.target.closest('[data-backup-file]') : null;
+  if (input) handleChosenFile(store, input);
+});
+
+/*
+  The drop target (WO-1.7). A file dragged over the PAGE is always stopped from being opened in place
+  of the app (the browser's default for a dropped file is to navigate to it, leaving Portfolios), but
+  only a drop ON the target does anything: a restore that a file dropped anywhere could start is one
+  that could start by accident (Planbook). The target exists only inside the open Settings dialog.
+  Events that carry no files (a dragged link or text) are left alone.
+*/
+function carriesFiles(e) {
+  return !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+}
+function dropTargetOf(e) {
+  return e.target instanceof Element ? e.target.closest('[data-backup-drop]') : null;
+}
+document.addEventListener('dragover', (e) => {
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  const zone = dropTargetOf(e);
+  e.dataTransfer.dropEffect = zone ? 'copy' : 'none';
+  setDropActive(!!zone);
+});
+document.addEventListener('dragleave', (e) => {
+  const zone = dropTargetOf(e);
+  if (zone && !(e.relatedTarget instanceof Node && zone.contains(e.relatedTarget))) setDropActive(false);
+});
+document.addEventListener('drop', (e) => {
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  setDropActive(false);
+  if (dropTargetOf(e)) handleDropped(store, e.dataTransfer.files);
+});
+
 /* Everything that describes the open year, redrawn whenever the open year changes: at launch, and
-   after a switch or a new year. The year's classes go to the class strip, and its label to the
-   header's year button. */
+   after a switch, a new year or a restore. The year's classes go to the class strip, its label to the
+   header's year button, and whether it is due a backup to the nag (WO-1.7). */
 function afterYearChange() {
   const doc = store.getDoc();
   setClasses(doc ? doc.classes : []);
   refreshYearButton(store);
+  refreshBackupNag(store);
 }
 
 paint();
@@ -258,7 +325,12 @@ flushWhenHidden(store, document, window);
    open for days, so a dismissal that has run out would otherwise wait for a reload to return. */
 refreshInstallBanner();
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') refreshInstallBanner();
+  if (document.visibilityState === 'visible') {
+    refreshInstallBanner();
+    /* The backup nag, for the same reason (WO-1.7): a laptop tab left open for a week has to show it
+       without a reload. */
+    refreshBackupNag(store);
+  }
 });
 
 /* The service worker, which is what makes an installed Portfolios open with the network off (WO-1.4).

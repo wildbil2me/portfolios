@@ -399,3 +399,92 @@ https://portfolios.hwgteach.com after `08c1415`: all lines ticked.* **Steps 6–
 year dialog, and the chip said *✓ Saved*; after a force-quit from the app switcher and a relaunch from the
 icon, the header still showed 2027-2028 and the dialog listed both years; the dialog's buttons were
 comfortable to tap. The empty 2027-2028 year stays on the iPad (years cannot be deleted yet).
+
+### WO-1.7 — Backup and restore
+
+- [x] Download → clear site data → restore: the document comes back identical in content (`rev` and
+      `updatedAt` move by design).
+- [x] The confirmation names both sides with counts before anything is replaced; Cancel leaves the
+      document untouched.
+- [x] A malformed file, a non-Portfolios JSON file and a Planbook backup are each refused with their own
+      message, and nothing half-applies.
+- [x] A backup from a newer `schemaVersion` is refused, not half-loaded.
+- [x] The nag appears past 7 days on a document with something to lose, stays down on an empty one, and
+      clears on a download.
+- [x] 👤 A real download lands in the laptop's Downloads and restores from there.
+
+*2026-12-14, the implementer, on the laptop: Node 24 (`node tools/tests/backup.test.mjs`, 24 checks), and
+headless Chrome 158 driven over the DevTools protocol at http://localhost:5178 (`node tools/serve.mjs`, the
+CSP in force) with a fresh profile, a real file input (`DOM.setFileInputFiles`) and real downloads into a
+scratch folder. Nothing was run on the live site or the iPad, and the 👤 line is open.* The files dropped
+are the fictional fixtures in [`data/samples/`](data/samples/README.md). **Line 1:** the sample restored
+through the file input; the nag's *Download backup* handed Chrome `Portfolios 2026-2027 backup
+2026-12-14.json` (3,169 bytes) from a `blob:http://localhost:5178/<random>` address; site data was then
+cleared (`Storage.clearDataForOrigin`, all types) and the page reloaded (an empty 2026-2027, *No classes
+yet.*, the nag down and `portfolios_lastBackupAt` gone with it); the downloaded file, chosen in Settings and
+replaced, came back identical in content to the file and to the IndexedDB record, with `rev` 8 → 9 and
+`updatedAt` re-stamped. Node proves the same over a wiped in-memory backend (*"download → clear site data
+→ restore"*), and that `rev` is max(this computer's, the file's) + 1. **Line 2:** the confirmation replaced
+the Settings view (heading *Replace 2026-2027?*, focus on *Cancel*): *On this computer now | 2026-2027 | 0
+classes · 0 students | 0 students with a Drive folder | 0 prints · 0 filings | Last changed Dec 14, 2026,
+6:10 am* beside *In the backup file | 2026-2027 | 2 classes · 4 students | 3 students with a Drive folder | 1
+print · 2 filings | Last changed Dec 10, 2026, 3:20 pm*, and *Replace 2026-2027* in red. *Cancel* said
+*"✓ Restore cancelled. Nothing on this computer has been changed."*, and the IndexedDB record was
+byte-identical to before the file was chosen. Escape during the confirmation closed the dialog with the
+record unchanged, and the next open was the main view. *Download what is here first* downloaded `…
+2026-12-14 before restore.json` and left the question open. In Node, the open document is never written
+into: the restore makes a new object, and a write that fails leaves the open document, the caller's
+object and the stored record as they were. **Line 3:** each file through the real file input, the
+confirmation never drawn, the stored record and the open document unchanged: `malformed-backup.json` →
+*"… could not be read: it is not a JSON file, or it is a damaged one (…)"*; `not-a-portfolios-backup.json`
+→ *"… is JSON, but it is not a Portfolios backup: it has no document id (`docId`) …"*;
+`planbook-shaped-backup.json` → *"… is a Planbook backup, not a Portfolios one …"*. Each ends *"Nothing on
+this computer has been changed."* Dropped on the drop target (a `DataTransfer` built in the page), the
+Planbook file got its own message; dropped on the page outside the target, nothing happened and the
+browser's default was stopped. **Line 4:** `portfolios-newer-schema-backup.json` → *"… was written by a
+newer version of Portfolios (schema 2, this build reads 1) … Nothing on this computer has been
+changed."*, refused by year-document.js's `migrateDocument()`, the one place a newer document is refused;
+no confirmation, nothing written. **Line 5:** with the restored sample open: never downloaded, the nag
+said *"There is no backup of 2026-2027 from this browser yet."*; the nag's *Download backup* hid it and
+wrote `portfolios_lastBackupAt` = `{"2026-2027": <now>}`; with the time set to 8 days ago it read *"Your
+last 2026-2027 backup was 8 days ago."* (also on `visibilitychange`), and at 6 days it was down. An empty
+2027-2028, never downloaded, kept it down. Node holds the edges: exactly 7 days is down, 7 days and 1 ms
+is up. **Also seen:** under touch emulation (`(pointer: coarse)` true) the download button, the file
+input and its button, the dialog's ✕ and *Close*, the nag's button and all three confirmation buttons
+measured or computed 44 px. The console over the whole run held only Chrome's existing
+`apple-mobile-web-app-capable` deprecation warning (WO-1.5's note): no error, no CSP refusal.
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`). Use a **Guest
+window** (Chrome's profile menu → *Guest*): the sample replaces the 2026-2027 year, and a Guest window's
+storage is thrown away when it closes, so nothing fictional is left in your own profile.
+
+1. **Restore.** Open the gear (*Settings*). Under *Restore from a backup*, choose
+   `data/samples/portfolios-2026-2027-sample-backup.json`. The dialog becomes *Replace 2026-2027?*: both
+   sides listed with their counts and dates, and nothing changed yet. Press *Cancel*: *Restore
+   cancelled. Nothing on this computer has been changed.*, and the class strip still says *No classes
+   yet.* Choose the file again and press *Replace 2026-2027*: the strip shows *Sample Block A* and *Sample
+   Block B*, and the gold nag appears under the header.
+2. **Refusals.** In *Settings*, choose each of `malformed-backup.json`, `not-a-portfolios-backup.json`,
+   `planbook-shaped-backup.json` and `portfolios-newer-schema-backup.json` in turn. Each shows its own red
+   line ending *Nothing on this computer has been changed.*, no confirmation appears, and the class strip
+   does not change.
+
+**👤 On the laptop** (Chrome, the same Guest window, at http://localhost:5178 or, after the push that
+deploys this work order, https://portfolios.hwgteach.com; write which):
+
+3. With the sample restored (step 1), press *Download backup* on the gold nag. Chrome's download bubble
+   shows `Portfolios 2026-2027 backup <today>.json`, and the nag goes away. Open the Downloads folder in
+   File Explorer: the file is there. Open it in Notepad if you like: it is the year as text.
+4. Clear the site's data: DevTools (F12) → *Application* → *Storage* → *Clear site data*. Reload. The strip
+   says *No classes yet.*
+5. Open *Settings* and **drag the file from the Explorer window onto the dashed box** (it turns blue under
+   the file). The confirmation shows *0 classes · 0 students* on this computer and *2 classes · 4
+   students*, *1 print · 2 filings* in the file. Press *Replace 2026-2027*: the two sample classes are
+   back. Pass: the file the browser downloaded restored. Close the Guest window, and write the date, where
+   it was served from and the result in a note below.
+
+*2026-12-14, the owner, on the laptop (Chrome, a Guest window) at http://localhost:5178 (`node tools/serve.mjs`):
+steps 3–5 done; the file Chrome downloaded to Downloads, dragged from File Explorer onto the dashed box
+after the site's data was cleared, restored, and *Sample Block A* and *Sample Block B* came back. The
+students are in the record (the confirmation counted 4) but no screen lists them until WO-1.9's Roster
+screen. The 👤 line is ticked.*

@@ -50,6 +50,8 @@ const LITERAL_ONLY = /(?:fetch|open|register|Worker|import)\s*\(\s*(['"])[^'"`+$
 /* Every reviewed sink: [file under app/, a piece of the line, why it carries no student data]. */
 const SINKS = [
   ['sw.js', 'hit || fetch(req)', "forwards the browser's own same-origin request for a shell file; it builds no address"],
+  ['shell/backup.js', 'a.href = URL.createObjectURL(',
+    "the backup download (WO-1.7): a blob: address for the file's bytes, already in the page, is a random id that is never sent anywhere; the file's NAME (a.download) is the year and the date, no student data"],
   ['spike/folder-access.js', 'return fetch(url, { method: method',
     "Drive API calls (spike): a Drive folder or file id in Google's path, which the API requires; the token travels in the Authorization header"],
   ['spike/tab-export/tab-export.js', 'return fetch(url, { method: method',

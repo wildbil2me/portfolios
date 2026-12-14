@@ -29,6 +29,16 @@ export const PREFIX = 'portfolios_';
    caller ever hands over the wrong field. */
 const CLASS_ID = /^c_[A-Za-z0-9_-]{1,60}$/;
 
+/* A school-year label, `2026-2027`: two consecutive years and nothing else, so no text can be kept
+   where one belongs. */
+function isYearLabel(v) {
+  return typeof v === 'string' && /^\d{4}-\d{4}$/.test(v)
+    && Number(v.slice(5)) === Number(v.slice(0, 4)) + 1;
+}
+
+/* More school years than one browser will ever hold. A bound, so the map below cannot grow without one. */
+const MAX_YEARS = 50;
+
 /* key → { default, ok(value) }. A key absent from this map cannot be written. */
 export const PREFS = {
   /* The selected class tab: a class id, or '' for All classes. A fact about this browser, not about
@@ -65,8 +75,24 @@ export const PREFS = {
      ignores it if that year is no longer on the device. */
   openYear: {
     default: '',
-    ok: (v) => v === '' || (typeof v === 'string' && /^\d{4}-\d{4}$/.test(v)
-      && Number(v.slice(5)) === Number(v.slice(0, 4)) + 1),
+    ok: (v) => v === '' || isYearLabel(v),
+  },
+
+  /* When a backup of each school year was last downloaded from this browser, in ms since the epoch,
+     keyed by the year's label: `{ "2026-2027": 1765720800000 }` (WO-1.7, Planbook's `lastBackupAt`).
+     A fact about this browser, not about a student: it says a file was handed to this browser's
+     downloads, never what was in it. Per year and not one number, for the reason Planbook changed its
+     own on 2026-08-04: one timestamp let a teacher holding two years download the one on screen and
+     silence the nag for the other, which had never been written out at all. app/shell/backup.js
+     reads it for the nag and the "last backup" line. Year labels and whole non-negative numbers and
+     nothing else, so no name or id can be kept under it. The default is frozen: a caller that wants
+     to change the map copies it first. */
+  lastBackupAt: {
+    default: Object.freeze({}),
+    ok: (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+      && Object.getPrototypeOf(v) === Object.prototype
+      && Object.keys(v).length <= MAX_YEARS
+      && Object.entries(v).every(([year, at]) => isYearLabel(year) && Number.isSafeInteger(at) && at >= 0),
   },
 };
 

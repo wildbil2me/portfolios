@@ -292,7 +292,7 @@ the block across an `await` in a caller: the contract requires every read-modify
 
 ## WO-1.7 — Backup and restore
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.6
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** M · 🚩 · **Depends on** WO-1.6
 **Blocks** WO-1.9 and every work order after it
 **Closes roadmap** Phase 1 → "**Backup: one-click JSON download of the record**…" and "**Restore: drop a
 backup file**…"
@@ -322,16 +322,16 @@ first real filing.
 **Out of scope** — automatic scheduled backups (no background execution exists), Drive.
 
 **Acceptance**
-- [ ] Download → clear site data → restore: the document comes back identical in content (`rev` and
+- [x] Download → clear site data → restore: the document comes back identical in content (`rev` and
       `updatedAt` move by design).
-- [ ] The confirmation names both sides with counts before anything is replaced; Cancel leaves the
+- [x] The confirmation names both sides with counts before anything is replaced; Cancel leaves the
       document untouched.
-- [ ] A malformed file, a non-Portfolios JSON file and a Planbook backup are each refused with their own
+- [x] A malformed file, a non-Portfolios JSON file and a Planbook backup are each refused with their own
       message, and nothing half-applies.
-- [ ] A backup from a newer `schemaVersion` is refused, not half-loaded.
-- [ ] The nag appears past 7 days on a document with something to lose, stays down on an empty one, and
+- [x] A backup from a newer `schemaVersion` is refused, not half-loaded.
+- [x] The nag appears past 7 days on a document with something to lose, stays down on an empty one, and
       clears on a download.
-- [ ] 👤 A real download lands in the laptop's Downloads and restores from there.
+- [x] 👤 A real download lands in the laptop's Downloads and restores from there.
 
 **Traps** — Restore is the most destructive act in the app. Never restore into the open document in place.
 

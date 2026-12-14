@@ -1,6 +1,6 @@
 /*
   The frame's stylesheet: base layer, header, class tabs, the install banner, the `.screen-nav`
-  switcher, panels, the modal and the save chip. Lifted from mockups/interface.html, which is built on the style book's
+  switcher, panels, the modal, the save chip, and backup and restore (WO-1.7). Lifted from mockups/interface.html, which is built on the style book's
   starter template, and from Planbook's src/shell.css where the mockup had less (the empty class
   strip, the long class name). Every value is from design/tokens.json.
 
@@ -36,7 +36,8 @@ button, input, select, textarea { font-family: inherit; }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 /* BTN-06 / TOUCH-03, half one: every tappable class, in one grouped selector. */
-.cls-tab, .screen-nav-btn, .hdr-icon-btn, .hdr-year-btn, .class-action-btn, .modal-close, .install-banner-btn {
+.cls-tab, .screen-nav-btn, .hdr-icon-btn, .hdr-year-btn, .class-action-btn, .modal-close, .install-banner-btn,
+.backup-nag-btn, .backup-file {
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 
@@ -142,6 +143,27 @@ button, input, select, textarea { font-family: inherit; }
 }
 .install-banner-btn:hover { background: #6f5715; border-color: #6f5715; }
 .install-banner-btn:active { transform: scale(0.95); }
+/* The backup nag (WO-1.7; app/shell/backup.js): the style book's `.backup-nag` under its own name, value
+   for value, kept apart from `.install-banner` for the reason given above. The same gold, because
+   "no recent backup" is a standing condition (ACCENT-04, BANNER-01), and a solid button (BANNER-02).
+   After the install banner in the markup: two cautions, the older one first (BANNER-03). */
+.backup-nag {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap;
+  background: #fff8e6; color: #8a6d1a; border-bottom: 1px solid #f0dfa8;
+  padding: 10px 20px; font-size: 12.5px; line-height: 1.55;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.backup-nag-text { flex: 1 1 320px; min-width: 0; }
+.backup-nag p + p { margin-top: 6px; }
+.backup-nag-btn {
+  border: 1.5px solid #8a6d1a; background: #8a6d1a; color: #fff;
+  border-radius: 6px; padding: 4px 12px; font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: background 0.15s; flex-shrink: 0; white-space: nowrap;
+}
+.backup-nag-btn:hover { background: #6f5715; border-color: #6f5715; }
+.backup-nag-btn:active { transform: scale(0.95); }
 
 /* ── LAYOUT AND PANEL — LAYOUT-02..04. ───────────────────────────────────── */
 .main {
@@ -193,6 +215,11 @@ button, input, select, textarea { font-family: inherit; }
 /* BTN-01, BTN-04: the solid variant, at most one per surface. The year dialog's "Start 2027-2028". */
 .class-action-btn.primary { background: #5b6fcc; border-color: #5b6fcc; color: #fff; }
 .class-action-btn.primary:hover:not(:disabled) { background: #4a5fbb; border-color: #4a5fbb; }
+/* The other solid variant (BTN-01), the style book's value for value: deep red, 4.70:1 for white. Its
+   first use is the restore confirmation's "Replace <year>" (WO-1.7), the one control in the app that
+   overwrites a school year. */
+.class-action-btn.danger { background: #c0392b; border-color: #c0392b; color: #fff; }
+.class-action-btn.danger:hover:not(:disabled) { background: #a33025; border-color: #a33025; }
 
 /* ── LIST ROWS — LIST-01, LIST-02. ────────────────────────────────────────────
    The style book's row, value for value. Its first use is the year dialog (WO-1.6), one row per school
@@ -276,6 +303,76 @@ button, input, select, textarea { font-family: inherit; }
 .modal-body p { font-size: 13px; color: #6b7a8d; line-height: 1.6; }
 .modal-body p + p { margin-top: 10px; }
 .modal-footer { padding: 0 20px 20px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* The micro label that heads a group inside a dialog (Planbook's `.modal-section-label`, the style
+   book's uppercase micro label). Spaced from what is above it by rule, not by an inline style. */
+.modal-section-label {
+  font-size: 10px; font-weight: 700; color: #6b7a8d;
+  letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 8px;
+}
+.modal-body p + .modal-section-label,
+.modal-body .backup-notice + .modal-section-label { margin-top: 18px; }
+
+/* ── BACKUP AND RESTORE (WO-1.7) ─────────────────────────────────────────────
+   The Settings dialog's backup section and the restore confirmation that replaces it (MODAL-06).
+   Lifted from Planbook's src/shell.css § BACKUP & RESTORE, with three differences the style book has
+   ruled since: every quiet grey line is #6b7a8d where Planbook's is #8a9bb0 (2.84:1, COLOR-06); the
+   drop target's dashed border is 1.5px, not 2px (SHAPE-02), and #d0d8e4 so it still reads on the
+   #f8f9fb wash; and the success line is the deep green (ACCENT-06). */
+.backup-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.modal-body .backup-last { font-size: 11px; color: #6b7a8d; margin-top: 8px; }
+/* What the file holds. Caution wash, not danger: the file is not a problem, it is a thing to keep
+   carefully. The same gold as the strips at the top of the page (Planbook). */
+.backup-notice {
+  margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+  background: #fff8e6; border: 1.5px solid #f0dfa8;
+}
+.modal-body .backup-notice p { color: #8a6d1a; font-size: 12px; line-height: 1.55; }
+.modal-body .backup-notice p + p { margin-top: 6px; }
+/* The drop target: dashed, the shape every teacher reads as "put a file here", and always visible
+   rather than appearing on dragover, so there is a target to aim for (Planbook). Active while a file
+   is dragged over it: the indigo wash. */
+.backup-drop {
+  margin-top: 10px; padding: 14px; border-radius: 10px;
+  border: 1.5px dashed #d0d8e4; background: #f8f9fb; transition: all 0.15s;
+}
+.backup-drop.active { border-color: #5b6fcc; background: #eef2ff; }
+.backup-drop-hint { display: block; font-size: 12px; color: #6b7a8d; margin-bottom: 8px; }
+.backup-file { display: block; width: 100%; font-size: 12px; color: #6b7a8d; }
+/* The file input's own button, as an outline `.class-action-btn`, so it belongs to the family. Native,
+   so a tap opens the iPad's Files sheet. */
+.backup-file::file-selector-button {
+  border: 1.5px solid #e0e4ea; border-radius: 6px; background: #fff; color: #6b7a8d;
+  padding: 4px 12px; margin-right: 10px;
+  font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+}
+.backup-file::file-selector-button:hover { border-color: #5b6fcc; color: #4a5fbb; }
+/* One status line per view, two tones, each with its glyph (✕ or ✓) in the text. Deep tone on its own
+   wash (ACCENT-06), where Planbook's success line is the mid green. */
+.modal-body .backup-status {
+  margin-top: 12px; padding: 8px 11px; border-radius: 8px; font-size: 12px; line-height: 1.5;
+}
+.modal-body .backup-status.error { background: #fdeaea; color: #c0392b; }
+.modal-body .backup-status.ok { background: #eafaf1; color: #1a6b3a; }
+/* The before and after. `flex: 1 1 200px`: below about 440px the two cards stack, the incoming one
+   underneath, in reading order (Planbook). */
+.restore-compare { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.restore-side {
+  flex: 1 1 200px; min-width: 0;
+  padding: 10px 12px; border-radius: 8px;
+  border: 1.5px solid #e0e4ea; background: #f8f9fb;
+}
+.restore-side-label {
+  font-size: 10px; font-weight: 700; color: #6b7a8d;
+  letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 6px;
+}
+.restore-side-year { font-size: 15px; font-weight: 700; color: #1a1a2e; }
+.restore-side-line { font-size: 12px; color: #6b7a8d; margin-top: 3px; }
+.restore-side-note { font-size: 11px; color: #6b7a8d; margin-top: 3px; }
+.restore-side-empty { font-size: 12px; color: #6b7a8d; margin-top: 4px; line-height: 1.5; }
+.modal-body .restore-note {
+  margin-top: 12px; padding: 8px 11px; border-radius: 8px;
+  background: #eef2ff; color: #4a5fbb; font-size: 12px; line-height: 1.5;
+}
 
 /* ══════════════════════════════════════════════════════════════════════════════
    RESPONSIVE — LAST, and in this order (ARCH-03): coarse → 1024 → 640.
@@ -292,6 +389,13 @@ button, input, select, textarea { font-family: inherit; }
   .modal-close { width: 44px; height: 44px; }
   .install-banner { font-size: 13.5px; }
   .install-banner-btn { min-height: 44px; font-size: 13px; padding: 0 14px; }
+  .backup-nag { font-size: 13.5px; }
+  .backup-nag-btn { min-height: 44px; font-size: 13px; padding: 0 14px; }
+  /* The file input, both halves: the input's box and its own button (WO-1.7). */
+  .backup-file { min-height: 44px; font-size: 13px; }
+  .backup-file::file-selector-button { min-height: 44px; padding: 8px 14px; font-size: 12px; }
+  .backup-drop-hint, .modal-body .backup-status, .modal-body .restore-note { font-size: 13px; }
+  .restore-side-line { font-size: 13px; }
   /* TOUCH-04: no text control exists yet. The first one (WO-1.9) is already 16px here, so iOS
      cannot zoom the page on its focus; its 44px height (FORM-03) comes with its own class. */
   input, select, textarea { font-size: 16px; }
@@ -302,7 +406,7 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 640px) {
   .main { padding: 10px; gap: 12px; }
   .panel-header { padding: 14px 14px 0; }
-  .install-banner {
+  .install-banner, .backup-nag {
     padding: 10px 14px;
     padding-left: max(14px, env(safe-area-inset-left, 0px));
     padding-right: max(14px, env(safe-area-inset-right, 0px));
@@ -318,7 +422,7 @@ button, input, select, textarea { font-family: inherit; }
   }
 }
 @media print {
-  .header, .install-banner, .modal-overlay { display: none !important; }
+  .header, .install-banner, .backup-nag, .modal-overlay { display: none !important; }
   body { background: #fff; }
   .panel { box-shadow: none; border: 1px solid #e0e4ea; break-inside: avoid; }
   .main { max-width: none; padding: 0; }

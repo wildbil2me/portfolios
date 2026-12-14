@@ -53,7 +53,9 @@
       <!-- The save chip (CHIP-03). Empty and invisible until something is saved; driven by the store's
            save loop (WO-1.6). See shell/save-indicator.js. -->
       <span class="save-indicator" id="saveIndicator"></span>
-      <button class="hdr-icon-btn" type="button" data-modal-open="settingsModal"
+      <!-- data-settings-open, not data-modal-open (WO-1.7): shell/backup.js fills in the open year
+           and the last backup before the dialog opens, so it does not open and then change. -->
+      <button class="hdr-icon-btn" type="button" data-settings-open aria-haspopup="dialog"
               title="Settings: backup, restore, sign out" aria-label="Settings: backup, restore, sign out">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>
@@ -94,6 +96,24 @@
     </p>
   </div>
   <button class="install-banner-btn" type="button" data-install-dismiss>Not now</button>
+</aside>
+
+<!-- The backup nag (WO-1.7): the style book's caution banner (`.backup-nag`, BANNER-01..03), gold
+     because "no recent backup" is a standing condition (ACCENT-04), in normal flow under the header
+     and after the install banner. Ships `hidden`; shell/backup.js shows it when the open year holds
+     something to lose (any student, folder, print or filing) and has not been downloaded from this
+     browser in more than 7 days. The lead is filled in there, with the year and how long ago. The
+     button is the action (BANNER-02), and there is no "Not now": the way to clear it is the backup. -->
+<aside class="backup-nag hidden" id="backupNag" aria-labelledby="backupNagHeading">
+  <div class="backup-nag-text">
+    <p><strong id="backupNagHeading"><span aria-hidden="true">⚠</span> <span id="backupNagLead"></span></strong></p>
+    <p>
+      Portfolios keeps its record in this browser: which Drive folder is each student's, and every
+      cover sheet printed and scan filed. A backup file you keep is the only copy that survives a
+      wiped browser or a laptop that will not start. It takes one click.
+    </p>
+  </div>
+  <button class="backup-nag-btn" type="button" data-backup-download>Download backup</button>
 </aside>
 
 <main class="main">
@@ -158,17 +178,82 @@
 <div class="sr-only" role="status" aria-live="polite" id="srLive"></div>
 
 <!-- Overlays last in the document (LAYOUT-01). Markup contract in shell/modal.js. -->
+<!-- Settings: backup and restore (WO-1.7), and Google sign-in later. Two views in one dialog, because
+     the style book never stacks a second modal (MODAL-06): #settingsMain, and #restoreConfirm, which
+     replaces it while a restore is being asked about. shell/backup.js switches them and renames the
+     heading. The empty elements are filled there, from the open year, the file and the record on
+     disk; a hand-written specimen here would be a second truth to keep in step. -->
 <div class="modal-overlay hidden" id="settingsModal">
   <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="modal-header">
       <h2 id="settingsTitle">Settings</h2>
       <button class="modal-close" type="button" data-modal-close title="Close" aria-label="Close">✕</button>
     </div>
-    <div class="modal-body">
-      <p>Backup, restore and Google sign-in will be here. None of them is built yet.</p>
+
+    <div id="settingsMain">
+      <div class="modal-body">
+        <div class="modal-section-label">Backup</div>
+        <p>
+          Portfolios keeps each school year in this browser's own storage. That storage can be erased:
+          by an iPad after a week away, by a browser reset, by a laptop that stops starting. A backup
+          file you download and keep is the copy that survives. Download one at the end of every week.
+        </p>
+        <div class="backup-actions">
+          <button class="class-action-btn primary" type="button" id="backupDownloadBtn" data-backup-download>Download backup</button>
+        </div>
+        <p class="backup-last" id="backupLast"></p>
+
+        <!-- What the file holds, said plainly (WO-1.7 deliverable). -->
+        <div class="backup-notice">
+          <p>
+            <strong>What is in the file.</strong> The whole school year: your students' names and ids,
+            the Drive folder id of each student's portfolio folder, your classes and assignments, and
+            the history of every cover sheet printed and every scan filed. It holds no scans or PDFs,
+            only the record of them.
+          </p>
+          <p>
+            It is plain text, so anyone who opens the file can read it. Keep it somewhere only you can
+            reach, as you would a class list, and not in an email.
+          </p>
+        </div>
+
+        <div class="modal-section-label">Restore from a backup</div>
+        <p>
+          Restoring replaces one whole school year with the copy in the file: the year named inside
+          the file, not whichever year is open. Portfolios shows what would be replaced, and asks,
+          before it changes anything.
+        </p>
+        <!-- The drop target, and the file input inside it: the iPad's way in is the input, which opens
+             the Files sheet; a laptop can do either. The label is the input's real label (FORM-05). -->
+        <div class="backup-drop" id="backupDrop" data-backup-drop>
+          <label class="backup-drop-hint" for="backupFile">Drag a backup file here, or choose one:</label>
+          <input class="backup-file" type="file" id="backupFile" accept=".json,application/json" data-backup-file>
+        </div>
+        <p class="backup-status hidden" id="backupStatus"></p>
+
+        <div class="modal-section-label">Google</div>
+        <p>Google sign-in will be here. It is not built yet.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="class-action-btn" type="button" data-modal-close>Close</button>
+      </div>
     </div>
-    <div class="modal-footer">
-      <button class="class-action-btn" type="button" data-modal-close>Close</button>
+
+    <!-- The restore confirmation: what is on this computer now beside what is in the file, with
+         counts and dates, before anything is replaced. Cancel is focused on arrival. The red button
+         is the only control in the app that replaces a year, and it says which (VOICE-07). -->
+    <div class="hidden" id="restoreConfirm">
+      <div class="modal-body">
+        <p id="restoreLead"></p>
+        <div class="restore-compare" id="restoreCompare"></div>
+        <p class="restore-note hidden" id="restoreNote"></p>
+        <p class="backup-status hidden" id="restoreStatus"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="class-action-btn hidden" type="button" id="restoreKeepBtn" data-backup-keep>Download what is here first</button>
+        <button class="class-action-btn" type="button" id="restoreCancelBtn" data-backup-cancel>Cancel</button>
+        <button class="class-action-btn danger" type="button" id="restoreConfirmBtn" data-backup-confirm>Replace</button>
+      </div>
     </div>
   </div>
 </div>

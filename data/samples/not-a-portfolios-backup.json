@@ -1,0 +1,10 @@
+{
+  "title": "Sample quiz",
+  "questions": [
+    {
+      "prompt": "Sample question 1",
+      "answer": "A"
+    }
+  ],
+  "created": "2026-11-30"
+}

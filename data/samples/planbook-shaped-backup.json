@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 3,
+  "docId": "samplepbdoc1",
+  "year": "2026-2027",
+  "rev": 12,
+  "deviceId": "samplepbdev1",
+  "updatedAt": "2026-12-01T12:00:00.000Z",
+  "teacher": {
+    "name": "Sample Teacher",
+    "school": "Sample School",
+    "email": "",
+    "adminEmail": "",
+    "defaultCc": true
+  },
+  "classes": [
+    {
+      "id": "c_samplepb01",
+      "name": "Sample Period 1",
+      "archived": false,
+      "roster": [
+        "s_samplepb01"
+      ]
+    }
+  ],
+  "letterScale": [
+    {
+      "letter": "A",
+      "min": 93
+    },
+    {
+      "letter": "F",
+      "min": 0
+    }
+  ],
+  "students": [
+    {
+      "id": "s_samplepb01",
+      "first": "Nadia",
+      "last": "Specimen",
+      "guardians": []
+    }
+  ],
+  "assignments": [],
+  "scores": {},
+  "attendance": [],
+  "log": [],
+  "openPasses": [],
+  "passes": [],
+  "events": [],
+  "templates": [],
+  "signals": {}
+}

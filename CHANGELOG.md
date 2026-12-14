@@ -9,6 +9,22 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Backup and restore — 2026-12-14
+
+WO-1.7. The year document can be downloaded as a file and restored from one, the only recovery that
+survives a wiped browser or a dead laptop.
+
+- **Backup**: one-click download of the open year as JSON, named `Portfolios <year> backup <date>.json`,
+  through a `blob:` address (no student data in any address). The last-backup time is kept per year in
+  `portfolios_lastBackupAt` (a UI fact); a nag shows when it is over 7 days old and the year holds students,
+  folder ids, prints or filings.
+- **Restore**: from a file input or a drop target. A confirmation names both sides (year, classes, students,
+  Drive folders, prints, filings, last changed) before anything changes, with *Download what is here first*.
+  Build, validate, then swap; never into the open document. Malformed, non-Portfolios, Planbook and
+  newer-schema files are each refused by name, ending "Nothing on this computer has been changed."
+- New: `app/shell/backup.js`, `app/shell/backup-file.js`; fictional fixtures in `data/samples/`.
+  New Node test: `backup.test.mjs` (24 checks). Service worker cache `v4`.
+
 ### The year document store, and school years — 2026-12-14
 
 WO-1.6. The record is kept on the device, one per school year, and survives a force-quit of the installed
