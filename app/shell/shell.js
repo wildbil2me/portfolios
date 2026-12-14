@@ -1,7 +1,7 @@
 /*
   Boot, and the wiring for the frame: the class tabs, the `.screen-nav` switcher, the modals, and the
   year document store with its save chip and year picker (WO-1.6), backup and restore (WO-1.7), and the
-  roster: the Roster screen, the CSV import and what an empty year says (WO-1.9). The only module index.html loads; everything else it imports, so the load order
+  roster: the Roster screen, the CSV import and what an empty year says (WO-1.9), and an id typed by hand (WO-1.10). The only module index.html loads; everything else it imports, so the load order
   is stated in one place. Lifted in shape from Planbook's src/shell.js (Apache 2.0, same owner).
 
   A CONVENTION THIS FILE SETS, as Planbook's did, because every later work order copies what it finds
@@ -33,10 +33,14 @@
                                  Roster screen, and in every screen's "no class list yet" state
     data-roster-again            in the import's check view: back to choosing a file, nothing kept
     data-roster-commit           in the import's check view: the import, the one write it makes
+    data-roster-edit-id="<id>"   a Roster row's "Edit id": opens the id dialog for the student with
+                                 that id (roster.js, WO-1.10). The id is in the page, never the URL
+    data-roster-id-save          in the id dialog: Save, the one write it makes
 
   More hooks are not clicks, and have their own delegated listeners further down, for the same
   reason: `data-backup-file` and `data-roster-file` (a file input's `change`), `data-roster-map` (a
-  column's menu, `change`), `data-roster-class-name` (the class name, `input`, and Enter to import)
+  column's menu, `change`), `data-roster-class-name` (the class name, `input`, and Enter to import),
+  `data-roster-id-input` (the id dialog's field, `input`, and Enter to save)
   and `data-backup-drop` (the drop target's drag events).
 
   EVERY SCREEN DRAWS ITS OWN COPY OF THE SWITCHER, in its own panel header (Planbook's
@@ -82,7 +86,7 @@ import {
 } from './backup.js';
 import {
   paintNoRoster, paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
-  chooseAnotherFile, commitImport, forgetImport,
+  chooseAnotherFile, commitImport, forgetImport, openIdEdit, changeIdInput, commitIdEdit,
 } from './roster.js';
 
 /* The one year document store (see the header). */
@@ -267,6 +271,9 @@ document.addEventListener('click', (e) => {
   if (importer) { openImport(store, importer); return; }
   if (target.closest('[data-roster-again]')) { chooseAnotherFile(); return; }
   if (target.closest('[data-roster-commit]')) { afterImport(commitImport(store)); return; }
+  const idEdit = target.closest('[data-roster-edit-id]');
+  if (idEdit) { openIdEdit(store, idEdit, current().classId); return; }
+  if (target.closest('[data-roster-id-save]')) { afterIdEdit(commitIdEdit(store)); return; }
 
   const opener = target.closest('[data-modal-open]');
   if (opener) { openModal(opener.getAttribute('data-modal-open'), opener); return; }
@@ -292,17 +299,25 @@ document.addEventListener('change', (e) => {
   if (column) changeMapping(store, column);
 });
 
-/* The class name in the import, as it is typed; and Enter in it presses the import button (FORM-07). */
+/* The class name in the import and the id in the id dialog, as they are typed; and Enter in either
+   presses its dialog's button (FORM-07). */
 document.addEventListener('input', (e) => {
-  const field = e.target instanceof Element ? e.target.closest('[data-roster-class-name]') : null;
-  if (field) changeClassName(store, field);
+  const target = e.target instanceof Element ? e.target : null;
+  if (!target) return;
+  const field = target.closest('[data-roster-class-name]');
+  if (field) { changeClassName(store, field); return; }
+  const idField = target.closest('[data-roster-id-input]');
+  if (idField) changeIdInput(store, idField);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing) return;
-  const field = e.target instanceof Element ? e.target.closest('[data-roster-class-name]') : null;
-  if (!field) return;
+  const target = e.target instanceof Element ? e.target : null;
+  if (!target) return;
+  const buttonId = target.closest('[data-roster-class-name]') ? 'rosterCommitBtn'
+    : target.closest('[data-roster-id-input]') ? 'rosterIdSaveBtn' : '';
+  if (!buttonId) return;
   e.preventDefault();
-  const button = document.getElementById('rosterCommitBtn');
+  const button = document.getElementById(buttonId);
   if (button && !button.disabled) button.click();
 });
 
@@ -320,6 +335,19 @@ function afterImport(result) {
   paint();
   const here = document.querySelector('[data-screen-panel]:not(.hidden) [data-screen-nav] [aria-current]');
   if (here) here.focus({ preventScroll: true });
+  refreshBackupNag(store);
+}
+
+/* An id was changed (roster.js, commitIdEdit()): the Roster screen is redrawn with the new id and its
+   "Typed by hand", and focus goes to the same student's "Edit id", which the redraw replaced (MODAL-04:
+   the teacher's place in the roster is kept). Found by its attribute, not by a selector built from the
+   id. The year has a change to keep, so the backup nag is asked again. */
+function afterIdEdit(result) {
+  if (!result) return;
+  paint();
+  const again = Array.from(document.querySelectorAll('[data-roster-edit-id]'))
+    .find((b) => b.getAttribute('data-roster-edit-id') === result.studentId);
+  if (again) again.focus({ preventScroll: true });
   refreshBackupNag(store);
 }
 

@@ -404,6 +404,39 @@
   </div>
 </div>
 
+<!-- A student's id, typed by hand (WO-1.10), opened from a row's "Edit id" on the Roster screen. One
+     field: shell/roster.js fills it with the id, the hint, and the Planbook warning when the id came from
+     Planbook, and disables the field and Save when the student is already on paper (the hint then says
+     why). Which student is held in the module, never in the URL. Nothing is written until Save, which
+     checks the id again (shell/roster-id-edit.js) and writes nothing on a refusal. -->
+<div class="modal-overlay hidden" id="rosterIdModal">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="rosterIdTitle" aria-describedby="rosterIdLead">
+    <div class="modal-header">
+      <h2 id="rosterIdTitle">Edit id</h2>
+      <button class="modal-close" type="button" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="rosterIdLead"></p>
+      <!-- No maxlength: it would cut a pasted id short without a word, and an id is never changed to make
+           it fit (WO-1.8). A long one is refused by name instead. autocapitalize off, because the iPad
+           would otherwise capitalise the first letter, and k7m3qx and K7M3QX are two ids. -->
+      <div class="field" id="rosterIdField">
+        <label class="field-label" for="rosterIdInput">Student id <span class="req" aria-hidden="true">*</span></label>
+        <input class="field-input pf-mono" type="text" id="rosterIdInput" data-roster-id-input required
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               aria-describedby="rosterIdHint rosterIdWarning rosterIdError">
+        <div class="field-hint" id="rosterIdHint"></div>
+        <div class="field-error hidden" id="rosterIdError"></div>
+      </div>
+      <p class="id-warning hidden" id="rosterIdWarning"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="class-action-btn" type="button" id="rosterIdCancelBtn" data-modal-close>Cancel</button>
+      <button class="class-action-btn primary" type="button" id="rosterIdSaveBtn" data-roster-id-save>Save id</button>
+    </div>
+  </div>
+</div>
+
 <!-- conformance-ignore ARCH-04 served app, ARCH-10 -->
 <script type="module" src="shell/shell.js"></script>
 </body>

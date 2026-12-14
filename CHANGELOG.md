@@ -9,6 +9,21 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### An id typed by hand, locked at first print — 2026-12-14
+
+WO-1.10. A student's id can be edited by hand on the Roster screen, until the student is on paper.
+
+- `app/shell/roster-id-edit.js`: "Edit id" checks the new id by the qr-spec rules and against every id in
+  the year, refuses it by name with nothing saved, and saves it with `idFrom: "manual"` on the student and
+  every roster that holds them. Saving the id the student already has is refused as unchanged.
+- Once a student is on paper (any print copy or filing in the open year), the id is locked: the row shows
+  "On paper" and the dialog says why. The save path refuses too, not only the disabled button.
+- Overriding a Planbook `s_…` id warns, before saving, that the student will no longer match their Planbook
+  record.
+- `whyNotAnId` moved out of `roster-csv.js` so import and editing share one rule set. Fixture:
+  `data/samples/portfolios-2025-2026-id-edit-backup.json`. Shell cache `portfolios-shell-v7`.
+  `tools/tests/roster-id-edit.test.mjs`.
+
 ### CSV import and the Roster screen — 2026-12-14
 
 WO-1.9. A class list comes in from a CSV, with every column's match shown before anything is saved.

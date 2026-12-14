@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 12/16 `[████████░░] 75%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 13/16 `[████████░░] 81%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -64,7 +64,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **27/92 `[███░░░░░░░] 29%`** |
+| | | **Overall** | **28/92 `[███░░░░░░░] 30%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -248,7 +248,7 @@ back.
       after ~7 days).
 - [x] 🚩 **CSV import**: columns matched on their headers and the match shown on screen; quote-aware
       (`Last, First`); a class column or one class per file; optional folder column (rubricPrint §8).
-- [ ] 🚩 **Student ids**: the app's own codes, never school-issued. A Planbook `s_…` or the CSV's id column
+- [x] 🚩 **Student ids**: the app's own codes, never school-issued. A Planbook `s_…` or the CSV's id column
       first; otherwise a random 6-character code (`K7M3QX`) generated as a confirmed act; manual override
       until the student's first print, locked after; every id checked against qr-spec.md § 1; colliding
       ids refused (rubricPrint §15, §21; data-model.md). *(Changed 2026-12-13, the owner's call: was "a

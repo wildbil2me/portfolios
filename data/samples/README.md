@@ -19,6 +19,18 @@ Read by `tools/tests/backup.test.mjs`, and dropped by hand in [TESTING.md](../..
 
 Every refusal ends "Nothing on this computer has been changed."
 
+## An id typed by hand (WO-1.10)
+
+Read by `tools/tests/roster-id-edit.test.mjs`, and restored by hand in [TESTING.md](../../TESTING.md)
+§ WO-1.10. The 2026-2027 sample above serves too: its print locks `K7M3QX` and `P4R8TW`, and `H2N5ZC` and
+`D9F6GJ` are free to edit.
+
+| File | What it is | What the id dialog does with it |
+|---|---|---|
+| `portfolios-2025-2026-id-edit-backup.json` | A Portfolios 2025-2026 year: 1 class (*Sample Block P*), 3 students, 1 print. `s_samplepb01` came from Planbook (`idFrom: "planbook"`), `R4TM9P` is an unprinted random code, `W3XK8N` is in the print | `s_samplepb01` opens with the Planbook warning; `R4TM9P` edits plainly; `W3XK8N` is locked, *already on paper* |
+
+It is a different school year from the sample above, so restoring it never replaces 2026-2027.
+
 ## Class lists for the CSV import (WO-1.9)
 
 Read by `tools/tests/csv.test.mjs` and `tools/tests/roster-csv.test.mjs`, and chosen by hand in

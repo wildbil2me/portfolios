@@ -428,7 +428,7 @@ themselves from 1001 (rubricPrint §15, §21).
 
 ## WO-1.10 — An id typed by hand, locked at first print
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-1.9
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** S · 🚩 · **Depends on** WO-1.9
 **Closes roadmap** Phase 1 → "🚩 **Student ids**: the app's own codes, never school-issued…"
 
 **Why it exists.** The owner's rule (2026-12-13): Planbook or the CSV first, then a random code, and the
@@ -444,11 +444,11 @@ changed id would make that sheet unreadable (rubricPrint §21).
   (core-contract.md decision 3).
 
 **Acceptance**
-- [ ] An edited id that passes the rules is saved, with `idFrom: "manual"`.
-- [ ] An invalid or clashing id is refused by name and nothing is saved.
-- [ ] With a print record holding that student, the id cannot be edited, and the screen says it is
+- [x] An edited id that passes the rules is saved, with `idFrom: "manual"`.
+- [x] An invalid or clashing id is refused by name and nothing is saved.
+- [x] With a print record holding that student, the id cannot be edited, and the screen says it is
       already on paper.
-- [ ] Editing a Planbook id shows the warning before saving.
+- [x] Editing a Planbook id shows the warning before saving.
 
 ---
 

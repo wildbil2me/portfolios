@@ -126,6 +126,20 @@ function characterWords(check) {
   return quoted(check.character) + ' (' + check.codePoint + ')';
 }
 
+/* Why checkStudentId() refused an id, as the middle of a sentence that starts with the id: “…” is 25
+   characters long, and an id can be at most 24. One wording for the import and for an id typed by hand
+   (WO-1.10, app/shell/roster-id-edit.js), so the two never describe one rule two ways. */
+export function whyNotAnId(check) {
+  if (check.reason === 'empty') return 'is empty, and an id needs at least 1 character';
+  if (check.reason === 'too_long') {
+    return 'is ' + check.bytes + ' characters long, and an id can be at most ' + STUDENT_ID_MAX_BYTES;
+  }
+  return 'has ' + characterWords(check) + ' in it, which an id cannot hold';
+}
+
+/* What an id may hold, said the same way wherever an id is refused. */
+export const ID_RULE_WORDS = 'Ids use only A–Z, a–z, 0–9, - _ and . (at most ' + STUDENT_ID_MAX_BYTES + ')';
+
 function blank(cell) { return String(cell == null ? '' : cell).trim() === ''; }
 
 function classKey(name) { return String(name || '').trim().toLowerCase(); }
@@ -362,11 +376,8 @@ export function planImport(doc, file, mapping, className) {
     if (!r.id) continue;
     const check = checkStudentId(r.id);
     if (check.ok) continue;
-    const why = check.reason === 'too_long'
-      ? 'is ' + check.bytes + ' characters long, and an id can be at most ' + STUDENT_ID_MAX_BYTES
-      : 'has ' + characterWords(check) + ' in it, which an id cannot hold';
-    refuse('id_not_encodable', [r.row], r.id, 'Row ' + r.row + ': the id ' + quoted(r.id) + ' ' + why
-      + '. Ids use only A–Z, a–z, 0–9, - _ and . (at most ' + STUDENT_ID_MAX_BYTES + '). Fix the id in '
+    refuse('id_not_encodable', [r.row], r.id, 'Row ' + r.row + ': the id ' + quoted(r.id) + ' ' + whyNotAnId(check)
+      + '. ' + ID_RULE_WORDS + '. Fix the id in '
       + 'the spreadsheet, or leave the cell empty for a new code; Portfolios never changes an id to make it fit.');
   }
 

@@ -1,7 +1,9 @@
 /*
   The roster on screen (WO-1.9): the Roster screen of a class, the import dialog that reads a CSV, and
   what every screen says while the year has no class at all. What a file means, every refusal and the
-  one write are in roster-csv.js; this file draws them and routes the teacher's choices back.
+  one write are in roster-csv.js; this file draws them and routes the teacher's choices back. The id
+  dialog (WO-1.10: an id typed by hand, locked once printed) is at the bottom; its rules and its write
+  are roster-id-edit.js's.
 
   Shaped like backup.js and year-picker.js: a shell feature in its own file, driven by the data-* hooks
   shell.js routes to it, the store handed in on every call (shell.js makes the one instance, and an
@@ -38,6 +40,7 @@ import { announce } from './live-region.js';
 import {
   readCsvFile, matchHeaders, planImport, importRoster, FIELDS, displayName, plural, MAX_FILE_BYTES,
 } from './roster-csv.js';
+import { idsOnPaper, describeIdEdit, planIdEdit, editStudentId } from './roster-id-edit.js';
 
 const MODAL_ID = 'rosterImportModal';
 const TITLE_ID = 'rosterImportTitle';
@@ -50,10 +53,25 @@ const CLASS_FIELD_ID = 'rosterClassField';
 const CLASS_INPUT_ID = 'rosterClassName';
 const CLASS_ERROR_ID = 'rosterClassError';
 
+const ID_MODAL_ID = 'rosterIdModal';
+const ID_TITLE_ID = 'rosterIdTitle';
+const ID_LEAD_ID = 'rosterIdLead';
+const ID_FIELD_ID = 'rosterIdField';
+const ID_INPUT_ID = 'rosterIdInput';
+const ID_HINT_ID = 'rosterIdHint';
+const ID_ERROR_ID = 'rosterIdError';
+const ID_WARNING_ID = 'rosterIdWarning';
+const ID_SAVE_ID = 'rosterIdSaveBtn';
+const ID_CANCEL_ID = 'rosterIdCancelBtn';
+
 /* The file being checked, and the teacher's choices about it, until she imports or leaves. */
 let pending = null;
-/* The last import, so the Roster screen of a class it made can say so, and no other class's does. */
-let lastImport = null;
+/* What the Roster screen last said was done (an import, WO-1.9; an id changed, WO-1.10), and the
+   classes whose Roster screen says it, so no other class's does: { classIds, message }. */
+let lastStatus = null;
+/* The student whose id is being edited, by the id they had when the dialog opened (WO-1.10), and the
+   class whose Roster screen opened it. */
+let editing = null;
 
 const $ = (id) => document.getElementById(id);
 
@@ -118,8 +136,8 @@ export function paintRoster(store, classId) {
 
   const status = $('rosterStatus');
   if (status) {
-    const show = !!(cls && lastImport && lastImport.classIds.includes(cls.id));
-    status.textContent = show ? '✓ ' + lastImport.message : '';
+    const show = !!(cls && lastStatus && lastStatus.classIds.includes(cls.id));
+    status.textContent = show ? '✓ ' + lastStatus.message : '';
     status.classList.toggle('hidden', !show);
   }
 
@@ -142,6 +160,7 @@ export function paintRoster(store, classId) {
     return;
   }
 
+  const onPaper = idsOnPaper(doc);
   const wrap = el('div', 'pf-table-wrap');
   const table = el('table', 'pf-table');
   const head = el('thead');
@@ -151,6 +170,12 @@ export function paintRoster(store, classId) {
     th.scope = 'col';
     hr.append(th);
   });
+  /* The last column holds each row's "Edit id" (WO-1.10). Its heading is for a screen reader only: a
+     visible "Actions" over a column of buttons says nothing the buttons do not. */
+  const actionsHead = el('th', 'pf-actions');
+  actionsHead.scope = 'col';
+  actionsHead.append(el('span', 'sr-only', 'Change the id'));
+  hr.append(actionsHead);
   head.append(hr);
   const tbody = el('tbody');
   for (const { id, s } of students) {
@@ -169,6 +194,24 @@ export function paintRoster(store, classId) {
       folder.append(el('span', 'badge badge-warn', '⚠ No folder yet'));
     }
     tr.append(folder);
+    /* The id's own control (WO-1.10; the mockup's row action, "Edit id"). A student on paper keeps the
+       button, with the mockup's "📋 On paper" badge beside it: the dialog it opens shows the id locked
+       and says why (BTN-03: a control that is there and cannot act now stays in place). A roster id
+       with no student record has nobody whose id could change, so it has no button. */
+    const actions = el('td', 'pf-actions');
+    if (s) {
+      const box = el('div', 'pf-row-actions');
+      if (onPaper.has(id)) box.append(el('span', 'badge badge-neutral', '📋 On paper'));
+      const edit = el('button', 'class-action-btn', 'Edit id');
+      edit.type = 'button';
+      edit.setAttribute('data-roster-edit-id', id);
+      /* The visible words first, so a voice-control user who says "Edit id" is understood (WCAG 2.5.3). */
+      edit.setAttribute('aria-label', 'Edit id for ' + (name || id));
+      edit.setAttribute('aria-haspopup', 'dialog');
+      box.append(edit);
+      actions.append(box);
+    }
+    tr.append(actions);
     tbody.append(tr);
   }
   table.append(head, tbody);
@@ -462,14 +505,148 @@ export function commitImport(store) {
   const names = out.added.classes.map((c) => c.name);
   const message = 'Imported ' + plural(students, 'student', 'students') + ' from “' + pending.fileName
     + '” into ' + listWords(names) + (codes ? ', with ' + plural(codes, 'new code', 'new codes') : '') + '.';
-  lastImport = { classIds: out.added.classes.map((c) => c.id), message };
+  lastStatus = { classIds: out.added.classes.map((c) => c.id), message };
   pending = null;
   closeModal(MODAL_ID);
   announce(message);
-  return { classIds: lastImport.classIds };
+  return { classIds: lastStatus.classIds };
 }
 
-/* A year switch or a restore: the dialog's file was checked against a year that is no longer open. */
+/* A year switch or a restore: the dialog's file was checked against a year that is no longer open, and
+   the student whose id was being edited may not be in the year open now. */
 export function forgetImport() {
-  lastImport = null;
+  lastStatus = null;
+  editing = null;
+}
+
+/* ── an id typed by hand (WO-1.10) ─────────────────────────────────────────── */
+
+/*
+  The id dialog: one field, the student's id, opened from a row's "Edit id". What may be typed, every
+  refusal and the one write are roster-id-edit.js's; this draws them. Opened as one of three states:
+
+    - EDITABLE: the field holds the id, selected, so typing replaces it. Save checks it against the
+      qr-spec rules and every id in the year; a refusal is the field's error (FORM-04), names the id,
+      and nothing is saved. Checked on Save, not on every keystroke (FORM-08), and once the field has
+      an error it clears the moment the id would pass.
+    - A PLANBOOK ID: the same, with the caution box under the field from the moment it opens, and the
+      button naming what it does ("Replace the Planbook id", VOICE-07). The warning comes before the
+      save because it is on screen before anything can be pressed.
+    - ON PAPER: the field is disabled (the style book's disabled field) and its hint says why, with the
+      date it was first printed; Save is disabled in place (BTN-03) and Cancel reads Close.
+
+  The student is held by the id they had when the dialog opened. editStudentId() plans against the year
+  open at the save, and refuses a student who is not in it. A year switch or a restore forgets the
+  student altogether (forgetImport()), so a Save after one says so and writes nothing, rather than
+  changing a student of the same id in another year.
+*/
+
+function setIdInvalid(message) {
+  const field = $(ID_FIELD_ID);
+  const input = $(ID_INPUT_ID);
+  const error = $(ID_ERROR_ID);
+  if (field) field.classList.toggle('invalid', !!message);
+  if (input) {
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+  if (error) {
+    error.textContent = message ? '✕ ' + message : '';
+    error.classList.toggle('hidden', !message);
+  }
+}
+
+const ID_HINT = 'Up to 24 characters: A–Z, a–z, 0–9, - _ and . Capital and small letters make different '
+  + 'ids. It is printed in the code on each of this student’s cover sheets, so once one is printed it can '
+  + 'no longer be changed.';
+
+/* A row's "Edit id". `classId` is the class whose Roster screen it is on. */
+export function openIdEdit(store, opener, classId) {
+  const studentId = opener ? opener.getAttribute('data-roster-edit-id') : null;
+  const about = describeIdEdit(store.getDoc(), studentId);
+  if (!about.found) return false;
+  editing = { studentId, classId };
+
+  const title = $(ID_TITLE_ID);
+  if (title) title.textContent = about.locked ? 'This id is on paper' : 'Edit id';
+  const lead = $(ID_LEAD_ID);
+  if (lead) {
+    lead.textContent = (about.name || 'This student') + (about.classNames.length
+      ? ', ' + listWords(about.classNames) : '') + '. How the id was set: '
+      + (ID_FROM[about.student.idFrom] || 'not recorded') + '.';
+  }
+  const input = $(ID_INPUT_ID);
+  if (input) {
+    input.value = studentId;
+    input.disabled = about.locked;
+  }
+  const hint = $(ID_HINT_ID);
+  if (hint) hint.textContent = about.locked ? '📋 ' + about.lockedWhy : ID_HINT;
+  const warning = $(ID_WARNING_ID);
+  if (warning) {
+    warning.textContent = about.warning ? '⚠ ' + about.warning : '';
+    warning.classList.toggle('hidden', !about.warning);
+  }
+  setIdInvalid('');
+  const save = $(ID_SAVE_ID);
+  if (save) {
+    save.disabled = about.locked;
+    save.textContent = about.planbook && !about.locked ? 'Replace the Planbook id' : 'Save id';
+  }
+  const cancel = $(ID_CANCEL_ID);
+  if (cancel) cancel.textContent = about.locked ? 'Close' : 'Cancel';
+
+  openModal(ID_MODAL_ID, opener);
+  if (about.locked) {
+    if (cancel) cancel.focus({ preventScroll: true });
+    announce(about.lockedWhy);
+  } else if (input) {
+    input.focus({ preventScroll: true });
+    input.select();
+    if (about.warning) announce(about.warning);
+  }
+  return true;
+}
+
+/* The field, as it is typed: an error already shown clears the moment the id would be saved (FORM-08). */
+export function changeIdInput(store, input) {
+  if (!editing || !input) return;
+  const field = $(ID_FIELD_ID);
+  if (!field || !field.classList.contains('invalid')) return;
+  const plan = planIdEdit(store.getDoc(), editing.studentId, input.value);
+  if (plan.ok) setIdInvalid('');
+}
+
+/*
+  Save: the one write in the dialog, through roster-id-edit.js's editStudentId(), which checks the id
+  again against the year as it is now and calls store.update() only if nothing is refused. Returns
+  { studentId } (the new id, for shell.js to give focus back to that row's button) or null when nothing
+  was saved: the field then shows why, focused, and the live region says it (FORM-09).
+*/
+export function commitIdEdit(store) {
+  if (!editing) {
+    const message = 'The school year this was opened in is no longer open, so there is no id to change. '
+      + 'Close this and open the student again. Nothing has been saved.';
+    setIdInvalid(message);
+    announce(message);
+    return null;
+  }
+  const input = $(ID_INPUT_ID);
+  const out = editStudentId(store, editing.studentId, input ? input.value : '');
+  if (!out.ok) {
+    setIdInvalid(out.message);
+    if (input && !input.disabled) input.focus({ preventScroll: true });
+    announce(out.message);
+    return null;
+  }
+  const doc = store.getDoc();
+  const holding = (doc && Array.isArray(doc.classes) ? doc.classes : [])
+    .filter((c) => c && Array.isArray(c.roster) && c.roster.includes(out.to)).map((c) => c.id);
+  const message = 'Changed ' + (out.name || 'the student') + '’s id from “' + out.from + '” to “' + out.to
+    + '”. It is now shown as typed by hand.';
+  lastStatus = { classIds: holding.length ? holding : [editing.classId], message };
+  editing = null;
+  closeModal(ID_MODAL_ID);
+  announce(message);
+  return { studentId: out.to };
 }

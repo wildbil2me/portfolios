@@ -35,8 +35,9 @@
    a backup file is made in the page and handed to the browser's downloads, never cached. v5 (WO-1.8):
    the id rules, core/logic/ids.js and shell/ids.js, on the list before any screen imports them. v6
    (WO-1.9): the roster, shell/csv.js, shell/roster-csv.js and shell/roster.js; a CSV the teacher
-   chooses is read in the page and its students go to IndexedDB, never to this cache. */
-const CACHE = 'portfolios-shell-v6';
+   chooses is read in the page and its students go to IndexedDB, never to this cache. v7 (WO-1.10): an
+   id typed by hand, shell/roster-id-edit.js, and the id dialog in index.html. */
+const CACHE = 'portfolios-shell-v7';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -80,6 +81,7 @@ const SHELL = [
   './shell/csv.js',
   './shell/roster-csv.js',
   './shell/roster.js',
+  './shell/roster-id-edit.js',
   './core/logic/ids.js',
   './icons/icon-152.png',
   './icons/icon-167.png',

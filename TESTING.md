@@ -615,3 +615,75 @@ cannot be deleted yet, and nor can a class.
    students are still there. *This is the change that lands in IndexedDB that TESTING.md § WO-1.6 step 7
    waited for, when the year dialog had nothing to offer.* Switch back to 2026-2027 with the year button,
    and write the date and the result in a note below.
+
+### WO-1.10 — An id typed by hand, locked at first print
+
+- [x] An edited id that passes the rules is saved, with `idFrom: "manual"`.
+- [x] An invalid or clashing id is refused by name and nothing is saved.
+- [x] With a print record holding that student, the id cannot be edited, and the screen says it is
+      already on paper.
+- [x] Editing a Planbook id shows the warning before saving.
+
+*2026-12-14, the implementer, on the laptop: Node 24.18.0, and headless Chrome 158 driven over the
+DevTools protocol at http://localhost:5178 (`node tools/serve.mjs`, so the Content Security Policy was in
+force), a fresh profile, the backups restored through Settings with the real file input. The years are
+the fictional fixtures in [`data/samples/`](data/samples/README.md). Nothing was run on the live site or the
+iPad: the 👤 steps below are open.* **Line 1:** `node tools/tests/roster-id-edit.test.mjs` (15 checks, the
+real store on an in-memory backend): `H2N5ZC` → `Lena-2026.b_1` is saved with `idFrom: "manual"`, in the
+same place on its roster, in one save (`rev` + 1, one write, the stored record equal to memory), and nothing
+else in the year changes; a student on two rosters changes on both. In Chrome, after the 2026-2027 sample
+was restored (`rev` 8), *Edit id* on Fixture, Lena, `Lena-01`, Enter: the row read `Lena-01 | Typed by
+hand`, the status line *✓ Changed Fixture, Lena’s id from “H2N5ZC” to “Lena-01”…*, focus was back on her
+*Edit id*, and IndexedDB held `{"id":"Lena-01","idFrom":"manual",…}` and roster `["Lena-01","D9F6GJ"]` at
+`rev` 9. **Line 2:** in Node, `''`, `Lena Fixture`, ` H2N5ZC`, `2026|0042`, `Zoë1` and a 25-character id are
+refused `id_not_encodable`, `K7M3QX` and `D9F6GJ` (other students) and an id on a roster with no student
+are refused `roster_id_collision` naming who has it, and each leaves the document, `rev`, the stored record
+and the write count unchanged. In Chrome the field showed, in its error line: *✕ The id “Lena Fixture” has a
+space (U+0020) in it…*, *✕ The id “K7M3QX” already belongs to Sample, Ivy in 2026-2027…*, *✕ The new id is
+empty…*, *✕ The id “ABCDEFGHIJKLMNOPQRSTUVWXY” is 25 characters long…*, each ending *Nothing has been
+saved.*, and the IndexedDB record was identical before and after all four. Typing a good id cleared the
+error. **Line 3:** in Node, a print job holding `D9F6GJ` was appended through `store.core.update()`; after
+it, `describeIdEdit()` is locked with *Already on paper: Placeholder, Theo’s id “D9F6GJ” was printed in the
+code on a cover sheet on Dec 14, 2026…*, and a save of a valid, free id is refused `on_paper` with nothing
+written (a filing locks an id the same way). In Chrome, `K7M3QX` and `W3XK8N` (each in its fixture's print)
+showed *📋 On paper* in the row, and *Edit id* opened *This id is on paper*: the field disabled with the id
+in it, the hint *📋 Already on paper: … was printed in the code on a cover sheet on Dec 2, 2026, 7:52 am. A
+changed id would make that sheet unreadable…*, *Save id* disabled, *Close*. **Line 4:** after
+`portfolios-2025-2026-id-edit-backup.json` was restored, *Edit id* on Specimen, Rowan (`s_samplepb01`, *From
+Planbook*) opened with the gold box *⚠ This id came from Planbook. If you change it, this student will no
+longer be matched with their Planbook record…* already showing, and the button reading *Replace the Planbook
+id*; saving `ROWAN1` stored `idFrom: "manual"`. Node checks the warning is returned before any save and that
+describing writes nothing. **Also seen:** with touch emulated (`(pointer: coarse)` true) every *Edit id*,
+the dialog's ✕, the field, *Cancel* and *Save id* measured 44 px, the field at 16 px. `location.href` stayed
+`http://localhost:5178/` throughout. The console held only Chrome's existing `apple-mobile-web-app-capable`
+deprecation warning: no error, no CSP refusal.
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`). Use a **Guest window**
+(Chrome's profile menu → *Guest*), so the fictional years are thrown away when it closes.
+
+1. **Restore the sample.** Settings → restore `data/samples/portfolios-2026-2027-sample-backup.json`. Open
+   *Sample Block A* → *Roster*. Both rows show *📋 On paper*. Press Sample, Ivy's *Edit id*: the dialog is
+   titled *This id is on paper*, the field is greyed with `K7M3QX` in it, the hint says it was printed on Dec
+   2, 2026 and why it cannot change, and *Save id* is greyed. Press *Close*: focus is back on her *Edit id*.
+2. **A refusal.** Open *Sample Block B* → *Roster*, press Fixture, Lena's *Edit id*. Type `K7M3QX` and press
+   *Save id*: the field turns red with *✕ The id “K7M3QX” already belongs to Sample, Ivy…* and the dialog
+   stays open. Type `Lena Fixture` and press Enter: refused for its space. The row behind still says
+   `H2N5ZC`.
+3. **A save.** Type `LENA01` and press *Save id*. The dialog closes, the row reads `LENA01 · Typed by hand`,
+   and the line above the table says what changed. The address bar still reads
+   `http://localhost:5178/`.
+4. **A Planbook id.** Settings → restore `data/samples/portfolios-2025-2026-id-edit-backup.json` (a different
+   year, so 2026-2027 stays). Open *Sample Block P* → *Roster* and press Specimen, Rowan's *Edit id*. The gold
+   warning about Planbook is there before you type anything, and the button reads *Replace the Planbook id*.
+   Press *Cancel*: nothing changed.
+
+**👤 On the iPad** (Safari, Portfolios installed to the home screen, from https://portfolios.hwgteach.com
+after the push that deploys this work order). Do this in the **empty 2027-2028 year** used for WO-1.9's iPad
+steps, with its *Practice* class.
+
+5. Open *Practice* → *Roster* and tap a student's *Edit id*. The keyboard opens on the id field without
+   capitalising the first letter or zooming the page. Type `ipad-test-01`, tap *Save id*: the row reads
+   `ipad-test-01 · Typed by hand`. Tap *Edit id*, *Cancel*, the ✕ and *Save id* on the way: each is a
+   fingertip (44 px) and none needs a second tap.
+6. Swipe Portfolios away and relaunch it from the icon: the new id is still there. Write the date and the
+   result in a note below.

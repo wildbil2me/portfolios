@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "docId": "e3c9f0a4-2b7d-4c61-8f15-9d0b6a2e4c77",
+  "year": "2025-2026",
+  "rev": 3,
+  "updatedAt": "2025-12-10T15:20:00-05:00",
+  "classes": [
+    {
+      "id": "c_sampleid01",
+      "name": "Sample Block P",
+      "archived": false,
+      "roster": [
+        "s_samplepb01",
+        "R4TM9P",
+        "W3XK8N"
+      ]
+    }
+  ],
+  "students": [
+    {
+      "id": "s_samplepb01",
+      "idFrom": "planbook",
+      "first": "Rowan",
+      "last": "Specimen"
+    },
+    {
+      "id": "R4TM9P",
+      "idFrom": "random",
+      "first": "Nora",
+      "last": "Testcase"
+    },
+    {
+      "id": "W3XK8N",
+      "idFrom": "random",
+      "first": "Felix",
+      "last": "Dummy",
+      "folderId": "fakeFolderId0101",
+      "folderName": "Dummy, Felix – Portfolio"
+    }
+  ],
+  "assignments": [
+    {
+      "id": "a_sampleid01",
+      "title": "Sample prompt",
+      "docId": "fakeDocId0101",
+      "created": "2025-12-01T08:00:00-05:00"
+    }
+  ],
+  "portfolios": {
+    "v": 1,
+    "prints": [
+      {
+        "id": "pj_sampleid01",
+        "at": "2025-12-02T07:52:10-05:00",
+        "assignmentId": "a_sampleid01",
+        "classId": "c_sampleid01",
+        "docId": "fakeDocId0101",
+        "tabs": [
+          {
+            "id": "t.sampletab02",
+            "title": "Prompt 1"
+          }
+        ],
+        "pages": 2,
+        "snapshot": "fakeSnapshotId0101",
+        "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "copies": [
+          {
+            "studentId": "W3XK8N"
+          }
+        ]
+      }
+    ],
+    "filings": [],
+    "runs": []
+  }
+}
