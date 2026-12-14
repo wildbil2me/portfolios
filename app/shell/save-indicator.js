@@ -11,11 +11,13 @@
   No sixth `queued`: the year document is written to IndexedDB on this device, so a write that has
   not landed has failed rather than queued (CHIP-03, VOICE-04).
 
-  DRIVEN BY A STUB UNTIL WO-1.6, which is the store and the first real caller of showSaveState().
-  The stub is demoSaveCycle() below, Planbook's WO-1.2 stub rebuilt: one pass through all five
-  states at a pace a person can read. app/shell/shell.js hands it to the console as
-  `portfoliosStub.saveCycle()` and nothing else calls it. WO-1.6 deletes both, as Planbook's WO-1.10
-  deleted its own, because a demo with no caller is dead code the next reader has to prove is dead.
+  DRIVEN BY THE STORE SINCE WO-1.6. app/shell/store.js's save loop calls showSaveState() through
+  the `onSaveState` that shell.js hands it: `saving` as a write starts, `saved` when IndexedDB's
+  transaction completes, `retry` on a first failure, and `error` when the retry fails too (the
+  console then says why, and `rev` is put back). shell.js also shows `error` when no year could be
+  opened at launch, because then nothing can be saved at all. WO-1.3's console stub
+  (`portfoliosStub.saveCycle()` and demoSaveCycle()) is deleted, as Planbook's WO-1.10 deleted its
+  own: a demo with no caller is dead code the next reader has to prove is dead.
 
   `error` and `retry` also go through announce() (CHIP-04): the chip is the only signal that a save
   failed, and a screen-reader user has no reason to be looking at it. `saving` and `saved` are
@@ -25,7 +27,10 @@
   the header's actions, as the mockup draws it. Planbook pins its chip to the viewport above the modal
   layer (z-index 1050), because on its WO-1.7 iPad sitting a teacher edited a guardian inside a modal
   and nothing told her the save landed. 1050 is not on the style book's z-index ladder (LAYOUT-06),
-  so it is not lifted here; WO-1.6 meets the question if an edit in this app happens inside a modal.
+  so it is not lifted here. WO-1.6 met the question: the only save a dialog causes is a new school
+  year's first, and the year dialog closes the moment that save settles (app/shell/year-picker.js),
+  so the chip is in view while it still says ✓ Saved or ✕ Save failed. The first work order that
+  saves from inside a dialog that stays open meets it again.
 */
 
 import { announce } from './live-region.js';
@@ -65,11 +70,4 @@ export function showSaveState(state) {
       }
     }, 2000);
   }
-}
-
-/* THE STUB. One pass through every state, 1.2s each, ending on `saved` so the chip clears itself.
-   It writes nothing anywhere: it only paints the chip. */
-export function demoSaveCycle() {
-  const order = ['saving', 'error', 'retry', 'syncing', 'saving', 'saved'];
-  order.forEach((state, i) => setTimeout(() => showSaveState(state), i * 1200));
 }

@@ -56,6 +56,18 @@ export const PREFS = {
     default: 0,
     ok: (v) => Number.isSafeInteger(v) && v >= 0,
   },
+
+  /* The school year last opened on this browser, as its label (`2026-2027`), or '' for none yet
+     (WO-1.6, Planbook's `openYear`). A fact about this browser, not about a student: the iPad can sit
+     on next year while the laptop finishes this one. The label is the key of the year's document in
+     IndexedDB; the document itself never comes here. Two consecutive years and nothing else, so no
+     text can be kept under it. app/shell/year-document.js's yearToOpen() reads it at launch and
+     ignores it if that year is no longer on the device. */
+  openYear: {
+    default: '',
+    ok: (v) => v === '' || (typeof v === 'string' && /^\d{4}-\d{4}$/.test(v)
+      && Number(v.slice(5)) === Number(v.slice(0, 4)) + 1),
+  },
 };
 
 /* Reads never throw: Safari in private mode can make localStorage itself throw on access, and a

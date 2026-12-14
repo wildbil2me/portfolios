@@ -250,7 +250,7 @@ console names, one at a time, and note each in `_headers`.
 
 ## WO-1.6 — The year document store
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.4
+**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-14 · **Size** M · 🚩 · **Depends on** WO-1.4
 **Closes roadmap** Phase 1 → "Store: IndexedDB, one record per school year; `rev` on save…"
 
 **Why it exists.** The standalone's year document is its roster source and its record store

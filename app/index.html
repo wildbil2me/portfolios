@@ -42,8 +42,16 @@
       </div>
     </div>
     <div class="header-actions">
-      <!-- The save chip (CHIP-03). Empty and invisible until something is saved; driven by a stub
-           until the store lands (WO-1.6). See shell/save-indicator.js. -->
+      <!-- The open school year, and the way to change it (WO-1.6; Planbook's year button). A button
+           rather than a label, because there is always more than one year eventually and the switch
+           has to be within a touch. The visible text is the year alone; the .sr-only span makes it
+           read as "School year: 2026-2027". `—` until the store has opened a year. -->
+      <button class="hdr-year-btn" type="button" data-year-picker aria-haspopup="dialog"
+              title="Choose or start a school year">
+        <span class="sr-only">School year: </span><span id="yearButtonLabel">—</span>
+      </button>
+      <!-- The save chip (CHIP-03). Empty and invisible until something is saved; driven by the store's
+           save loop (WO-1.6). See shell/save-indicator.js. -->
       <span class="save-indicator" id="saveIndicator"></span>
       <button class="hdr-icon-btn" type="button" data-modal-open="settingsModal"
               title="Settings: backup, restore, sign out" aria-label="Settings: backup, restore, sign out">
@@ -161,6 +169,35 @@
     </div>
     <div class="modal-footer">
       <button class="class-action-btn" type="button" data-modal-close>Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- The school year (WO-1.6). shell/year-picker.js draws the rows into #yearList (empty here, because
+     they come from IndexedDB) and the offer into #yearOfferText and #yearCreateBtn, each time the
+     year button opens it. The rows use the style book's row grammar (LIST-01, LIST-02). There is one
+     button to start a year and no text field: it offers the current school year if this device does
+     not have it, else the next one (shell/year-document.js, yearToOffer). -->
+<div class="modal-overlay hidden" id="yearModal">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="yearModalTitle">
+    <div class="modal-header">
+      <h2 id="yearModalTitle">School year</h2>
+      <button class="modal-close" type="button" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p>
+        Portfolios keeps one record per school year: its classes, students and assignments, and every
+        cover sheet printed and scan filed. Everything in the app shows the year you have open here.
+      </p>
+      <div class="field-error hidden" id="yearError"></div>
+    </div>
+    <div class="row-list" id="yearList"></div>
+    <div class="modal-body">
+      <p id="yearOfferText"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="class-action-btn" type="button" data-modal-close>Close</button>
+      <button class="class-action-btn primary hidden" type="button" id="yearCreateBtn">Start a year</button>
     </div>
   </div>
 </div>

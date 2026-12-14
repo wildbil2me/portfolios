@@ -29,8 +29,10 @@
    Bump, too, when app/_headers changes what the shell is SERVED WITH, though no file in SHELL changed
    and the test cannot see it. The cache keeps each response's headers with its body, and the document
    a launch gets is the cached `./`, so the policy an installed app runs under is the one it was
-   precached with. v2 (WO-1.5): the first precache to carry the Content Security Policy. */
-const CACHE = 'portfolios-shell-v2';
+   precached with. v2 (WO-1.5): the first precache to carry the Content Security Policy. v3 (WO-1.6):
+   the year document store, year-document.js and the year picker; the cache still never holds the
+   document itself, which is IndexedDB's. */
+const CACHE = 'portfolios-shell-v3';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -65,6 +67,9 @@ const SHELL = [
   './shell/live-region.js',
   './shell/save-indicator.js',
   './shell/install-banner.js',
+  './shell/store.js',
+  './shell/year-document.js',
+  './shell/year-picker.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',

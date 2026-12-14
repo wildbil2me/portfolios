@@ -34,9 +34,27 @@ const check = (label, fn) => {
 /* The refusals log on purpose; keep the test output to the verdicts. */
 const quiet = (fn) => { const e = console.error; console.error = () => {}; try { return fn(); } finally { console.error = e; } };
 
-check('the prefix is portfolios_ and the whitelist is the three UI preferences', () => {
+check('the prefix is portfolios_ and the whitelist is the four UI preferences', () => {
   assert.equal(PREFIX, 'portfolios_');
-  assert.deepEqual(Object.keys(PREFS).sort(), ['installBannerDismissedAt', 'openClassId', 'openScreen']);
+  assert.deepEqual(Object.keys(PREFS).sort(), ['installBannerDismissedAt', 'openClassId', 'openScreen', 'openYear']);
+});
+
+check('the open year is a school-year label and nothing else (WO-1.6)', () => {
+  store.clear();
+  assert.equal(getPref('openYear'), '');
+  assert.equal(setPref('openYear', '2026-2027'), true);
+  assert.equal(getPref('openYear'), '2026-2027');
+  assert.equal(store.get('portfolios_openYear'), '"2026-2027"');
+  store.clear();
+  quiet(() => {
+    assert.equal(setPref('openYear', '2026-2028'), false);
+    assert.equal(setPref('openYear', '2026-27'), false);
+    assert.equal(setPref('openYear', 'Test Student'), false);
+    assert.equal(setPref('openYear', { year: '2026-2027', classes: [] }), false);
+  });
+  assert.equal(store.size, 0);
+  store.set('portfolios_openYear', JSON.stringify('Test block 1'));
+  assert.equal(getPref('openYear'), '');
 });
 
 check('defaults when nothing is stored', () => {

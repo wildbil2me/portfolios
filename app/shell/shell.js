@@ -1,6 +1,6 @@
 /*
-  Boot, and the wiring for the frame: the class tabs, the `.screen-nav` switcher, the modals and the
-  save chip's stub. The only module index.html loads; everything else it imports, so the load order
+  Boot, and the wiring for the frame: the class tabs, the `.screen-nav` switcher, the modals, and the
+  year document store with its save chip and year picker (WO-1.6). The only module index.html loads; everything else it imports, so the load order
   is stated in one place. Lifted in shape from Planbook's src/shell.js (Apache 2.0, same owner).
 
   A CONVENTION THIS FILE SETS, as Planbook's did, because every later work order copies what it finds
@@ -15,6 +15,11 @@
     data-modal-open="<id>"       opens that overlay, remembering the button as the opener
     data-modal-close             closes the overlay it sits inside
     data-install-dismiss         "Not now" on the install banner (app/shell/install-banner.js)
+    data-year-picker             draws the year list, then opens the year dialog (year-picker.js).
+                                 Not `data-modal-open`, because the list has to be read from
+                                 IndexedDB before the dialog opens, or it would open empty
+    data-year-switch="<year>"    opens that school year's document
+    data-year-create="<year>"    starts that school year, empty, and opens it
 
   EVERY SCREEN DRAWS ITS OWN COPY OF THE SWITCHER, in its own panel header (Planbook's
   src/screen-nav.js; the mockup's `<nav class="screen-nav" data-screen-nav>`). All copies are
@@ -25,11 +30,19 @@
   control, so a tablist would contain itself. A group of buttons that says which one you are on is
   the truthful markup.
 
-  WHERE THE CLASS LIST COMES FROM. Nowhere yet: there is no store until WO-1.6 and no roster until
-  WO-1.9, so the list is empty and the strip shows All classes and "No classes yet." setClasses() is
-  the door the store will call. It is also how tools/ checks the tab behaviour without shipping a
-  class (TESTING.md § WO-1.3): there is no default roster in this file or anywhere in app/
-  (DESIGN.md § The standalone's roster).
+  WHERE THE CLASS LIST COMES FROM. The open year document's `classes` (WO-1.6), handed to
+  setClasses() after the store opens a year at launch and after every year switch. Nothing adds a
+  class yet (the roster is WO-1.9), so the list is empty and the strip shows All classes and "No
+  classes yet." setClasses() is also how tools/ checks the tab behaviour without shipping a class
+  (TESTING.md § WO-1.3): there is no default roster in this file or anywhere in app/ (DESIGN.md
+  § The standalone's roster).
+
+  THE STORE IS MADE HERE, ONCE, AND EXPORTED. createStore() (app/shell/store.js) is handed IndexedDB,
+  the save chip and the `openYear` preference. `store` is exported, and nothing is put on `window`:
+  a person testing at the console reaches the same instance with
+  `const { store } = await import('/shell/shell.js')` (a module is loaded once per page, so that is
+  this instance, not a second one). TESTING.md § WO-1.6 uses exactly that to make a change and to
+  force a real save failure. No fault-injection hook ships.
 */
 
 import { getPref, setPref } from './prefs.js';
@@ -38,8 +51,20 @@ import {
 } from './nav.js';
 import { openModal, closeModal } from './modal.js';
 import { announce } from './live-region.js';
-import { demoSaveCycle } from './save-indicator.js';
+import { showSaveState } from './save-indicator.js';
 import { refreshInstallBanner, dismissInstallBanner } from './install-banner.js';
+import { createStore, indexedDbBackend, flushWhenHidden } from './store.js';
+import {
+  refreshYearButton, openYearPicker, switchYear, createOfferedYear, showBootFailure,
+} from './year-picker.js';
+
+/* The one year document store (see the header). */
+export const store = createStore({
+  backend: indexedDbBackend(),
+  onSaveState: showSaveState,
+  rememberYear: (year) => setPref('openYear', year),
+  rememberedYear: () => getPref('openYear'),
+});
 
 /* The class list, as the store hands it over: id, name and archived, and nothing else is kept. */
 let classes = [];
@@ -135,7 +160,7 @@ function tabName(classId) {
   return hit ? hit.name : '';
 }
 
-/* The door the store will call (WO-1.6), with the year document's classes. Painting resolves the
+/* The door the store's document comes in by (WO-1.6): the open year's classes. Painting resolves the
    stored tab again, so a class remembered before a reload is reselected the moment it arrives. */
 export function setClasses(list) {
   classes = (Array.isArray(list) ? list : []).map((c) => ({
@@ -176,6 +201,23 @@ document.addEventListener('click', (e) => {
 
   if (target.closest('[data-install-dismiss]')) { dismissInstallBanner(); return; }
 
+  const picker = target.closest('[data-year-picker]');
+  if (picker) { openYearPicker(store, picker); return; }
+
+  const yearOpen = target.closest('[data-year-switch]');
+  if (yearOpen) {
+    switchYear(store, yearOpen.getAttribute('data-year-switch'))
+      .then((changed) => { if (changed) afterYearChange(); });
+    return;
+  }
+
+  const yearNew = target.closest('[data-year-create]');
+  if (yearNew) {
+    createOfferedYear(store, yearNew.getAttribute('data-year-create'))
+      .then((changed) => { if (changed) afterYearChange(); });
+    return;
+  }
+
   const opener = target.closest('[data-modal-open]');
   if (opener) { openModal(opener.getAttribute('data-modal-open'), opener); return; }
 
@@ -186,11 +228,30 @@ document.addEventListener('click', (e) => {
   }
 });
 
-/* THE SAVE CHIP'S STUB, for the console only, until WO-1.6 wires the store and deletes this line:
-   `portfoliosStub.saveCycle()` runs the chip through its five states. It writes nothing. */
-window.portfoliosStub = { saveCycle: demoSaveCycle };
+/* Everything that describes the open year, redrawn whenever the open year changes: at launch, and
+   after a switch or a new year. The year's classes go to the class strip, and its label to the
+   header's year button. */
+function afterYearChange() {
+  const doc = store.getDoc();
+  setClasses(doc ? doc.classes : []);
+  refreshYearButton(store);
+}
 
 paint();
+
+/* THE STORE, OPENED (WO-1.6). The frame is painted first, so the page is never blank while IndexedDB
+   answers. The year opened is the one last open on this browser, else the current school year, else
+   the newest; a device with none gets the current school year, created (year-document.js). If no year
+   can be opened at all, the chip goes red, because nothing the teacher does can be saved, and the
+   year button and its dialog say why. */
+store.boot().then(afterYearChange, (e) => {
+  console.error('Portfolios: no school year could be opened, so nothing can be saved. Cause:', e);
+  showSaveState('error');
+  showBootFailure(store, e);
+});
+
+/* The pending save is written the moment the page is hidden (store.js, flushWhenHidden). */
+flushWhenHidden(store, document, window);
 
 /* The install warning (WO-1.4). Asked at every launch, and again whenever the page comes back on
    screen: an iPad brings a backgrounded tab back without loading anything, and a laptop tab can stay

@@ -310,3 +310,86 @@ decision Print uses route D and the policy is not widened (docs/spike-tab-export
 **Console, besides A1:** a refusal of `static.cloudflareinsights.com/beacon.min.js`, Cloudflare Web
 Analytics injected by the host, not ours; to be turned off in Cloudflare, never allowed (`ARCH-10`). Chrome
 also warns that `apple-mobile-web-app-capable` is deprecated (WO-1.4's `index.html`; a follow-up).
+
+### WO-1.6 — The year document store
+
+- [ ] A change persists across a reload and, 👤 on the iPad, across a force-quit and relaunch of the
+      installed app.
+- [x] `rev` rises by exactly one per save; two edits inside the debounce window are one save and one `rev`.
+- [x] A save failure shows the error state and is never silently swallowed.
+- [x] `store.read()` returns `null` on a fresh year; after one `store.update()`, the document has a
+      `portfolios` block and nothing else changed shape.
+- [x] Two school years coexist, and switching shows the right one.
+
+*2026-12-14, the implementer, on the laptop: Node 24, and headless Chrome 158 driven over the DevTools
+protocol at http://localhost:5178 (`node tools/serve.mjs`, the CSP in force), with a fresh profile. Nothing
+was run on the live site or the iPad.* **Line 1, reload half (met; the line stays open for the 👤 half):**
+`tools/tests/store.test.mjs` *"a change persists across a reload"* (a second store over the same storage
+opens the change at the same `rev`, and opening is not a save). In Chrome: `store.update((d) => { d.testProbe
+= 'kept across a reload'; })`, the chip went to *✓ Saved*, `rev` 2; after `Page.reload` the store's
+document and the record read straight out of IndexedDB (`indexedDB.open('portfolios')`, store `years`) both
+had `testProbe` and `rev` 3 (one more save in between). **Line 2:** store.test.mjs *"rev rises by exactly
+one per save"*, *"two edits inside the debounce window are one save and one rev"* (the second edit 700 ms
+into the 800 ms window restarts it; one write, `rev` +1), *"a stream of edits is saved by the 5s
+ceiling"*, *"a retry that lands is one save and one rev"*. In Chrome two edits 300 ms apart moved `rev`
+from 2 to 3. **Line 3:** a real `DataCloneError`, no stub: `store.update((d) => { d.testTrap = () => {}; })`.
+The chip went *⏳ Saving… → ↻ Retrying… → ✕ Save failed* and stayed red, the live region said *"Save
+failed. Your last change may not be stored."*, the console printed `store: the year document for
+2026-2027 could not be saved, and the last change is only in memory… Cause: DataCloneError: Failed to
+execute 'put' on 'IDBObjectStore': () => {} could not be cloned.`, and `rev` stayed 3 (put back). Removing
+the trap saved at `rev` 4, *✓ Saved*. Node proves the same with an injected failure and with the same
+DataCloneError, and that a failed save is not rescheduled (the chip does not flap). With IndexedDB itself
+refused at launch (a stand-in that throws `SecurityError`), the chip showed *✕ Save failed*, the year
+button `—`, and the year dialog and live region said *"Portfolios could not open its storage on this
+device, so nothing can be saved…"*. **Line 4:** store.test.mjs *"store.read() is null on a fresh year; one
+update() adds the block and changes nothing else"*: the block is handed over as `{}`, the document's keys
+are the eight of data-model.md plus `portfolios`, and `schemaVersion`, `docId`, `year`, `classes`,
+`students`, `assignments` are deep-equal to before; `rev` +1. In Chrome on a fresh year `store.core.read()`
+was `null`, and after `store.core.update((b) => { b.testProbeBlock = 1; })` the only new key was
+`portfolios`. **Line 5:** store.test.mjs *"two school years coexist, and switching shows the right one"*. In
+Chrome: the year dialog listed 2026-2027 (*The current school year*, *Open now*) and offered *Start
+2027-2028*; pressing it opened an empty 2027-2028 (`rev` 1, no `testProbe`), the header said 2027-2028 and
+the live region *"Started and opened the 2027-2028 school year."* A marker saved there; switching back
+showed 2026-2027 with its own marker, forward again showed 2027-2028's, and a reload reopened 2027-2028 (the
+remembered year). With both years present the dialog offered nothing: *"This school year and the next are
+both on this device already."* Also seen: an edit followed by `visibilitychange` to hidden was in
+IndexedDB 150 ms later, before the 800 ms debounce. The test markers were removed afterwards, and the
+profile was a throwaway.
+
+**Reaching the store from the console.** Nothing is put on `window`. In DevTools, on the app's page:
+`const { store } = await import('/shell/shell.js');` gives the page's one store (a module loads once per
+page). `store.getDoc()` is the open document; `store.update(fn)` changes it; `store.core` is the contract's
+`read()`/`update(fn)`. Every change below is a fictional marker, removed at the end.
+
+**At the desk** (laptop, Chrome or Edge, http://localhost:5178 or the live site; DevTools open on Console):
+
+1. **Reload.** Run `store.update((d) => { d.testProbe = 'desk check'; })`. Within a second the chip says
+   *✓ Saved*. Reload the page, run the `import` line again, then `store.getDoc().testProbe`: `'desk check'`.
+2. **rev.** Note `store.getDoc().rev`. Run `store.update((d) => { d.testProbe = 'a'; }); store.update((d) => {
+   d.testProbe = 'b'; });` and wait two seconds: `rev` is exactly one higher.
+3. **Save failure.** Run `store.update((d) => { d.testTrap = () => {}; })`. The chip shows *↻ Retrying…*,
+   then *✕ Save failed*, and stays red; the console names `DataCloneError`; `rev` is unchanged. Then
+   `store.update((d) => { delete d.testTrap; })`: *✓ Saved*, `rev` one higher.
+4. **The core's store.** Only on a year whose block is absent (`store.core.read()` is `null`):
+   `store.core.update((b) => { b.testProbeBlock = 1; })`, then `Object.keys(store.getDoc())`: the earlier keys
+   plus `portfolios`. Clean up: `store.update((d) => { delete d.portfolios; delete d.testProbe; })`.
+5. **Two years.** Press the year in the header. The dialog lists this device's years and offers *Start
+   <year>*. Press it: the header shows the new year. Press the year again and *Open* the other one: the
+   header changes back, and `store.getDoc().year` agrees.
+
+**👤 On the iPad** (Safari, Portfolios installed to the home screen, from https://portfolios.hwgteach.com
+after the push that deploys this work order; record the iPadOS version in § Environment):
+
+6. Open Portfolios from the home-screen icon. The header shows the school year. Press it, and check the
+   dialog, its rows and its buttons are comfortable to tap (44 px).
+7. Make a change that lands in IndexedDB. The iPad has no console, so the change is a new school year:
+   in the year dialog, press *Start <year>* (2027-2028 until 1 July 2027). The header shows it and the chip
+   says *✓ Saved*: that is the new year's document written. *Opening* a year that is already there is not
+   this check, because which year is open is a preference, not the document. If the dialog offers nothing
+   (both years already on the iPad), this check waits for the roster (WO-1.9), or is run with Safari's Web
+   Inspector from a Mac using the console steps above.
+8. Wait two seconds. Swipe up to the app switcher and swipe Portfolios away. Relaunch it from the
+   home-screen icon.
+9. The header shows the year started in step 7, and the year dialog lists it beside the year that was there
+   before. Pass: the document survived the force-quit. Write the date, the iPadOS version and the result in
+   a note below.
