@@ -687,3 +687,82 @@ steps, with its *Practice* class.
    fingertip (44 px) and none needs a second tap.
 6. Swipe Portfolios away and relaunch it from the icon: the new id is still there. Write the date and the
    result in a note below.
+
+### WO-1.11 — Re-import reconciles on ids
+
+- [x] Fixture pair (before and after): an added student, a removed student and a renamed student are each
+      shown before saving, and handled as above after.
+- [x] A removed student stays in `students` with their id and folder, off the class roster.
+- [x] No existing student's id changes on any re-import.
+- [x] A no-id-column re-import over a class with generated ids does not mint a second set.
+- [x] A file with `Period 1` and `period 1` makes one class, and a re-import naming either finds it.
+
+*2026-12-14, the implementer, on the laptop: Node 24.18.0, and headless Chrome 158 driven over the
+DevTools protocol at http://localhost:5178 (the Content Security Policy in force), a fresh profile per run,
+each CSV chosen through the dialog's real file input. The files are the fictional fixtures in
+[`data/samples/`](data/samples/README.md). Nothing was run on the live site or the iPad. The boxes are left
+for the verifier: the evidence for each is below.* **Line 1:** `node tools/tests/roster-reconcile.test.mjs`
+(12 checks, the real store on an in-memory backend). `roster-reimport-before.csv` makes *Sample Block R*
+(4 students); planning `roster-reimport-after.csv` against it (its class column says `sample block r`)
+finds the year's class, writes nothing, and reports `RB2026E` new, `RB2026C` *Lindqvist → Lindqvist-Hale*,
+`RB2026B` (Marchetti, Felix) removed, two unchanged. In Chrome the check view showed the card *Sample Block
+R, already in 2026-2027 · Matched on each student’s id: 2 unchanged, 1 new, 1 name change, 1 taken off the
+roster. No id changes.*, the lists *＋ New to the year (1): Castellano, Wren · RB2026E* and *✎ Name changes
+(1): Lindqvist, Rosa → Lindqvist-Hale, Rosa · RB2026C*, the caution box *⚠ Not in this file, so taken off
+the Sample Block R roster (1): Marchetti, Felix · RB2026B*, a *Change* badge on every preview row, and the
+button *Update Sample Block R*. After it: *✓ Updated Sample Block R from “roster-reimport-after.csv”…*, and
+the Roster screen listed Okonkwo, Lindqvist-Hale, Achebe and Castellano, in that order. **Line 2:** in
+Node, after the import `RB2026B` is on no roster and its record is deep-equal to before (`idFrom: "csv"`,
+`folderId: "fakeFolderIdForReimportFM02"`); the student count rose by exactly the one added; the stored
+record equals memory; one save (`rev` + 1). **Line 3:** in Node, every student's `id` and `idFrom` in the
+year before a re-import is unchanged after it, across the fixture pair, five random codes (Block C) with
+one of them first typed by hand (`HAND01`, `manual`) and re-imported with the ids in another order, a name
+corrected and a newcomer; the same file a second time is
+*nothing to change* and draws no random number. **Line 4:** in Node, `roster-block-c-no-ids.csv` imported
+twice: the second is refused `reimport_no_id_column`, planning offers 0 codes, the import calls
+`crypto.getRandomValues` 0 times, and the document, `rev`, stored record and write count are unchanged; the
+same with `roster-name-only.csv` and the class typed as ` BLOCK c `; a row with an empty id over a class
+with students is refused `reimport_row_no_id` by row, even when its name is exactly a student's. In Chrome
+the second Block C import showed *No id column, so Block C cannot be matched*, the refusal *“Block C” is
+already a class in 2026-2027, with 5 students, and this file has no id column…*, and the button disabled.
+**Line 5:** in Node and in Chrome, `roster-class-name-case.csv` makes one class, *Period 1*, of 3; a file
+naming `period 1` in its class column and one with no class column and *PERIOD 1* typed each found it (no
+second class; after a later file naming *period 1* and a new *Block N*, the class strip read *All classes /
+Block C / Period 1 / Block N*). `node tools/tests/class-name.test.mjs`
+also fails if any file in `app/` compares a class name outside `app/shell/class-name.js`. **Also seen:** a
+file naming *period 1* and a new *Block N* made the code, updated Period 1 and made Block N in one save
+(button *Make 1 code, update Period 1 and import 1 student into Block N*); the same file twice shows
+*Nothing to change*, disabled. The console held only Chrome's existing `apple-mobile-web-app-capable`
+deprecation warning. No new control was added, so the coarse block gained only a 13 px font line.
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`, in a **Guest window**
+so the fictional classes are thrown away when it closes).
+
+1. **The fixture pair.** *Import a class list…* → `data/samples/roster-reimport-before.csv` → *Import 4
+   students*. Then *Import a CSV…* → `data/samples/roster-reimport-after.csv`. Before pressing anything,
+   check: the class line says the file *updates Sample Block R*; the card lists Castellano, Wren as new,
+   Lindqvist → Lindqvist-Hale as a name change, and Marchetti, Felix in the gold box as taken off and kept;
+   each preview row has a badge. Press *Update Sample Block R*. The roster shows four students, Felix gone,
+   Rosa renamed with the same id `RB2026C`, Wren added with her folder.
+2. **Felix is kept.** Settings → *Download backup*, open the file in a text editor and find `RB2026B`: he
+   is in `students` with `fakeFolderIdForReimportFM02`, and in no class's `roster`.
+3. **The same file again.** *Import a CSV…* → `roster-reimport-after.csv` again: the card says the file
+   matches exactly and the button reads *Nothing to change*, greyed. Press *Cancel*.
+4. **No ids, no second set.** *Import a class list…* → `data/samples/roster-block-c-no-ids.csv` → *Make 5
+   codes and import 5 students*; note the five codes. Import the same file again: the id box says *No id
+   column, so Block C cannot be matched*, the red box explains why, and the button is greyed. Cancel: the
+   five codes on the Block C roster are the same five.
+5. **One class, whatever the case.** Import `data/samples/roster-class-name-case.csv`: the class line says
+   it makes *1 class: Period 1 (3 students)*. Import it again, choosing *Not imported* for its *Class* column
+   and typing `PERIOD 1` as the class name: the class line says the file *updates Period 1*, and the card
+   says it matches exactly (*Nothing to change*), so it found the class rather than making one. Cancel: the
+   class strip still has one *Period 1*.
+
+**👤 On the iPad** (Safari, Portfolios installed to the home screen, from https://portfolios.hwgteach.com
+after the push that deploys this work order), in the **empty 2027-2028 year** used for WO-1.9's iPad steps.
+
+6. Save `data/samples/roster-reimport-before.csv` and `roster-reimport-after.csv` to the iPad's Files.
+   Import the first, then the second, as in step 1. The card and the gold box read without zooming, and the
+   preview table scrolls sideways inside the dialog, not the page. Press the update button: the roster
+   shows the four students. Swipe Portfolios away and relaunch from the icon: still four, Felix gone from
+   the roster. Write the date and the result in a note below.

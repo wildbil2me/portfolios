@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 13/16 `[████████░░] 81%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 14/16 `[█████████░] 88%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -64,7 +64,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **28/92 `[███░░░░░░░] 30%`** |
+| | | **Overall** | **29/92 `[███░░░░░░░] 32%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -257,7 +257,7 @@ back.
       § The standalone's roster)*: non-archived classes offered, a roster id with no student refused, and **only** class and
       student ids and names copied — accommodations, medical, guardian and grade data never read into the
       store (rubricPrint §18).
-- [ ] 🚩 **Re-import reconciles on ids**: same id is the same student; new ids added; missing ids named and
+- [x] 🚩 **Re-import reconciles on ids**: same id is the same student; new ids added; missing ids named and
       kept, never deleted, because a printed sheet may still come back (rubricPrint §20, §21).
 - [x] The frame: header, class tabs (All classes + each class), `.screen-nav` switcher, lifted from Planbook
       and the mockup. `localStorage` for whitelisted UI prefs only.

@@ -61,3 +61,19 @@ in them is used by another demo file, by the files above or by the sample backup
 | `roster-demo-three-periods.csv` | `Student Name` full name (`Last, First`) · `Period` class · `Email` not imported. Excel's "CSV UTF-8": BOM and CRLF. Accents, hyphens and an apostrophe in names | Three classes (*Period 3* 8, *Period 4* 9, *Period 5* 9): 26 codes, made only on import. A class-sized Roster screen |
 | `roster-demo-honors-with-ids.csv` | `First Name` · `Last Name` · `Student ID` · `Class` · `Drive Folder` (links, a bare id, blanks) | One class, *English 9 Honors*, 8 students with ids from the file; 3 folders stored as folder ids |
 | `roster-demo-step5-three-students.csv` | `Name` full name (`Last, First`) · `Class` | One class, *Step 5 Demo*, 3 codes. The shape [TESTING.md](../../TESTING.md) § WO-1.9 step 5 asks for, for a dry run. Step 5 itself still wants a file exported from Excel or Sheets |
+
+## A class list brought in again (WO-1.11)
+
+Read by `tools/tests/roster-reconcile.test.mjs`, and chosen by hand in [TESTING.md](../../TESTING.md)
+§ WO-1.11. LF, no byte-order mark. No other file here uses their ids, or *Sample Block R*; *Period 1* is
+also a class of `roster-two-periods-with-ids.csv` (the name the work order's Acceptance gives), so do not
+import those two into one year by hand unless a re-import is what you want.
+
+| File | Headers, and what they are read as | What the import does with it |
+|---|---|---|
+| `roster-reimport-before.csv` | `First Name` · `Last Name` · `Student ID` · `Class` · `Folder ID` | One class, *Sample Block R*: 4 students (`RB2026A`–`RB2026D`), 3 with folders |
+| `roster-reimport-after.csv` | the same; the class written `sample block r` | Brought in after the first, it updates *Sample Block R*: `RB2026E` (Castellano, Wren) added, `RB2026C` renamed Lindqvist → Lindqvist-Hale, `RB2026B` (Marchetti, Felix, with a folder) taken off the roster and kept in the year. Tomas's blank folder cell keeps his folder |
+| `roster-class-name-case.csv` | `Name` full name (`Last, First`) · `ID` · `Class`, written `Period 1` and `period 1` | One class, *Period 1*, of 3 |
+
+The same id is the same student, so a re-import changes no id; a file with no id column over a class with
+students is refused (try `roster-block-c-no-ids.csv` twice), and no code is made.

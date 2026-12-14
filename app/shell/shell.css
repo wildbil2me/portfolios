@@ -1,6 +1,6 @@
 /*
   The frame's stylesheet: base layer, header, class tabs, the install banner, the `.screen-nav`
-  switcher, panels, the modal, the save chip, backup and restore (WO-1.7), the roster and its CSV import (WO-1.9), and the id typed by hand (WO-1.10). Lifted from mockups/interface.html, which is built on the style book's
+  switcher, panels, the modal, the save chip, backup and restore (WO-1.7), the roster and its CSV import (WO-1.9), the id typed by hand (WO-1.10), and a class list brought in again (WO-1.11). Lifted from mockups/interface.html, which is built on the style book's
   starter template, and from Planbook's src/shell.css where the mockup had less (the empty class
   strip, the long class name). Every value is from design/tokens.json.
 
@@ -476,6 +476,12 @@ button, input, select, textarea { font-family: inherit; }
 .modal-body .import-box-head { font-size: 12px; font-weight: 700; line-height: 1.5; color: inherit; }
 .import-box-list { margin: 6px 0 0 18px; font-size: 12px; line-height: 1.5; }
 .import-box-list li + li { margin-top: 4px; }
+/* A class list brought in again over a class the year has (WO-1.11): a subdued card per class, its
+   lists of what changes one under another, and the students taken off the roster in the caution box
+   above (the folder notes' tone: a thing to see before saving, not an error). No control in it. */
+.reconcile-card + .reconcile-card { margin-top: 10px; }
+.reconcile-group { margin-top: 10px; }
+.modal-body .reconcile-note { margin-top: 6px; font-size: 12px; line-height: 1.5; color: inherit; }
 
 /* ══════════════════════════════════════════════════════════════════════════════
    RESPONSIVE — LAST, and in this order (ARCH-03): coarse → 1024 → 640.
@@ -504,7 +510,8 @@ button, input, select, textarea { font-family: inherit; }
   input, select, textarea { font-size: 16px; }
   /* Repeated on the classes, which out-rank the bare elements above and set 13px. */
   .field-input, .field-select { min-height: 44px; font-size: 16px; }
-  .file-pick-hint, .import-box-list, .modal-body .import-box-head, .roster-status, .id-warning { font-size: 13px; }
+  .file-pick-hint, .import-box-list, .modal-body .import-box-head, .roster-status, .id-warning,
+  .modal-body .reconcile-note { font-size: 13px; }
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }

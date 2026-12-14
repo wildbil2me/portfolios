@@ -36,11 +36,26 @@
   ── REFUSALS, BY NAME, AND NOTHING SAVED ON ANY OF THEM ──
 
   Every refusal names the row and the id (or says there is none): `id_not_encodable` (an id that breaks
-  qr-spec.md § 1), `roster_id_collision` (two rows with one id, or a row whose id is already a student's
-  in the year), `row_no_name`, `row_no_class`, and `class_exists` (re-importing over a class that exists
-  is WO-1.11's reconcile, not built yet, so it is refused rather than half-done). One refusal blocks the
-  whole file: importRoster() writes nothing unless planImport() found nothing to refuse. A partial
-  import is a class with students missing that nobody notices until a sheet will not print.
+  qr-spec.md § 1), `roster_id_collision` (two rows with one id, or a row for a NEW class whose id is
+  already a student's in the year), `row_no_name`, `row_no_class`, and WO-1.11's four below. One refusal
+  blocks the whole file: importRoster() writes nothing unless planImport() found nothing to refuse. A
+  partial import is a class with students missing that nobody notices until a sheet will not print.
+
+  ── A CLASS ALREADY IN THE YEAR IS RECONCILED, NEVER REPLACED (WO-1.11) ──
+
+  Rows naming a class the year already has (by class-name.js's one rule: `period 1` is `Period 1`) are
+  brought into it through roster-reconcile.js, matched on the id: same id, same student, a name change
+  shown; a new id added; an id missing from the file named, taken off the roster and kept in the year.
+  The plan shows all of it before anything is saved. A file may name classes the year has and classes
+  it does not: each existing one is reconciled, each new one is made as before, all in one save.
+
+  Refused, naming the rows: `reimport_no_id_column` (a file with no id column, over a class that has
+  students: nothing to match on, and new codes would be a second set for the same children, rubricPrint
+  §21) and `reimport_row_no_id` (a row with an empty id cell, over a class that has students). Names are
+  never matched instead, silently or with a confirmation (WO-1.11's decision, recorded in the work
+  order). Also refused: `class_name_twice` (a name that matches two classes already in the year, which
+  only a year made before the rule can hold) and `class_archived` (a name that matches an archived
+  class, whose students the screens no longer show).
 
   ── THE FOLDER COLUMN ──
 
@@ -56,6 +71,8 @@
 import { parseCsv } from './csv.js';
 import { checkStudentId, STUDENT_ID_MAX_BYTES } from '../core/logic/ids.js';
 import { findCollisions, randomStudentCode, newId } from './ids.js';
+import { classNameKey, classesNamed } from './class-name.js';
+import { planReconcile, applyReconcile } from './roster-reconcile.js';
 
 /* A class list is a few kilobytes. Past this it is a whole spreadsheet exported by mistake, or not a
    spreadsheet at all, and reading it into a preview would freeze an iPad tab (Planbook's number). */
@@ -141,8 +158,6 @@ export function whyNotAnId(check) {
 export const ID_RULE_WORDS = 'Ids use only A–Z, a–z, 0–9, - _ and . (at most ' + STUDENT_ID_MAX_BYTES + ')';
 
 function blank(cell) { return String(cell == null ? '' : cell).trim() === ''; }
-
-function classKey(name) { return String(name || '').trim().toLowerCase(); }
 
 /* ── the file ────────────────────────────────────────────────────────────── */
 
@@ -297,12 +312,21 @@ export function folderFrom(cell) {
     problems      the mapping's, and a missing class name: the import cannot run until each is chosen
     rows          one per non-blank row under the header: { row, first, last, className, id, idFrom,
                   folderId, folderValue, folderBad }. `id` is '' and `idFrom` 'random' where a code
-                  will be made
-    classes       the classes the file makes, in order of first appearance: { name, count }
+                  will be made. `className` is the class the row goes into, as the year names it when
+                  the year has it. A row for a class already in the year also has `status` ('new',
+                  'same', 'joins' or 'no_id', roster-reconcile.js's) and, where they apply, `rename`
+                  ({ from, to }), `folderChange` ({ from, to }) and `joinsFrom` (the classes a student
+                  joining this one is in now)
+    classes       the classes the file names, in order of first appearance, one per name by
+                  class-name.js's rule: { name, count, existing, classId, reconcile }. `existing` is
+                  true for a class already in the year, and `reconcile` is then roster-reconcile.js's
+                  plan for it (its `removed` are the students the file takes off the roster)
     refusals      { code, rows, id, message }: the file cannot be imported until each is fixed in it
     folderNotes   { row, value, message }: a folder value that is not a Drive folder, named and not stored
     idHeader      the header of the column read as the id, or ''
     codesToMake   how many rows get a random code
+    changes       how many things the import would change: 0 when every class it names is already in
+                  the year exactly as the file has it
     ready         true when there is nothing to choose and nothing to refuse
 
   `className` is the class the teacher named, used only when no column is read as the class.
@@ -323,7 +347,7 @@ export function planImport(doc, file, mapping, className) {
 
   const plan = {
     problems, rows: [], classes: [], refusals: [], folderNotes: [],
-    idHeader: col('id') >= 0 ? headers[col('id')] : '', codesToMake: 0, ready: false,
+    idHeader: col('id') >= 0 ? headers[col('id')] : '', codesToMake: 0, changes: 0, ready: false,
   };
   /* With no way to read a name, every row would be refused for having none: noise over the one problem
      that matters. The rows are read once the mapping can be. */
@@ -381,8 +405,79 @@ export function planImport(doc, file, mapping, className) {
       + 'the spreadsheet, or leave the cell empty for a new code; Portfolios never changes an id to make it fit.');
   }
 
-  /* Two rows with one id, and a row whose id is already a student's in the year (roster_id_collision).
-     Compared exactly, as the core compares ids. */
+  /* The classes the file names, one per name by class-name.js's rule, so `Period 1` and `period 1` in
+     one file are one class, named as it first appears. A name the year already has is that class: its
+     rows are reconciled into it on their ids (roster-reconcile.js), never made into a second class. */
+  const yearClasses = doc && Array.isArray(doc.classes) ? doc.classes : [];
+  const groups = new Map();
+  for (const r of plan.rows) {
+    if (!r.className) continue;
+    const key = classNameKey(r.className);
+    if (!groups.has(key)) groups.set(key, { key, name: r.className, members: [], existing: false });
+    groups.get(key).members.push(r);
+  }
+  const groupOf = (r) => (r.className ? groups.get(classNameKey(r.className)) : null);
+  const rowsOf = (g) => g.members.map((r) => r.row);
+
+  for (const g of groups.values()) {
+    const matches = classesNamed(yearClasses, g.name);
+    if (!matches.length) continue;
+    g.existing = true;
+    if (matches.length > 1) {
+      refuse('class_name_twice', rowsOf(g), '', quoted(g.name) + ' matches ' + matches.length + ' classes already in '
+        + year + ': ' + matches.map((c) => quoted(c.name)).join(' and ') + '. A class name is the same class '
+        + 'whatever its capital letters, so Portfolios cannot tell which one ' + plural(g.members.length, 'row', 'rows')
+        + ' of this file ' + (g.members.length === 1 ? 'is' : 'are') + ' for, and will not choose. Give '
+        + (g.members.length === 1 ? 'it' : 'them') + ' a class name that is not in the year yet.');
+      g.blocked = true;
+      continue;
+    }
+    const cls = matches[0];
+    g.classId = cls.id;
+    g.name = String(cls.name);
+    if (cls.archived) {
+      refuse('class_archived', rowsOf(g), '', quoted(g.name) + ' is an archived class in ' + year + '. Its students '
+        + 'are not shown on any screen, so a class list brought into it could not be checked there. Give '
+        + (g.members.length === 1 ? 'this row' : 'these rows') + ' a class name that is not in the year yet.');
+      g.blocked = true;
+      continue;
+    }
+    /* The rows themselves are the reconcile's rows ({ id, first, last, folderId }), so each entry's
+       `row` is the plan's row and its answer is written back onto it for the dialog. */
+    g.reconcile = planReconcile(doc, cls.id, g.members);
+    for (const e of g.reconcile.entries) {
+      e.row.status = e.status;
+      if (e.rename) e.row.rename = e.rename;
+      if (e.folder) e.row.folderChange = e.folder;
+      if (e.classNames) e.row.joinsFrom = e.classNames;
+    }
+    const onRoster = Array.isArray(cls.roster) ? cls.roster.length : 0;
+    const has = quoted(g.name) + ' is already a class in ' + year + ', with ' + plural(onRoster, 'student', 'students');
+    if (g.reconcile.noId.length && col('id') < 0) {
+      refuse('reimport_no_id_column', rowsOf(g), '', has + ', and this file has no id column, so its '
+        + plural(g.members.length, 'row', 'rows') + ' for it cannot be matched to them. A class list brought in '
+        + 'again is matched on each student’s id. Without ids, Portfolios cannot tell a student already in the '
+        + 'class from a new one: it will not guess from the names, because two students can share a name, and '
+        + 'it will not make new codes, because a student already in the class would get a second id while '
+        + 'their sheets carry the first. Add a column with each student’s id (the Roster screen shows them) '
+        + 'and choose the file again.');
+    } else if (g.reconcile.noId.length) {
+      const rows = g.reconcile.noId.map((e) => e.row.row);
+      refuse('reimport_row_no_id', rows, '', rowWords(rows) + (rows.length === 1 ? ' has' : ' have') + ' no id, and '
+        + has + '. A row with no id cannot be matched to them: Portfolios will not guess from the name, and will '
+        + 'not make a new code, because a student already in the class would get a second id. Fill in '
+        + (rows.length === 1 ? 'its id' : 'each row’s id') + ': a student already in the class has theirs on the '
+        + 'Roster screen, and a new student needs an id of their own.');
+    }
+  }
+  for (const r of plan.rows) {
+    const g = groupOf(r);
+    if (g) r.className = g.name;
+  }
+
+  /* Two rows with one id, and a row for a NEW class whose id is already a student's in the year
+     (roster_id_collision). Compared exactly, as the core compares ids. A row for a class the year
+     already has is not a clash: the same id there is the same student (roster-reconcile.js). */
   const withId = plan.rows.filter((r) => r.id);
   for (const clash of findCollisions(withId.map((r) => r.id))) {
     const rows = clash.indexes.map((i) => withId[i].row);
@@ -393,6 +488,8 @@ export function planImport(doc, file, mapping, className) {
   const yearStudents = doc && Array.isArray(doc.students) ? doc.students : [];
   const inYear = new Map(yearStudents.map((s) => [s && s.id, s]));
   for (const r of withId) {
+    const g = groupOf(r);
+    if (g && g.existing) continue;
     const there = inYear.get(r.id);
     if (!there) continue;
     refuse('roster_id_collision', [r.row], r.id, 'Row ' + r.row + ': the id ' + quoted(r.id)
@@ -400,26 +497,12 @@ export function planImport(doc, file, mapping, className) {
       + 'cannot share an id. Give this row a different id, or leave it empty for a new code.');
   }
 
-  /* The classes the file makes, and any that is already in the year. Adding to a class that exists is
-     WO-1.11's reconcile, so it is refused here, not half-done. */
-  const yearClasses = doc && Array.isArray(doc.classes) ? doc.classes : [];
-  const byName = new Map();
-  for (const r of plan.rows) {
-    if (!r.className) continue;
-    if (!byName.has(r.className)) byName.set(r.className, { name: r.className, count: 0, rows: [] });
-    const c = byName.get(r.className);
-    c.count++;
-    c.rows.push(r.row);
-  }
-  for (const c of byName.values()) {
-    if (yearClasses.some((y) => y && classKey(y.name) === classKey(c.name))) {
-      refuse('class_exists', c.rows, '', quoted(c.name) + ' is already a class in ' + year + ', and '
-        + plural(c.count, 'row', 'rows') + ' of this file would go into it. Adding students to a class that '
-        + 'already exists is not built yet, so this file cannot be imported as it is. Use a class name '
-        + 'that is not in the year yet.');
-    }
-  }
-  plan.classes = [...byName.values()].map(({ name, count }) => ({ name, count }));
+  plan.classes = [...groups.values()].map((g) => {
+    const c = { name: g.name, count: g.members.length, existing: g.existing };
+    if (g.classId) c.classId = g.classId;
+    if (g.reconcile) c.reconcile = g.reconcile;
+    return c;
+  });
 
   /* A folder value that is not a Drive folder: named, and not stored. */
   for (const r of plan.rows) {
@@ -432,7 +515,15 @@ export function planImport(doc, file, mapping, className) {
   }
 
   plan.refusals.sort((a, b) => a.rows[0] - b.rows[0]);
-  plan.codesToMake = plan.rows.filter((r) => !r.id).length;
+  /* A code is made only for a row with no id going into a NEW class, or into a class with no students
+     yet. A row with no id for a class that has students is refused above, never given a code. */
+  plan.codesToMake = plan.rows.filter((r) => {
+    if (r.id) return false;
+    const g = groupOf(r);
+    return !g || !g.existing || !!(g.reconcile && g.reconcile.canMint);
+  }).length;
+  plan.changes = plan.rows.filter((r) => { const g = groupOf(r); return !g || !g.existing; }).length
+    + [...groups.values()].reduce((n, g) => n + (g.reconcile ? g.reconcile.changes : 0), 0);
   plan.ready = !plan.problems.length && !plan.refusals.length && plan.rows.length > 0;
   return plan;
 }
@@ -444,6 +535,11 @@ export function planImport(doc, file, mapping, className) {
   Writes nothing: importRoster() hands the answer to store.update(). Each code is checked against every
   id in the year and in the file, and against the codes drawn before it (randomStudentCode() redraws on
   a clash). `deps` lets a test count the draws; the app passes nothing.
+
+  Returns { classes, students, updates }: the new classes and the new students in them, and, for each
+  class already in the year, { plan, codes } for roster-reconcile.js's applyReconcile(). A code is drawn
+  for a class already in the year only when it has no students yet (the reconcile's `canMint`); for any
+  other, a row with no id was refused by planImport() and never reaches here.
 */
 export function buildImport(plan, doc, deps = {}) {
   if (!plan || !plan.ready) throw new Error('buildImport: the plan is not ready to import');
@@ -456,14 +552,37 @@ export function buildImport(plan, doc, deps = {}) {
   for (const r of plan.rows) if (r.id) taken.add(r.id);
   const takenClasses = new Set(yearClasses.map((c) => c && c.id));
 
-  const classes = plan.classes.map((c) => {
+  const byKey = new Map(plan.classes.map((c) => [classNameKey(c.name), c]));
+  const classes = [];
+  const newByKey = new Map();
+  const updates = [];
+  const entryOf = new Map();
+  for (const c of plan.classes) {
+    if (c.existing) {
+      const update = { plan: c.reconcile, codes: new Map() };
+      updates.push(update);
+      for (const e of c.reconcile.entries) entryOf.set(e.row, { entry: e, update });
+      continue;
+    }
     const id = recordId('c', takenClasses);
     takenClasses.add(id);
-    return { id, name: c.name, archived: false, roster: [] };
-  });
-  const classByName = new Map(classes.map((c) => [c.name, c]));
+    const made = { id, name: c.name, archived: false, roster: [] };
+    classes.push(made);
+    newByKey.set(classNameKey(c.name), made);
+  }
 
-  const added = plan.rows.map((r) => {
+  const added = [];
+  for (const r of plan.rows) {
+    const target = byKey.get(classNameKey(r.className));
+    if (target && target.existing) {
+      if (!r.id) {
+        const { entry, update } = entryOf.get(r);
+        const code = studentCode(taken);
+        taken.add(code);
+        update.codes.set(entry, code);
+      }
+      continue;
+    }
     let id = r.id;
     let idFrom = 'csv';
     if (!id) {
@@ -475,32 +594,41 @@ export function buildImport(plan, doc, deps = {}) {
        nothing the reader happened to keep. */
     const student = { id, idFrom, first: r.first, last: r.last };
     if (r.folderId) student.folderId = r.folderId;
-    classByName.get(r.className).roster.push(id);
-    return student;
-  });
-  return { classes, students: added };
+    newByKey.get(classNameKey(r.className)).roster.push(id);
+    added.push(student);
+  }
+  return { classes, students: added, updates };
 }
 
 /*
   The import: the plan made again against the year as it is NOW (the dialog's copy may be minutes old,
-  and a restore or a year switch may have happened under it), and, only if it is ready, the codes drawn
-  and the classes and students added in ONE store.update(), so the whole file is one save. On any
-  refusal or open problem nothing is called on the store at all: the document, its rev and what is
-  stored are exactly as they were.
+  and a restore or a year switch may have happened under it), and, only if it is ready, the codes drawn,
+  the new classes and students added and every class already in the year reconciled, in ONE
+  store.update(), so the whole file is one save. On any refusal or open problem nothing is called on the
+  store at all: the document, its rev and what is stored are exactly as they were. A file that changes
+  nothing (every class it names already matches it exactly) writes nothing either.
 
-  Returns { ok: true, plan, added } or { ok: false, plan } (plan null when no year is open).
+  Returns { ok: true, plan, added, updated, unchanged } or { ok: false, plan } (plan null when no year is
+  open). `added` is { classes, students } (the new classes and their new students); `updated` is
+  applyReconcile()'s answer for each class already in the year; `unchanged` is true when nothing was
+  written because there was nothing to change.
 */
 export function importRoster(store, file, mapping, className, deps) {
   const doc = store.getDoc();
   if (!doc) return { ok: false, plan: null };
   const plan = planImport(doc, file, mapping, className);
   if (!plan.ready) return { ok: false, plan };
-  const added = buildImport(plan, doc, deps);
+  if (!plan.changes) {
+    return { ok: true, plan, added: { classes: [], students: [] }, updated: [], unchanged: true };
+  }
+  const built = buildImport(plan, doc, deps);
+  let updated = [];
   store.update((d) => {
     if (!Array.isArray(d.classes)) d.classes = [];
     if (!Array.isArray(d.students)) d.students = [];
-    d.classes.push(...added.classes);
-    d.students.push(...added.students);
+    updated = built.updates.map((u) => applyReconcile(d, u.plan, { idFrom: 'csv', codes: u.codes }));
+    d.classes.push(...built.classes);
+    d.students.push(...built.students);
   });
-  return { ok: true, plan, added };
+  return { ok: true, plan, added: { classes: built.classes, students: built.students }, updated, unchanged: false };
 }

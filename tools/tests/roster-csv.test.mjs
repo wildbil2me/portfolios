@@ -5,9 +5,10 @@
      - a file is read with the mapping on screen, and changing the mapping changes what is read;
      - a file with no id column COUNTS its codes when it is read, and draws them only on the import;
      - every refusal (an id that breaks qr-spec.md § 1, ids that clash in the file or with the year, a
-       row with no name, and the two this work order adds: a row with no class, a class already in the
-       year) names the row and the id, and leaves the year document, its rev and what is stored exactly
-       as they were;
+       row with no name, and the two this work order adds: a row with no class, and a class already in
+       the year, which WO-1.11 turned from a refusal into a reconcile, refused only when the file has no
+       ids to match on) names the row and the id, and leaves the year document, its rev and what is
+       stored exactly as they were;
      - a folder link is stored as its folder id, and a malformed one is named and not stored.
 
    Run:  node tools/tests/roster-csv.test.mjs */
@@ -170,7 +171,7 @@ await check('Excel\'s CSV (BOM, CRLF, quoted Last, First, a doubled quote, an em
     [2, 'Adeyemi', 'Joy'], [3, 'Brennan', 'Mason'], [4, 'Chen', 'Alex'], [5, 'Okafor', 'Sam "Sammy"'],
     [6, 'Rivera Jr.', 'Jordan'],
   ]);
-  assert.deepEqual(plan.classes, [{ name: 'Block C', count: 5 }]);
+  assert.deepEqual(plan.classes, [{ name: 'Block C', count: 5, existing: false }]);
   assert.equal(plan.idHeader, '');
   assert.equal(plan.codesToMake, 5);
 });
@@ -206,7 +207,7 @@ await check('the mapping on screen is what is read: changing a column changes th
   /* The class column set to Not imported: the teacher names the class, and it is one class. */
   const noClass = proposed.map((m) => (m === 'class' ? 'skip' : m));
   assert.deepEqual(planImport(year, file, noClass, '').problems.map((p) => p.code), ['class_name_missing']);
-  assert.deepEqual(planImport(year, file, noClass, '  Block J ').classes, [{ name: 'Block J', count: 4 }]);
+  assert.deepEqual(planImport(year, file, noClass, '  Block J ').classes, [{ name: 'Block J', count: 4, existing: false }]);
 });
 
 await check('the mapping\'s own problems: a field on two columns, two name sources, a first name alone', () => {
@@ -364,7 +365,7 @@ await check('a row with no name is refused, naming the row and its id; nothing s
   assert.match(plan.refusals[0].message, /^Row 3 has no name \(it has no id\)/);
 });
 
-await check('a row with no class, and a class already in the year, are refused too; nothing saved', async () => {
+await check('a row with no class, and a no-id file over a class with students (WO-1.11), are refused too; nothing saved', async () => {
   const { store, backend } = await sampleYear();
   const noClass = readCsvFile('Name,ID,Class\nJoy Adeyemi,JA2026,Block L\nAlex Chen,AC2026,\n');
   let out = await assertUnchanged(store, backend, () => importRoster(store, noClass, matchHeaders(noClass.headers), ''));
@@ -373,8 +374,10 @@ await check('a row with no class, and a class already in the year, are refused t
 
   const again = fileOf('roster-name-only.csv');
   out = await assertUnchanged(store, backend, () => importRoster(store, again, matchHeaders(again.headers), ' sample block a '));
-  assert.deepEqual(out.plan.refusals.map((x) => x.code), ['class_exists']);
-  assert.match(out.plan.refusals[0].message, /^“sample block a” is already a class in 2026-2027/);
+  /* WO-1.9 refused this as `class_exists`; WO-1.11 reconciles a class already in the year, and a file
+     with no id column cannot be reconciled. The class is named as the year names it. */
+  assert.deepEqual(out.plan.refusals.map((x) => x.code), ['reimport_no_id_column']);
+  assert.match(out.plan.refusals[0].message, /^“Sample Block A” is already a class in 2026-2027, with 2 students, and this file has no id column/);
 });
 
 await check('one refusal blocks the whole file: the good rows are not imported either', async () => {

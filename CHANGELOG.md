@@ -9,6 +9,24 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Re-import reconciles on ids — 2026-12-14
+
+WO-1.11. Re-importing a class list into a class that already exists updates it, matched on student ids.
+
+- `app/shell/roster-reconcile.js`: before anything is saved, the import dialog lists every student added,
+  joining, renamed or given a folder, and every student the file leaves out. Those students are taken off the
+  class roster and kept in the year with their id and folder, so a sheet already printed for them still
+  files. No existing student's id or `idFrom` ever changes. A file that changes nothing says "Nothing to
+  change".
+- A file with no id column, or a row with no id, is refused for a class that already has students, naming
+  the class and rows, and no code is made. Portfolios never matches on names and never makes a second set of
+  codes for the same children (rubricPrint §21). This replaces WO-1.9's `class_exists` refusal.
+- `app/shell/class-name.js`: one rule for class names. `Period 1` and `period 1` are the same class
+  everywhere; a file with both makes one class, and a later import naming either finds it.
+- Fixtures `data/samples/roster-reimport-before.csv`, `roster-reimport-after.csv`,
+  `roster-class-name-case.csv`. Shell cache `portfolios-shell-v8`. `tools/tests/roster-reconcile.test.mjs`,
+  `tools/tests/class-name.test.mjs`.
+
 ### An id typed by hand, locked at first print — 2026-12-14
 
 WO-1.10. A student's id can be edited by hand on the Roster screen, until the student is on paper.

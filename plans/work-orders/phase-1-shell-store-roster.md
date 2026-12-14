@@ -454,7 +454,7 @@ changed id would make that sheet unreadable (rubricPrint §21).
 
 ## WO-1.11 — Re-import reconciles on ids
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.9
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** M · 🚩 · **Depends on** WO-1.9
 **Closes roadmap** Phase 1 → "🚩 **Re-import reconciles on ids**: same id is the same student…"
 
 **Why it exists.** Rosters change during the year. A printed sheet may still come back for a student who
@@ -474,13 +474,22 @@ becomes `unknown_student` (rubricPrint §20, §21).
   `roster-csv.js:396-402` and compared ignoring case in `classKey`, so `Period 1` and `period 1` in one file
   made two classes that a later import could not name)*.
 
+*Decided 2026-12-14, while building it: matching by name is **refused**, not offered.* A file with no id
+column over a class that has students is refused (`reimport_no_id_column`), and so is a row with an empty id
+cell (`reimport_row_no_id`), each naming the class and the rows, with nothing saved and no code drawn. No
+name match is proposed, even row by row: two students can share a name, and a confirmation the teacher
+clicks through on a long list is the silent match by another route. This is rubricPrint's rule (`year.js`
+`reconcile()`, §20, §21): the id is the only thing to match on. The way out is the file with its ids, which
+the Roster screen shows. A class with no students yet has nobody to match, so a blank id there gets a new
+code, as in a first import.
+
 **Acceptance**
-- [ ] Fixture pair (before and after): an added student, a removed student and a renamed student are each
+- [x] Fixture pair (before and after): an added student, a removed student and a renamed student are each
       shown before saving, and handled as above after.
-- [ ] A removed student stays in `students` with their id and folder, off the class roster.
-- [ ] No existing student's id changes on any re-import.
-- [ ] A no-id-column re-import over a class with generated ids does not mint a second set.
-- [ ] A file with `Period 1` and `period 1` makes one class, and a re-import naming either finds it.
+- [x] A removed student stays in `students` with their id and folder, off the class roster.
+- [x] No existing student's id changes on any re-import.
+- [x] A no-id-column re-import over a class with generated ids does not mint a second set.
+- [x] A file with `Period 1` and `period 1` makes one class, and a re-import naming either finds it.
 
 **Traps** — rubricPrint §21: a blank-id CSV re-imported unchanged would mint a second set of ids for the
 same children, with sheets already printed under the first. That is the failure this work order exists for.

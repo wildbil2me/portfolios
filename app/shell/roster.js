@@ -27,6 +27,12 @@
   re-reads the file against the year as it is then (roster-csv.js, importRoster()). Escape, ✕, Cancel
   and "Choose another file" write nothing, because nothing before the button does.
 
+  A file naming a class the year already has UPDATES it (WO-1.11; roster-reconcile.js has the rules):
+  a card per such class lists every student new, joining, renamed or given a folder, and, in a caution
+  box, every student the file takes off the roster, each named and promised to stay in the year. Each
+  row of the preview carries a badge saying what happens to it. The teacher saves all of it or cancels:
+  nothing is ticked one by one. A file that changes nothing says so, and its button is disabled.
+
   ── NEVER A DEFAULT ROSTER (rubricPrint §16) ──
 
   There is no sample class anywhere in app/. While the open year has no class, every screen's panel
@@ -366,17 +372,28 @@ function renderPlan(store) {
   const plan = planImport(doc, pending.file, pending.mapping, pending.className);
   const classFromColumn = pending.mapping.includes('class');
 
-  /* The class: a column, or one class per file, named by the teacher. */
+  /* The class: a column, or one class per file, named by the teacher. A class the year already has is
+     updated, not made again (WO-1.11), and the summary says which is which. */
+  const made = plan.classes.filter((c) => !c.existing);
+  const updating = plan.classes.filter((c) => c.existing);
   const field = $(CLASS_FIELD_ID);
   if (field) field.classList.toggle('hidden', classFromColumn);
   if (classFromColumn) setClassInvalid('');
   const summary = $('rosterClassSummary');
   if (summary) {
-    summary.classList.toggle('hidden', !classFromColumn || !plan.classes.length);
-    summary.textContent = plan.classes.length
-      ? 'This file makes ' + plural(plan.classes.length, 'class', 'classes') + ': '
-        + plan.classes.map((c) => c.name + ' (' + plural(c.count, 'student', 'students') + ')').join(', ') + '.'
-      : '';
+    const said = [];
+    if (made.length && (classFromColumn || !updating.length)) {
+      said.push('This file makes ' + plural(made.length, 'class', 'classes') + ': '
+        + made.map((c) => c.name + ' (' + plural(c.count, 'student', 'students') + ')').join(', ') + '.');
+    }
+    if (updating.length) {
+      said.push((said.length ? 'It also updates ' : 'This file updates ')
+        + listWords(updating.map((c) => c.name + ' (' + plural(c.count, 'row', 'rows') + ')'))
+        + (updating.length === 1 ? ', a class' : ', classes') + ' already in ' + (doc && doc.year ? doc.year : 'this year')
+        + ', matched on each student’s id. What changes is listed below.');
+    }
+    summary.classList.toggle('hidden', !said.length || (!classFromColumn && !updating.length));
+    summary.textContent = said.join(' ');
   }
 
   /* Where the ids come from, and how many codes will be made, and why. */
@@ -387,6 +404,10 @@ function renderPlan(store) {
     if (!plan.rows.length) {
       idTitle.textContent = 'Ids';
       idSub.textContent = 'Shown once the columns can be read.';
+    } else if (!plan.idHeader && updating.length) {
+      idTitle.textContent = 'No id column, so ' + listWords(updating.map((c) => c.name)) + ' cannot be matched';
+      idSub.textContent = 'A class already in the year is matched on each student’s id, never on names, and '
+        + 'Portfolios will not make new codes for students who already have one. Add the id column to the file.';
     } else if (!plan.idHeader) {
       idTitle.textContent = 'No id column: ' + plural(n, 'code', 'codes') + ' will be made';
       idSub.textContent = 'Each student gets a random code like K7M3QX, made when you press the import '
@@ -401,6 +422,10 @@ function renderPlan(store) {
       idTitle.textContent = 'Ids from the “' + plan.idHeader + '” column';
       idSub.textContent = 'Each is used exactly as the file has it. The id is in the QR on every cover '
         + 'sheet, so it never changes once a sheet is printed.';
+    }
+    if (plan.rows.length && plan.idHeader && updating.length) {
+      idSub.textContent += ' A student already in ' + listWords(updating.map((c) => c.name)) + ' is found by '
+        + 'their id and keeps it: no id already in the year is changed.';
     }
   }
 
@@ -417,7 +442,10 @@ function renderPlan(store) {
     plan.folderNotes.length ? '⚠ ' + plural(plan.folderNotes.length, 'folder cell is', 'folder cells are')
       + ' not a Drive folder. The rest imports; these students show “no folder yet”:' : '');
 
-  /* Every row, as it will be imported. */
+  /* What the file changes in each class the year already has (WO-1.11), before anything is saved. */
+  renderReconcile(updating, doc);
+
+  /* Every row, as it will be imported, and what happens to it. */
   const tbody = $('rosterPreview');
   if (tbody) {
     tbody.textContent = '';
@@ -426,7 +454,14 @@ function renderPlan(store) {
       cell(tr, 'pf-num', String(r.row));
       const name = displayName(r);
       cell(tr, 'pf-name', name || '(no name)', name);
+      /* What happens to the row, beside its name, so it is in view without scrolling the table. */
+      const change = rowChange(r);
+      const changeCell = el('td');
+      if (change.title) changeCell.title = change.title;
+      changeCell.append(el('span', 'badge ' + change.tone, change.text));
+      tr.append(changeCell);
       if (r.id) cell(tr, 'pf-mono', r.id, r.id);
+      else if (r.status === 'no_id') cell(tr, 'pf-dim', 'no id');
       else cell(tr, 'pf-dim', 'a new code');
       cell(tr, 'pf-name', r.className || '(no class)', r.className);
       if (r.folderId) cell(tr, 'pf-mono pf-name', r.folderId, r.folderId);
@@ -441,16 +476,125 @@ function renderPlan(store) {
   const previewWrap = $('rosterPreviewWrap');
   if (previewWrap) previewWrap.classList.toggle('hidden', !plan.rows.length);
 
-  /* The button says what it will do, codes included (VOICE-07's verb and object). */
+  /* The button says what it will do, codes included (VOICE-07's verb and object). A file that matches
+     every class it names exactly has nothing to do, and says so, disabled (BTN-03). */
   const button = $(COMMIT_ID);
   if (button) {
     const count = plan.rows.length;
-    button.disabled = !count || blocking.length > 0;
-    button.textContent = n
-      ? 'Make ' + plural(n, 'code', 'codes') + ' and import ' + plural(count, 'student', 'students')
-      : 'Import ' + plural(count, 'student', 'students');
+    const nothing = plan.ready && updating.length > 0 && plan.changes === 0;
+    button.disabled = !count || blocking.length > 0 || nothing;
+    if (!updating.length) {
+      button.textContent = n
+        ? 'Make ' + plural(n, 'code', 'codes') + ' and import ' + plural(count, 'student', 'students')
+        : 'Import ' + plural(count, 'student', 'students');
+    } else if (nothing) {
+      button.textContent = 'Nothing to change';
+    } else {
+      const newRows = plan.rows.filter((r) => !r.status).length;
+      const verbs = [];
+      if (n) verbs.push('make ' + plural(n, 'code', 'codes'));
+      verbs.push('update ' + (updating.length === 1 ? updating[0].name : plural(updating.length, 'class', 'classes')));
+      if (made.length) {
+        verbs.push('import ' + plural(newRows, 'student', 'students') + ' into '
+          + (made.length === 1 ? made[0].name : plural(made.length, 'new class', 'new classes')));
+      }
+      const words = listWords(verbs);
+      button.textContent = words.charAt(0).toUpperCase() + words.slice(1);
+    }
   }
+  pending.shown = changeKey(plan);
   return plan;
+}
+
+/* What happens to one row, as a badge with its glyph (CHIP-02): a row for a new class is new; a row
+   for a class already in the year says what the reconcile found (roster-reconcile.js). */
+function rowChange(r) {
+  if (!r.status) return { text: '＋ New', tone: 'badge-info' };
+  if (r.status === 'no_id') return { text: '✕ No id', tone: 'badge-bad' };
+  if (r.status === 'new') return { text: '＋ New', tone: 'badge-info' };
+  if (r.rename) {
+    return { text: '✎ Name change', tone: 'badge-warn', title: displayName(r.rename.from) + ' → ' + displayName(r.rename.to) };
+  }
+  if (r.status === 'joins') {
+    return { text: '＋ Joins', tone: 'badge-info', title: r.joinsFrom && r.joinsFrom.length
+      ? 'Already in ' + listWords(r.joinsFrom) : 'Already in this year, in no class' };
+  }
+  if (r.folderChange) return { text: '✎ Folder', tone: 'badge-info' };
+  return { text: '✓ Already here', tone: 'badge-neutral' };
+}
+
+/* One list in a class's card: a heading and a line per student. */
+function changeList(box, heading, items) {
+  if (!items.length) return;
+  const group = el('div', 'reconcile-group');
+  group.append(el('p', 'import-box-head', heading));
+  const list = el('ul', 'import-box-list');
+  items.forEach((text) => list.append(el('li', '', text)));
+  group.append(list);
+  box.append(group);
+}
+
+/*
+  The reconcile, shown (WO-1.11): a card for each class the file names that the year already has, with
+  every student added, joining, renamed or given a folder, and, in the caution box, every student the
+  file takes off the roster, named, with the promise that they stay in the year. Nothing here can be
+  ticked or unticked: the teacher saves all of it or cancels, and a student who should stay is put back
+  in the spreadsheet (the drop is the change the file makes, shown, not a choice made here).
+*/
+function renderReconcile(updating, doc) {
+  const wrap = $('rosterReconcileWrap');
+  const box = $('rosterReconcile');
+  if (!wrap || !box) return;
+  box.textContent = '';
+  /* A class whose rows cannot be matched (no ids) is refused, and the refusal says why: a card listing
+     every student as "taken off" would describe an import that cannot happen. */
+  const shown = updating.filter((c) => c.reconcile && !c.reconcile.noId.length);
+  wrap.classList.toggle('hidden', !shown.length);
+  const year = doc && doc.year ? doc.year : 'this year';
+  const studentWords = (s, id) => (s ? displayName(s) || 'No name' : 'No student record') + ' · ' + id;
+  for (const c of shown) {
+    const rec = c.reconcile;
+    const k = rec.counts;
+    const card = el('div', 'card reconcile-card');
+    card.append(el('div', 'pf-doc-title', c.name + ', already in ' + year));
+    const said = [];
+    if (k.unchanged) said.push(k.unchanged + ' unchanged');
+    if (k.added) said.push(k.added + ' new');
+    if (k.joined) said.push(k.joined + ' joining');
+    if (k.renamed) said.push(plural(k.renamed, 'name change', 'name changes'));
+    if (k.folders) said.push(plural(k.folders, 'new folder', 'new folders'));
+    if (k.removed) said.push(k.removed + ' taken off the roster');
+    card.append(el('div', 'pf-doc-sub', rec.changes
+      ? 'Matched on each student’s id: ' + said.join(', ') + '. No id changes.'
+      : 'This file matches it exactly: every student is here, with the same name and id. Nothing to change.'));
+
+    const entries = rec.entries;
+    changeList(card, '＋ New to the year (' + k.added + ')', entries.filter((e) => e.status === 'new')
+      .map((e) => studentWords(e.row, e.id || 'a new code')));
+    changeList(card, '＋ Already in the year, joining ' + c.name + ' (' + k.joined + ')', entries
+      .filter((e) => e.status === 'joins')
+      .map((e) => studentWords(e.student, e.id) + ' · ' + (e.classNames && e.classNames.length
+        ? 'also in ' + listWords(e.classNames) : 'in no class now')));
+    changeList(card, '✎ Name changes (' + k.renamed + ')', entries.filter((e) => e.rename)
+      .map((e) => displayName(e.rename.from) + ' → ' + displayName(e.rename.to) + ' · ' + e.id));
+    changeList(card, '✎ Folders the file sets (' + k.folders + ')', entries.filter((e) => e.folder)
+      .map((e) => studentWords(e.student, e.id) + ' · ' + (e.folder.from ? e.folder.from + ' → ' : 'no folder yet → ')
+        + e.folder.to));
+    if (rec.removed.length) {
+      const note = el('div', 'import-notes');
+      note.append(el('p', 'import-box-head', '⚠ Not in this file, so taken off the ' + c.name + ' roster ('
+        + rec.removed.length + ')'));
+      const list = el('ul', 'import-box-list');
+      rec.removed.forEach((r) => list.append(el('li', '', studentWords(r.student, r.id))));
+      note.append(list);
+      note.append(el('p', 'reconcile-note', (rec.removed.length === 1 ? 'They stay' : 'Each stays') + ' in ' + year
+        + ' with the same id and folder, so a sheet already printed for them still files. To keep '
+        + (rec.removed.length === 1 ? 'them' : 'one') + ' on the roster, add them to the spreadsheet and choose '
+        + 'the file again.'));
+      card.append(note);
+    }
+    box.append(card);
+  }
 }
 
 export function changeMapping(store, select) {
@@ -486,6 +630,16 @@ export function chooseAnotherFile() {
 */
 export function commitImport(store) {
   if (!pending) return null;
+  /* The import plans again against the year as it is now. If that would change a class in a way the
+     dialog did not show (a student taken off who was not listed), nothing is saved: the dialog is
+     drawn again from the year as it is, and the teacher presses the button on what she can see. */
+  const doc = store.getDoc();
+  if (doc && pending.shown !== changeKey(planImport(doc, pending.file, pending.mapping, pending.className))) {
+    renderPlan(store);
+    announce('The school year changed while this was open, so nothing has been imported. What the file '
+      + 'changes is shown again: check it, then press the button.');
+    return null;
+  }
   const out = importRoster(store, pending.file, pending.mapping, pending.className);
   if (!out.ok) {
     const plan = renderPlan(store);
@@ -500,16 +654,48 @@ export function commitImport(store) {
     }
     return null;
   }
-  const students = out.added.students.length;
-  const codes = out.added.students.filter((s) => s.idFrom === 'random').length;
-  const names = out.added.classes.map((c) => c.name);
-  const message = 'Imported ' + plural(students, 'student', 'students') + ' from “' + pending.fileName
-    + '” into ' + listWords(names) + (codes ? ', with ' + plural(codes, 'new code', 'new codes') : '') + '.';
-  lastStatus = { classIds: out.added.classes.map((c) => c.id), message };
+  const message = importMessage(out, pending.fileName, store.getDoc());
+  lastStatus = {
+    classIds: out.updated.map((u) => u.classId).concat(out.added.classes.map((c) => c.id)),
+    message,
+  };
   pending = null;
   closeModal(MODAL_ID);
   announce(message);
   return { classIds: lastStatus.classIds };
+}
+
+/* What a plan would change, as a string to compare: every row's status and every student taken off,
+   per class. Equal strings mean the import does what the dialog showed. */
+function changeKey(plan) {
+  return JSON.stringify(plan.classes.map((c) => [c.name, c.existing, c.reconcile
+    ? [c.reconcile.entries.map((e) => [e.id, e.status, !!e.rename, !!e.folder]), c.reconcile.removed.map((r) => r.id)]
+    : null]));
+}
+
+/* What the import did, in one or two sentences: the new classes, then each class it updated. */
+function importMessage(out, fileName, doc) {
+  const said = [];
+  const students = out.added.students.length;
+  if (students) {
+    const codes = out.added.students.filter((s) => s.idFrom === 'random').length;
+    said.push('Imported ' + plural(students, 'student', 'students') + ' from “' + fileName + '” into '
+      + listWords(out.added.classes.map((c) => c.name)) + (codes ? ', with ' + plural(codes, 'new code', 'new codes') : '') + '.');
+  }
+  const classes = doc && Array.isArray(doc.classes) ? doc.classes : [];
+  for (const u of out.updated) {
+    const cls = classes.find((c) => c && c.id === u.classId);
+    const bits = [];
+    if (u.added.length) bits.push(u.added.length + ' added');
+    if (u.joined.length) bits.push(u.joined.length + ' joined');
+    if (u.renamed.length) bits.push(plural(u.renamed.length, 'name', 'names') + ' changed');
+    if (u.folders.length) bits.push(plural(u.folders.length, 'folder', 'folders') + ' set');
+    if (u.removed.length) bits.push(u.removed.length + ' taken off the roster and kept in the year');
+    said.push('Updated ' + (cls ? cls.name : 'the class') + ' from “' + fileName + '”: '
+      + (bits.length ? listWords(bits) : 'nothing changed') + '. No id changed.');
+  }
+  if (!said.length) said.push('“' + fileName + '” matches the year exactly, so nothing was changed.');
+  return said.join(' ');
 }
 
 /* A year switch or a restore: the dialog's file was checked against a year that is no longer open, and

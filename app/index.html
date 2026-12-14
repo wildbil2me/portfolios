@@ -323,8 +323,8 @@
      #rosterImportChoose asks for the file, and #rosterImportCheck replaces it once the file is read.
      The check view is rubricPrint's column check and the mockup's import dialog: every column in the
      file beside what it was read as, in a menu the teacher can change; the class; where the ids come
-     from and how many codes will be made; what blocks the import, row by row; every row as it will be
-     imported. The empty containers are filled from the file. Nothing is written until the import
+     from and how many codes will be made; what blocks the import, row by row; what the file changes in a
+     class the year already has (WO-1.11); every row as it will be imported, and what happens to it. The empty containers are filled from the file. Nothing is written until the import
      button, and it is disabled while anything is refused. -->
 <div class="modal-overlay hidden" id="rosterImportModal">
   <div class="modal-panel modal-wide" role="dialog" aria-modal="true" aria-labelledby="rosterImportTitle">
@@ -339,6 +339,10 @@
           Choose a CSV file: a spreadsheet saved as CSV, with a row of column headings at the top. Each
           student needs a name. A class column, an id column and a Drive folder column are read too, if
           the file has them; without a class column, the file is one class and you name it.
+        </p>
+        <p>
+          A file for a class that is already in the year updates it, matched on each student’s id: a
+          student missing from the file is taken off the roster and kept in the year.
         </p>
         <p>
           Portfolios shows how it read each column, and every student, before anything is saved.
@@ -385,11 +389,17 @@
         <div class="import-refusals hidden" id="rosterRefusals"></div>
         <div class="import-notes hidden" id="rosterFolderNotes"></div>
 
+        <!-- WO-1.11: what the file changes in each class the year already has, a card per class. -->
+        <div class="hidden" id="rosterReconcileWrap">
+          <div class="modal-section-label">What changes in classes already in the year</div>
+          <div id="rosterReconcile"></div>
+        </div>
+
         <div id="rosterPreviewWrap">
           <div class="modal-section-label">Students, as they will be imported</div>
           <div class="pf-table-wrap">
             <table class="pf-table">
-              <thead><tr><th scope="col" class="pf-num">Row</th><th scope="col">Name</th><th scope="col">Id</th><th scope="col">Class</th><th scope="col">Folder</th></tr></thead>
+              <thead><tr><th scope="col" class="pf-num">Row</th><th scope="col">Name</th><th scope="col">Change</th><th scope="col">Id</th><th scope="col">Class</th><th scope="col">Folder</th></tr></thead>
               <tbody id="rosterPreview"></tbody>
             </table>
           </div>
