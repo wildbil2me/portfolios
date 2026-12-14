@@ -83,9 +83,10 @@ Dates set by the owner on 2026-12-13: a month apart from Jan 3. **Revisit on Dec
 halfway to Ship 1 — against this dashboard, and move a date or cut scope then rather than discovering it on
 Jan 2. *(Gate checklists, as Planbook's `work-orders/gates.md` keeps, are written when Phase 1 opens.)*
 
-**Ship 1 is the tight one.** Phases 0–5 are 67 of the 90 boxes, in three weeks that include the winter
+**Ship 1 is the tight one.** Phases 0–5 are 68 of the 92 boxes, in three weeks that include the winter
 break — and Phase 0 grew by six on 2026-12-13, two of them 🚩. If the Dec 23 review shows it slipping, the candidates to defer past Ship 1 are the ones without a 🚩:
-the Planbook-backup import (CSV alone is enough for one class), tab listing for one-tab Docs, mixed classes
+the Planbook-backup import (CSV alone is enough for one class), the class made by hand (WO-1.13, added
+2026-12-14), tab listing for one-tab Docs, mixed classes
 in one scan, and the resumable upload.
 
 *(Phase 7 was gated on "Ship 2 surviving a term" until the dates were set; a month between Ship 2 and
