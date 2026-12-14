@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 5/15 `[███░░░░░░░] 33%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 7/15 `[█████░░░░░] 47%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -64,7 +64,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **20/90 `[██░░░░░░░░] 22%`** |
+| | | **Overall** | **22/90 `[██░░░░░░░░] 24%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -226,7 +226,7 @@ back.
       from outside it. The seam is enforced from the first commit, not remembered.
 - [x] 🚩 PWA shell: manifest, service worker, offline shell, installable (rubricPrint §25). Add a file to
       `app/`, add it to the shell cache in the same change.
-- [ ] 🚩 **A Content Security Policy** in `app/_headers` *(added 2026-12-13, the owner's call)*: scripts,
+- [x] 🚩 **A Content Security Policy** in `app/_headers` *(added 2026-12-13, the owner's call)*: scripts,
       workers and fonts from our own site and Google's sign-in and Picker origins only; connections only
       to our site and Google's APIs (`www.googleapis.com`, `docs.googleapis.com`, `docs.google.com`,
       `accounts.google.com`); no `unsafe-eval`. Pinning stops a bad library version arriving; this stops
@@ -234,7 +234,7 @@ back.
       ([`../docs/libraries.md`](../docs/libraries.md) § Audit). **Proven on the wire, not in the file**:
       read the live response headers after deploy, and run sign-in, the Picker, a tab export, a stamp and
       a decode under the policy (Planbook's `_headers` lesson: a zone setting can silently override the file).
-- [ ] **No student data in any web address** *(added 2026-12-13)*: no name, id or token in a path, query
+- [x] **No student data in any web address** *(added 2026-12-13)*: no name, id or token in a path, query
       string or fragment, because the host logs addresses and the site already sends Cloudflare its
       failed-request reports, which include them. Ids travel in request bodies, headers or the store.
 - [ ] 🚩 Store: IndexedDB, one record per school year; `rev` on save. Implements the contract's store

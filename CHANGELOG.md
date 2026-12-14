@@ -9,6 +9,27 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Security headers, and no student data in addresses — 2026-12-13
+
+WO-1.5. Every page is served with a Content Security Policy, proven on the live site.
+
+- **`app/_headers`**: a Content Security Policy for every path. Scripts only from this site and Google's
+  sign-in and Picker origins, no inline script, no `eval`; connections only to this site and Google's APIs;
+  inline styles allowed, because Google's Picker and sign-in inject them. `X-Content-Type-Options: nosniff`.
+- **`Referrer-Policy: strict-origin`**: other sites receive only our origin, never a path, query string or
+  fragment, and nothing on HTTPS to HTTP. First shipped as `no-referrer`, which made Google reject the
+  Picker's referrer-restricted API key ("The API Developer Key is invalid"); corrected the same day.
+- **Print will export a tab by route D** (copy, delete the other tabs, export, delete the copy), not route
+  A1: A1's export redirects to a `googleusercontent.com` host the policy refuses, and the policy is not
+  widened for an undocumented route. Recorded in `docs/spike-tab-export.md` § Decision.
+- **`/spike/csp/`**: a test page showing what the policy refuses, and a stamp and decode working under it.
+- **No student data in any web address**: the rule is in `CLAUDE.md`; the tab-export spike no longer runs
+  route A2 (the token in a URL).
+- The spike pages' inline styles and scripts moved to files. Service worker cache `v2`, so installed apps
+  pick up the policy. `tools/serve.mjs` applies `_headers` on localhost.
+- New Node tests: `headers.test.mjs` (the policy, held as a list) and `addresses.test.mjs` (every
+  address-building site in `app/`, reviewed). Conformance: 0 violations.
+
 ### PWA shell, install detection and the eviction warning — 2026-12-13
 
 WO-1.4. Portfolios installs and works offline, and warns when it is not installed.

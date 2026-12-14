@@ -4,7 +4,7 @@
 > Crucible Doc, a tab other than the first):** **route A works.** A page `fetch` of
 > `docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>` with `Authorization: Bearer <token>`
 > (`drive.file` only, Doc picked in the Picker) returned a real PDF that is **exactly the chosen tab**.
-> Printing exports the chosen tab directly. Plan: [../plans/spike-tab-export.md](../plans/spike-tab-export.md).
+> Printing exports the chosen tab directly. **Since WO-1.5's policy, Print uses route D instead** (§ Decision). Plan: [../plans/spike-tab-export.md](../plans/spike-tab-export.md).
 >
 > **The trap this run nearly fell into:** "HTTP 200" is not success. Google can answer 200 with a sign-in
 > page. Success is the ✓ (the body starts `%PDF-`) **and** a person opening the PDF and seeing the right tab.
@@ -79,8 +79,18 @@ control, a Doc never picked (expected to fail, which would prove the `drive.file
 
 ## Decision
 
-- **Print exports the chosen tab with route A1**: `fetch` the per-tab export URL, token in the
-  `Authorization` header.
+> **Superseded 2026-12-13 (owner's decision, after the WO-1.5 live sitting): Print uses route D.** Under
+> WO-1.5's Content Security Policy, A1 fails: `docs.google.com`'s export redirects to a sharded
+> `doc-…-docstext.googleusercontent.com` host, which `connect-src` refuses. Allowing it would take
+> `https://*.googleusercontent.com`, every Google user-content host, for an undocumented route, so the
+> policy is not widened. D uses only documented calls, needs no new origin, and returned exactly the chosen
+> tab on the same run (8-tab Crucible Doc, a second Google account). It costs about 4.5 s per export, once
+> per assignment. Phase 3 Print must keep **Delete leftover copies** (or an equivalent sweep on next start),
+> so a page that dies mid-run never leaves a copy in the teacher's Drive. The original decision follows,
+> kept as the record.
+
+- ~~**Print exports the chosen tab with route A1**: `fetch` the per-tab export URL, token in the
+  `Authorization` header.~~
 - **Never A2.** It also works, but it puts the token in a URL, where it can land in logs and history.
 - **The risk**: the per-tab export URL and its CORS behaviour are not a documented API; Google could change
   them. If A ever breaks, the fallbacks in order are D (copy, `deleteTab` the rest, Drive export, delete

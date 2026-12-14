@@ -16,7 +16,8 @@
 -->
 <!--
   The page's style and script are files, not inline blocks (WO-1.5): the site's Content Security Policy
-  (app/_headers) refuses inline scripts, inline styles and onload= attributes, and is meant to.
+  (app/_headers) refuses inline scripts and onload= attributes, and is meant to. It allows inline styles
+  only because Google's Picker and sign-in inject them; ours stay in a file all the same.
 -->
 <link rel="stylesheet" href="spike.css">
 </head>

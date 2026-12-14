@@ -59,7 +59,7 @@ const SINKS = [
   ['spike/tab-export/tab-export.js', 'a.href = URL.createObjectURL(blob)',
     'a blob: URL for a PDF already in the page; a blob: address is a random id and is never sent anywhere'],
   ['spike/tab-export/tab-export.js', "window.open(exportUrl(), '_blank'",
-    "opens a teacher's own Doc export on docs.google.com (spike route E): the Doc and tab ids, no token; no-referrer keeps our address out of it"],
+    "opens a teacher's own Doc export on docs.google.com (spike route E): the Doc and tab ids, no token; strict-origin sends Google only our origin, never this page's path"],
   ['spike/csp/csp.js', "await fetch(url, { mode: 'no-cors'",
     'the policy probe: fetches the constant https://example.com/, which the policy must refuse'],
 ];

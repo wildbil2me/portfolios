@@ -198,7 +198,7 @@ IndexedDB owns data, the cache owns the shell.
 
 ## WO-1.5 — Security headers, and no student data in addresses
 
-**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-13 · **Size** M · 🚩 · **Depends on** WO-1.4
+**Ship** 1 · **Status** ✅ DONE — 2026-12-13 · **Size** M · 🚩 · **Depends on** WO-1.4
 **Closes roadmap** Phase 1 → "**A Content Security Policy** in `app/_headers`…" and "**No student data in
 any web address**…"
 
@@ -229,14 +229,16 @@ the site already sends Cloudflare its failed-request reports, which include them
 design rules out.
 
 **Acceptance**
-- [ ] **On the wire:** the live site's response headers carry the policy. Read them with `curl -I`; a green
+- [x] **On the wire:** the live site's response headers carry the policy. Read them with `curl -I`; a green
       `_headers` file proves nothing about what a browser was told (Planbook's lesson).
-- [ ] 👤 Under the policy, on the live site: sign-in, the Picker, a tab export (the tab-export spike), an
+- [x] 👤 Under the policy, on the live site: sign-in, the Picker, a tab export (the tab-export spike), an
       upload (the folder spike), a stamp and a decode (the vendored libraries) all work, with no violation
-      in the console.
-- [ ] A test page that tries `fetch('https://example.com')` and an inline script is refused by the browser,
+      in the console. *(2026-12-13: the tab export is route D, the owner's decision; route A1's refusal by
+      `connect-src` is by design. The one other console refusal is Cloudflare Web Analytics' injected
+      beacon, which is not ours and is to be turned off in Cloudflare.)*
+- [x] A test page that tries `fetch('https://example.com')` and an inline script is refused by the browser,
       and the console names the directive that refused it.
-- [ ] No page in `app/` puts a student name, id or token in an address. Checked by reading every `href`,
+- [x] No page in `app/` puts a student name, id or token in an address. Checked by reading every `href`,
       `location` write and `fetch` URL built from data.
 
 **Traps** — The Picker and sign-in use frames and pop-ups on Google's origins; a policy that is too tight

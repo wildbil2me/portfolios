@@ -211,9 +211,9 @@ bumps `CACHE`.*
 
 ### WO-1.5 — Security headers, and no student data in addresses
 
-- [ ] **On the wire:** the live site's response headers carry the policy. Read them with `curl -I`; a green
+- [x] **On the wire:** the live site's response headers carry the policy. Read them with `curl -I`; a green
       `_headers` file proves nothing about what a browser was told (Planbook's lesson).
-- [ ] 👤 Under the policy, on the live site: sign-in, the Picker, a tab export (the tab-export spike), an
+- [x] 👤 Under the policy, on the live site: sign-in, the Picker, a tab export (the tab-export spike), an
       upload (the folder spike), a stamp and a decode (the vendored libraries) all work, with no violation
       in the console.
 - [x] A test page that tries `fetch('https://example.com')` and an inline script is refused by the browser,
@@ -273,12 +273,12 @@ the following Content Security Policy directive"* is a failure, whatever the pag
 5. **The Picker and an upload**: *Pick folders…*, pick a throwaway test folder. The Picker opens centred over
    the page, at full size, and closes on pick. *Run tests on picked folders*: *✓ WORKED*. *Delete test files*.
 6. **A tab export**: open https://portfolios.hwgteach.com/spike/tab-export/, sign in, pick a Doc with several
-   tabs, choose a later tab, run **A**, **B** and **D**. **A1 is the route Print will use**
-   (docs/spike-tab-export.md § Decision) and must end *✓ HTTP 200*. A3 fails with *Failed to fetch* as it
-   did in the spike (Google refuses credentialed cross-site reads), and its console line must name CORS, not
-   the Content Security Policy. A2 now only logs that it was removed. If A1 is refused by `connect-src` for
-   another Google host (the export may redirect to a `*.googleusercontent.com` address), that is step 7.
-   B and D each end with a PDF listed; open one with its link (a `blob:` tab; if it shows blank, note it,
+   tabs, choose a later tab, run **A**, **B** and **D**. **D is the route Print will use**
+   (docs/spike-tab-export.md § Decision, owner's decision 2026-12-13) and must end with a one-tab PDF and
+   *D5 … ✓ deleted*. **A1 is expected to fail**: the export redirects to a
+   `doc-…-docstext.googleusercontent.com` host, and `connect-src` refuses it by design (the policy is not
+   widened for A1). A3 fails with *Failed to fetch*, and its console line must name CORS, not the Content
+   Security Policy. A2 now only logs that it was removed. B and D each end with a PDF listed; open one with its link (a `blob:` tab; if it shows blank, note it,
    since that would be the policy inherited by the blob page).
 7. **If any step shows a policy line**, do not loosen anything by guesswork. Copy the console line; it names
    the directive and the blocked origin. The fix is that one origin added to that one directive in
@@ -292,3 +292,21 @@ never a path, query or fragment). Checked locally only: with `node tools/serve.m
 `/sw.js` and `/spike/csp/` each printed `referrer-policy: strict-origin` once, with the same
 `content-security-policy` and `x-content-type-options: nosniff`; `node tools/test.mjs` passed. The live
 site changes only on a push; steps 1 and 4 onward are to be run again after it.*
+
+*2026-12-13, the owner, on the live site (laptop, Chrome; a second Google account, not the one used for the
+spikes), after `1a08730` and the correction `d0aeecf`: all lines ticked.* **Step 1:** `curl -sI` on `/`,
+`/index.html`, `/sw.js`, `/spike/` and `/spike/csp/` each showed the CSP, one `referrer-policy:
+strict-origin` and one `nosniff`; `/`, `/index.html` and `/sw.js` kept `no-cache`. A `_headers`
+Referrer-Policy replaces Cloudflare's default rather than adding to it. `/sw.js` at first kept
+`no-referrer` from a Cloudflare edge copy (`cf-cache-status: REVALIDATED`, the headers not refreshed); a
+Custom Purge of that URL cleared it. **Push this:** after a header change, purge `/sw.js` in Cloudflare and
+re-read it. **Step 2:** both badges green; *Stamp and decode* made a 3,808-byte PDF and read
+`PF1|CSPPROBE|a_csp_probe`, no refusals. **Step 3:** `/` clean; Cache storage held only
+`portfolios-shell-v2`. **Steps 4–5:** signed in (`drive.file` only), the Picker worked once the policy was
+`strict-origin`, and the upload *✓ WORKED*. **Step 6:** A1 refused by `connect-src` on its redirect to
+`doc-04-ao-docstext.googleusercontent.com`; A3 refused by CORS (`Access-Control-Allow-Credentials`), as
+expected; B1/B2 the whole 8-tab Doc; D one page, exactly the chosen tab, copy deleted. By the owner's
+decision Print uses route D and the policy is not widened (docs/spike-tab-export.md § Decision).
+**Console, besides A1:** a refusal of `static.cloudflareinsights.com/beacon.min.js`, Cloudflare Web
+Analytics injected by the host, not ours; to be turned off in Cloudflare, never allowed (`ARCH-10`). Chrome
+also warns that `apple-mobile-web-app-capable` is deprecated (WO-1.4's `index.html`; a follow-up).
