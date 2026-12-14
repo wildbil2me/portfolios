@@ -94,3 +94,50 @@ printed `all passed`, exit 0. `manifests.test.mjs` covers every lockfile kind, `
 and the `.git/` exclusion in a temporary folder. **Line 5:** `CLAUDE.md` § Layout, the `app/` row names
 `app/core/logic/`, `app/core/pdf/`, `app/google/` and `app/shell/`; the paragraph under the table says
 **Run `node tools/test.mjs` before every push.**
+
+### WO-1.3 — The frame
+
+- [x] The style-book conformance check passes with 0 violations.
+- [x] Every screen is reachable from `.screen-nav` by keyboard, and the selected screen and class tab
+      survive a reload.
+- [x] A modal traps focus, closes on Escape and on backdrop click, and returns focus to its opener.
+- [x] No `portfolios_` key holds anything but a UI preference.
+- [x] 👤 On the iPad, no control is under 44px.
+
+*2026-12-13, the implementer, on the laptop: headless Chrome driven over the DevTools protocol at
+http://localhost:5178 (`node tools/serve.mjs`), plus Node.* **Line 1:**
+`node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` printed
+`0 violations · 2 warnings`, both in files this work order did not touch (`app/spike/tab-export/index.html`
+TOUCH-04, `mockups/interface.html` SHAPE-01); none in `app/index.html` or `app/shell/shell.css`.
+**Line 2:** with nothing stored and no roster, the strip shows *All classes* and "No classes yet.", and
+the screen is Assignments. By keyboard alone (Tab, then Enter or Space): *File a scan* and *Assignments*
+on All classes; then, with two fictional classes handed to `setClasses()` from the test (nothing in
+`app/` holds a class), the *Test block 2* tab, and each of *Print cover sheets*, *File a scan*,
+*Assignments* and *Roster*, each showing its own panel with focus on the same segment in the new
+panel's switcher. A reload kept *File a scan* on All classes; a reload with *Test block 2* and *Roster*
+selected showed All classes until the classes arrived, then *Test block 2* and *Roster*, with nothing
+rewritten in between. `tools/tests/nav.test.mjs` holds the same rules in Node. **Line 3:** the gear,
+reached by Tab and opened with Enter, put focus on ✕; Tab ×4 cycled ✕ → Close → ✕ (Close, ✕, Close, ✕),
+Shift+Tab ×3 cycled back; Escape closed it with focus on the gear. Opened by mouse: a press inside the
+panel released on the scrim left it open; a click on the scrim closed it, focus on the gear; the Close
+button did the same. **Line 4:** `tools/tests/prefs.test.mjs` (run by `node tools/test.mjs`): an
+undeclared key, a class name where a class id belongs, and a screen that is not one of the four are each
+refused with nothing written; a stored value the key does not allow reads as the default; no file under
+`app/` but `shell/prefs.js` names `localStorage` (the Phase 0 spikes aside, which use their own `pfspike:`
+prefix) or the `portfolios_` prefix. In the browser, after every step above, `localStorage` held exactly
+`portfolios_openClassId` (`""` or `"c_test2"`) and `portfolios_openScreen` (a screen name).
+**Line 5 is left open:** it needs the iPad. Desk evidence only: with touch and `(pointer: coarse)`
+emulated in Chrome, every control measured at least 44 × 44 (gear 44 × 44, class tabs and segments 44
+tall, ✕ 44 × 44, Close 60 × 44). Emulation is not the device.
+
+**The 👤 iPad sitting** (Safari, installed to the home screen once WO-1.4 makes that possible):
+
+1. Open the app. The header shows *All classes* and "No classes yet."; the panel is Assignments.
+2. Tap every control on the page: the gear, *All classes*, each switcher segment. Each is at least a
+   fingertip (44px) in both directions, and none needs a second tap. A class tab cannot be tapped
+   until WO-1.9 imports a roster; its 44px is checked again at that sitting.
+3. Open the gear. Tap ✕, then reopen and tap Close, then reopen and tap the dark area outside the panel.
+   Each is easy to hit and closes the dialog.
+4. Choose *File a scan*, close Safari fully, reopen. It is still on *File a scan*.
+
+*2026-12-13, the owner, on iPad Safari: the sitting above, steps 1–4, done with no flags. Line 5 ticked.*

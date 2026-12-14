@@ -9,6 +9,22 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### The frame — 2026-12-13
+
+WO-1.3. The app shell, with no data yet.
+
+- **Header and navigation**: `app/index.html` is now the shell: class tabs in the header (*All classes*,
+  then one per class; "No classes yet." until a roster exists) and a `.screen-nav` switcher over four
+  empty screens (Print cover sheets, File a scan, Assignments, Roster). A class carries all four;
+  *All classes* carries Assignments and File a scan, as the mockup draws it.
+- **Lifted from Planbook**: the modal system (focus trap, Escape, backdrop, focus return), `announce()`
+  into one live region, and the save chip, driven by a console stub until the store lands (WO-1.6).
+- **UI preferences only**: the selected class tab and screen survive a reload through
+  `portfolios_openClassId` and `portfolios_openScreen`, the only keys `app/shell/prefs.js` will write.
+  It refuses any other key or value, and a test fails if any other file touches `localStorage`.
+- Every control is 44px under `(pointer: coarse)`, checked on the iPad. New Node tests: `nav.test.mjs`,
+  `prefs.test.mjs`. Conformance: 0 violations.
+
 ### Core and shell folders, the seam check and the test runner — 2026-12-13
 
 WO-1.2. No core feature yet; the folders and the check that keeps them apart.

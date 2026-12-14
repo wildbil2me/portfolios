@@ -120,7 +120,7 @@ quieter way, and the check should catch it too.
 
 ## WO-1.3 — The frame
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-1.2
+**Ship** 1 · **Status** ✅ DONE — 2026-12-13 · **Size** M · **Depends on** WO-1.2
 **Closes roadmap** Phase 1 → "The frame: header, class tabs (All classes + each class), `.screen-nav` switcher…"
 
 **Why it exists.** Navigation is Planbook's pattern in both forms (DESIGN.md § Shared across both forms):
@@ -145,12 +145,12 @@ Planbook teacher and makes the module's shell (Phase 7) a swap rather than a red
 **Out of scope** — data, real screen content, sign-in.
 
 **Acceptance**
-- [ ] The style-book conformance check passes with 0 violations.
-- [ ] Every screen is reachable from `.screen-nav` by keyboard, and the selected screen and class tab
+- [x] The style-book conformance check passes with 0 violations.
+- [x] Every screen is reachable from `.screen-nav` by keyboard, and the selected screen and class tab
       survive a reload.
-- [ ] A modal traps focus, closes on Escape and on backdrop click, and returns focus to its opener.
-- [ ] No `portfolios_` key holds anything but a UI preference.
-- [ ] 👤 On the iPad, no control is under 44px.
+- [x] A modal traps focus, closes on Escape and on backdrop click, and returns focus to its opener.
+- [x] No `portfolios_` key holds anything but a UI preference.
+- [x] 👤 On the iPad, no control is under 44px.
 
 **Traps** — No CSS custom properties, no dark mode, `px` not `rem` (`ARCH-01`, `ARCH-02`, `ARCH-07`). They
 look like oversights and are the suite's rules.

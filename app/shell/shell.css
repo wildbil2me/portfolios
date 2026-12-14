@@ -1,0 +1,238 @@
+/*
+  The frame's stylesheet: base layer, header, class tabs, the `.screen-nav` switcher, panels, the
+  modal and the save chip. Lifted from mockups/interface.html, which is built on the style book's
+  starter template, and from Planbook's src/shell.css where the mockup had less (the empty class
+  strip, the long class name). Every value is from design/tokens.json.
+
+  Three things that look like oversights and are the suite's rules (ARCH-01, ARCH-02, ARCH-07):
+  every colour is written out literally, with no custom properties; there is no dark mode, because
+  the navy chrome IS the light theme; and every size is px, not rem.
+
+  Order (CODE-03): base → header → layout and panel → controls → components → modal → responsive
+  LAST, in the order coarse → 1024 → 640 (ARCH-03). Every new control goes in two places in the
+  same change that adds it: the grouped `touch-action` selector below, and the `(pointer: coarse)`
+  block at 44px (BTN-06, TOUCH-01).
+*/
+
+/* ── BASE LAYER — §14. ───────────────────────────────────────────────────── */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #f0f2f5;
+  color: #1a1a2e;
+  font-size: 14px;
+  min-height: 100vh;
+  overscroll-behavior-y: contain;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+button, input, select, textarea { font-family: inherit; }
+/* STATE-02 / STATE-03: the one focus ring, never removed, never on bare :focus. */
+:focus-visible { outline: 2px solid #5b6fcc; outline-offset: 2px; }
+.hidden { display: none !important; }
+/* A11Y-03. No !important here, unlike Planbook's copy: ARCH-08 allows it in three places and this
+   is not one of them. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+/* BTN-06 / TOUCH-03, half one: every tappable class, in one grouped selector. */
+.cls-tab, .screen-nav-btn, .hdr-icon-btn, .class-action-btn, .modal-close {
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+
+/* ── HEADER — COLOR-01 gradient + COLOR-08 amber rule. ───────────────────── */
+.header {
+  background: linear-gradient(135deg, #0d2137 0%, #1a3c5e 60%, #2a2a6e 100%);
+  border-bottom: 2px solid #e67e22;
+  display: flex; flex-direction: column;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+  padding-top: env(safe-area-inset-top, 0px);
+  position: sticky; top: 0; z-index: 80;
+}
+.header-top {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 52px; gap: 12px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+/* LAYOUT-08: the class strip scrolls itself; the page never scrolls sideways. */
+.header-bottom {
+  display: flex; align-items: center; gap: 4px;
+  min-height: 48px; background: rgba(0,0,0,0.15);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+}
+.header-bottom::-webkit-scrollbar { display: none; }
+.header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.header-logo {
+  width: 34px; height: 34px; background: rgba(255,255,255,0.12);
+  border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+.header-title h1 { color: #fff; font-size: 16px; font-weight: 700; }
+.header-title p  { color: rgba(255,255,255,0.5); font-size: 11px; margin-top: 1px; }
+.hdr-icon-btn {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.15);
+  border-radius: 7px; color: rgba(255,255,255,0.6);
+  cursor: pointer; transition: all 0.15s; flex-shrink: 0;
+}
+.hdr-icon-btn:hover { background: rgba(255,255,255,0.18); color: #fff; border-color: rgba(255,255,255,0.3); }
+.hdr-icon-btn:active { transform: scale(0.95); }
+.hdr-class-tabs { display: flex; align-items: center; gap: 4px; }
+/* `flex-shrink: 0` and `nowrap` are Planbook's iPad fix: in a strip that scrolls, a flex item that
+   shrinks lays its label out across its own edge. `max-width` and the ellipsis cap one very long
+   class name so it cannot push every other tab out of reach; the tab's title carries the whole name. */
+.cls-tab {
+  padding: 4px 14px; border-radius: 6px; border: none; cursor: pointer;
+  font-size: 13px; font-weight: 700; transition: all 0.15s;
+  background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.55);
+  flex-shrink: 0; white-space: nowrap;
+  max-width: 40vw; overflow: hidden; text-overflow: ellipsis;
+}
+.cls-tab:hover { background: rgba(255,255,255,0.16); color: #fff; }
+.cls-tab:active { transform: scale(0.95); }
+/* DARK-01: the primary tab inverts to near-black. */
+.cls-tab.active { background: #1a1a2e; color: #fff; }
+/* All classes: the gap separates the tab that is not a class from the classes after it. */
+.cls-tab-home { margin-right: 10px; }
+/* Planbook's empty-strip caption, "No classes yet.": muted, small, no background, so it cannot be
+   read as a control (COLOR-05 hint alpha). */
+.hdr-empty { color: rgba(255,255,255,0.45); font-size: 12px; white-space: nowrap; }
+
+/* ── LAYOUT AND PANEL — LAYOUT-02..04. ───────────────────────────────────── */
+.main {
+  padding: 20px; max-width: 1300px; margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px;
+}
+.panel { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); overflow: hidden; }
+.panel-header { padding: 16px 20px 0; }
+.panel-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.panel-title h2 { font-size: 15px; font-weight: 700; }
+.panel-title p  { font-size: 11px; color: #6b7a8d; margin-top: 2px; line-height: 1.5; }
+/* EMPTY-01. */
+.empty-state { padding: 48px 20px; text-align: center; color: #6b7a8d; font-size: 13px; line-height: 1.6; }
+
+/* ── THE SCREEN SWITCHER ──────────────────────────────────────────────────
+   Lifted from Planbook's src/assignments.css `.screen-nav*` by way of the mockup, unchanged. White on
+   the grey trough is the same "you are here" inversion `.cls-tab.active` makes on the navy, read the
+   other way up. `flex-wrap` is Planbook's ruling: a strip that wraps on a phone rather than one that
+   scrolls silently under a teacher who does not know it scrolls. */
+.screen-nav {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px;
+  /* conformance-ignore SHAPE-01 9px trough radius lifted verbatim from Planbook .screen-nav */
+  background: #f0f2f5; border-radius: 9px; margin-bottom: 12px;
+  max-width: 100%;
+}
+.screen-nav-btn {
+  padding: 6px 10px; border-radius: 7px; border: none; background: transparent;
+  font-size: 12px; font-weight: 700; color: #6b7a8d; cursor: pointer;
+  white-space: nowrap; flex-shrink: 0; transition: all 0.15s;
+}
+.screen-nav-btn:hover:not(.active) { background: rgba(255,255,255,0.7); color: #1a1a2e; }
+.screen-nav-btn:active { transform: scale(0.95); }
+.screen-nav-btn.active {
+  background: #fff; color: #1a1a2e;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.10);
+}
+
+/* ── CONTROLS — BTN-01..03. ──────────────────────────────────────────────── */
+.class-action-btn {
+  padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  border: 1.5px solid #e0e4ea; background: #fff; color: #6b7a8d;
+  cursor: pointer; transition: all 0.15s; white-space: nowrap;
+}
+.class-action-btn:hover:not(:disabled) { border-color: #5b6fcc; color: #4a5fbb; }
+.class-action-btn:active:not(:disabled) { transform: scale(0.95); }
+.class-action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ── SAVE INDICATOR — CHIP-03, deep tone on its own wash (ACCENT-06). ────────
+   Invisible at rest (Planbook): no state means nothing to report, and a chip saying "Saved" over a
+   frame that has saved nothing would be a softer word than the truth (VOICE-04). */
+.save-indicator {
+  font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 10px;
+  transition: all 0.2s; white-space: nowrap; opacity: 0;
+}
+.save-indicator.saving  { background: #fef5ea; color: #8a6d1a; opacity: 1; }
+.save-indicator.saved   { background: #eafaf1; color: #1a6b3a; opacity: 1; }
+.save-indicator.error   { background: #fdeaea; color: #c0392b; opacity: 1; }
+.save-indicator.syncing { background: #eef2ff; color: #4a5fbb; opacity: 1; }
+.save-indicator.retry   { background: #fef5ea; color: #8a6d1a; opacity: 1; }
+
+/* ── MODAL — MODAL-01..02, SHAPE-04. ─────────────────────────────────────────
+   The overlay scrolls and the panel is centred by `margin: auto`, not by align-items alone: a
+   too-tall flex child centred that way clips its top edge with no way to scroll back to it. */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 1000; display: flex; align-items: center; justify-content: center;
+  padding: 20px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.modal-panel {
+  background: #fff; border-radius: 14px; width: 480px; max-width: 95vw;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.25); overflow: hidden;
+  margin: auto; animation: srIn 0.18s ease;
+}
+@keyframes srIn {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+/* COLOR-01: two stops on a modal header, three on the app header. */
+.modal-header {
+  background: linear-gradient(135deg, #0d2137 0%, #1a3c5e 100%);
+  padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.modal-header h2 { color: #fff; font-size: 15px; font-weight: 700; }
+.modal-close {
+  background: rgba(255,255,255,0.12); border: none; color: #fff;
+  width: 28px; height: 28px; border-radius: 6px; cursor: pointer;
+  font-size: 13px; font-weight: 700; flex-shrink: 0; transition: all 0.15s;
+}
+.modal-close:hover { background: rgba(255,255,255,0.22); }
+.modal-close:active { transform: scale(0.95); }
+.modal-body { padding: 20px; }
+.modal-body p { font-size: 13px; color: #6b7a8d; line-height: 1.6; }
+.modal-body p + p { margin-top: 10px; }
+.modal-footer { padding: 0 20px 20px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* ══════════════════════════════════════════════════════════════════════════════
+   RESPONSIVE — LAST, and in this order (ARCH-03): coarse → 1024 → 640.
+   ══════════════════════════════════════════════════════════════════════════════ */
+/* TOUCH-01: every control in this file, at 44px. A control added above is added here in the same
+   change, or it stays a 28px target on the iPad. */
+@media (pointer: coarse) {
+  .hdr-icon-btn { width: 44px; height: 44px; }
+  .hdr-icon-btn svg { width: 18px; height: 18px; }
+  .cls-tab { min-height: 44px; font-size: 14px; padding: 0 16px; display: flex; align-items: center; }
+  .screen-nav-btn { min-height: 44px; padding: 6px 10px; }
+  .class-action-btn { min-height: 44px; font-size: 12px; padding: 0 14px; }
+  .modal-close { width: 44px; height: 44px; }
+  /* TOUCH-04: no text control exists yet. The first one (WO-1.9) is already 16px here, so iOS
+     cannot zoom the page on its focus; its 44px height (FORM-03) comes with its own class. */
+  input, select, textarea { font-size: 16px; }
+}
+@media (max-width: 1024px) {
+  .main { gap: 16px; }
+}
+@media (max-width: 640px) {
+  .main { padding: 10px; gap: 12px; }
+  .panel-header { padding: 14px 14px 0; }
+  .modal-panel { width: 95vw; }
+}
+/* MOTION-04 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+@media print {
+  .header, .modal-overlay { display: none !important; }
+  body { background: #fff; }
+  .panel { box-shadow: none; border: 1px solid #e0e4ea; break-inside: avoid; }
+  .main { max-width: none; padding: 0; }
+}
