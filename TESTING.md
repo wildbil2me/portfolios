@@ -257,7 +257,7 @@ the following Content Security Policy directive"* is a failure, whatever the pag
    `curl -sI https://portfolios.hwgteach.com/` and `curl -sI https://portfolios.hwgteach.com/sw.js`.
    Each must show `content-security-policy: default-src 'self'; script-src 'self' https://accounts.google.com
    https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src …; frame-ancestors 'none'` (one
-   line, the same as `app/_headers`), `referrer-policy: no-referrer` and `x-content-type-options: nosniff`;
+   line, the same as `app/_headers`), `referrer-policy: strict-origin` (one value) and `x-content-type-options: nosniff`;
    and still `cache-control: no-cache`. Also `curl -sI https://portfolios.hwgteach.com/spike/csp/`: the same
    three. If the security headers are missing, check the Cloudflare zone for a Transform Rule or other
    setting that rewrites response headers; if `cache-control` is wrong, the zone's *Browser Cache TTL* is no
@@ -284,3 +284,11 @@ the following Content Security Policy directive"* is a failure, whatever the pag
    the directive and the blocked origin. The fix is that one origin added to that one directive in
    `app/_headers`, with the line quoted beside it, and in `POLICY` in `tools/tests/headers.test.mjs`
    (Google may need `*.gstatic.com` or `content.googleapis.com`; add only what is named).
+
+*2026-12-13, correction 2, the implementer: step 4 failed on the live site ("The API Developer Key is
+invalid" in the Picker, both machines), because the key is restricted by HTTP referrer and `no-referrer`
+sent none. By the owner's decision the same day, `Referrer-Policy` is now `strict-origin` (origin only,
+never a path, query or fragment). Checked locally only: with `node tools/serve.mjs`, `curl -sI` on `/`,
+`/sw.js` and `/spike/csp/` each printed `referrer-policy: strict-origin` once, with the same
+`content-security-policy` and `x-content-type-options: nosniff`; `node tools/test.mjs` passed. The live
+site changes only on a push; steps 1 and 4 onward are to be run again after it.*

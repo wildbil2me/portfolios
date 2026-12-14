@@ -219,7 +219,10 @@ the site already sends Cloudflare its failed-request reports, which include them
   - `worker-src 'self'`, `font-src 'self'`, `img-src 'self' data: blob:`, `object-src 'none'`,
     `base-uri 'self'`, `form-action 'none'`, `frame-ancestors 'none'`.
   - Each directive commented in `_headers` with why it holds what it holds.
-- `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
+- `Referrer-Policy: strict-origin` and `X-Content-Type-Options: nosniff`. *Amended by the owner's decision,
+  2026-12-13: was `no-referrer`, which broke the Picker on the live site ("The API Developer Key is
+  invalid"), because the Picker's API key is restricted by HTTP referrer. `strict-origin` sends only the
+  origin, never a path, query or fragment.*
 - The address rule written into `CLAUDE.md`: no name, id or token in a path, query string or fragment.
 
 **Out of scope** — a report endpoint for policy violations: that would be a server of ours, which the

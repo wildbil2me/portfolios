@@ -107,7 +107,7 @@ check('every path gets Content-Security-Policy, Referrer-Policy and X-Content-Ty
     const h = headersFor(rules, p);
     assert.ok(h['content-security-policy'], `${p}: no CSP`);
     assert.ok(!/,\s*default-src/.test(h['content-security-policy']), `${p}: two policies joined into one header`);
-    assert.equal(h['referrer-policy'], 'no-referrer', p);
+    assert.equal(h['referrer-policy'], 'strict-origin', p);
     assert.equal(h['x-content-type-options'], 'nosniff', p);
   }
 });

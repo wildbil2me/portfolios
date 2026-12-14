@@ -109,9 +109,14 @@
 # line. tools/tests/headers.test.mjs holds the policy as a list, so widening it means editing that
 # list in the same change, on purpose.
 #
-#   Referrer-Policy: no-referrer
-#                           A request from this site carries no Referer, so no address of ours,
-#                           query string and fragment included, is ever sent to another site.
+#   Referrer-Policy: strict-origin
+#                           A request from this site to another carries only our origin
+#                           (https://portfolios.hwgteach.com/), never a path, query string or
+#                           fragment, and nothing at all on an HTTPS-to-HTTP request. Not no-referrer:
+#                           the Picker's API key is restricted by HTTP referrer, and no-referrer made
+#                           Google reject it ("The API Developer Key is invalid", the owner's live
+#                           sitting, 2026-12-13; the owner's decision the same day). Addresses carry
+#                           no student data (WO-1.5 Acceptance line 4), so the origin leaks nothing.
 #   X-Content-Type-Options: nosniff
 #                           A file runs or styles only if it is served as the type that does that.
 #
@@ -123,5 +128,5 @@
 
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.googleapis.com https://docs.googleapis.com https://docs.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com; worker-src 'self'; font-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
-  Referrer-Policy: no-referrer
+  Referrer-Policy: strict-origin
   X-Content-Type-Options: nosniff
