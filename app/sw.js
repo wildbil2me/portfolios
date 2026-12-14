@@ -41,8 +41,12 @@
    the import dialog. v9 (WO-1.14): the import dialog's Ids card given its own ids, and the
    id_not_encodable advice asked of the planner. v10 (WO-1.12): a Planbook year backup as the second
    import route, shell/roster-planbook.js and the import dialog's Planbook view; the backup the teacher
-   chooses is read in the page, only its names and ids go to IndexedDB, and none of it to this cache. */
-const CACHE = 'portfolios-shell-v10';
+   chooses is read in the page, only its names and ids go to IndexedDB, and none of it to this cache.
+   v11 (WO-1.13): a class made by hand and filled by import or by hand, shell/roster-hand.js,
+   shell/class-fill.js and shell/import-route.js, the + on the class tabs, All classes' import, and
+   the new-class, add-student and delete dialogs in index.html. v12 (WO-1.13): bumped past a v11 dev
+   browsers had cached mid-build; All classes' import hidden while the year has no students. */
+const CACHE = 'portfolios-shell-v12';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -90,6 +94,9 @@ const SHELL = [
   './shell/class-name.js',
   './shell/roster-reconcile.js',
   './shell/roster-planbook.js',
+  './shell/roster-hand.js',
+  './shell/class-fill.js',
+  './shell/import-route.js',
   './core/logic/ids.js',
   './icons/icon-152.png',
   './icons/icon-167.png',

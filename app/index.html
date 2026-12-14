@@ -138,6 +138,14 @@
         <p>No class list yet, so there is nobody to print a cover sheet for. Import your class from a CSV file or a Planbook backup to start. Portfolios has no sample class.</p>
         <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
       </div>
+      <!-- WO-1.13: a class open on the tabs with no students yet. The sentence is shell/class-fill.js's. -->
+      <div class="empty-state hidden" data-class-empty="print">
+        <p data-class-empty-text></p>
+        <div class="empty-actions">
+          <button class="class-action-btn primary" type="button" data-roster-import-class aria-haspopup="dialog">Import a class list…</button>
+          <button class="class-action-btn" type="button" data-roster-add aria-haspopup="dialog">Add a student…</button>
+        </div>
+      </div>
       <p class="empty-state" data-with-roster>Not built yet. A Google Doc prompt will become one cover sheet per student here.</p>
     </div>
   </section>
@@ -154,6 +162,14 @@
         <p>No class list yet, so a scanned page has no student to be matched to and nothing could be filed. Import your class from a CSV file or a Planbook backup first. Portfolios has no sample class.</p>
         <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
       </div>
+      <!-- WO-1.13: a class open on the tabs with no students yet. The sentence is shell/class-fill.js's. -->
+      <div class="empty-state hidden" data-class-empty="file">
+        <p data-class-empty-text></p>
+        <div class="empty-actions">
+          <button class="class-action-btn primary" type="button" data-roster-import-class aria-haspopup="dialog">Import a class list…</button>
+          <button class="class-action-btn" type="button" data-roster-add aria-haspopup="dialog">Add a student…</button>
+        </div>
+      </div>
       <p class="empty-state" data-with-roster>Not built yet. A scanned stack will be split by its codes and filed in each student's folder here.</p>
     </div>
   </section>
@@ -166,11 +182,29 @@
         <nav class="screen-nav" data-screen-nav aria-label="Screens"></nav>
         <div class="panel-title-row">
           <div class="panel-title"><h2>Assignments</h2></div>
+          <!-- All classes' import (WO-1.13, correction 2): NOT fixed to a class (data-roster-import,
+               shell/import-route.js), so the file says which classes it is for, each made or updated by
+               its own name (WO-1.9, WO-1.11), and a Planbook backup brings the classes chosen from it
+               (WO-1.12). Once the year has classes this is the one way in for a file of several classes:
+               a class's own import is fixed to that class. Shown by shell/class-fill.js on All classes
+               only, once a year is open, whether or not it has students; All classes opens on this screen.
+               The panel's own action, as the Roster screen's are (`.row-actions`, LAYOUT-03). -->
+          <div class="row-actions">
+            <button class="class-action-btn hidden" type="button" id="allImportBtn" data-roster-import aria-haspopup="dialog">Import a class list…</button>
+          </div>
         </div>
       </div>
       <div class="empty-state hidden" data-no-roster>
         <p>No class list yet. Import your class from a CSV file: a spreadsheet saved as CSV, with each student's name, and their class and id if you have them. A Planbook year backup works too. Portfolios has no sample class.</p>
         <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
+      </div>
+      <!-- WO-1.13: a class open on the tabs with no students yet. The sentence is shell/class-fill.js's. -->
+      <div class="empty-state hidden" data-class-empty="assignments">
+        <p data-class-empty-text></p>
+        <div class="empty-actions">
+          <button class="class-action-btn primary" type="button" data-roster-import-class aria-haspopup="dialog">Import a class list…</button>
+          <button class="class-action-btn" type="button" data-roster-add aria-haspopup="dialog">Add a student…</button>
+        </div>
       </div>
       <p class="empty-state" data-with-roster>Not built yet. Every assignment printed this year will be listed here, with who has turned it in.</p>
     </div>
@@ -188,17 +222,37 @@
             <h2>Roster<span id="rosterTitleClass"></span></h2>
             <p>The class's students, in the order of its list. Each student's id is what the code on their cover sheet carries.</p>
           </div>
-          <div class="row-actions" data-with-roster>
-            <button class="class-action-btn" type="button" data-roster-import>Import a class list…</button>
+          <!-- The class's own actions, shown by shell/class-fill.js: for a class with students, Add a
+               student… until its first print (WO-1.13) and Import a class list…, FIXED to this class
+               (data-roster-import-class, shell/import-route.js): a class column in the file is not read,
+               every row goes into this class, and it is WO-1.11's re-import of it, whose proposal names
+               every student the file leaves out, a student added by hand among them. A file of several
+               classes is imported from All classes (#allImportBtn). For a class with no students that was
+               never printed for, Delete class…, hover-tinted red (BTN-02) and asking first; its import,
+               fixed to it too, is in its empty state below. -->
+          <div class="row-actions">
+            <button class="class-action-btn delete hidden" type="button" id="rosterDeleteBtn" data-class-delete aria-haspopup="dialog">Delete class…</button>
+            <button class="class-action-btn hidden" type="button" id="rosterAddBtn" data-roster-add aria-haspopup="dialog">Add a student…</button>
+            <button class="class-action-btn" type="button" id="rosterImportBtn" data-roster-import-class aria-haspopup="dialog">Import a class list…</button>
           </div>
         </div>
         <div class="pf-stats pf-group" id="rosterStats" data-with-roster></div>
       </div>
       <p class="roster-status hidden" id="rosterStatus"></p>
+      <p class="roster-note hidden" id="rosterPrintedNote"></p>
       <div class="empty-state hidden" data-no-roster>
         <p>No class list yet. Import one from a CSV file or a Planbook backup. Portfolios has no sample class.</p>
         <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>
       </div>
+      <!-- WO-1.13: a class open on the tabs with no students yet. The sentence is shell/class-fill.js's. -->
+      <div class="empty-state hidden" data-class-empty="roster">
+        <p data-class-empty-text></p>
+        <div class="empty-actions">
+          <button class="class-action-btn primary" type="button" data-roster-import-class aria-haspopup="dialog">Import a class list…</button>
+          <button class="class-action-btn" type="button" data-roster-add aria-haspopup="dialog">Add a student…</button>
+        </div>
+      </div>
+
       <div id="rosterBody" data-with-roster></div>
     </div>
   </section>
@@ -353,6 +407,8 @@
         <p>
           Portfolios shows how it read each column, and every student, before anything is saved.
         </p>
+        <!-- WO-1.13: said when the import is fixed to the class the teacher is in. -->
+        <p class="hidden" id="rosterChooseFixed"></p>
         <div class="file-pick">
           <label class="file-pick-hint" for="rosterFile">Choose a CSV file or a Planbook backup:</label>
           <input class="roster-file" type="file" id="rosterFile" accept=".csv,text/csv,.json,application/json" data-roster-file>
@@ -496,6 +552,106 @@
     <div class="modal-footer">
       <button class="class-action-btn" type="button" id="rosterIdCancelBtn" data-modal-close>Cancel</button>
       <button class="class-action-btn primary" type="button" id="rosterIdSaveBtn" data-roster-id-save>Save id</button>
+    </div>
+  </div>
+</div>
+
+<!-- A new class (WO-1.13), opened by the + at the end of the class tabs (Planbook's add-class tab). One
+     field, the name, required. shell/class-fill.js checks it on Make the class, by class-name.js's one rule
+     (a name already in the year, in any letter case, is refused by name), and writes nothing on a
+     refusal. The class starts with no students: nothing here makes one. -->
+<div class="modal-overlay hidden" id="classNewModal">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="classNewTitle">
+    <div class="modal-header">
+      <h2 id="classNewTitle">New class</h2>
+      <button class="modal-close" type="button" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field" id="classNewField">
+        <label class="field-label" for="classNewName">Class name <span class="req" aria-hidden="true">*</span></label>
+        <input class="field-input" type="text" id="classNewName" data-class-new-name required autocomplete="off"
+               aria-describedby="classNewHint classNewError">
+        <div class="field-hint" id="classNewHint">Whatever you call it in school: Period 3, Block C, English 9 Honors. It is printed on each of the class’s cover sheets. The class starts with no students; then you import its class list or add them one at a time.</div>
+        <div class="field-error hidden" id="classNewError"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="class-action-btn" type="button" data-modal-close>Cancel</button>
+      <button class="class-action-btn primary" type="button" id="classNewSaveBtn" data-class-new-save>Make the class</button>
+    </div>
+  </div>
+</div>
+
+<!-- A student added by hand (WO-1.13), opened from Add a student… for the class open on the tabs, until
+     that class's first print. First and last name required; the id optional (empty means a random code,
+     made when Add student is pressed; typed means it is checked by the id rules and against every id in
+     the year, exactly as typed); the folder optional. shell/class-fill.js fills the heading and the lead,
+     and shell/roster-hand.js checks every field again on Add student and writes nothing on a refusal. -->
+<div class="modal-overlay hidden" id="rosterAddModal">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="rosterAddTitle" aria-describedby="rosterAddLead">
+    <div class="modal-header">
+      <h2 id="rosterAddTitle">Add a student</h2>
+      <button class="modal-close" type="button" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="rosterAddLead"></p>
+      <div class="field-error hidden" id="rosterAddError"></div>
+      <div class="field-row">
+        <div class="field" id="rosterAddFirstField">
+          <label class="field-label" for="rosterAddFirst">First name <span class="req" aria-hidden="true">*</span></label>
+          <input class="field-input" type="text" id="rosterAddFirst" data-roster-add-input required autocomplete="off"
+                 aria-describedby="rosterAddFirstError">
+          <div class="field-error hidden" id="rosterAddFirstError"></div>
+        </div>
+        <div class="field" id="rosterAddLastField">
+          <label class="field-label" for="rosterAddLast">Last name <span class="req" aria-hidden="true">*</span></label>
+          <input class="field-input" type="text" id="rosterAddLast" data-roster-add-input required autocomplete="off"
+                 aria-describedby="rosterAddLastError">
+          <div class="field-error hidden" id="rosterAddLastError"></div>
+        </div>
+      </div>
+      <!-- No maxlength, and autocapitalize off, for the id dialog's reasons (WO-1.10): a long id is refused
+           by name rather than cut short, and k7m3qx and K7M3QX are two ids. -->
+      <div class="field add-field" id="rosterAddIdField">
+        <label class="field-label" for="rosterAddId">Student id</label>
+        <input class="field-input pf-mono" type="text" id="rosterAddId" data-roster-add-input
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               aria-describedby="rosterAddIdHint rosterAddIdError">
+        <div class="field-hint" id="rosterAddIdHint">Optional. Leave it empty and Portfolios makes a random code like K7M3QX when you press Add student. Or type the id you want: up to 24 characters, A–Z, a–z, 0–9, - _ and . It is printed in the code on each of this student’s cover sheets.</div>
+        <div class="field-error hidden" id="rosterAddIdError"></div>
+      </div>
+      <div class="field add-field" id="rosterAddFolderField">
+        <label class="field-label" for="rosterAddFolder">Drive folder</label>
+        <input class="field-input" type="text" id="rosterAddFolder" data-roster-add-input
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               aria-describedby="rosterAddFolderHint rosterAddFolderError">
+        <div class="field-hint" id="rosterAddFolderHint">Optional. A link to the student’s portfolio folder in Drive, or its folder id. Only the folder id is kept; the folder is not opened. Leave it empty if the student has none yet.</div>
+        <div class="field-error hidden" id="rosterAddFolderError"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="class-action-btn" type="button" data-modal-close>Cancel</button>
+      <button class="class-action-btn primary" type="button" id="rosterAddSaveBtn" data-roster-add-save>Add student</button>
+    </div>
+  </div>
+</div>
+
+<!-- Deleting a class with no students that was never printed for (WO-1.13). The confirmation names it
+     (shell/class-fill.js fills the lead and the button), Cancel is focused on arrival, and the red button
+     says what it does (VOICE-07). A class with any student is never offered this. -->
+<div class="modal-overlay hidden" id="classDeleteModal">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="classDeleteTitle" aria-describedby="classDeleteLead">
+    <div class="modal-header">
+      <h2 id="classDeleteTitle">Delete this class?</h2>
+      <button class="modal-close" type="button" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="classDeleteLead"></p>
+      <div class="field-error hidden" id="classDeleteError"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="class-action-btn" type="button" id="classDeleteCancelBtn" data-modal-close>Cancel</button>
+      <button class="class-action-btn danger" type="button" id="classDeleteBtn" data-class-delete-confirm>Delete</button>
     </div>
   </div>
 </div>

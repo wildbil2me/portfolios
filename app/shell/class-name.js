@@ -9,7 +9,8 @@
   classes, and a later import naming either one could not tell which it meant. Two rules for "the same
   class" is that bug; there is now one, and a second copy of it anywhere is the bug again. Its callers:
   app/shell/roster-csv.js (grouping a file's rows into classes, and finding a class already in the
-  year), and WO-1.13's + for a new class when it is built.
+  year), app/shell/roster-planbook.js (a Planbook class whose name the year already has, WO-1.12), and
+  app/shell/roster-hand.js (WO-1.13's + for a new class: a name already in the year is refused).
 
   Shell code, not core (docs/core-contract.md § 5): a class name is a standalone decision. In the
   module Planbook owns its classes and the core is handed a class by id, never asked whether two names

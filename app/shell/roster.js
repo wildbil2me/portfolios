@@ -1,6 +1,7 @@
 /*
-  The roster on screen (WO-1.9): the Roster screen of a class, the import dialog that reads a CSV, and
-  what every screen says while the year has no class at all. What a file means, every refusal and the
+  The roster on screen (WO-1.9): the Roster screen of a class and the import dialog that reads a CSV.
+  What every screen says while the year or the class has no student is class-fill.js's (WO-1.13), with
+  the + for a new class and a student added by hand. What a file means, every refusal and the
   one write are in roster-csv.js; this file draws them and routes the teacher's choices back. The id
   dialog (WO-1.10: an id typed by hand, locked once printed) is at the bottom; its rules and its write
   are roster-id-edit.js's.
@@ -44,12 +45,27 @@
   Planbook id. Proposal, then confirm: nothing is written until the button, which plans again against the
   year as it is then. Only names and ids ever reach this file: roster-planbook.js copied nothing else.
 
+  ── INTO THE CLASS SHE IS IN (WO-1.13) ──
+
+  The import opened from a class (its Roster screen's own button, and the empty state of any of its
+  screens, class-fill.js) is FIXED to that class: import-route.js says so from the button, roster-csv.js
+  planImport() is handed { classId }, a column guessed as the class is shown as Not imported and Class is
+  not offered in the menus, and every row goes into that class, found by its id. A class with no students
+  is a first import (codes made on the button, as WO-1.9's); a class with students is WO-1.11's re-import,
+  whose cards name every student the file leaves out, a student added by hand among them. A file of
+  several classes is imported from All classes (its Assignments screen, #allImportBtn), where the file
+  says which classes it is for. A Planbook backup chosen in a fixed import brings in its own classes, as
+  it always does, each made or updated by its own name, and the lead says the import is not fixed to the
+  class it was opened from.
+
   ── NEVER A DEFAULT ROSTER (rubricPrint §16) ──
 
-  There is no sample class anywhere in app/. While the open year has no class, every screen's panel
-  shows [data-no-roster]: what is missing and the import (EMPTY-01), and hides [data-with-roster]. A
-  real class split against a sample roster fails silently and looks like a scanner fault; an app that
-  says "no class list yet" on the screen the teacher is on cannot be mistaken for one that has one.
+  There is no sample class anywhere in app/. While the open year has no student in any class, every
+  screen's panel shows [data-no-roster]: what is missing and the import (EMPTY-01), and hides
+  [data-with-roster]; a class with no students shows [data-class-empty] (app/shell/class-fill.js, which
+  paints all three, WO-1.13). A real class split against a sample roster fails silently and looks like a
+  scanner fault; an app that says "no class list yet" on the screen the teacher is on cannot be mistaken
+  for one that has one.
 */
 
 import { openModal, closeModal } from './modal.js';
@@ -62,6 +78,7 @@ import {
   looksLikeJson, readPlanbookText, planPlanbookImport, importPlanbook, offeredClasses,
   MAX_FILE_BYTES as PLANBOOK_MAX_BYTES,
 } from './roster-planbook.js';
+import { planTarget } from './import-route.js';
 
 const MODAL_ID = 'rosterImportModal';
 const TITLE_ID = 'rosterImportTitle';
@@ -71,6 +88,7 @@ const PLANBOOK_ID = 'rosterImportPlanbook';
 const PB_COMMIT_ID = 'rosterPbCommitBtn';
 const FILE_ID = 'rosterFile';
 const CHOOSE_ERROR_ID = 'rosterChooseError';
+const CHOOSE_FIXED_ID = 'rosterChooseFixed';
 const COMMIT_ID = 'rosterCommitBtn';
 const CLASS_FIELD_ID = 'rosterClassField';
 const CLASS_INPUT_ID = 'rosterClassName';
@@ -92,6 +110,9 @@ const ID_CANCEL_ID = 'rosterIdCancelBtn';
 
 /* The file being checked, and the teacher's choices about it, until she imports or leaves. */
 let pending = null;
+/* The class the import dialog is fixed to (WO-1.13), by id, or '' for an import that reads its classes
+   from the file. Set when the dialog opens, and kept across "Choose another file". */
+let importInto = '';
 /* What the Roster screen last said was done (an import, WO-1.9; an id changed, WO-1.10), and the
    classes whose Roster screen says it, so no other class's does: { classIds, message }. */
 let lastStatus = null;
@@ -121,19 +142,6 @@ const ID_FROM = {
   planbook: 'From Planbook',
   manual: 'Typed by hand',
 };
-
-/* ── what every screen says with no class ─────────────────────────────────── */
-
-/* `known` is false until the store has opened a year: before then it is not known whether there is a
-   roster, and saying "no class list yet" to a teacher who has five would be the wrong first paint. */
-export function paintNoRoster(hasRoster, known) {
-  document.querySelectorAll('[data-no-roster]').forEach((node) => {
-    node.classList.toggle('hidden', !known || hasRoster);
-  });
-  document.querySelectorAll('[data-with-roster]').forEach((node) => {
-    node.classList.toggle('hidden', known && !hasRoster);
-  });
-}
 
 /* ── the Roster screen ─────────────────────────────────────────────────────── */
 
@@ -282,13 +290,40 @@ function setClassInvalid(message) {
   }
 }
 
-export function openImport(store, opener) {
+/*
+  `classId` fixes the import to that class (WO-1.13: the class the teacher is in, from its Roster screen or
+  its empty state; import-route.js importClassFor() decides); '' and the file says which classes it is for
+  (WO-1.9: All classes, and the year's "no class list yet" state).
+*/
+export function openImport(store, opener, classId) {
   pending = null;
-  showView('choose');
+  importInto = '';
+  const doc = store.getDoc();
+  const cls = classId && doc && Array.isArray(doc.classes) ? doc.classes.find((c) => c && c.id === classId) || null : null;
+  if (cls) importInto = cls.id;
+  showView('choose', cls ? 'Import a class list into ' + cls.name : 'Import a class list');
+  const note = $(CHOOSE_FIXED_ID);
+  if (note) {
+    note.textContent = cls ? 'Every student in the file goes into ' + cls.name + '. A class column, if the file '
+      + 'has one, is not imported. ' + (Array.isArray(cls.roster) && cls.roster.length
+      ? cls.name + ' already has students, so the file updates it, matched on each student’s id: a student '
+        + 'missing from the file is taken off the roster and kept in the year, and you see who before anything '
+        + 'is saved.'
+      : cls.name + ' has no students yet, so this is its first class list.')
+      + ' A file of several classes is imported from All classes.' : '';
+    note.classList.toggle('hidden', !cls);
+  }
   showChooseError('');
   const input = $(FILE_ID);
   if (input) input.value = '';
   openModal(MODAL_ID, opener);
+}
+
+/* The open year's record of the class the import is fixed to, or null. */
+function fixedClass(store) {
+  const doc = store.getDoc();
+  if (!importInto || !doc || !Array.isArray(doc.classes)) return null;
+  return doc.classes.find((c) => c && c.id === importInto) || null;
 }
 
 /* The file input. Read, checked as a file, and the check view drawn. Nothing is written. The input is
@@ -331,13 +366,22 @@ export function checkText(store, text, fileName) {
   if (looksLikeJson(text)) return checkPlanbookText(store, text, fileName);
   const read = readCsvFile(text);
   if (!read.ok) { showChooseError(read.message); return false; }
-  pending = { kind: 'csv', fileName: fileName || 'the file', file: read, mapping: matchHeaders(read.headers), className: '' };
+  const mapping = matchHeaders(read.headers);
+  /* Fixed to a class (WO-1.13): a column guessed as the class is shown as Not imported, and the menus do
+     not offer Class, because every row goes into the class the teacher is in. */
+  const fixed = fixedClass(store);
+  const classAt = fixed ? mapping.indexOf('class') : -1;
+  if (classAt >= 0) mapping[classAt] = 'skip';
+  pending = {
+    kind: 'csv', fileName: fileName || 'the file', file: read, mapping, className: '',
+    fixed: fixed ? fixed.id : '',
+  };
   const input = $(CLASS_INPUT_ID);
   if (input) input.value = '';
   setClassInvalid('');
   renderColumns();
   renderPlan(store);
-  showView('check', 'Import “' + pending.fileName + '”');
+  showView('check', 'Import “' + pending.fileName + '”' + (fixed ? ' into ' + fixed.name : ''));
   const lead = $('rosterCheckLead');
   if (lead) {
     lead.textContent = plural(read.rows.length, 'row', 'rows') + ' under the heading row. Each column in '
@@ -366,6 +410,7 @@ function renderColumns() {
     select.setAttribute('data-roster-map', String(i));
     select.setAttribute('aria-label', header + ' is read as');
     for (const f of FIELDS) {
+      if (pending.fixed && f.id === 'class') continue;
       const opt = el('option', '', f.label);
       opt.value = f.id;
       if (pending.mapping[i] === f.id) opt.selected = true;
@@ -396,22 +441,45 @@ function lines(containerId, items, heading) {
 function renderPlan(store) {
   if (!pending) return null;
   const doc = store.getDoc();
-  const plan = planImport(doc, pending.file, pending.mapping, pending.className);
+  const plan = planImport(doc, pending.file, pending.mapping, importTarget());
   const classFromColumn = pending.mapping.includes('class');
 
-  /* The class: a column, or one class per file, named by the teacher. A class the year already has is
-     updated, not made again (WO-1.11), and the summary says which is which. */
-  const made = plan.classes.filter((c) => !c.existing);
-  const updating = plan.classes.filter((c) => c.existing);
+  /* The class: a column, or one class per file, named by the teacher, or the class the import is fixed
+     to (WO-1.13). A class the year already has is updated, not made again (WO-1.11), and the summary
+     says which is which. A class with no students yet is filled as a first import (the reconcile's
+     `canMint`), so it is shown as one: codes counted, and nobody to take off. */
+  const firstFill = (c) => !!(c.existing && c.reconcile && c.reconcile.canMint);
+  const made = plan.classes.filter((c) => !c.existing || firstFill(c));
+  const updating = plan.classes.filter((c) => c.existing && !firstFill(c));
   const field = $(CLASS_FIELD_ID);
-  if (field) field.classList.toggle('hidden', classFromColumn);
-  if (classFromColumn) setClassInvalid('');
+  if (field) field.classList.toggle('hidden', classFromColumn || !!pending.fixed);
+  if (classFromColumn || pending.fixed) setClassInvalid('');
   const summary = $('rosterClassSummary');
-  if (summary) {
+  if (summary && pending.fixed) {
+    const name = plan.fixed ? plan.fixed.name : 'the class';
+    let words = 'Every row goes into ' + name + '.';
+    if (plan.classColumnIgnored) {
+      words += ' The file’s “' + plan.classColumnIgnored + '” column is not imported. If the file is a list of '
+        + 'several classes, cancel this and import it from All classes, where each class is made or updated by '
+        + 'its own name.';
+    }
+    words += updating.length
+      ? ' ' + name + ' already has students: they are matched on each student’s id, and what changes is listed below.'
+      : ' ' + name + ' has no students yet, so this is its first class list.';
+    summary.textContent = words;
+    summary.classList.remove('hidden');
+  } else if (summary) {
     const said = [];
-    if (made.length && (classFromColumn || !updating.length)) {
-      said.push('This file makes ' + plural(made.length, 'class', 'classes') + ': '
-        + made.map((c) => c.name + ' (' + plural(c.count, 'student', 'students') + ')').join(', ') + '.');
+    const brandNew = made.filter((c) => !c.existing);
+    const filled = made.filter(firstFill);
+    if (brandNew.length && (classFromColumn || !updating.length)) {
+      said.push('This file makes ' + plural(brandNew.length, 'class', 'classes') + ': '
+        + brandNew.map((c) => c.name + ' (' + plural(c.count, 'student', 'students') + ')').join(', ') + '.');
+    }
+    if (filled.length && (classFromColumn || !updating.length)) {
+      said.push((said.length ? 'It fills ' : 'This file fills ') + listWords(filled.map((c) => c.name + ' ('
+        + plural(c.count, 'student', 'students') + ')')) + (filled.length === 1 ? ', a class' : ', classes')
+        + ' already in ' + (doc && doc.year ? doc.year : 'this year') + ' with no students yet.');
     }
     if (updating.length) {
       said.push((said.length ? 'It also updates ' : 'This file updates ')
@@ -517,7 +585,7 @@ function renderPlan(store) {
     } else if (nothing) {
       button.textContent = 'Nothing to change';
     } else {
-      const newRows = plan.rows.filter((r) => !r.status).length;
+      const newRows = made.reduce((k, c) => k + c.count, 0);
       const verbs = [];
       if (n) verbs.push('make ' + plural(n, 'code', 'codes'));
       verbs.push('update ' + (updating.length === 1 ? updating[0].name : plural(updating.length, 'class', 'classes')));
@@ -649,10 +717,17 @@ export function changeClassName(store, input) {
   renderPlan(store);
 }
 
-/* "Choose another file": back to the first view, nothing kept. */
-export function chooseAnotherFile() {
+/* What planImport() is handed as the class: the class the import is fixed to, by id (WO-1.13), or the
+   name the teacher typed. import-route.js's planTarget(), which the tests use too. */
+function importTarget() {
+  return pending ? planTarget(pending.fixed, pending.className) : '';
+}
+
+/* "Choose another file": back to the first view, nothing kept but the class it is fixed to. */
+export function chooseAnotherFile(store) {
   pending = null;
-  showView('choose');
+  const cls = store ? fixedClass(store) : null;
+  showView('choose', cls ? 'Import a class list into ' + cls.name : 'Import a class list');
   showChooseError('');
   const input = $(FILE_ID);
   if (input) { input.value = ''; input.focus({ preventScroll: true }); }
@@ -671,17 +746,20 @@ export function commitImport(store) {
      dialog did not show (a student taken off who was not listed), nothing is saved: the dialog is
      drawn again from the year as it is, and the teacher presses the button on what she can see. */
   const doc = store.getDoc();
-  if (doc && pending.shown !== changeKey(planImport(doc, pending.file, pending.mapping, pending.className))) {
+  if (doc && pending.shown !== changeKey(planImport(doc, pending.file, pending.mapping, importTarget()))) {
     renderPlan(store);
     announce('The school year changed while this was open, so nothing has been imported. What the file '
       + 'changes is shown again: check it, then press the button.');
     return null;
   }
-  const out = importRoster(store, pending.file, pending.mapping, pending.className);
+  const out = importRoster(store, pending.file, pending.mapping, importTarget());
   if (!out.ok) {
     const plan = renderPlan(store);
     const missing = plan && plan.problems.find((p) => p.code === 'class_name_missing');
-    if (missing) {
+    const gone = plan && plan.problems.find((p) => p.code === 'class_gone');
+    if (gone) {
+      announce(gone.message + ' Nothing has been imported.');
+    } else if (missing) {
       setClassInvalid(missing.message);
       const input = $(CLASS_INPUT_ID);
       if (input) input.focus({ preventScroll: true });
@@ -722,6 +800,16 @@ function importMessage(out, fileName, doc) {
   const classes = doc && Array.isArray(doc.classes) ? doc.classes : [];
   for (const u of out.updated) {
     const cls = classes.find((c) => c && c.id === u.classId);
+    /* A class with no students before (WO-1.13): its first class list, said as an import. */
+    const planned = out.plan.classes.find((c) => c.classId === u.classId);
+    if (planned && planned.reconcile && planned.reconcile.canMint) {
+      const students = doc && Array.isArray(doc.students) ? doc.students : [];
+      const codes = u.added.filter((id) => students.some((s) => s && s.id === id && s.idFrom === 'random')).length;
+      said.push('Imported ' + plural(u.added.length + u.joined.length, 'student', 'students') + ' from “' + fileName
+        + '” into ' + (cls ? cls.name : 'the class') + (codes ? ', with ' + plural(codes, 'new code', 'new codes') : '')
+        + (u.joined.length ? ' (' + u.joined.length + ' already in the year, now in this class too)' : '') + '.');
+      continue;
+    }
     const bits = [];
     if (u.added.length) bits.push(u.added.length + ' added');
     if (u.joined.length) bits.push(u.joined.length + ' joined');
@@ -823,6 +911,12 @@ function renderPlanbook(store) {
     let words = '“' + pending.fileName + '” is a Planbook backup' + (plan.backupYear ? ' of ' + plan.backupYear : '')
       + ', with ' + plural(plan.offered.length, 'class', 'classes') + ' to bring into ' + year + '. Choose the ones '
       + 'to import. Nothing is saved until you press the import button at the bottom.';
+    const fixed = fixedClass(store);
+    if (fixed) {
+      words += ' A Planbook backup brings in its own classes, each made or updated by its own name, so this '
+        + 'import is not fixed to ' + fixed.name + ': it changes ' + fixed.name + ' only if you import a Planbook '
+        + 'class of that name.';
+    }
     if (plan.backupYear && doc && plan.backupYear !== String(doc.year)) {
       words += ' ⚠ The backup is of ' + plan.backupYear + ', and the year open here is ' + year + '.';
     }
@@ -968,6 +1062,13 @@ function commitPlanbook(store) {
 export function forgetImport() {
   lastStatus = null;
   editing = null;
+  importInto = '';
+}
+
+/* What the Roster screen says was just done, shown on the Roster screen of `classIds` only: an import,
+   an id changed, and a student added by hand (WO-1.13, app/shell/class-fill.js). */
+export function setRosterStatus(classIds, message) {
+  lastStatus = { classIds: classIds.slice(), message };
 }
 
 /* ── an id typed by hand (WO-1.10) ─────────────────────────────────────────── */

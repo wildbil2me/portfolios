@@ -9,6 +9,25 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### A class made by hand, filled by import or by hand — 2026-12-14
+
+WO-1.13.
+
+- A **+** at the end of the class tabs (the words *Add a class* while there is none) names a new, empty
+  class. A name already in the year, in any letter case, is refused by name (class-name.js's one rule).
+- A class's *Import a class list…*, on its Roster screen and in every screen's empty state, is fixed to that
+  class: a class column in the file is not imported, and every row goes into it. Into an empty class it is
+  its first class list; into a class with students it is WO-1.11's re-import, whose proposal names every
+  student the file leaves out, a student added by hand among them, before anything is saved.
+- All classes' Assignments screen has its own *Import a class list…*, not fixed to a class: the way in for a
+  file of several classes, or a Planbook backup, once classes exist. It is hidden while the year has no
+  students, where the empty state's own import stands.
+- *Add a student…*: first and last name, an optional id (empty makes a random code on save; typed is
+  checked by the id rules and against every id in the year) and an optional Drive folder. Not offered once
+  the class has been printed for; the Roster screen says why.
+- An empty class that was never printed for can be deleted, after a confirmation naming it.
+- Shell cache `portfolios-shell-v12`.
+
 ### Import from a Planbook year backup — 2026-12-14
 
 WO-1.12.

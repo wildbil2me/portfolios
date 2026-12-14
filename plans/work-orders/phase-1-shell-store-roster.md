@@ -534,7 +534,7 @@ absence of Planbook-only keys (rubricPrint §26's detection-order lesson).
 
 ## WO-1.13 — A + for a new class, filled by import or by hand
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-1.11
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** M · **Depends on** WO-1.11
 **Closes roadmap** Phase 1 → "**A class made by hand**…"
 *(Added 2026-12-14, the owner's call. Runs after WO-1.12, and is a Dec 23 deferral candidate: see
 § Running order.)*
@@ -575,19 +575,19 @@ WO-1.9's import (`app/shell/roster-csv.js`, `roster.js`), and data-model.md § T
   with only empty classes still shows each screen's empty state.
 
 **Acceptance**
-- [ ] The + makes an empty class with the typed name; a name already in the year, in any letter case, is
+- [x] The + makes an empty class with the typed name; a name already in the year, in any letter case, is
       refused by name and nothing is saved.
-- [ ] A CSV imported into an empty class lands every row in that class, a class column in the file
+- [x] A CSV imported into an empty class lands every row in that class, a class column in the file
       notwithstanding, with the column check shown before anything is saved.
-- [ ] A student added by hand with no id gets one random code on save; with an id, it is checked by
+- [x] A student added by hand with no id gets one random code on save; with an id, it is checked by
       WO-1.8's rules and against the year, and a bad or clashing id is refused by name with nothing saved.
-- [ ] Import and add mix in one class before its first print: a student added by hand to an imported class
+- [x] Import and add mix in one class before its first print: a student added by hand to an imported class
       is kept, and a later import into that class names the hand-added student in WO-1.11's proposal
       before saving.
-- [ ] With a print record for a student of the class, *Add a student…* is not offered and the screen says
+- [x] With a print record for a student of the class, *Add a student…* is not offered and the screen says
       why.
-- [ ] An empty class can be deleted after a confirmation; a class with a student cannot.
-- [ ] Node tests for the + name check, the add-student checks and the import into a fixed class;
+- [x] An empty class can be deleted after a confirmation; a class with a student cannot.
+- [x] Node tests for the + name check, the add-student checks and the import into a fixed class;
       `node tools/test.mjs` passes.
 
 **Traps** — The + compares class names with WO-1.11's rule, never a second copy of it: two rules for "the

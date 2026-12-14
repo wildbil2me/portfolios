@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 15/16 `[█████████░] 94%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — all work orders done; WO-1.13's iPad step owed | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -64,7 +64,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **30/92 `[███░░░░░░░] 33%`** |
+| | | **Overall** | **31/92 `[███░░░░░░░] 34%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -262,7 +262,7 @@ back.
 - [x] The frame: header, class tabs (All classes + each class), `.screen-nav` switcher, lifted from Planbook
       and the mockup. `localStorage` for whitelisted UI prefs only.
 - [x] Never a default roster: with nothing imported, the app says so and offers the import (rubricPrint §16).
-- [ ] **A class made by hand** *(added 2026-12-14, the owner's call)*: a **+** on the class tabs names a new,
+- [x] **A class made by hand** *(added 2026-12-14, the owner's call)*: a **+** on the class tabs names a new,
       empty class, as Planbook does. Until the class's first print it is filled by importing a CSV into it,
       by adding students one at a time, or both, through the same checks as the import; an empty class can
       be deleted. Adding a student after the first print is Phase 6.

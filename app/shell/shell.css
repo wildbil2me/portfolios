@@ -1,6 +1,8 @@
 /*
   The frame's stylesheet: base layer, header, class tabs, the install banner, the `.screen-nav`
-  switcher, panels, the modal, the save chip, backup and restore (WO-1.7), the roster and its CSV import (WO-1.9), the id typed by hand (WO-1.10), and a class list brought in again (WO-1.11). Lifted from mockups/interface.html, which is built on the style book's
+  switcher, panels, the modal, the save chip, backup and restore (WO-1.7), the roster and its CSV import
+  (WO-1.9), the id typed by hand (WO-1.10), a class list brought in again (WO-1.11), and a class made and
+  filled by hand (WO-1.13). Lifted from mockups/interface.html, which is built on the style book's
   starter template, and from Planbook's src/shell.css where the mockup had less (the empty class
   strip, the long class name). Every value is from design/tokens.json.
 
@@ -36,8 +38,8 @@ button, input, select, textarea { font-family: inherit; }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 /* BTN-06 / TOUCH-03, half one: every tappable class, in one grouped selector. */
-.cls-tab, .screen-nav-btn, .hdr-icon-btn, .hdr-year-btn, .class-action-btn, .modal-close, .install-banner-btn,
-.backup-nag-btn, .backup-file, .roster-file, .field-select, .toggle-btn {
+.cls-tab, .cls-tab-add, .screen-nav-btn, .hdr-icon-btn, .hdr-year-btn, .class-action-btn, .modal-close,
+.install-banner-btn, .backup-nag-btn, .backup-file, .roster-file, .field-select, .toggle-btn {
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 
@@ -114,6 +116,15 @@ button, input, select, textarea { font-family: inherit; }
 /* Planbook's empty-strip caption, "No classes yet.": muted, small, no background, so it cannot be
    read as a control (COLOR-05 hint alpha). */
 .hdr-empty { color: rgba(255,255,255,0.45); font-size: 12px; white-space: nowrap; }
+/* The + at the end of the strip (WO-1.13), the style book's `.cls-tab-add` value for value (DARK-02):
+   dashed and transparent, so it reads as a slot rather than a class named "+". On `.cls-tab`, so it has the
+   tab's shape, padding and 44px; Planbook's src/shell.css adds the same `flex-shrink: 0`. "Add a class",
+   in words, while there is no class (Planbook's addClassTab()). */
+.cls-tab-add {
+  background: transparent; border: 1.5px dashed rgba(255,255,255,0.3);
+  color: rgba(255,255,255,0.6); flex-shrink: 0;
+}
+.cls-tab-add:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.5); color: #fff; }
 
 /* ── BANNERS — BANNER-01..03. ──────────────────────────────────────────────
    The install warning (WO-1.4; app/shell/install-banner.js). The style book's caution banner
@@ -182,6 +193,10 @@ button, input, select, textarea { font-family: inherit; }
 /* The empty state that says what to do also offers it (WO-1.9, "no class list yet"): the action under
    the sentence, spaced from it. */
 .empty-state .class-action-btn { margin-top: 12px; }
+/* Two actions side by side (WO-1.13, a class with no students: Import a class list… and Add a
+   student…), centred under the sentence, wrapping on a phone rather than squeezing. */
+.empty-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.empty-state .empty-actions .class-action-btn { margin-top: 0; }
 
 /* ── THE SCREEN SWITCHER ──────────────────────────────────────────────────
    Lifted from Planbook's src/assignments.css `.screen-nav*` by way of the mockup, unchanged. White on
@@ -223,6 +238,9 @@ button, input, select, textarea { font-family: inherit; }
    overwrites a school year. */
 .class-action-btn.danger { background: #c0392b; border-color: #c0392b; color: #fff; }
 .class-action-btn.danger:hover:not(:disabled) { background: #a33025; border-color: #a33025; }
+/* The hover-tinted delete (BTN-01, BTN-02), the style book's value for value: one family at rest, red on
+   hover. Its first use is an empty class's "Delete class…" (WO-1.13), which asks before it deletes. */
+.class-action-btn.delete:hover:not(:disabled) { border-color: #e74c3c; color: #c0392b; background: #fdeaea; }
 
 /* ── LIST ROWS — LIST-01, LIST-02. ────────────────────────────────────────────
    The style book's row, value for value. Its first use is the year dialog (WO-1.6), one row per school
@@ -400,6 +418,13 @@ button, input, select, textarea { font-family: inherit; }
    (WO-1.10): the field stays where it was, with the id in it, and its hint says why it cannot change. */
 .field-input:disabled, .field-select:disabled { opacity: 0.45; cursor: not-allowed; background: #f8f9fb; }
 .field-hint { font-size: 11px; color: #6b7a8d; line-height: 1.45; }
+/* FORM-01's row of fields, its values (WO-1.13: the add-student dialog's first and last name). Two 220px
+   fields and the gap need 452px, so in the 480px dialog they stack, one per line, and side by side only in
+   something wider; and the fields after the row are spaced as a row is. */
+.field-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.field-row > .field { flex: 1 1 220px; }
+.modal-body .field-row, .modal-body .add-field { margin-top: 14px; }
+.modal-body .field-row:first-child { margin-top: 0; }
 /* FORM-04: border, wash and the ✕ line, so it is wrong in greyscale too. */
 .field.invalid .field-input { border-color: #e74c3c; background: #fdeaea; }
 .modal-body .field .field-error { margin-top: 0; }
@@ -455,6 +480,12 @@ button, input, select, textarea { font-family: inherit; }
   margin: 0 20px 12px; padding: 8px 11px; border-radius: 8px;
   background: #eafaf1; color: #1a6b3a; font-size: 12px; line-height: 1.5;
 }
+/* Why "Add a student…" is not offered on a class already printed for (WO-1.13): a fact about the class,
+   not an error, so the info tone (ACCENT-06), opening with 📋 as the On paper badge does. */
+.roster-note {
+  margin: 0 20px 12px; padding: 8px 11px; border-radius: 8px;
+  background: #eef2ff; color: #4a5fbb; font-size: 12px; line-height: 1.5;
+}
 
 /* The import dialog. Wider than the 480px default, for the two tables (the mockup's pf-modal-wide). */
 .modal-panel.modal-wide { width: 640px; }
@@ -509,6 +540,8 @@ button, input, select, textarea { font-family: inherit; }
   .hdr-icon-btn svg { width: 18px; height: 18px; }
   .hdr-year-btn { min-height: 44px; padding: 0 14px; font-size: 14px; }
   .cls-tab { min-height: 44px; font-size: 14px; padding: 0 16px; display: flex; align-items: center; }
+  /* WO-1.13: the + is a .cls-tab, so it is 44px tall above; this keeps a lone "+" 44px wide too. */
+  .cls-tab-add { min-height: 44px; min-width: 44px; justify-content: center; }
   .screen-nav-btn { min-height: 44px; padding: 6px 10px; }
   .class-action-btn { min-height: 44px; font-size: 12px; padding: 0 14px; }
   .modal-close { width: 44px; height: 44px; }
@@ -531,6 +564,9 @@ button, input, select, textarea { font-family: inherit; }
   /* WO-1.12: a class's Import toggle in the Planbook view. */
   .toggle-btn { min-height: 44px; font-size: 12px; padding: 0 14px; }
   .modal-body .pick-note { font-size: 13px; }
+  /* WO-1.13: the printed-for note on the Roster screen. The + is above, with .cls-tab; the empty
+     states', Roster header's and dialogs' buttons are .class-action-btn, and the fields .field-input. */
+  .roster-note { font-size: 13px; }
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }
@@ -544,7 +580,7 @@ button, input, select, textarea { font-family: inherit; }
     padding-right: max(14px, env(safe-area-inset-right, 0px));
   }
   .modal-panel, .modal-panel.modal-wide { width: 95vw; }
-  .roster-status { margin: 0 14px 12px; }
+  .roster-status, .roster-note { margin: 0 14px 12px; }
   /* A class in the Planbook view: the name and its line take the row's width, the badge and toggle wrap under. */
   .pick-list .row { flex-wrap: wrap; }
   .pick-list .row-main { flex-basis: 100%; }

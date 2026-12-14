@@ -1,8 +1,10 @@
 /*
   Boot, and the wiring for the frame: the class tabs, the `.screen-nav` switcher, the modals, and the
   year document store with its save chip and year picker (WO-1.6), backup and restore (WO-1.7), and the
-  roster: the Roster screen, the CSV import and what an empty year says (WO-1.9), an id typed by hand (WO-1.10) and the Planbook backup import (WO-1.12). The only module index.html loads; everything else it imports, so the load order
-  is stated in one place. Lifted in shape from Planbook's src/shell.js (Apache 2.0, same owner).
+  roster: the Roster screen, the CSV import and what an empty year says (WO-1.9), an id typed by hand
+  (WO-1.10), the Planbook backup import (WO-1.12), and a class made by hand and filled by import or by
+  hand (WO-1.13). The only module index.html loads; everything else it imports, so the load order is
+  stated in one place. Lifted in shape from Planbook's src/shell.js (Apache 2.0, same owner).
 
   A CONVENTION THIS FILE SETS, as Planbook's did, because every later work order copies what it finds
   here. Handlers are attached by delegation, from declarative `data-*` hooks in the markup, never
@@ -29,8 +31,10 @@
     data-backup-keep             in the restore confirmation: downloads the year about to be replaced
     data-backup-cancel           in the restore confirmation: no
     data-backup-confirm          in the restore confirmation: yes, the one write a restore makes
-    data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9): on the
-                                 Roster screen, and in every screen's "no class list yet" state
+    data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
+                                 fixed: the file says which classes it is for. All classes' import
+                                 (#allImportBtn, on its Assignments screen) and every screen's "no
+                                 class list yet" state. The one way in for a file of several classes
     data-roster-again            in the import's check view: back to choosing a file, nothing kept
     data-roster-commit           in the import's check view: the import, the one write it makes (the
                                  CSV's or, in the Planbook view, the backup's, WO-1.12)
@@ -40,12 +44,27 @@
     data-roster-edit-id="<id>"   a Roster row's "Edit id": opens the id dialog for the student with
                                  that id (roster.js, WO-1.10). The id is in the page, never the URL
     data-roster-id-save          in the id dialog: Save, the one write it makes
+    data-class-new               the + at the end of the class tabs: opens the new-class dialog
+                                 (app/shell/class-fill.js, WO-1.13). Drawn by paintClassTabs()
+    data-class-new-save          in the new-class dialog: Make the class, the one write it makes
+    data-roster-import-class     opens the class list import FIXED to the class open on the tabs
+                                 (roster.js, WO-1.13): the Roster screen's own import
+                                 (#rosterImportBtn) and every screen's "no students in this class
+                                 yet" state. Into a class with students it is WO-1.11's re-import of
+                                 that class. Which class, for both hooks, is import-route.js's
+                                 importClassFor(), the one rule the tests ask too
+    data-roster-add              opens the add-student dialog for the class open on the tabs
+                                 (class-fill.js, WO-1.13)
+    data-roster-add-save         in the add-student dialog: Add student, the one write it makes
+    data-class-delete            on an empty class's Roster screen: opens the delete confirmation
+    data-class-delete-confirm    in the delete confirmation: the one write it makes
 
   More hooks are not clicks, and have their own delegated listeners further down, for the same
   reason: `data-backup-file` and `data-roster-file` (a file input's `change`), `data-roster-map` (a
   column's menu, `change`), `data-roster-class-name` (the class name, `input`, and Enter to import),
-  `data-roster-id-input` (the id dialog's field, `input`, and Enter to save)
-  and `data-backup-drop` (the drop target's drag events).
+  `data-roster-id-input` (the id dialog's field, `input`, and Enter to save),
+  `data-class-new-name` and `data-roster-add-input` (WO-1.13: the new class's name and the add-student
+  dialog's fields, `input`, and Enter to save) and `data-backup-drop` (the drop target's drag events).
 
   EVERY SCREEN DRAWS ITS OWN COPY OF THE SWITCHER, in its own panel header (Planbook's
   src/screen-nav.js; the mockup's `<nav class="screen-nav" data-screen-nav>`). All copies are
@@ -89,10 +108,15 @@ import {
   handleDropped, setDropActive, refreshBackupNag,
 } from './backup.js';
 import {
-  paintNoRoster, paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
+  paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
   chooseAnotherFile, commitImport, forgetImport, openIdEdit, changeIdInput, commitIdEdit,
   togglePlanbookClass,
 } from './roster.js';
+import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
+import {
+  paintClassFill, openNewClass, changeNewClassName, commitNewClass, openAddStudent, changeAddInput,
+  commitAddStudent, openDeleteClass, commitDeleteClass, forgetClassFill,
+} from './class-fill.js';
 
 /* The one year document store (see the header). */
 export const store = createStore({
@@ -138,6 +162,25 @@ function classTab(id, label, active) {
   return btn;
 }
 
+/*
+  The way to a new class, at the end of the tabs (WO-1.13), lifted from Planbook's src/classes.js
+  addClassTab(): a "+" once there are classes, and the words "Add a class" when there are none, because a
+  lone + on a fresh install is a puzzle. Dashed and transparent so it reads as a slot rather than a class
+  named "+" (DARK-02, `.cls-tab-add`). It carries no data-class-tab and no aria-current: it is not a class.
+*/
+function addClassTab(label) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'cls-tab cls-tab-add';
+  btn.setAttribute('data-class-new', '');
+  btn.setAttribute('aria-haspopup', 'dialog');
+  btn.title = 'Add a class';
+  /* BTN-07: an icon-only button gets both a label and a title. */
+  if (label === '+') btn.setAttribute('aria-label', 'Add a class');
+  btn.textContent = label;
+  return btn;
+}
+
 function paintClassTabs(sel) {
   const strip = document.getElementById('classTabs');
   if (!strip) return;
@@ -145,6 +188,8 @@ function paintClassTabs(sel) {
      Remember which one it was and give focus back to its replacement. */
   const focused = document.activeElement && strip.contains(document.activeElement)
     ? document.activeElement.getAttribute('data-class-tab') : null;
+  const plusFocused = !!(document.activeElement && strip.contains(document.activeElement)
+    && document.activeElement.hasAttribute('data-class-new'));
 
   strip.textContent = '';
   strip.append(classTab(ALL_CLASSES, 'All classes', sel.classId === ALL_CLASSES));
@@ -158,11 +203,16 @@ function paintClassTabs(sel) {
     strip.append(empty);
   }
   list.forEach((c) => strip.append(classTab(c.id, c.name, sel.classId === c.id)));
+  /* The + (WO-1.13), last, once a year is open: there is nowhere to put a class before then. */
+  if (yearOpened) strip.append(addClassTab(list.length ? '+' : 'Add a class'));
 
   if (focused !== null) {
     const again = Array.from(strip.querySelectorAll('[data-class-tab]'))
       .find((b) => b.getAttribute('data-class-tab') === focused);
     if (again) again.focus({ preventScroll: true });
+  } else if (plusFocused) {
+    const plus = strip.querySelector('[data-class-new]');
+    if (plus) plus.focus({ preventScroll: true });
   }
 }
 
@@ -190,7 +240,7 @@ function paint() {
   const sel = current();
   paintClassTabs(sel);
   paintScreenNavs(sel);
-  paintNoRoster(visibleClasses(classes).length > 0, yearOpened);
+  paintClassFill(store, sel.classId, yearOpened);
   paintRoster(store, sel.classId);
   return sel;
 }
@@ -272,15 +322,28 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  const importer = target.closest('[data-roster-import]');
-  if (importer) { openImport(store, importer); return; }
-  if (target.closest('[data-roster-again]')) { chooseAnotherFile(); return; }
+  /* Both import hooks, one route: import-route.js says whether the button fixes the import to the
+     class open on the tabs. Every import opened here asks it first (WO-1.13's FAIL: the Roster
+     screen's button once skipped it); tools/tests/roster-hand.test.mjs holds this file to that. */
+  const importer = target.closest(IMPORT_BUTTONS);
+  if (importer) { openImport(store, importer, importClassFor(importer, current())); return; }
+  if (target.closest('[data-roster-again]')) { chooseAnotherFile(store); return; }
   if (target.closest('[data-roster-commit]')) { afterImport(commitImport(store)); return; }
   const pbClass = target.closest('[data-roster-pb-class]');
   if (pbClass) { togglePlanbookClass(store, pbClass); return; }
   const idEdit = target.closest('[data-roster-edit-id]');
   if (idEdit) { openIdEdit(store, idEdit, current().classId); return; }
   if (target.closest('[data-roster-id-save]')) { afterIdEdit(commitIdEdit(store)); return; }
+
+  const plus = target.closest('[data-class-new]');
+  if (plus) { openNewClass(store, plus); return; }
+  if (target.closest('[data-class-new-save]')) { afterClassChange(commitNewClass(store)); return; }
+  const adder = target.closest('[data-roster-add]');
+  if (adder) { openAddStudent(store, adder, current().classId); return; }
+  if (target.closest('[data-roster-add-save]')) { afterClassChange(commitAddStudent(store)); return; }
+  const deleter = target.closest('[data-class-delete]');
+  if (deleter) { openDeleteClass(store, deleter, current().classId); return; }
+  if (target.closest('[data-class-delete-confirm]')) { afterClassDelete(commitDeleteClass(store)); return; }
 
   const opener = target.closest('[data-modal-open]');
   if (opener) { openModal(opener.getAttribute('data-modal-open'), opener); return; }
@@ -314,14 +377,20 @@ document.addEventListener('input', (e) => {
   const field = target.closest('[data-roster-class-name]');
   if (field) { changeClassName(store, field); return; }
   const idField = target.closest('[data-roster-id-input]');
-  if (idField) changeIdInput(store, idField);
+  if (idField) { changeIdInput(store, idField); return; }
+  const newName = target.closest('[data-class-new-name]');
+  if (newName) { changeNewClassName(store, newName); return; }
+  const addField = target.closest('[data-roster-add-input]');
+  if (addField) changeAddInput(store, addField);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing) return;
   const target = e.target instanceof Element ? e.target : null;
   if (!target) return;
   const buttonId = target.closest('[data-roster-class-name]') ? 'rosterCommitBtn'
-    : target.closest('[data-roster-id-input]') ? 'rosterIdSaveBtn' : '';
+    : target.closest('[data-roster-id-input]') ? 'rosterIdSaveBtn'
+      : target.closest('[data-class-new-name]') ? 'classNewSaveBtn'
+        : target.closest('[data-roster-add-input]') ? 'rosterAddSaveBtn' : '';
   if (!buttonId) return;
   e.preventDefault();
   const button = document.getElementById(buttonId);
@@ -356,6 +425,28 @@ function afterIdEdit(result) {
     .find((b) => b.getAttribute('data-roster-edit-id') === result.studentId);
   if (again) again.focus({ preventScroll: true });
   refreshBackupNag(store);
+}
+
+/* A class was made by the +, or a student added to one (class-fill.js, WO-1.13): the class goes to the
+   strip, and opens on its Roster screen, so the teacher sees the empty class with both ways to fill it,
+   or the student she just added, with their id. Focus goes to the switcher of the screen now shown, as
+   after an import (A11Y-07). A student is something to lose, so the backup nag is asked again. */
+function afterClassChange(result) {
+  if (!result) return;
+  afterImport({ classIds: [result.classId] });
+}
+
+/* A class was deleted (class-fill.js, WO-1.13). Its tab is gone, so the open tab resolves to All classes
+   (nav.js: a stored class id that names no class is All classes), and focus goes to the + that made it,
+   where a teacher who deleted it by way of a typo will look next. */
+function afterClassDelete(result) {
+  if (!result) return;
+  const doc = store.getDoc();
+  setClasses(doc ? doc.classes : []);
+  remember(current());
+  paint();
+  const plus = document.querySelector('#classTabs [data-class-new]');
+  if (plus) plus.focus({ preventScroll: true });
 }
 
 /*
@@ -396,6 +487,7 @@ function afterYearChange() {
   const doc = store.getDoc();
   yearOpened = !!doc;
   forgetImport();
+  forgetClassFill();
   setClasses(doc ? doc.classes : []);
   refreshYearButton(store);
   refreshBackupNag(store);

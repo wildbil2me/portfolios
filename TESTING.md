@@ -586,16 +586,16 @@ only Chrome's existing `apple-mobile-web-app-capable` deprecation warning: no er
    *Cancel*. The strip still says *No classes yet.*
 3. **Import.** Choose the file again and press *Make 5 codes and import 5 students*. The strip shows *Block
    C*, open on its Roster screen: 5 students, each with a 6-character id and *Random code*, Chen and Okafor
-   with *No folder yet*. Then import `roster-two-periods-with-ids.csv`: tabs *Period 1* and *Period 2*, ids
-   *From the CSV*.
-4. **A refusal.** Import `roster-refused-id-clash.csv`. The red box names rows 3 and 4 and `MB2026`, the
+   with *No folder yet*. Then press *All classes* and, on its Assignments screen, *Import a class list…* →
+   `roster-two-periods-with-ids.csv`: tabs *Period 1* and *Period 2*, ids *From the CSV*.
+4. **A refusal.** From *All classes*, import `roster-refused-id-clash.csv`. The red box names rows 3 and 4 and `MB2026`, the
    import button is disabled, and *Cancel* leaves the tabs as they were.
 
 **👤 On the laptop** (Chrome, a Guest window, at http://localhost:5178 or, after the push that deploys this
 work order, https://portfolios.hwgteach.com; write which):
 
 5. In Excel or Google Sheets, make a class list of three made-up students (a *Name* column written *Last,
-   First* and a *Class* column), save or download it as CSV, and import it. The check view shows your
+   First* and a *Class* column), save or download it as CSV, and import it from *All classes*. The check view shows your
    column headings matched, and the students as you typed them. Import, and check the Roster screen.
 
 **👤 On the iPad** (Safari, Portfolios installed to the home screen, from https://portfolios.hwgteach.com
@@ -739,21 +739,22 @@ deprecation warning. No new control was added, so the coarse block gained only a
 so the fictional classes are thrown away when it closes).
 
 1. **The fixture pair.** *Import a class list…* → `data/samples/roster-reimport-before.csv` → *Import 4
-   students*. Then *Import a CSV…* → `data/samples/roster-reimport-after.csv`. Before pressing anything,
+   students*. Then press *All classes* and, on its Assignments screen, *Import a class list…* →
+   `data/samples/roster-reimport-after.csv`. Before pressing anything,
    check: the class line says the file *updates Sample Block R*; the card lists Castellano, Wren as new,
    Lindqvist → Lindqvist-Hale as a name change, and Marchetti, Felix in the gold box as taken off and kept;
    each preview row has a badge. Press *Update Sample Block R*. The roster shows four students, Felix gone,
    Rosa renamed with the same id `RB2026C`, Wren added with her folder.
 2. **Felix is kept.** Settings → *Download backup*, open the file in a text editor and find `RB2026B`: he
    is in `students` with `fakeFolderIdForReimportFM02`, and in no class's `roster`.
-3. **The same file again.** *Import a CSV…* → `roster-reimport-after.csv` again: the card says the file
+3. **The same file again.** On *All classes*, *Import a class list…* → `roster-reimport-after.csv` again: the card says the file
    matches exactly and the button reads *Nothing to change*, greyed. Press *Cancel*.
-4. **No ids, no second set.** *Import a class list…* → `data/samples/roster-block-c-no-ids.csv` → *Make 5
-   codes and import 5 students*; note the five codes. Import the same file again: the id box says *No id
+4. **No ids, no second set.** On *All classes*, *Import a class list…* → `data/samples/roster-block-c-no-ids.csv` → *Make 5
+   codes and import 5 students*; note the five codes. Import the same file again from *All classes*: the id box says *No id
    column, so Block C cannot be matched*, the red box explains why, and the button is greyed. Cancel: the
    five codes on the Block C roster are the same five.
-5. **One class, whatever the case.** Import `data/samples/roster-class-name-case.csv`: the class line says
-   it makes *1 class: Period 1 (3 students)*. Import it again, choosing *Not imported* for its *Class* column
+5. **One class, whatever the case.** From *All classes*, import `data/samples/roster-class-name-case.csv`: the class line says
+   it makes *1 class: Period 1 (3 students)*. Import it again from *All classes*, choosing *Not imported* for its *Class* column
    and typing `PERIOD 1` as the class name: the class line says the file *updates Period 1*, and the card
    says it matches exactly (*Nothing to change*), so it found the class rather than making one. Cancel: the
    class strip still has one *Period 1*.
@@ -762,7 +763,7 @@ so the fictional classes are thrown away when it closes).
 after the push that deploys this work order), in the **empty 2027-2028 year** used for WO-1.9's iPad steps.
 
 6. Save `data/samples/roster-reimport-before.csv` and `roster-reimport-after.csv` to the iPad's Files.
-   Import the first, then the second, as in step 1. The card and the gold box read without zooming, and the
+   Import the first, then the second from *All classes*, as in step 1. The card and the gold box read without zooming, and the
    preview table scrolls sideways inside the dialog, not the page. Press the update button: the roster
    shows the four students. Swipe Portfolios away and relaunch from the icon: still four, Felix gone from
    the roster. Write the date and the result in a note below.
@@ -816,11 +817,11 @@ so the fictional classes are thrown away when it closes).
 
 1. **The two dialogs keep their own headings.** *Import a class list…* →
    `data/samples/roster-two-periods-with-ids.csv` → import it. Open a class's Roster screen and press *Edit
-   id* on a row: the dialog's heading reads *Edit id*. Cancel, then *Import a CSV…* and choose the same
-   file: the Ids card has its own title (about the id column), not *Edit id*. Cancel.
+   id* on a row: the dialog's heading reads *Edit id*. Cancel, press *All classes*, then *Import a class
+   list…* and choose the same file: the Ids card has its own title (about the id column), not *Edit id*. Cancel.
 2. **A bad id, told the truth.** In a text editor make a CSV of two rows,
    `Name,ID,Class` / `Test Student,TS 01,<a class you just imported>` / `Other Student,OS|01,Block New`,
-   and choose it. The first row's refusal says to fix the id in the spreadsheet and that an empty cell
+   and choose it from *All classes*' *Import a class list…*. The first row's refusal says to fix the id in the spreadsheet and that an empty cell
    would be refused; the second's offers leaving the cell empty for a new code. The import button is grey.
 
 **👤 With a screen reader** (laptop, Windows Narrator and Edge, or VoiceOver and Safari on the iPad).
@@ -894,9 +895,9 @@ so the fictional classes are thrown away when it closes).
    `s_…` id, *From Planbook*.
 2. **Nothing sensitive was kept.** Settings → *Download backup*, open the file in a text editor and search
    for `supports`, `guardians`, `medical`, `email`, `phone`, `notes` and `SAMPLE MEDICAL`: none is there.
-3. **Choosing it again changes nothing.** *Import a class list…* → the same file. Every class reads *✓
+3. **Choosing it again changes nothing.** On *All classes*, *Import a class list…* → the same file. Every class reads *✓
    Already here … nothing to change* and the button reads *Nothing to change*, greyed out. Cancel.
-4. **A dangling id is refused.** *Import a class list…* → `data/samples/planbook-dangling-roster-backup.json`.
+4. **A dangling id is refused.** On *All classes*, *Import a class list…* → `data/samples/planbook-dangling-roster-backup.json`.
    *Sample Period D2* reads *✕ Cannot import*, the red box names `s_samplegone`, and the button is grey.
    Press *✓ Import* on D2 to leave it out: the red box goes and the button reads *Import Sample Period D1
    (2 students)*. Cancel, and check no *Sample Period D1* tab appeared.
@@ -905,7 +906,145 @@ so the fictional classes are thrown away when it closes).
 
 **👤 On the iPad** (installed to the home screen, at https://portfolios.hwgteach.com, once this is pushed).
 
-5. *Import a class list…* → in the Files sheet, choose a copy of `planbook-sample-backup.json` (AirDrop it
+5. On *All classes*, *Import a class list…* → in the Files sheet, choose a copy of `planbook-sample-backup.json` (AirDrop it
    or save it to Files first). The Files sheet lets a `.json` be chosen; the classes are listed; each
    *Import* toggle is easy to hit with a finger, and its row turns blue-washed with a bar when on. Import,
    and the Roster screen shows the `s_…` ids. Write the date and the result in a note below.
+
+### WO-1.13 — A + for a new class, filled by import or by hand
+
+- [x] The + makes an empty class with the typed name; a name already in the year, in any letter case, is
+      refused by name and nothing is saved.
+- [x] A CSV imported into an empty class lands every row in that class, a class column in the file
+      notwithstanding, with the column check shown before anything is saved.
+- [x] A student added by hand with no id gets one random code on save; with an id, it is checked by
+      WO-1.8's rules and against the year, and a bad or clashing id is refused by name with nothing saved.
+- [x] Import and add mix in one class before its first print: a student added by hand to an imported class
+      is kept, and a later import into that class names the hand-added student in WO-1.11's proposal
+      before saving.
+- [x] With a print record for a student of the class, *Add a student…* is not offered and the screen says
+      why.
+- [x] An empty class can be deleted after a confirmation; a class with a student cannot.
+- [x] Node tests for the + name check, the add-student checks and the import into a fixed class;
+      `node tools/test.mjs` passes.
+
+*2026-12-14, the implementer, on the laptop: Node 24.18.0, and headless Chrome 158.0.8127.108 driven over
+the DevTools protocol at http://localhost:5178 (`tools/serve.mjs`, the Content Security Policy in force), a
+fresh profile with the service worker bypassed, each file chosen through the dialog's real file input.
+Every file was a fictional fixture from `data/samples/`. Nothing was run on the live site or the iPad.*
+**Line 1:** `node tools/tests/roster-hand.test.mjs`: the + makes `{ id: c_…, name, archived: false,
+roster: [] }` with the name's ends trimmed, in one save, and no student; `Sample Block A`, `sample block a`,
+`SAMPLE BLOCK B` and ` sample block b ` are each refused `class_name_taken`, naming the class, with the
+document, its rev, the stored record and the write count unchanged; an archived class's name is refused and
+called archived; `Sample  Block A` (two spaces) is allowed, because class-name.js folds only case and the
+ends. With `classesNamed()` swapped for an exact-case comparison, three of these checks failed, and passed
+with the code restored. In Chrome, a fresh year's strip read *All classes · No classes yet. · Add a class*;
+the dialog opened with the name field focused; *Block C* made the tab *Block C*, opened on its Roster
+screen, which said *No students in Block C yet. Import a class list into it, or add its students one at a
+time.*; ` block C ` was refused in the field (red, `aria-invalid`, *✕ 2026-2027 already has a class called
+“Block C”…*) with the year's rev unchanged, and the error cleared once the name was *Block D*; Escape made
+nothing. **Line 2:** the test imports `roster-demo-three-periods.csv` (a *Period* column naming three
+classes) into an empty class: the plan, made with nothing written, names *Period* as not imported, puts all
+26 rows in the class by its id and counts 26 codes; the codes are drawn on the import and only then (26
+draws); no *Period 3/4/5* class is made. A file naming *Block C* goes into a class named *Block C Second
+Semester*; in a year holding *Period 1* and *period 1* side by side the import goes into the one it was
+opened from (with the class found by name instead, that check failed). In Chrome: the dialog read *Import a
+class list into Block C*, the *Period* column's menu read *Not imported* and offered no *Class*, the class
+line read *Every row goes into Block C. Block C has no students yet, so this is its first class list.*, the
+Ids card *No id column: 26 codes will be made*, 26 preview rows each *＋ New* in *Block C*, and the button
+*Make 26 codes and import 26 students*; the year was unchanged until it was pressed, and then Block C held
+26. **Line 3:** the test: no id (or only spaces) draws exactly one code, `idFrom: "random"`, at the end of
+the roster, in one save; a typed id is kept exactly (`k7m3qx` is not `K7M3QX`), `idFrom: "manual"`, no draw;
+` K7M3QX`, `2026|0042` and a 25-character id are refused `id_not_encodable` naming the id and why, and
+`K7M3QX` `roster_id_collision` naming *Sample, Ivy*, each with nothing saved and no draw; two students both
+called *Ivy Sample* are two students. In Chrome: Save with nothing typed marked both names and focused
+*First name*; ` K7M3QX` and a Drive *file* link were refused in their fields; a classmate's id was refused
+*…already belongs to Abara, Chidi in 2026-2027*; with the id cleared, Enter added *Lee, Ana* with a new
+code, shown *Random code* on the last row. **Line 4** *(re-ticked in correction 2, on the evidence below;
+the first pass's tick was untrue, because the Roster screen's button opened the import unfixed and the
+evidence used files that happened to name the class)*: the Roster screen's *Import a class list…*
+(`#rosterImportBtn`) now carries `data-roster-import-class`, and shell.js opens every import with
+`importClassFor(button, current())` (`app/shell/import-route.js`). `node tools/tests/roster-hand.test.mjs`
+takes that route, not a class id handed in: it reads the buttons from `app/index.html`, resolves what is on
+screen with nav.js, asks `importClassFor()` and `planTarget()`, and holds shell.js and roster.js to those
+calls. *Block C* made by the +, filled from its empty state with `roster-two-periods-with-ids.csv` (a
+*Period* column naming *Period 1* and *Period 2*), *Byhand, Hana* (`HAND01`) added, then the same file from
+`#rosterImportBtn`: the plan is Block C alone, by id, with no Period class, and names `HAND01` as taken off,
+with nothing saved; confirmed, no class is made and she is off the roster and still in `students`. With
+`roster-demo-three-periods.csv` (no ids) the second import stays in Block C and is WO-1.11's
+`reimport_no_id_column` refusal, nothing saved. With `#rosterImportBtn` put back to `data-roster-import`, or
+`importClassFor()` made to return `''`, those checks failed; with shell.js's call put back to
+`openImport(store, importer)`, the route check failed; each passed with the code restored. In headless
+Chrome (correction 2, a fresh profile, `#rosterImportBtn` clicked): the dialog read *Import a class list
+into Block C*; with the ids file the class line read *Every row goes into Block C. Block C already has
+students…*, the gold box held *Byhand, Hana · HAND01*, the button *Update Block C*; with the no-id file the
+*Period* menu read *Not imported* and the red box gave WO-1.11's no-id refusal, button disabled; Cancel left
+the tabs *All classes | Block C | +* and the year unchanged. **Line 5:** the test writes a print copy holding the class's student through the store:
+`canAdd` is false and an add is refused `class_printed`, writing nothing; a print job naming the class
+counts too. In Chrome, after the same write, the Roster screen showed only *Import a class list…*, no *Add a
+student…* anywhere on the page, and the note *📋 Cover sheets have been printed for English 9 Honors, so
+students can no longer be added to it one at a time here…*; Block C, never printed, still offered it.
+**Line 6:** the test deletes an empty class in one save and refuses *Sample Block B* (2 students) and an
+empty class a print names, each with nothing saved. In Chrome, an empty class's Roster screen offered
+*Delete class…* (no other class did); the confirmation named it, focused *Cancel*, and its red button read
+*Delete Spare*; Cancel kept it, the button deleted it, the strip went back to *All classes* with focus on
+the +. **Line 7:** `node tools/test.mjs` printed `all passed` (19 test files, with the new
+`roster-hand.test.mjs`); the conformance check printed `PASS — 0 violations`, with the one existing warning
+(`mockups/interface.html:96 [SHAPE-01]`). Also: with touch emulated (`(pointer: coarse)` true) the +, the
+Roster screen's buttons, the empty states' buttons and every control in the three new dialogs measured
+44px tall (the + 44×44). At 375px the class strip scrolls inside itself and the page is 375px wide on All
+classes and on an empty class; on a Roster screen with students it is wider (642–799px), from the roster
+table, as WO-1.12's verifier found before this work order. The console held only Chrome's existing
+`apple-mobile-web-app-capable` deprecation warning.
+
+*Correction 2, 2026-12-14, the implementer, after the verifier's FAIL on line 4.* The Roster screen's
+import is fixed to its class (above). The extra *Import the file’s classes instead* button is gone. All
+classes' Assignments screen carries an unfixed *Import a class list…* (`#allImportBtn`), the one way in for a
+file of several classes once classes exist. *(Owner's call at maintenance, 2026-12-14: it is hidden while
+the year has no students, where the empty state's own unfixed import already stands; the shell cache went to
+`portfolios-shell-v12` at the same time. The run below predates both.)* In headless
+Chrome (fresh profile, service worker bypassed, the real file input): a fresh year's Assignments showed it
+beside the *No class list yet* state's button; with Block C filled it was the only import there; it read
+`roster-demo-three-periods.csv` as *Period → Class*, *This file makes 3 classes: Period 3 (8 students),
+Period 4 (9 students), Period 5 (9 students).*, and made them; it took `planbook-sample-backup.json` as
+WO-1.12 does (three classes offered, *Import 3 classes (54 students)*, imported). It is not drawn on a
+class's tab or on All classes' File a scan. With touch emulated it measured 140×44. A Planbook backup chosen
+from a class's Roster button still brings its own classes; the lead now ends *A Planbook backup brings in
+its own classes, each made or updated by its own name, so this import is not fixed to Block C: it changes
+Block C only if you import a Planbook class of that name.* `location.href` stayed
+`http://localhost:5178/`; the console held only the same deprecation warning.
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`, in a **Guest window**
+so the fictional classes are thrown away when it closes).
+
+1. **The +.** In an empty year the class strip ends *Add a class*. Press it, type `Block C`, press Enter:
+   a *Block C* tab opens on its Roster screen, which says it has no students and offers *Import a class
+   list…* and *Add a student…*. Print, File a scan and Assignments say the same in their own words. Press
+   the + again and type `block c`: refused, naming *Block C*, and no second tab.
+2. **Import into it.** On Block C's empty Roster screen press *Import a class list…* and choose
+   `data/samples/roster-demo-three-periods.csv`. The dialog says it is importing into Block C, the *Period*
+   column reads *Not imported*, and every row is in *Block C*. Press *Make 26 codes and import 26
+   students*: Block C has 26 students and no *Period* tab appeared.
+3. **Add by hand.** *Add a student…*: type `Ana`, `Lee`, leave the id empty, press *Add student*. She is
+   the last row with a new code. Add another, typing a classmate's id from the table: refused, naming the
+   classmate.
+4. **Mixed, then imported again, with a file that names other classes.** Make *Block D* with the +, press
+   *Import a class list…* in its empty state and choose `data/samples/roster-two-periods-with-ids.csv`
+   (its *Period* column says *Period 1* and *Period 2*): all four rows go into Block D, and no *Period* tab
+   appears. Add a student by hand with the id `HAND01`. Then press *Import a class list…* at the top of
+   Block D's Roster screen and choose the same file: the dialog says it is importing into Block D, the
+   *Period* column reads *Not imported*, the gold box names the hand-added student as taken off and kept,
+   and the button reads *Update Block D*. Cancel: the tabs are as they were.
+5. **A file of several classes, from All classes.** Press *All classes*. Assignments has *Import a class
+   list…* at the top right. Press it and choose `data/samples/roster-demo-three-periods.csv`: the *Period*
+   column reads *Class*, and the class line says the file makes *Period 3*, *Period 4* and *Period 5*.
+   Cancel.
+6. **Delete.** Make a class called `Spare` and press *Delete class…*: the confirmation names it. Delete
+   it: the tab goes. Block C, with students, has no *Delete class…*.
+
+**👤 On the iPad** (installed to the home screen, at https://portfolios.hwgteach.com, once this is pushed).
+
+7. In an empty year, the strip's *Add a class* and later + are easy to hit; the new-class and add-student
+   dialogs open with the keyboard up, and the page does not zoom when a field is focused. Make a class,
+   add two students by hand, and relaunch from the icon: both are still there. Write the date and the
+   result in a note below.

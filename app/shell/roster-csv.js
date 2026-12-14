@@ -330,15 +330,37 @@ export function folderFrom(cell) {
     ready         true when there is nothing to choose and nothing to refuse
 
   `className` is the class the teacher named, used only when no column is read as the class.
+
+  ── INTO ONE CLASS ALREADY IN THE YEAR (WO-1.13) ──
+
+  `className` may instead be `{ classId }`: the import is FIXED to that class, the one the teacher is
+  in. A column read as the class is then not read at all (it is treated as Not imported, and the plan
+  says which it was in `classColumnIgnored`), every row goes into that class, and the class is found by
+  its id, never by its name, so no name rule is asked. From there it is the same plan as a file naming
+  that class: through roster-reconcile.js, so a class with no students yet is a first import (a code for
+  each empty id cell, the reconcile's `canMint`) and a class with students is WO-1.11's re-import, whose
+  proposal names every student the file leaves out. Also in the plan: `fixed`, { classId, name }.
 */
 export function planImport(doc, file, mapping, className) {
   const year = doc && doc.year ? doc.year : 'this school year';
   const headers = file.headers;
+  const yearClasses = doc && Array.isArray(doc.classes) ? doc.classes : [];
+  const fixedId = className && typeof className === 'object' ? String(className.classId || '') : '';
+  const fixed = fixedId ? yearClasses.find((c) => c && c.id === fixedId) || null : null;
+  const classColumnIgnored = fixedId && mapping.includes('class') ? headers[mapping.indexOf('class')] : '';
+  if (fixedId) mapping = mapping.map((m) => (m === 'class' ? 'skip' : m));
   const problems = checkMapping(mapping, headers);
   const col = (f) => mapping.indexOf(f);
   const classCol = col('class');
-  const typedClass = String(className == null ? '' : className).trim();
-  if (classCol < 0 && !typedClass) {
+  const typedClass = fixedId ? (fixed ? String(fixed.name) : '')
+    : String(className == null ? '' : className).trim();
+  if (fixedId && !fixed) {
+    problems.push({
+      code: 'class_gone',
+      message: 'The class this list was being imported into is no longer in ' + year + '. Close this and choose '
+        + 'the class again.',
+    });
+  } else if (classCol < 0 && !typedClass) {
     problems.push({
       code: 'class_name_missing',
       message: 'This file has no class column, so name the class it is for.',
@@ -348,6 +370,7 @@ export function planImport(doc, file, mapping, className) {
   const plan = {
     problems, rows: [], classes: [], refusals: [], folderNotes: [],
     idHeader: col('id') >= 0 ? headers[col('id')] : '', codesToMake: 0, changes: 0, ready: false,
+    fixed: fixed ? { classId: fixed.id, name: String(fixed.name) } : null, classColumnIgnored,
   };
   /* With no way to read a name, every row would be refused for having none: noise over the one problem
      that matters. The rows are read once the mapping can be. */
@@ -398,7 +421,6 @@ export function planImport(doc, file, mapping, className) {
   /* The classes the file names, one per name by class-name.js's rule, so `Period 1` and `period 1` in
      one file are one class, named as it first appears. A name the year already has is that class: its
      rows are reconciled into it on their ids (roster-reconcile.js), never made into a second class. */
-  const yearClasses = doc && Array.isArray(doc.classes) ? doc.classes : [];
   const groups = new Map();
   for (const r of plan.rows) {
     if (!r.className) continue;
@@ -410,7 +432,8 @@ export function planImport(doc, file, mapping, className) {
   const rowsOf = (g) => g.members.map((r) => r.row);
 
   for (const g of groups.values()) {
-    const matches = classesNamed(yearClasses, g.name);
+    /* Fixed to one class, it is that class, by id: the only group there is. */
+    const matches = fixed ? [fixed] : classesNamed(yearClasses, g.name);
     if (!matches.length) continue;
     g.existing = true;
     if (matches.length > 1) {
