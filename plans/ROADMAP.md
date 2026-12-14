@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 7/15 `[█████░░░░░] 47%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — work orders written | 8/15 `[█████░░░░░] 53%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
@@ -64,7 +64,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/6 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **22/90 `[██░░░░░░░░] 24%`** |
+| | | **Overall** | **23/90 `[███░░░░░░░] 26%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -237,7 +237,7 @@ back.
 - [x] **No student data in any web address** *(added 2026-12-13)*: no name, id or token in a path, query
       string or fragment, because the host logs addresses and the site already sends Cloudflare its
       failed-request reports, which include them. Ids travel in request bodies, headers or the store.
-- [ ] 🚩 Store: IndexedDB, one record per school year; `rev` on save. Implements the contract's store
+- [x] 🚩 Store: IndexedDB, one record per school year; `rev` on save. Implements the contract's store
       interface.
 - [ ] 🚩 **Backup: one-click JSON download of the record**, and a nag when it is more than 7 days old and
       holds something to lose.

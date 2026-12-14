@@ -33,9 +33,9 @@ Record each pass:
 |---|---|
 | Laptop: OS, browser and version | Windows 11 Pro, Chrome 158.0.8127.108 (read from the installed `chrome.exe`, 2026-12-13) |
 | Served from | `localhost:5178` / `portfolios.hwgteach.com` |
-| iPad: model and iPadOS version | iPad (A16), iPadOS 26.5.2: the same iPad as Planbook, whose TESTING.md § Environment recorded it last on 2026-08-18. Re-read in Settings → General → About if it has updated since. |
+| iPad: model and iPadOS version | iPad (A16), iPadOS 27.2.1 (read in Settings → General → About, 2026-12-14). The same iPad as Planbook. |
 | Installed to the home screen? | Yes, from WO-1.4 (2026-12-13) |
-| Date of the pass, and who ran it | 2026-12-13, the owner (WO-1.4 sitting) |
+| Date of the pass, and who ran it | 2026-12-14, the owner (WO-1.6 iPad run) |
 
 ---
 
@@ -313,7 +313,7 @@ also warns that `apple-mobile-web-app-capable` is deprecated (WO-1.4's `index.ht
 
 ### WO-1.6 — The year document store
 
-- [ ] A change persists across a reload and, 👤 on the iPad, across a force-quit and relaunch of the
+- [x] A change persists across a reload and, 👤 on the iPad, across a force-quit and relaunch of the
       installed app.
 - [x] `rev` rises by exactly one per save; two edits inside the debounce window are one save and one `rev`.
 - [x] A save failure shows the error state and is never silently swallowed.
@@ -393,3 +393,9 @@ after the push that deploys this work order; record the iPadOS version in § Env
 9. The header shows the year started in step 7, and the year dialog lists it beside the year that was there
    before. Pass: the document survived the force-quit. Write the date, the iPadOS version and the result in
    a note below.
+
+*2026-12-14, the owner, on the iPad (A16, iPadOS 27.2.1, Safari, installed to the home screen) at
+https://portfolios.hwgteach.com after `08c1415`: all lines ticked.* **Steps 6–9:** started 2027-2028 from the
+year dialog, and the chip said *✓ Saved*; after a force-quit from the app switcher and a relaunch from the
+icon, the header still showed 2027-2028 and the dialog listed both years; the dialog's buttons were
+comfortable to tap. The empty 2027-2028 year stays on the iPad (years cannot be deleted yet).

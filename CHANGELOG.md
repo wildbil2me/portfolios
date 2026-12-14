@@ -9,6 +9,24 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### The year document store, and school years — 2026-12-14
+
+WO-1.6. The record is kept on the device, one per school year, and survives a force-quit of the installed
+app on the iPad.
+
+- **`app/shell/store.js`**: one IndexedDB record per school year, the whole document as one value, in
+  data-model.md's shape with no `portfolios` key until the core's first write. Debounced save (800 ms, 5 s
+  ceiling), flushed when the page is hidden; `rev` rises by exactly one per save and is put back if a save
+  fails. A failed save is retried once, then the save chip shows *✕ Save failed*, announces it and logs the
+  cause. The contract's two-function store for the core (`read()`, `update(fn)`), and an empty migration
+  ladder keyed on `schemaVersion`.
+- **School years**: the header shows the open year; its dialog lists the years on this device, switches
+  between them, and starts the current or next school year, empty (the year rolls over on 1 July). The
+  last-open year is remembered as a UI preference.
+- **Removed**: the save chip's console stub (`portfoliosStub.saveCycle()`); the chip now shows real save
+  state. Service worker cache `v3`.
+- New Node test: `store.test.mjs` (26 checks).
+
 ### Security headers, and no student data in addresses — 2026-12-13
 
 WO-1.5. Every page is served with a Content Security Policy, proven on the live site.

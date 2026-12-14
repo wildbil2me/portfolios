@@ -250,7 +250,7 @@ console names, one at a time, and note each in `_headers`.
 
 ## WO-1.6 — The year document store
 
-**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-14 · **Size** M · 🚩 · **Depends on** WO-1.4
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** M · 🚩 · **Depends on** WO-1.4
 **Closes roadmap** Phase 1 → "Store: IndexedDB, one record per school year; `rev` on save…"
 
 **Why it exists.** The standalone's year document is its roster source and its record store
@@ -276,13 +276,13 @@ its block the same way in both forms.
 **Out of scope** — Drive, sync, backup (WO-1.7).
 
 **Acceptance**
-- [ ] A change persists across a reload and, 👤 on the iPad, across a force-quit and relaunch of the
+- [x] A change persists across a reload and, 👤 on the iPad, across a force-quit and relaunch of the
       installed app.
-- [ ] `rev` rises by exactly one per save; two edits inside the debounce window are one save and one `rev`.
-- [ ] A save failure shows the error state and is never silently swallowed.
-- [ ] `store.read()` returns `null` on a fresh year; after one `store.update()`, the document has a
+- [x] `rev` rises by exactly one per save; two edits inside the debounce window are one save and one `rev`.
+- [x] A save failure shows the error state and is never silently swallowed.
+- [x] `store.read()` returns `null` on a fresh year; after one `store.update()`, the document has a
       `portfolios` block and nothing else changed shape.
-- [ ] Two school years coexist, and switching shows the right one.
+- [x] Two school years coexist, and switching shows the right one.
 
 **Traps** — Don't split the document across object stores "for efficiency": one document is what keeps
 backup, restore and a future sync simple (Planbook `src/store.js`, its opening comment). Never keep a copy of
