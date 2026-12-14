@@ -1,6 +1,6 @@
 /*
-  The frame's stylesheet: base layer, header, class tabs, the `.screen-nav` switcher, panels, the
-  modal and the save chip. Lifted from mockups/interface.html, which is built on the style book's
+  The frame's stylesheet: base layer, header, class tabs, the install banner, the `.screen-nav`
+  switcher, panels, the modal and the save chip. Lifted from mockups/interface.html, which is built on the style book's
   starter template, and from Planbook's src/shell.css where the mockup had less (the empty class
   strip, the long class name). Every value is from design/tokens.json.
 
@@ -8,7 +8,7 @@
   every colour is written out literally, with no custom properties; there is no dark mode, because
   the navy chrome IS the light theme; and every size is px, not rem.
 
-  Order (CODE-03): base → header → layout and panel → controls → components → modal → responsive
+  Order (CODE-03): base → header → banners → layout and panel → controls → components → modal → responsive
   LAST, in the order coarse → 1024 → 640 (ARCH-03). Every new control goes in two places in the
   same change that adds it: the grouped `touch-action` selector below, and the `(pointer: coarse)`
   block at 44px (BTN-06, TOUCH-01).
@@ -36,7 +36,7 @@ button, input, select, textarea { font-family: inherit; }
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
 /* BTN-06 / TOUCH-03, half one: every tappable class, in one grouped selector. */
-.cls-tab, .screen-nav-btn, .hdr-icon-btn, .class-action-btn, .modal-close {
+.cls-tab, .screen-nav-btn, .hdr-icon-btn, .class-action-btn, .modal-close, .install-banner-btn {
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 
@@ -101,6 +101,35 @@ button, input, select, textarea { font-family: inherit; }
 /* Planbook's empty-strip caption, "No classes yet.": muted, small, no background, so it cannot be
    read as a control (COLOR-05 hint alpha). */
 .hdr-empty { color: rgba(255,255,255,0.45); font-size: 12px; white-space: nowrap; }
+
+/* ── BANNERS — BANNER-01..03. ──────────────────────────────────────────────
+   The install warning (WO-1.4; app/shell/install-banner.js). The style book's caution banner
+   (`.backup-nag` in design/style-guide.html), copied value for value under its own name, as Planbook
+   keeps `.install-banner` and `.backup-nag` apart: two components that look alike, and the day one
+   changes is the day sharing a class costs more than it saved. Gold, because not being installed is a
+   standing condition (ACCENT-04); deep text on the gold wash (ACCENT-06). In normal flow under the
+   header, never fixed (LAYOUT-05), and no z-index. The button is solid (BANNER-02), where Planbook's
+   is outlined: the style book has ruled since, and its solid deep gold is the one it measured (4.90:1
+   for white on #8a6d1a). The safe-area padding is Planbook's, for an iPad on its side. */
+.install-banner {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap;
+  background: #fff8e6; color: #8a6d1a; border-bottom: 1px solid #f0dfa8;
+  padding: 10px 20px; font-size: 12.5px; line-height: 1.55;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+/* `flex: 1 1 320px` (Planbook): below ~380px of width the button drops to its own line instead of
+   squeezing the prose into a column two words wide. */
+.install-banner-text { flex: 1 1 320px; min-width: 0; }
+.install-banner p + p { margin-top: 6px; }
+.install-banner-btn {
+  border: 1.5px solid #8a6d1a; background: #8a6d1a; color: #fff;
+  border-radius: 6px; padding: 4px 12px; font-size: 12px; font-weight: 700;
+  cursor: pointer; transition: background 0.15s; flex-shrink: 0; white-space: nowrap;
+}
+.install-banner-btn:hover { background: #6f5715; border-color: #6f5715; }
+.install-banner-btn:active { transform: scale(0.95); }
 
 /* ── LAYOUT AND PANEL — LAYOUT-02..04. ───────────────────────────────────── */
 .main {
@@ -210,6 +239,8 @@ button, input, select, textarea { font-family: inherit; }
   .screen-nav-btn { min-height: 44px; padding: 6px 10px; }
   .class-action-btn { min-height: 44px; font-size: 12px; padding: 0 14px; }
   .modal-close { width: 44px; height: 44px; }
+  .install-banner { font-size: 13.5px; }
+  .install-banner-btn { min-height: 44px; font-size: 13px; padding: 0 14px; }
   /* TOUCH-04: no text control exists yet. The first one (WO-1.9) is already 16px here, so iOS
      cannot zoom the page on its focus; its 44px height (FORM-03) comes with its own class. */
   input, select, textarea { font-size: 16px; }
@@ -220,6 +251,11 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 640px) {
   .main { padding: 10px; gap: 12px; }
   .panel-header { padding: 14px 14px 0; }
+  .install-banner {
+    padding: 10px 14px;
+    padding-left: max(14px, env(safe-area-inset-left, 0px));
+    padding-right: max(14px, env(safe-area-inset-right, 0px));
+  }
   .modal-panel { width: 95vw; }
 }
 /* MOTION-04 */
@@ -231,7 +267,7 @@ button, input, select, textarea { font-family: inherit; }
   }
 }
 @media print {
-  .header, .modal-overlay { display: none !important; }
+  .header, .install-banner, .modal-overlay { display: none !important; }
   body { background: #fff; }
   .panel { box-shadow: none; border: 1px solid #e0e4ea; break-inside: avoid; }
   .main { max-width: none; padding: 0; }

@@ -141,3 +141,65 @@ tall, ✕ 44 × 44, Close 60 × 44). Emulation is not the device.
 4. Choose *File a scan*, close Safari fully, reopen. It is still on *File a scan*.
 
 *2026-12-13, the owner, on iPad Safari: the sitting above, steps 1–4, done with no flags. Line 5 ticked.*
+
+### WO-1.4 — PWA shell, install detection and the eviction warning
+
+- [ ] 👤 Installs from the live site on the laptop browser and on iPad Safari, and opens without browser chrome.
+- [ ] 👤 With the network off, the installed app opens and every built screen works.
+- [ ] 👤 Uninstalled, the warning appears and gives the install steps; installed, it does not.
+- [x] A deploy that changes the shell updates the service worker and deletes the old cache.
+- [ ] **On the wire:** the live `/sw.js` is served `no-cache`. If not, the Cloudflare zone is not set to
+      *Respect Existing Headers* (Planbook's WO-8.7 lesson), so check that setting.
+
+*2026-12-13, the implementer, on the laptop: Node, and headless Chrome driven over the DevTools protocol
+at http://localhost:5178 (`node tools/serve.mjs`), a secure context. Nothing here was run on the live
+site or the iPad: the live site changes only on a push.* **Line 4:** `tools/tests/sw.test.mjs` (run by
+`node tools/test.mjs`) loads `app/sw.js` into a `node:vm` context with a fake `caches` and drives its own
+handlers: `activate` deletes `portfolios-shell-v0` and an unparseable `portfolios-shell-draft`, keeps the
+current cache, a newer `portfolios-shell-v2` and a cache not under the prefix, and claims the clients; a
+v1 worker then a v2 worker leaves only `portfolios-shell-v2`. The same file fails `node tools/test.mjs`
+if a file on `SHELL` has changed since the last pushed build (`origin/main`) and `CACHE` has not gone up,
+so a shell change cannot ship without the bump. In Chrome: the first load registered the worker and
+precached 22 entries into `portfolios-shell-v1`; with `CACHE` edited to `v2` and `registration.update()`
+called, the page got `controllerchange` and `caches.keys()` went from `["portfolios-shell-v1"]` to
+`["portfolios-shell-v2"]` (22 entries). **Desk evidence for the 👤 lines, which stay open:** Chrome's
+`Page.getInstallabilityErrors` returned `[]` and `Page.getAppManifest` no errors. With the server
+stopped, a reload came up from the cache: the styled header, the switcher (*File a scan* shown), the gear
+dialog, and all seven vendored files at 200, `pdf.min.mjs` importing with `getDocument` a function; the
+spike pages failed to the browser's own error page, as they should. Uninstalled, the banner showed between
+the header and `main`, gold wash and deep text, not fixed; *Not now* hid it, wrote only
+`portfolios_installBannerDismissedAt`, it stayed hidden on reload and came back on reload with the
+dismissal set four days back; with `navigator.standalone` forced true (the iOS signal) it was hidden.
+Headless Chrome would not emulate `display-mode: standalone`, so that signal is checked only by
+`tools/tests/install-banner.test.mjs`. With touch emulated, *Not now* measured 83 × 44. **Line 5 is left
+open:** it can only be true after a deploy.
+
+**The 👤 sitting**, after the push that deploys this work order. Record the laptop browser and version and
+the iPad model and iPadOS version in § Environment.
+
+1. **On the wire**, from any terminal: `curl -sI https://portfolios.hwgteach.com/sw.js`. Expect
+   `cache-control: no-cache`. Also `curl -sI https://portfolios.hwgteach.com/`: the same. If `/sw.js`
+   shows `max-age=14400` or any `max-age`, open the Cloudflare dashboard for the `hwgteach.com` zone,
+   **Caching → Configuration → Browser Cache TTL**, set it to **Respect Existing Headers**, and run the
+   `curl` again (Planbook WO-8.7). A green `_headers` file proves nothing until this line does.
+2. **Laptop, uninstalled** (Chrome or Edge, a normal window at https://portfolios.hwgteach.com): the gold
+   banner under the header says Portfolios is not installed, what can be lost, and the steps for the iPad
+   and for Chrome or Edge. Click *Not now*: it goes. Reload: it stays gone.
+3. **Laptop, install**: click the install icon at the right-hand end of the address bar, then Install. The
+   app opens in its own window with no address bar or tabs, the folder icon in the taskbar or dock. The
+   banner is not shown.
+4. **Laptop, offline**: in the installed window, turn Wi-Fi off (or DevTools → Network → Offline, then
+   close DevTools). Close the app and open it again from its icon. It opens; switch between *File a scan*
+   and *Assignments*, open and close the gear. Turn Wi-Fi back on.
+5. **iPad Safari, uninstalled**: open https://portfolios.hwgteach.com in Safari. The banner shows and
+   gives Share → Add to Home Screen → Add. Rotate the iPad: the banner text and *Not now* stay inside the
+   screen edges, and *Not now* is easy to tap.
+6. **iPad, install**: tap Share, Add to Home Screen, Add. The home-screen icon is the navy folder, labelled
+   *Portfolios*. Open it from the icon: no Safari address bar or toolbar; the navy header reaches the top
+   edge and its text clears the clock and battery. The banner is not shown.
+7. **iPad, offline**: with the installed app opened once online, swipe it closed, turn on Airplane Mode,
+   and open it from the icon. It opens, and *File a scan*, *Assignments* and the gear work. Turn Airplane
+   Mode off. (Only on the live site: an iPad cannot register a worker from the laptop's LAN address.)
+8. **A deploy reaches the device**: after the next push that bumps `CACHE` in `app/sw.js`, open the
+   installed app on the laptop online, then DevTools → Application → Cache storage: only the new
+   `portfolios-shell-v<n>` is listed.

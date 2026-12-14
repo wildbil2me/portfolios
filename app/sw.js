@@ -1,0 +1,179 @@
+/*
+  The Portfolios service worker: the app shell, cached, so an installed Portfolios opens with the
+  network off and can stamp and split there too (WO-1.4). Lifted from Planbook's sw.js (Apache 2.0,
+  same owner), with its rules, its scars and its shape; what differs is said where it differs.
+
+  Two rules govern everything below.
+
+    1. THE CACHE OWNS THE SHELL; INDEXEDDB OWNS THE DATA. Never cache the year document, a roster, a
+       scan, a PDF made from one, or any response from anywhere but this origin. The record holds the
+       folder mapping and every print and filing (docs/data-model.md), and a catch-all fetch handler is
+       how a Drive response full of student names ends up in the Cache Storage of a shared laptop. The
+       origin test and the path test in `fetch` below are that rule, written as code.
+
+    2. SHELL IS A HAND-MAINTAINED LIST AND CACHE IS A HAND-BUMPED STRING. A file added to app/ works in
+       every online test, because a live network serves it, and is missing the first time a teacher
+       opens the app offline. So the rule is enforced, not remembered: tools/tests/sw.test.mjs fails
+       when a shipped file under app/ is not on SHELL, when a file on SHELL does not exist, and when a
+       shell file differs from the last pushed build (origin/main) without CACHE going up.
+
+  A service worker will not register from `file://`, and `localhost` is a secure context where a LAN
+  address is not: an iPad cannot test this from `http://192.168...`. Test it on the live site.
+*/
+
+/* Bump on every deploy that changes any file in SHELL; tools/tests/sw.test.mjs fails until you do.
+   The name is the version: every lookup below reads this cache and no other, and every older copy
+   under SHELL_PREFIX is deleted, in `activate` and again on each launch (clearOldShells). That is what
+   makes a deploy replace the shell rather than layer on top of it. */
+const CACHE = 'portfolios-shell-v1';
+
+/* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
+   ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
+   lives, is not a cache at all. */
+const SHELL_PREFIX = 'portfolios-shell-';
+
+/* Relative to this file, which is why sw.js sits at the site root: a worker controls only the pages at
+   or below its own directory.
+
+   NOT ON THIS LIST, ON PURPOSE:
+     - `./index.html`. Cloudflare Pages answers it with a 308 to `/`; addAll would store a redirected
+       response, and Safari refuses one served to a navigation: a white screen on the home-screen icon
+       (Planbook WO-8.7, found on the owner iPad minutes after its domain went live). `./` is the same
+       bytes without the redirect.
+     - `./spike/` and everything under it. Phase 0 test pages, not the app; the fetch handler leaves
+       them to the network as well.
+     - The folder READMEs, which _redirects sends to `/`, and the vendored licence files.
+     - `./sw.js` itself, which the browser fetches on its own terms, and `_headers` and `_redirects`,
+       which Pages reads and never serves.
+
+   THE VENDORED LIBRARIES ARE ON IT, all seven files, although no screen loads them yet: they are what
+   lets the installed app stamp cover sheets and split a scan with the network off (docs/libraries.md).
+   A version upgrade changes their folder name, so it changes this list and needs a bump. */
+const SHELL = [
+  './',
+  './manifest.webmanifest',
+  './shell/shell.css',
+  './shell/shell.js',
+  './shell/nav.js',
+  './shell/prefs.js',
+  './shell/modal.js',
+  './shell/live-region.js',
+  './shell/save-indicator.js',
+  './shell/install-banner.js',
+  './icons/icon-152.png',
+  './icons/icon-167.png',
+  './icons/icon-180.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './vendor/pdf-lib-1.17.1/pdf-lib.min.js',
+  './vendor/fontkit-1.1.1/fontkit.umd.min.js',
+  './vendor/pdfjs-6.5.438/pdf.min.mjs',
+  './vendor/pdfjs-6.5.438/pdf.worker.min.mjs',
+  './vendor/jsqr-1.4.0/jsQR.js',
+  './vendor/noto-sans-2.015/NotoSans-Regular.ttf',
+  './vendor/noto-sans-2.015/NotoSans-Bold.ttf',
+];
+
+/* The shell's cache key, and it must stay the string the precache stored: `./`, never `./index.html`. */
+const INDEX = new URL('./', self.location).href;
+const SHELL_PATHS = new Set(SHELL.map((p) => new URL(p, self.location).pathname));
+
+/* The paths that ARE this app's document. Both are the same bytes (see `_headers`). Anything else
+   navigable at this origin, the spike pages first, is somebody else's document, and the worker must not
+   answer it out of the app's cache (Planbook WO-8.12: its privacy policy rendered the gradebook). */
+const APP_DOCUMENT = new Set([
+  new URL('./', self.location).pathname,
+  new URL('./index.html', self.location).pathname,
+]);
+
+self.addEventListener('install', (event) => {
+  /* `reload` defeats the HTTP cache during precache. Without it a deploy can precache the browser-cached
+     copy of the file it is meant to replace: the cache name changes, the bytes do not, and the update
+     silently does nothing. */
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+/*
+  WHICH CACHES MAY GO (Planbook WO-8.18), and the rule is narrower than "every one but this" on two
+  sides. Under SHELL_PREFIX only. And NEVER A NEWER ONE: the cleanup also runs from the fetch handler,
+  which is the worker active right now, and that worker is still active while its successor installs
+  and fills the next CACHE. Deleting every shell cache but its own would delete the cache its successor
+  is filling, and the successor would activate over an empty cache: fine online, a white screen on the
+  first offline launch. CACHE only ever goes up, so a higher number belongs to a newer worker and is
+  left for that worker to judge. A name under the prefix whose version does not parse is not one this
+  file wrote, and is treated as old.
+*/
+function shellVersion(name) {
+  const m = /^portfolios-shell-v(\d+)$/.exec(name);
+  return m ? Number(m[1]) : null;
+}
+const THIS_VERSION = shellVersion(CACHE);
+
+function isOldShell(name) {
+  if (name.indexOf(SHELL_PREFIX) !== 0 || name === CACHE) return false;
+  const v = shellVersion(name);
+  return !(v !== null && THIS_VERSION !== null && v > THIS_VERSION);
+}
+
+function clearOldShells() {
+  return caches.keys()
+    .then((names) => Promise.all(names.filter(isOldShell).map((n) => caches.delete(n))));
+}
+
+/* The one read of the shell, and it opens CACHE by name (Planbook WO-8.18). `caches.match()` with no
+   cache name searches every cache oldest first, so one surviving old cache meant every launch served
+   the old build. */
+function fromCurrent(key) {
+  return caches.open(CACHE).then((cache) => cache.match(key));
+}
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    clearOldShells()
+      .then(() => self.clients.claim())
+  );
+});
+
+/*
+  skipWaiting + claim: a new worker takes over at once rather than waiting for every window to close.
+  Right while every shell module is a static import resolved at boot, so a running page is never handed
+  a v2 module by a v1 page. The vendored libraries will be loaded later than boot, but each sits under a
+  versioned folder name, so an old page and a new worker cannot disagree about which bytes a path means.
+  The first dynamic import() of a file whose path does NOT carry its version breaks that: then drop
+  skipWaiting and tell the teacher an update is ready instead.
+*/
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+
+  /* Anything but a plain same-origin GET goes to the network untouched and unstored: Google sign-in,
+     Drive and the Picker are the cases this exists for. */
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  /* A navigation TO THE APP lands on the cached shell, or a home-screen launch offline shows the
+     browser error page, which looks like data loss to a teacher. Any other navigation (the spike
+     pages, a README that _redirects sends home) falls through to the network: respondWith is not
+     called, and the browser does what it would have done with no worker here. */
+  if (req.mode === 'navigate') {
+    if (APP_DOCUMENT.has(url.pathname)) {
+      const served = fromCurrent(INDEX).then((hit) => hit || fetch(req));
+      event.respondWith(served);
+      /* Every launch tidies up as well (Planbook WO-8.18): `activate` runs once per worker and on iOS
+         has been seen not to finish, and nothing runs it again. Chained after the response settles,
+         never in front of it, and a failed delete breaks nothing: the lookup above reads CACHE alone. */
+      event.waitUntil(served.catch(() => {}).then(clearOldShells).catch(() => {}));
+    }
+    return;
+  }
+
+  /* Cache-first, and only for the shell. A URL not on the list is not the shell, and a response the
+     app did not precache is not ours to keep. */
+  if (!SHELL_PATHS.has(url.pathname)) return;
+  event.respondWith(fromCurrent(req).then((hit) => hit || fetch(req)));
+});

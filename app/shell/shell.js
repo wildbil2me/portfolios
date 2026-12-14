@@ -14,6 +14,7 @@
                                  `[data-screen-nav]` by paintScreenNavs()
     data-modal-open="<id>"       opens that overlay, remembering the button as the opener
     data-modal-close             closes the overlay it sits inside
+    data-install-dismiss         "Not now" on the install banner (app/shell/install-banner.js)
 
   EVERY SCREEN DRAWS ITS OWN COPY OF THE SWITCHER, in its own panel header (Planbook's
   src/screen-nav.js; the mockup's `<nav class="screen-nav" data-screen-nav>`). All copies are
@@ -38,6 +39,7 @@ import {
 import { openModal, closeModal } from './modal.js';
 import { announce } from './live-region.js';
 import { demoSaveCycle } from './save-indicator.js';
+import { refreshInstallBanner, dismissInstallBanner } from './install-banner.js';
 
 /* The class list, as the store hands it over: id, name and archived, and nothing else is kept. */
 let classes = [];
@@ -172,6 +174,8 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  if (target.closest('[data-install-dismiss]')) { dismissInstallBanner(); return; }
+
   const opener = target.closest('[data-modal-open]');
   if (opener) { openModal(opener.getAttribute('data-modal-open'), opener); return; }
 
@@ -187,3 +191,34 @@ document.addEventListener('click', (e) => {
 window.portfoliosStub = { saveCycle: demoSaveCycle };
 
 paint();
+
+/* The install warning (WO-1.4). Asked at every launch, and again whenever the page comes back on
+   screen: an iPad brings a backgrounded tab back without loading anything, and a laptop tab can stay
+   open for days, so a dismissal that has run out would otherwise wait for a reload to return. */
+refreshInstallBanner();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshInstallBanner();
+});
+
+/* The service worker, which is what makes an installed Portfolios open with the network off (WO-1.4).
+   Lifted from Planbook's src/shell.js, with its three reasons:
+
+     - It registers here rather than from a <script> in index.html, so the load order stays stated in
+       one file, and NOT in install-banner.js: caching the shell and warning about the home screen are
+       two concerns that happen to share a reason.
+     - './sw.js' resolves against the document, not this module, which is what is wanted: a worker's
+       scope is its own directory, so sw.js sits at the site root to control index.html.
+     - Registration waits for `load`, so precaching the shell (the vendored libraries are several MB)
+       does not compete with the first paint.
+
+   A failure is logged and swallowed: no service worker means no offline, which is bad, but it must
+   never be the reason the app does not start. `file://` and a LAN address are the usual causes. */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((e) => {
+      console.error('Portfolios: the service worker did not register, so the app will not work '
+        + 'offline. It needs https or http://localhost, never file:// or a LAN address. Cause: '
+        + e.message);
+    });
+  });
+}

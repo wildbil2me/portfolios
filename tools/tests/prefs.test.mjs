@@ -34,15 +34,16 @@ const check = (label, fn) => {
 /* The refusals log on purpose; keep the test output to the verdicts. */
 const quiet = (fn) => { const e = console.error; console.error = () => {}; try { return fn(); } finally { console.error = e; } };
 
-check('the prefix is portfolios_ and the whitelist is the two UI preferences', () => {
+check('the prefix is portfolios_ and the whitelist is the three UI preferences', () => {
   assert.equal(PREFIX, 'portfolios_');
-  assert.deepEqual(Object.keys(PREFS).sort(), ['openClassId', 'openScreen']);
+  assert.deepEqual(Object.keys(PREFS).sort(), ['installBannerDismissedAt', 'openClassId', 'openScreen']);
 });
 
 check('defaults when nothing is stored', () => {
   store.clear();
   assert.equal(getPref('openClassId'), '');
   assert.equal(getPref('openScreen'), '');
+  assert.equal(getPref('installBannerDismissedAt'), 0);
 });
 
 check('a declared key and an allowed value are written under the prefix', () => {
@@ -82,6 +83,23 @@ check('a screen that is not one of the four is refused', () => {
     assert.equal(setPref('openScreen', 'Test Student'), false);
   });
   assert.equal(store.size, 0);
+});
+
+check('the install-banner dismissal is a whole timestamp and nothing else (WO-1.4)', () => {
+  store.clear();
+  assert.equal(setPref('installBannerDismissedAt', 1765000000000), true);
+  assert.equal(getPref('installBannerDismissedAt'), 1765000000000);
+  assert.equal(store.get('portfolios_installBannerDismissedAt'), '1765000000000');
+  store.clear();
+  quiet(() => {
+    assert.equal(setPref('installBannerDismissedAt', 'Test Student'), false);
+    assert.equal(setPref('installBannerDismissedAt', -1), false);
+    assert.equal(setPref('installBannerDismissedAt', 1.5), false);
+    assert.equal(setPref('installBannerDismissedAt', { at: 1 }), false);
+  });
+  assert.equal(store.size, 0);
+  store.set('portfolios_installBannerDismissedAt', JSON.stringify('Test block 1'));
+  assert.equal(getPref('installBannerDismissedAt'), 0);
 });
 
 check('a stored value the key does not allow reads as the default', () => {

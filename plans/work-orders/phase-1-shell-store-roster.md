@@ -159,7 +159,7 @@ look like oversights and are the suite's rules.
 
 ## WO-1.4 — PWA shell, install detection and the eviction warning
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.3
+**Ship** 1 · **Status** 🔨 IN PROGRESS — 👤 lines 1–3 and the on-the-wire check owed (live site, laptop and iPad) · **Size** M · 🚩 · **Depends on** WO-1.3
 **Closes roadmap** Phase 1 → "PWA shell: manifest, service worker, offline shell, installable…" and
 "Install detection and a plain warning when not installed…"
 
@@ -186,7 +186,7 @@ safety, not polish**, and it ships with the manifest (rubricPrint §25; Planbook
 - [ ] 👤 Installs from the live site on the laptop browser and on iPad Safari, and opens without browser chrome.
 - [ ] 👤 With the network off, the installed app opens and every built screen works.
 - [ ] 👤 Uninstalled, the warning appears and gives the install steps; installed, it does not.
-- [ ] A deploy that changes the shell updates the service worker and deletes the old cache.
+- [x] A deploy that changes the shell updates the service worker and deletes the old cache.
 - [ ] **On the wire:** the live `/sw.js` is served `no-cache`. If not, the Cloudflare zone is not set to
       *Respect Existing Headers* (Planbook's WO-8.7 lesson), so check that setting.
 

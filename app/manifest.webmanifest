@@ -1,0 +1,18 @@
+{
+  "$comment": "WO-1.4. Lifted from Planbook's manifest.webmanifest (Apache 2.0, same owner). Icons are drawn by tools/make-icons.mjs (bare Node, no dependency, never run at deploy) and committed; full-bleed and untransparent on purpose, because iOS rounds apple-touch-icon corners itself and Android clips maskable to a circle. theme_color is tokens.json gradientStart, the navy the header opens on; background_color is tokens.json page, because the first thing this app paints under the header is the page grey and there is no loading screen to hand over to. Every file named here is in SHELL in sw.js.",
+  "name": "Portfolios",
+  "short_name": "Portfolios",
+  "description": "Cover sheets in, student folders out. Your class lists and records stay on this device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#0d2137",
+  "background_color": "#f0f2f5",
+  "icons": [
+    { "src": "./icons/icon-152.png", "sizes": "152x152", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-167.png", "sizes": "167x167", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

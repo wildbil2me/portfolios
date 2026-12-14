@@ -2,11 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- `viewport-fit=cover` with `black-translucent` (WO-1.4, Planbook's WO-1.3): the pair is what lets the
+     installed app's web view run under the iOS status bar, so every env(safe-area-inset-*) in
+     shell/shell.css resolves to something other than 0 and the header's padding-top clears the clock.
+     Without it the navy stops short of the top edge in a home-screen launch. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0d2137">
+<!-- The home-screen label, pinned so a later, longer <title> cannot change it. -->
+<meta name="apple-mobile-web-app-title" content="Portfolios">
 <title>Portfolios</title>
+<!-- The tab's favicon stays the emoji data URI (BASE-02: no file, no request). The home-screen icons
+     are real PNGs, because iOS will not take an SVG for apple-touch-icon and uses a screenshot of the
+     page instead; tools/make-icons.mjs draws them. Every file linked here is in SHELL in sw.js. -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📁</text></svg>">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png">
+<link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <!--
   The frame (WO-1.3): the header with its class tabs, the .screen-nav switcher, the four screens as
   empty panels, the modal system, the live region and the save chip. Lifted from
@@ -45,6 +60,33 @@
     <nav class="hdr-class-tabs" id="classTabs" aria-label="Classes"></nav>
   </div>
 </header>
+
+<!-- The install warning (WO-1.4): data safety, not polish. In normal flow directly under the header,
+     where a caution banner goes (BANNER-01, BANNER-03, LAYOUT-05), gold because not being installed is
+     a standing condition (ACCENT-04). Ships `hidden` and is only ever revealed by
+     shell/install-banner.js, so an installed launch cannot flash it. The copy is here rather than in
+     the module, as Planbook keeps it: it is the part a teacher reads. It says what can be lost, why,
+     and the exact taps, and stops. "Not now" hides it for three days; it comes back until the app is
+     installed. -->
+<aside class="install-banner hidden" id="installBanner" aria-labelledby="installBannerHeading">
+  <div class="install-banner-text">
+    <p><strong id="installBannerHeading"><span aria-hidden="true">⚠</span> Portfolios is not installed on this device.</strong></p>
+    <p>
+      iPad Safari erases what a website has stored if you have not opened it for about a week.
+      Portfolios keeps its record in that storage: which Drive folder is each student's, and every
+      cover sheet printed and every scan filed. The files already in Drive stay there, but that record
+      cannot be rebuilt. An app added to the home screen is not erased, which is the reason to add it.
+    </p>
+    <p>
+      <strong>On an iPad:</strong> in Safari, tap the Share button (the square with an arrow pointing
+      up), then <strong>Add to Home Screen</strong>, then <strong>Add</strong>. From then on, open
+      Portfolios from that icon.<br>
+      <strong>On a computer:</strong> in Chrome or Edge, click the install icon at the right-hand end of
+      the address bar, then <strong>Install</strong>.
+    </p>
+  </div>
+  <button class="install-banner-btn" type="button" data-install-dismiss>Not now</button>
+</aside>
 
 <main class="main">
 

@@ -47,6 +47,15 @@ export const PREFS = {
     default: '',
     ok: (v) => v === '' || SCREEN_IDS.includes(v),
   },
+
+  /* When "Not now" was last pressed on the install banner, in ms since the epoch; 0 for never
+     (WO-1.4, Planbook's `installBannerDismissedAt`). A fact about this browser, not about a student.
+     app/shell/install-banner.js shows the banner again three days after it, until the app is
+     installed. A whole non-negative number and nothing else, so no text can be kept under it. */
+  installBannerDismissedAt: {
+    default: 0,
+    ok: (v) => Number.isSafeInteger(v) && v >= 0,
+  },
 };
 
 /* Reads never throw: Safari in private mode can make localStorage itself throw on access, and a

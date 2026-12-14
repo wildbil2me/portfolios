@@ -9,6 +9,21 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### PWA shell, install detection and the eviction warning — 2026-12-13
+
+WO-1.4. Portfolios installs and works offline, and warns when it is not installed.
+
+- **Installable**: `app/manifest.webmanifest` and home-screen icons (drawn by `tools/make-icons.mjs`).
+- **Offline**: `app/sw.js` precaches the shell and the vendored PDF, QR and font files, answers the app
+  cache-first, leaves the spike pages and Google to the network, and deletes older `portfolios-shell-`
+  caches on activate.
+- **The eviction warning**: a banner under the header when the app is not installed, saying what iPad
+  Safari's week-long eviction can take and how to install it on an iPad and in Chrome or Edge.
+  *Not now* hides it for three days, through the `portfolios_installBannerDismissedAt` UI preference.
+- **`app/_headers`**: `/sw.js` and `/` served `no-cache`; the Cloudflare zone must Respect Existing Headers.
+- New Node tests: `sw.test.mjs` (precache completeness, cache-version bump, old-cache deletion) and
+  `install-banner.test.mjs`. Conformance: 0 violations.
+
 ### The frame — 2026-12-13
 
 WO-1.3. The app shell, with no data yet.
