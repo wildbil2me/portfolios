@@ -11,6 +11,11 @@
   No sixth `queued`: the year document is written to IndexedDB on this device, so a write that has
   not landed has failed rather than queued (CHIP-03, VOICE-04).
 
+  `conflict` (WO-1.16) is NOT a sixth state: it is `error`, the same red chip and class, with words
+  that say why. The store sends it when the backstop refuses a write because another window changed
+  the year, or when this window lost the editing lock with a change unsaved; the teacher's next move
+  differs from a full disk (the other window has the year), so the chip says so (VOICE-03).
+
   DRIVEN BY THE STORE SINCE WO-1.6. app/shell/store.js's save loop calls showSaveState() through
   the `onSaveState` that shell.js hands it: `saving` as a write starts, `saved` when IndexedDB's
   transaction completes, `retry` on a first failure, and `error` when the retry fails too (the
@@ -45,6 +50,9 @@ const STATES = {
   error:   { text: '✕ Save failed',    voice: 'Save failed. Your last change may not be stored.' },
   syncing: { text: '↻ Syncing…',      voice: null },
   retry:   { text: '↻ Retrying…',     voice: 'Retrying the last save.' },
+  conflict: { cls: 'error', text: '✕ Save failed: another window',
+    voice: 'Save failed. Another Portfolios window changed this year, so your last change here was not '
+      + 'stored. This window is read-only now.' },
 };
 
 let fadeTimer = null;
@@ -55,7 +63,7 @@ export function showSaveState(state) {
   if (!el || !spec) return;
 
   clearTimeout(fadeTimer);
-  el.className = 'save-indicator ' + state;
+  el.className = 'save-indicator ' + (spec.cls || state);
   el.textContent = spec.text;
   if (spec.voice) announce(spec.voice);
 

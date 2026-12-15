@@ -123,7 +123,11 @@ check('the banner ships hidden, between the header and main (BANNER-03, LAYOUT-0
   assert.ok(aside, 'no <aside class="install-banner hidden" id="installBanner">');
   const at = code.indexOf(aside);
   assert.ok(code.lastIndexOf('</header>', at) !== -1 && code.indexOf('<main', at) > at);
-  assert.equal(code.slice(code.indexOf('</header>') + 9, at).trim(), '');
+  /* Nothing between the header and it but the read-only strip (WO-1.16): a mode strip goes before a
+     caution (BANNER-03), and it is the only one. */
+  const between = code.slice(code.indexOf('</header>') + 9, at)
+    .replace(/<aside class="presentation-strip hidden" id="editStrip"[\s\S]*?<\/aside>/, '');
+  assert.equal(between.trim(), '');
 });
 
 check('it says what can be lost, why, and how to install on the iPad and the laptop', () => {

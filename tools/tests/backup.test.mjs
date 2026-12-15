@@ -58,7 +58,8 @@ class FakeElement {
 
 const IDS = ['settingsModal', 'settingsTitle', 'settingsMain', 'restoreConfirm', 'backupStatus', 'restoreStatus',
   'backupLast', 'backupDownloadBtn', 'backupFile', 'backupDrop', 'backupNag', 'backupNagLead', 'restoreLead',
-  'restoreCompare', 'restoreNote', 'restoreKeepBtn', 'restoreCancelBtn', 'restoreConfirmBtn', 'srLive'];
+  'restoreCompare', 'restoreNote', 'restoreKeepBtn', 'restoreCancelBtn', 'restoreConfirmBtn', 'srLive',
+  'storageKept'];
 const page = { els: {}, activeElement: null, clicks: [], blobs: [] };
 function resetPage() {
   page.els = {}; page.clicks = []; page.blobs = []; page.activeElement = null;
@@ -90,6 +91,7 @@ const { createStore } = await import('../../app/shell/store.js');
 const { newYearDocument, SCHEMA_VERSION } = await import('../../app/shell/year-document.js');
 const backup = await import('../../app/shell/backup.js');
 const { getPref } = await import('../../app/shell/prefs.js');
+const { askToKeep, keptWords } = await import('../../app/shell/persist.js');
 
 let failures = 0;
 const results = [];
@@ -549,6 +551,102 @@ await check('the nag on screen: up past 7 days with something to lose, down when
   /* The file that download handed over restores. */
   const text = await page.blobs[0].text();
   assert.deepEqual(CONTENT(parseBackup(text).doc), CONTENT(store.getDoc()));
+});
+
+/* ── WO-1.16: the id checks on a restore, the fields dropped, the storage kept ── */
+
+await check('a backup with two students sharing an id, or an id holding a space, is refused by name', () => {
+  const dup = refusal(sample('portfolios-refused-duplicate-id-backup.json'), 'dup.json');
+  assert.equal(dup.kind, 'shape');
+  assert.match(dup.message, /2 students with the id “K7M3QX”/);
+  assert.ok(dup.message.endsWith(UNCHANGED));
+  const bad = refusal(sample('portfolios-refused-bad-id-backup.json'), 'bad.json');
+  assert.equal(bad.kind, 'shape');
+  assert.match(bad.message, /“H2N 5ZC” has a space \(U\+0020\) in it/);
+  assert.ok(bad.message.endsWith(UNCHANGED));
+  const long = refusal(JSON.stringify({ ...SAMPLE, students: [{ ...SAMPLE.students[0], id: 'A'.repeat(25) }] }), 'long.json');
+  assert.equal(long.kind, 'shape');
+  assert.match(long.message, /25 characters long/);
+});
+
+await check('a refused backup leaves the open year as it was: nothing read in, nothing written', async () => {
+  resetPage();
+  const backend = memoryBackend();
+  const store = makeStore(backend);
+  await store.boot();
+  const open = store.getDoc();
+  const openCopy = structuredClone(open);
+  const storedCopy = structuredClone(backend.records.get(open.year));
+  const puts = backend.puts;
+  for (const name of ['portfolios-refused-duplicate-id-backup.json', 'portfolios-refused-bad-id-backup.json']) {
+    backup.openSettings(store);
+    assert.equal(await backup.restoreFromText(store, sample(name), name), false);
+    assert.equal(page.els.restoreConfirm.classList.contains('hidden'), true, 'no confirmation offered');
+    assert.ok(page.els.backupStatus.classList.contains('error'));
+    assert.equal(await backup.confirmRestore(store), false);
+  }
+  assert.equal(backend.puts, puts);
+  assert.equal(store.getDoc(), open);
+  assert.deepEqual(store.getDoc(), openCopy);
+  assert.deepEqual(backend.records.get(open.year), storedCopy);
+});
+
+await check('fields inside a student that data-model.md does not name are dropped, counted and said', async () => {
+  const text = sample('portfolios-extra-student-field-backup.json');
+  const parsed = parseBackup(text, 'extra.json');
+  assert.equal(parsed.dropped, 3);
+  for (const s of parsed.doc.students) {
+    assert.deepEqual(Object.keys(s).filter((k) => !['id', 'idFrom', 'first', 'last', 'folderId', 'folderName'].includes(k)), []);
+  }
+  assert.equal(parseBackup(SAMPLE_TEXT).dropped, 0, 'the clean sample loses nothing');
+
+  resetPage();
+  const backend = memoryBackend();
+  const store = makeStore(backend);
+  await store.boot();
+  backup.openSettings(store);
+  assert.equal(await backup.restoreFromText(store, text, 'extra.json'), true);
+  const file = page.els.restoreCompare.children[1].text;
+  assert.match(file, /3 fields inside student records that Portfolios does not keep will be removed/);
+  assert.equal(await backup.confirmRestore(store), true);
+  const stored = backend.records.get('2026-2027');
+  assert.equal(stored.students[0].nickname, undefined);
+  assert.equal(stored.students[0].testNote, undefined);
+  assert.equal(stored.students[3].seat, undefined);
+  assert.equal(stored.students[0].folderId, SAMPLE.students[0].folderId, 'the named fields are all kept');
+});
+
+await check('navigator.storage.persist() is asked once, and each answer has its words', async () => {
+  let calls = 0;
+  assert.equal(await askToKeep({ persist: async () => { calls++; return true; } }), 'kept');
+  assert.equal(calls, 1);
+  assert.equal(await askToKeep({ persist: async () => false }), 'best-effort');
+  assert.equal(await askToKeep({ persist: async () => { throw new Error('refused'); } }), 'unknown');
+  assert.equal(await askToKeep(undefined), 'unknown');
+  assert.match(keptWords('kept'), /agreed to keep/);
+  assert.match(keptWords('best-effort'), /may erase it/);
+  assert.match(keptWords('unknown'), /cannot say/);
+  assert.match(keptWords('asking'), /Asking/);
+
+  /* shell.js asks exactly once, in the chain after boot. */
+  const shell = readFileSync(join(REPO, 'app', 'shell', 'shell.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.equal((shell.match(/askToKeep\(/g) || []).length, 1, 'one call');
+  assert.match(shell, /store\.boot\(\)\.then\([\s\S]*?\}\)\.then\(\(\) => askToKeep\(navigator\.storage\)\)\.then\(setStorageKept\);/);
+});
+
+await check('Settings shows whether the storage is kept, beside the backup line', async () => {
+  resetPage();
+  const store = makeStore(memoryBackend());
+  await store.boot();
+  backup.openSettings(store);
+  assert.match(page.els.storageKept.textContent, /Asking this browser/);
+  backup.setStorageKept('best-effort');
+  assert.equal(page.els.storageKept.textContent, keptWords('best-effort'));
+  backup.setStorageKept('kept');
+  backup.openSettings(store);
+  assert.equal(page.els.storageKept.textContent, keptWords('kept'));
+  const html = readFileSync(join(REPO, 'app', 'index.html'), 'utf8');
+  assert.match(html, /id="backupLast"><\/p>\s*(<!--[\s\S]*?-->\s*)?<p class="backup-last" id="storageKept"><\/p>/, 'next to the backup line');
 });
 
 for (const r of results) console.log(r);

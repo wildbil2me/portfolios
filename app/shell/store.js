@@ -45,6 +45,45 @@
   does every read-modify-write inside one update(fn) and never keeps the block across an await, so
   update() refuses an fn that returns a promise: by then the part after its first await is running
   outside the update, which is the stale-copy write the contract forbids.
+
+  ── ONE WINDOW EDITS (WO-1.16) ──
+
+  Each window loads a year once and writes its whole copy back, so two windows editing at once would
+  each write over the other, and the chip would say "✓ Saved" in both. The installed app and a forgotten
+  browser tab are two windows. So only one window edits at a time, and the rest are read-only.
+
+    - THE LOCK. The editing window holds one Web Locks lock (LOCK_NAME) for the whole app, not one per
+      year: switching years, starting one and restoring all write. The first window to open takes it
+      (`ifAvailable`). A window that cannot is a READER: update(), createYear() and restore() throw
+      READ_ONLY there, and it queues for the lock, so when the editing window closes, the reader is
+      handed the lock by the browser, reloads the year from storage and becomes the editor by itself.
+    - TAKEOVER IS ASKED FOR, NOT TAKEN. askToEdit() asks the editing window over the BroadcastChannel.
+      That window stops taking edits, flushes, answers `ready`, and keeps the lock until the asker
+      takes it with `steal` (a third window queued for the lock cannot slip in between; if the asker
+      never takes it, the old editor lets go after HANDOVER_HOLD_MS). Only if no answer comes within
+      ASK_WAIT_MS (a frozen background tab, a crashed one) does the reader offer editAnyway(), which
+      steals at once. A steal straight away would let the old window's pending save land after the new
+      window had loaded; that is what the backstop below is for, and why it is not the first resort.
+    - THE NEW EDITOR RELOADS FROM STORAGE after it gets the lock, never trusting the copy it read while
+      read-only: the old editor's last flush lands between the two.
+    - A READER REDRAWS ON EVERY SAVE. Each landed write (and a restore) posts `saved` on the channel;
+      a reader showing that year reloads it and calls onReload, so it is never older than the store.
+    - THE BACKSTOP. Every write is put(doc, expect): the backend reads the stored record in the SAME
+      readwrite transaction and aborts with CONFLICT unless its `rev` is `expect`, the rev this window
+      last loaded or wrote (doc.rev - 1, since writeCurrent bumps first; `null` for a year never yet
+      stored). A window that has lost the lock does not write at all. Either way the chip goes red,
+      saying another window changed the year, and the window drops to read-only. That catches what
+      gets past the lock: a stolen lock, a browser with no Web Locks, an older build still open.
+
+  The lock and the channel are handed in (deps.locks, deps.channel), as the timers are, so the tests
+  fake both in bare Node. With neither (an old browser), every window is an editor and the backstop is
+  the only guard.
+
+  ── NOTHING IS DROPPED DURING A SWITCH ──
+
+  openYear(), createYear() and restore() replace `current` after awaiting storage. An update() made in
+  between would change a document about to be thrown away, so update() throws SWITCHING then, by name,
+  instead of being silently lost.
 */
 
 import {
@@ -61,16 +100,70 @@ export const DEBOUNCE_MS = 800;
 export const MAX_WAIT_MS = 5000;
 export const RETRY_AFTER_MS = 400;
 
+/* One editing window (WO-1.16). The lock's and the channel's names are this app's, at this origin.
+   ASK_WAIT_MS: long enough for a busy but awake window to flush and answer, short enough that a teacher
+   looking at a frozen one is not left wondering. HANDOVER_HOLD_MS: how long an old editor that has
+   answered keeps the lock for the asker to take, before it lets go so the lock is never held by a
+   window that is not editing. */
+export const LOCK_NAME = 'portfolios-editor';
+export const CHANNEL_NAME = 'portfolios-editor';
+export const ASK_WAIT_MS = 4000;
+export const HANDOVER_HOLD_MS = 10000;
+
+/* The store's named errors (`e.name`), so a caller and a test can tell them apart without reading
+   the sentence. */
+export const READ_ONLY = 'ReadOnlyError';
+export const SWITCHING = 'YearSwitchingError';
+export const CONFLICT = 'ConflictError';
+
+function named(name, message) {
+  const e = new Error(message);
+  e.name = name;
+  return e;
+}
+
+/* The backstop's refusal, made in one place for indexedDbBackend() below and the tests' backend.
+   `found` is the stored rev (undefined when there is no record); `expected` is what this window last
+   loaded or wrote (null for a year it has never stored). */
+export function conflictError(year, found, expected) {
+  const what = found === undefined
+    ? 'is no longer on this device'
+    : 'was saved by another window (it is at save ' + found + ', and this window last saw save '
+      + (expected === null ? 'none' : expected) + ')';
+  return named(CONFLICT, 'store: the ' + year + ' school year ' + what + ', so this window has not '
+    + 'written its copy over it.');
+}
+
+/* Does a stored record match what a write expects? `expect` undefined is no check (a backend that
+   predates the backstop); null means the record must be absent (a new year's first write). */
+export function storedMatches(stored, expect) {
+  if (expect === undefined) return true;
+  if (expect === null) return stored === undefined;
+  return stored !== undefined && stored.rev === expect;
+}
+
 /* ── the store ────────────────────────────────────────────────────────────── */
 
 /*
   deps:
-    backend        { get(year) → Promise<doc|undefined>, put(doc) → Promise, keys() → Promise<string[]> }.
-                   put() must take its copy synchronously (IndexedDB's structured clone does), and
-                   resolve only when the write has landed.
-    onSaveState    (state) → void. The save chip's showSaveState(), in the app.
+    backend        { get(year) → Promise<doc|undefined>, put(doc, expect) → Promise,
+                   keys() → Promise<string[]> }. put() must take its copy synchronously (IndexedDB's
+                   structured clone does), and resolve only when the write has landed. It must read
+                   the stored record in the same transaction as the write, and reject with
+                   conflictError() unless storedMatches(stored, expect) (WO-1.16's backstop).
+    onSaveState    (state) → void. The save chip's showSaveState(), in the app. 'conflict' is the
+                   backstop's refusal (the chip's red state, saying another window changed the year).
     rememberYear   (year) → void, and rememberedYear() → string. The `openYear` UI preference.
     setTimer, clearTimer, now, uuid, log    the clock, ids and console, so the tests can pin them.
+    locks          Web Locks (`navigator.locks`): request(name, options?, callback). Absent: every
+                   window edits, and only the backstop guards.
+    channel        A BroadcastChannel (postMessage, addEventListener('message')). Absent: no takeover
+                   by asking and no redraw on another window's save.
+    onEditState    (state) → void: { editing, asking, noAnswer, refused }, whenever it changes. The
+                   read-only banner, in the app.
+    onReload       (doc) → void: the open document was replaced from storage (a reader redrawing on
+                   another window's save, or this window becoming the editor). Repaint everything.
+    windowId       This window's name on the channel; random when absent.
 */
 export function createStore(deps) {
   const backend = deps.backend;
@@ -82,6 +175,11 @@ export function createStore(deps) {
   const now = deps.now || (() => new Date());
   const uuid = deps.uuid;
   const log = deps.log || console;
+  let locks = deps.locks || null;
+  const channel = deps.channel || null;
+  const onEditState = deps.onEditState || (() => {});
+  const onReload = deps.onReload || (() => {});
+  const me = deps.windowId || ('w' + Math.random().toString(36).slice(2) + Date.now().toString(36));
 
   let current = null;        /* the open year document, live in memory */
   let dirty = false;         /* memory differs from what is stored */
@@ -89,6 +187,26 @@ export function createStore(deps) {
   let inFlight = null;       /* the write that is running, for flush() to await */
   let debounceTimer = null;
   let maxWaitTimer = null;
+
+  /* The backstop: the stored rev of the open year as this window last loaded or wrote it. null for a
+     year this window made and has not yet stored. */
+  let baseRev = null;
+  /* What is switching, said in words, while openYear/createYear/restore are between their awaits. */
+  let switching = '';
+  let switchDepth = 0;
+
+  /* One editing window. `editing` is whether update() is allowed here. `held` is the lock, when this
+     window has it ({ token, release }). `stopped` is set when this window lost the right to write (a
+     conflict, a stolen lock) and cleared when it becomes the editor again by reloading. */
+  let editing = !locks;
+  let held = null;
+  let waiting = false;
+  let stopped = false;
+  let asking = false;
+  let noAnswer = false;
+  let refused = false;
+  let askTimer = null;
+  let handoverTimer = null;
 
   /* The open document, live. Read it directly (a plain object; array operations over it are the query
      layer). Write only through update(), or the change is in memory and nowhere else. */
@@ -101,6 +219,11 @@ export function createStore(deps) {
   */
   function update(mutate) {
     if (!current) throw new Error('store: no year document is open');
+    if (switching) {
+      throw named(SWITCHING, 'store: Portfolios is ' + switching + ', so this change was not made. Make '
+        + 'it again once the year is open.');
+    }
+    if (!editing) throw readOnlyError();
     let out;
     try {
       out = mutate(current);
@@ -133,6 +256,9 @@ export function createStore(deps) {
     if (saving) return inFlight;
     clearTimers();
     if (!current || !dirty) return Promise.resolve(true);
+    /* A window that lost the right to write has already said so on the chip, once. Trying again on
+       every flush would only say it again. */
+    if (stopped) return Promise.resolve(false);
     saving = true;
     dirty = false;
     inFlight = writeCurrent(current);
@@ -141,39 +267,60 @@ export function createStore(deps) {
 
   async function writeCurrent(doc) {
     /* rev and updatedAt advance once per save, before the write, and are put back if it never lands
-       (Planbook). A retry of a failed write is the SAME save and does not bump again. */
+       (Planbook). A retry of a failed write is the SAME save and does not bump again, and it is held
+       to the SAME check: `expect` is taken once, here (WO-1.16's backstop). */
     const prevRev = doc.rev;
     const prevUpdatedAt = doc.updatedAt;
+    const expect = baseRev;
     doc.rev = prevRev + 1;
     doc.updatedAt = localStamp(now());
 
     onSaveState('saving');
     let landed = false;
+    let failure = null;
     try {
-      await backend.put(doc);
+      await putChecked(doc, expect);
       landed = true;
-      onSaveState('saved');
     } catch (first) {
-      onSaveState('retry');
-      try {
-        await new Promise((r) => setTimer(r, RETRY_AFTER_MS));
-        await backend.put(doc);
-        landed = true;
-        onSaveState('saved');
-      } catch (second) {
-        doc.rev = prevRev;
-        doc.updatedAt = prevUpdatedAt;
-        /* Still unsaved, which is what `dirty` means. NOT rescheduled, and every timer cleared
-           (Planbook's two reasons): a write that fails for a permanent reason fails again in 800ms,
-           and a chip flapping red every second is worse than one that stays red. The next edit, or
-           the next flush, tries again. NEVER SWALLOWED: the chip goes red, and announces itself
-           (save-indicator.js, CHIP-04), and the console says why. */
-        dirty = true;
-        clearTimers();
+      if (first && first.name === CONFLICT) {
+        /* Not retried: the stored copy is newer, and it will still be newer in 400ms. */
+        failure = first;
+      } else {
+        onSaveState('retry');
+        try {
+          await new Promise((r) => setTimer(r, RETRY_AFTER_MS));
+          await putChecked(doc, expect);
+          landed = true;
+        } catch (second) {
+          failure = second;
+        }
+      }
+    }
+
+    if (landed) {
+      baseRev = doc.rev;
+      onSaveState('saved');
+      post({ type: 'saved', year: doc.year, rev: doc.rev });
+    } else {
+      doc.rev = prevRev;
+      doc.updatedAt = prevUpdatedAt;
+      /* Still unsaved, which is what `dirty` means. NOT rescheduled, and every timer cleared
+         (Planbook's two reasons): a write that fails for a permanent reason fails again in 800ms,
+         and a chip flapping red every second is worse than one that stays red. The next edit, or
+         the next flush, tries again. NEVER SWALLOWED: the chip goes red, and announces itself
+         (save-indicator.js, CHIP-04), and the console says why. */
+      dirty = true;
+      clearTimers();
+      if (failure && failure.name === CONFLICT) {
+        onSaveState('conflict');
+        log.error('store: the last change to ' + doc.year + ' was not saved, because another window '
+          + 'changed this year or is editing it. This window is now read-only. Cause:', failure);
+        dropToReader();
+      } else {
         onSaveState('error');
         log.error('store: the year document for ' + doc.year + ' could not be saved, and the last '
           + 'change is only in memory. Storage may be full, or this may be a private browsing '
-          + 'window. Cause:', second);
+          + 'window. Cause:', failure);
       }
     }
 
@@ -182,6 +329,16 @@ export function createStore(deps) {
     /* An edit that arrived while the write was in the air. Only after a write that landed. */
     if (landed && dirty) schedule();
     return landed;
+  }
+
+  /* A write, if this window may still make one. A window that has lost the lock (stolen) or met a
+     conflict does not write at all: the backstop's refusal, without a transaction. */
+  function putChecked(doc, expect) {
+    if (stopped || (locks && !held)) {
+      return Promise.reject(named(CONFLICT, 'store: this window is no longer the one editing '
+        + doc.year + ', so it has not written its copy.'));
+    }
+    return backend.put(doc, expect);
   }
 
   /* Write now, and resolve when there is nothing left to write. Never rejects (Planbook): a failure is
@@ -216,49 +373,336 @@ export function createStore(deps) {
     }
   }
 
-  async function openYear(year) {
-    await leaveCurrent();
+  /* Run a year switch with update() refused by name until it is over (WO-1.16): every await in it is
+     a gap an edit could fall into, and the edit would land in a document about to be replaced. Nested
+     switches (boot opening a year, a takeover reopening one) keep the outer one's words. */
+  async function during(what, fn) {
+    if (!switchDepth) switching = what;
+    switchDepth++;
+    try {
+      return await fn();
+    } finally {
+      switchDepth--;
+      if (!switchDepth) switching = '';
+    }
+  }
+
+  /* Read a year's record into `current`, as stored. Returns the migration steps applied in memory;
+     the caller writes them back when this window is the editor. */
+  async function load(year) {
     const stored = await backend.get(year);
     if (!stored) throw new Error('store: there is no ' + year + ' school year on this device.');
+    const storedRev = stored.rev;
     const result = migrateDocument(stored);
+    clearTimers();
     current = result.doc;
+    baseRev = storedRev;
     dirty = false;
-    rememberYear(current.year);
-    if (result.applied.length) {
-      /* Written back at once, so a document is migrated once and not on every open. A save like any
-         other: it bumps rev. */
-      dirty = true;
-      await flush();
-      log.info('store: migrated the ' + current.year + ' document (' + result.applied.join(', ') + ')');
-    }
-    return current;
+    return result.applied;
+  }
+
+  function openYear(year) {
+    return during('opening the ' + year + ' school year', async () => {
+      await leaveCurrent();
+      const applied = await load(year);
+      rememberYear(current.year);
+      if (applied.length && editing) {
+        /* Written back at once, so a document is migrated once and not on every open. A save like any
+           other: it bumps rev. A read-only window keeps the migration in memory and writes nothing;
+           the editor writes it back. */
+        dirty = true;
+        await flush();
+        log.info('store: migrated the ' + current.year + ' document (' + applied.join(', ') + ')');
+      }
+      return current;
+    });
   }
 
   /* An EMPTY document, opened. Nothing is carried over from the year that was open (Planbook's
      year-picker.js): a roster carried forward is wrong for most classes in September, and the record
      of prints and filings belongs to the year they happened in. */
-  async function createYear(year) {
-    const label = normalizeYear(year);
-    if (!label) throw new Error('store: "' + year + '" is not a school year. Write it as 2027-2028.');
-    if (await backend.get(label)) {
-      throw new Error('store: there is already a ' + label + ' school year on this device.');
-    }
-    await leaveCurrent();
-    current = newYearDocument(label, { uuid, now });
-    rememberYear(current.year);
-    dirty = true;
-    await flush();
-    return current;
+  function createYear(year) {
+    if (!editing) return Promise.reject(readOnlyError());
+    return during('starting the ' + year + ' school year', async () => {
+      const label = normalizeYear(year);
+      if (!label) throw new Error('store: "' + year + '" is not a school year. Write it as 2027-2028.');
+      if (await backend.get(label)) {
+        throw new Error('store: there is already a ' + label + ' school year on this device.');
+      }
+      await leaveCurrent();
+      current = newYearDocument(label, { uuid, now });
+      /* Never stored: its first write expects no record, and finds one only if another window made
+         the same year in the meantime. */
+      baseRev = null;
+      rememberYear(current.year);
+      dirty = true;
+      await flush();
+      return current;
+    });
   }
 
-  /* Load on open: yearToOpen()'s answer (the remembered year, else the current school year, else the
-     newest), or, on a device with no year at all, a new document for the current school year. */
-  async function boot() {
+  /* The year to open at launch or on taking over with nothing open: yearToOpen()'s answer (the
+     remembered year, else the current school year, else the newest), or, on a device with no year at
+     all, a new document for the current school year (the editor only: a reader waits for the editor's
+     first save, and shows nothing until then). */
+  async function openOrCreate() {
     const years = await listYears();
     const year = yearToOpen(years, rememberedYear(), now());
     if (year) return openYear(year);
+    if (!editing) return null;
     return createYear(currentSchoolYear(now()));
   }
+
+  /* Load on open. With Web Locks, the lock decides first whether this window edits or reads. */
+  async function boot() {
+    if (locks) {
+      let got = false;
+      try {
+        got = await takeLock({ ifAvailable: true });
+      } catch (e) {
+        /* A browser whose Web Locks refuse outright (not "taken": broken) is treated as one with none,
+           and the backstop is the guard. */
+        log.error('store: Web Locks refused, so this window edits without the one-window lock. Cause:', e);
+        locks = null;
+        got = true;
+      }
+      editing = got;
+      notify();
+      if (!got) {
+        const doc = await openOrCreate();
+        waitForLock();
+        return doc;
+      }
+    } else {
+      editing = true;
+      notify();
+    }
+    return openOrCreate();
+  }
+
+  /* ── one editing window (WO-1.16; see the header) ── */
+
+  function readOnlyError() {
+    return named(READ_ONLY, 'store: Portfolios is open in another window, and only one window can make '
+      + 'changes at a time, so this change was not made here. Choose Edit here instead, or make it in '
+      + 'the other window.');
+  }
+
+  function editState() {
+    return { editing, asking, noAnswer, refused };
+  }
+
+  function notify() { onEditState(editState()); }
+
+  function post(message) {
+    if (!channel) return;
+    try {
+      channel.postMessage(Object.assign({ from: me }, message));
+    } catch (e) {
+      log.error('store: a message to the other Portfolios windows could not be sent. Cause:', e);
+    }
+  }
+
+  /*
+    Ask for the lock. Resolves true once granted, false when `ifAvailable` found it taken. The grant
+    is held by a promise this window resolves only when it lets go (releaseHeld()). If the browser
+    takes it back (another window's `steal`), the request's promise rejects and lostLock() runs. Each
+    grant carries a token, so a stale rejection never clears a newer grant.
+  */
+  function takeLock(options) {
+    return new Promise((resolve, reject) => {
+      const token = {};
+      let granted = false;
+      let request;
+      try {
+        request = locks.request(LOCK_NAME, options, (lock) => {
+          if (!lock) { resolve(false); return undefined; }
+          granted = true;
+          return new Promise((release) => {
+            held = { token, release };
+            resolve(true);
+          });
+        });
+      } catch (e) {
+        reject(e);
+        return;
+      }
+      Promise.resolve(request).then(() => {}, (e) => {
+        if (!granted) { reject(e); return; }
+        if (held && held.token === token) {
+          held = null;
+          lostLock();
+        }
+      });
+    });
+  }
+
+  function releaseHeld() {
+    clearTimer(handoverTimer); handoverTimer = null;
+    if (!held) return;
+    const h = held;
+    held = null;
+    h.release();
+  }
+
+  /* Queue for the lock, once. Granted when the window holding it lets go or closes: this window then
+     becomes the editor by itself. */
+  function waitForLock() {
+    if (!locks || waiting) return;
+    waiting = true;
+    takeLock({}).then((got) => {
+      waiting = false;
+      if (got) becomeEditor();
+    }, (e) => {
+      waiting = false;
+      log.error('store: this window could not queue for the editing lock. Cause:', e);
+    });
+  }
+
+  /* Another window stole the lock (Edit here anyway). This window writes nothing more: a change not
+     yet saved is said on the chip and stays only in memory. */
+  function lostLock() {
+    clearTimer(handoverTimer); handoverTimer = null;
+    clearTimers();
+    const hadEdits = dirty && !saving;
+    editing = false;
+    stopped = true;
+    notify();
+    if (hadEdits) {
+      onSaveState('conflict');
+      log.error('store: another window took over editing, and the last change here was not saved.');
+    }
+    waitForLock();
+  }
+
+  /* The backstop refused a write. This window stops writing and reads; if it still holds the lock it
+     keeps it, so askToEdit() can reload and edit again at once. */
+  function dropToReader() {
+    editing = false;
+    stopped = true;
+    notify();
+    waitForLock();
+  }
+
+  /*
+    This window becomes the editor: it RELOADS the open year from storage (Traps: never trusting the
+    copy it read while read-only, because the old editor's last flush lands between the two), or opens
+    one if it had none, then says so to the screens.
+  */
+  async function becomeEditor() {
+    clearTimer(askTimer); askTimer = null;
+    asking = false; noAnswer = false; refused = false;
+    editing = true;
+    stopped = false;
+    dirty = false;
+    clearTimers();
+    try {
+      await during('taking over editing', async () => {
+        const year = current ? current.year : null;
+        if (year && await backend.get(year)) await openYear(year);
+        else await openOrCreate();
+      });
+    } catch (e) {
+      log.error('store: this window became the editor, but could not reload the year. Cause:', e);
+    }
+    notify();
+    onReload(current);
+    return true;
+  }
+
+  /* "Edit here instead": ask the editing window to save and let go. If this window still holds the
+     lock (it dropped to read-only on a conflict) there is nobody to ask: it reloads and edits. */
+  function askToEdit() {
+    if (editing) return Promise.resolve(true);
+    if (held || (!locks && !channel)) return becomeEditor();
+    if (!channel) return editAnyway();
+    asking = true; noAnswer = false; refused = false;
+    notify();
+    post({ type: 'ask' });
+    clearTimer(askTimer);
+    askTimer = setTimer(() => {
+      askTimer = null;
+      if (!asking) return;
+      asking = false;
+      noAnswer = true;
+      notify();
+    }, ASK_WAIT_MS);
+    return Promise.resolve(false);
+  }
+
+  /* "Edit here anyway": take the lock without an answer (`steal`). The old window's writes are then
+     stopped by losing the lock and, for one already in the air, by the backstop. */
+  async function editAnyway() {
+    clearTimer(askTimer); askTimer = null;
+    asking = false;
+    if (locks && !held) {
+      try {
+        await takeLock({ steal: true });
+      } catch (e) {
+        log.error('store: the editing lock could not be taken. Cause:', e);
+        noAnswer = true;
+        notify();
+        return false;
+      }
+    }
+    return becomeEditor();
+  }
+
+  /* The editing window, asked to let go: no more edits from here, the pending save flushed, then
+     `ready`. If the save will not land (storage full), it keeps editing and says `refused`: handing
+     over now would throw that change away. */
+  async function handOver(to) {
+    if (!editing && !held) return;
+    if (editing) {
+      editing = false;
+      notify();
+      const clean = await flush();
+      if (!clean && !stopped) {
+        editing = true;
+        notify();
+        post({ type: 'refused', to });
+        return;
+      }
+    }
+    post({ type: 'ready', to });
+    if (held) {
+      const mine = held;
+      clearTimer(handoverTimer);
+      handoverTimer = setTimer(() => { if (held === mine) releaseHeld(); }, HANDOVER_HOLD_MS);
+    }
+    waitForLock();
+  }
+
+  /* A reader shows the year the editor just saved: reloaded from storage, then repainted. */
+  async function showSaved(message) {
+    if (editing) return;
+    try {
+      if (!current) {
+        if (await openOrCreate()) onReload(current);
+        return;
+      }
+      if (message.year !== current.year || message.rev === baseRev) return;
+      await during('showing the latest save', () => load(current.year));
+      onReload(current);
+    } catch (e) {
+      log.error('store: the latest save from the other window could not be shown here. Cause:', e);
+    }
+  }
+
+  function onMessage(message) {
+    if (!message || typeof message !== 'object' || message.from === me) return;
+    if (message.type === 'saved') { showSaved(message); return; }
+    if (message.type === 'ask') { handOver(message.from); return; }
+    if (message.to !== me) return;
+    if (message.type === 'ready' && (asking || noAnswer)) { editAnyway(); return; }
+    if (message.type === 'refused' && asking) {
+      clearTimer(askTimer); askTimer = null;
+      asking = false; noAnswer = true; refused = true;
+      notify();
+    }
+  }
+
+  if (channel) channel.addEventListener('message', (e) => onMessage(e && e.data));
 
   /* ── restore (WO-1.7), lifted from Planbook's readStoredDocument() and restoreDocument() ── */
 
@@ -295,25 +739,32 @@ export function createStore(deps) {
     The save chip is left alone: a restore is not a save, as a year switch is not (Planbook). The
     restore reports in its own dialog, where the teacher is looking.
   */
-  async function restore(incoming) {
-    await leaveCurrent();
-    const doc = structuredClone(incoming);
-    const year = normalizeYear(doc && doc.year);
-    if (!year || year !== doc.year) {
-      throw new Error('store: the document to restore has no school year it can be filed under.');
-    }
-    const existing = await backend.get(year);
-    const priorRev = Math.max(Number(existing && existing.rev) || 0, Number(doc.rev) || 0);
-    doc.rev = priorRev + 1;
-    doc.updatedAt = localStamp(now());
+  function restore(incoming) {
+    if (!editing) return Promise.reject(readOnlyError());
+    return during('restoring a backup', async () => {
+      await leaveCurrent();
+      const doc = structuredClone(incoming);
+      const year = normalizeYear(doc && doc.year);
+      if (!year || year !== doc.year) {
+        throw new Error('store: the document to restore has no school year it can be filed under.');
+      }
+      const existing = await backend.get(year);
+      const priorRev = Math.max(Number(existing && existing.rev) || 0, Number(doc.rev) || 0);
+      doc.rev = priorRev + 1;
+      doc.updatedAt = localStamp(now());
 
-    await backend.put(doc);
+      /* The backstop holds a restore too: the record replaced must still be the one just read. */
+      await putChecked(doc, existing ? existing.rev : null);
 
-    clearTimers();
-    current = doc;
-    dirty = false;
-    rememberYear(current.year);
-    return current;
+      clearTimers();
+      current = doc;
+      baseRev = doc.rev;
+      dirty = false;
+      rememberYear(current.year);
+      /* A new rev like any save's, so a reader showing this year reloads it (WO-1.16, Traps). */
+      post({ type: 'saved', year: doc.year, rev: doc.rev });
+      return current;
+    });
   }
 
   /* ── the contract's store for the core (core-contract.md § 2c) ── */
@@ -344,7 +795,26 @@ export function createStore(deps) {
 
   return {
     getDoc, update, flush, hasUnsaved, listYears, openYear, createYear, boot, readStored, restore, core,
+    editState, askToEdit, editAnyway,
   };
+}
+
+/*
+  Ask before the page closes with a change storage has not got (WO-1.16): the chip red (storage full),
+  or a save still on its way. Only `visibilitychange` and `pagehide` flushed before, and neither can
+  stop a close. Nothing unsaved, no question: a prompt on every close is one a teacher learns to click
+  through. The write is started too, so a teacher who chooses to stay has it on its way.
+
+  `win` is handed in, as flushWhenHidden()'s is, so the tests can fire the event at a stand-in.
+*/
+export function askBeforeClosing(store, win) {
+  win.addEventListener('beforeunload', (e) => {
+    if (!store.hasUnsaved()) return;
+    store.flush();
+    e.preventDefault();
+    /* The older browsers' way of asking (Chrome and Edge before 119). No text is ever shown. */
+    e.returnValue = true;
+  });
 }
 
 /*
@@ -429,22 +899,43 @@ export function indexedDbBackend() {
       const db = await connect();
       return request(db.transaction(STORE, 'readonly').objectStore(STORE).getAllKeys());
     },
-    put(doc) {
+    /*
+      THE BACKSTOP (WO-1.16) is here: the stored record is read and the document written in ONE
+      readwrite transaction, so no other window's write can land between the check and the put (a
+      get() in a transaction of its own, then a put(), would leave open exactly that gap). If the
+      stored rev is not `expect`, the transaction is aborted and nothing is written.
+
+      The copy is taken HERE, synchronously, with structuredClone, as the store's contract asks: the
+      write itself now waits for the read's answer, and the document may change in memory meanwhile.
+      A DataCloneError (a function or a DOM node that got into the document) is thrown by that line,
+      which is why it is inside the try.
+    */
+    put(doc, expect) {
+      let copy;
+      try { copy = structuredClone(doc); } catch (e) { return Promise.reject(e); }
       return connect().then((db) => new Promise((resolve, reject) => {
         let t;
+        let refusal = null;
         try {
           t = db.transaction(STORE, 'readwrite');
-          /* put() clones the document synchronously, here. A DataCloneError (a function or a DOM node
-             that got into the document) throws from this line rather than arriving as an event, which
-             is why it is inside the try. */
-          t.objectStore(STORE).put(doc);
+          const records = t.objectStore(STORE);
+          const read = records.get(copy.year);
+          read.onsuccess = () => {
+            const stored = read.result;
+            if (!storedMatches(stored, expect)) {
+              refusal = conflictError(copy.year, stored === undefined ? undefined : stored.rev, expect);
+              t.abort();
+              return;
+            }
+            records.put(copy);
+          };
         } catch (e) { reject(e); return; }
         /* Resolve on `complete`, never on the request's `success`: a request can succeed and the
            transaction still abort (quota, a closing connection), and "✓ Saved" for a write that was
            then thrown away is the one lie the chip must never tell. */
         t.oncomplete = () => resolve();
-        t.onerror = () => reject(t.error || new Error('the save transaction failed'));
-        t.onabort = () => reject(t.error || new Error('the save transaction was aborted'));
+        t.onerror = () => reject(refusal || t.error || new Error('the save transaction failed'));
+        t.onabort = () => reject(refusal || t.error || new Error('the save transaction was aborted'));
       }));
     },
   };

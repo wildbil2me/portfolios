@@ -760,7 +760,7 @@ one way for a file to lose students without saying so. Each was reproduced again
 
 ## WO-1.16 — Corrections from the Phase 1 review: the store
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.14
+**Ship** 1 · **Status** 🔨 IN PROGRESS — the 🙋 iPad check owed · **Size** M · 🚩 · **Depends on** WO-1.14
 **Closes roadmap** (no box)
 *(Added 2026-12-14, the owner's call, from the Phase 1 code review. Can run alongside WO-1.15: no file in
 common. The owner chose one editing window over refuse-and-reload the same day, because a refusal comes
@@ -836,27 +836,27 @@ only after the teacher has made a change it then throws away.)*
   `core.update` creating `portfolios: {}` before `fn` runs.
 
 **Acceptance**
-- [ ] 🙋 With the app open, a second tab opens read-only: the banner shows, and every writing control is
+- [x] 🙋 With the app open, a second tab opens read-only: the banner shows, and every writing control is
       disabled.
-- [ ] 🙋 **Edit here instead** in the second tab: the first tab saves, goes read-only and shows the
+- [x] 🙋 **Edit here instead** in the second tab: the first tab saves, goes read-only and shows the
       banner. The second tab loads that save and can edit. An import made in the first tab just before is
       still there.
-- [ ] 🙋 Closing the editing tab lets the read-only tab become the editor by itself, holding the latest
+- [x] 🙋 Closing the editing tab lets the read-only tab become the editor by itself, holding the latest
       save.
-- [ ] 🙋 A read-only tab shows a change saved in the editing tab without a reload.
+- [x] 🙋 A read-only tab shows a change saved in the editing tab without a reload.
 - [ ] 🙋 On the iPad: the installed app and a Safari tab on the same device behave as above, including a
       takeover from a tab left in the background.
-- [ ] A test steals the lock while the old editor has a write pending. The old editor's write is refused
+- [x] A test steals the lock while the old editor has a write pending. The old editor's write is refused
       by the `rev` check, and the stored copy is the new editor's.
-- [ ] `update()`, `createYear` and `restore` in a read-only window throw a named error and write nothing.
-- [ ] `navigator.storage.persist()` is called once at boot, and Settings shows the result.
-- [ ] An `update()` during `openYear`, `createYear` or `restore` throws a named error; a test holds
+- [x] `update()`, `createYear` and `restore` in a read-only window throw a named error and write nothing.
+- [x] `navigator.storage.persist()` is called once at boot, and Settings shows the result.
+- [x] An `update()` during `openYear`, `createYear` or `restore` throws a named error; a test holds
       `backend.get()` open to prove it.
-- [ ] 🙋 Closing the tab with the chip red asks first; with nothing unsaved it doesn't.
-- [ ] A backup with two students sharing an id, or an id holding a space, is refused, and the open year is
+- [x] 🙋 Closing the tab with the chip red asks first; with nothing unsaved it doesn't.
+- [x] A backup with two students sharing an id, or an id holding a space, is refused, and the open year is
       unchanged. A backup with an extra field inside a student restores without that field.
-- [ ] The four in-flight save paths each have a test.
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+- [x] The four in-flight save paths each have a test.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
 
 **Traps**
 - **Takeover is asked for, not taken.** A `steal: true` straight away leaves the old window's pending save

@@ -1156,3 +1156,132 @@ so the fictional classes are thrown away when it closes).
 5. Step 2 again on the iPad, with the large backup chosen from Files: tap Cancel while it is read, then open
    a class's import. Its own choose view shows, and VoiceOver says nothing about the first file. Write the
    date and the result in a note below.
+
+### WO-1.16 — Corrections from the Phase 1 review: the store
+
+- [x] 🙋 With the app open, a second tab opens read-only: the banner shows, and every writing control is
+      disabled.
+- [x] 🙋 **Edit here instead** in the second tab: the first tab saves, goes read-only and shows the
+      banner. The second tab loads that save and can edit. An import made in the first tab just before is
+      still there.
+- [x] 🙋 Closing the editing tab lets the read-only tab become the editor by itself, holding the latest
+      save.
+- [x] 🙋 A read-only tab shows a change saved in the editing tab without a reload.
+- [ ] 🙋 On the iPad: the installed app and a Safari tab on the same device behave as above, including a
+      takeover from a tab left in the background.
+- [x] A test steals the lock while the old editor has a write pending. The old editor's write is refused
+      by the `rev` check, and the stored copy is the new editor's.
+- [x] `update()`, `createYear` and `restore` in a read-only window throw a named error and write nothing.
+- [x] `navigator.storage.persist()` is called once at boot, and Settings shows the result.
+- [x] An `update()` during `openYear`, `createYear` or `restore` throws a named error; a test holds
+      `backend.get()` open to prove it.
+- [x] 🙋 Closing the tab with the chip red asks first; with nothing unsaved it doesn't.
+- [x] A backup with two students sharing an id, or an id holding a space, is refused, and the open year is
+      unchanged. A backup with an extra field inside a student restores without that field.
+- [x] The four in-flight save paths each have a test.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+
+*2026-12-14, the implementer, on the laptop: Node 24.18.0, and headless Chrome (the installed desktop
+Chrome, a throwaway profile in a temp folder) driven over the DevTools protocol against
+`node tools/serve.mjs`. Nothing was run on the live site or the iPad. Every file is fictional: the
+`data/samples/` fixtures (three new ones, below) and `testMarker`-style values written in the tests. The
+new store and backup checks were also run against the code before this work order (`app/` from `HEAD`,
+with the new helper exports shimmed in): every check of a defect failed there; the four in-flight checks
+passed there too, as they should, since they cover behaviour that already worked and had no test.*
+**Line 6:** `node tools/tests/store.test.mjs`, *ACCEPTANCE: the lock is stolen while the old editor has a
+write pending*: two stores over one in-memory backend, with fakes for Web Locks and BroadcastChannel. A's
+put is held open (rev 2, expecting 1); B takes the lock with `steal`, reloads rev 1, saves rev 2; A's put is
+let go and is refused by the check inside the write (`ConflictError`, *saved by another window*); the stored
+copy is B's, A's chip is `conflict` and A is read-only. Also: a steal before A's save has started writes
+nothing at all; and the review's own example with no Web Locks (A imports a class, B saves its older copy)
+is refused, the import stays, B's rev is put back. **Line 7:** same file, *a second window opens
+read-only*: `update()` and `core.update()` throw `ReadOnlyError`, `createYear()` and `restore()` reject
+with it, the write count and the stored record are unchanged after the 5 s ceiling, and no year was added.
+In headless Chrome, the second tab's `store.update()` threw `ReadOnlyError`. **Line 8:**
+`node tools/tests/backup.test.mjs`: `askToKeep()` calls `persist()` once and maps true / false / a throw /
+no StorageManager to *kept* / *best-effort* / *unknown*; shell.js holds exactly one `askToKeep(` call, in
+the chain after `store.boot()`; Settings' `#storageKept`, right after the backup line, shows *Asking…*
+until the answer and then its words. In headless Chrome, Settings read *This browser keeps Portfolios’
+storage only as best it can…* (headless Chrome answers false). **Line 9:** store test, with
+`backend.get()` held open: `update()` during `openYear()` throws `YearSwitchingError` naming *opening the
+2026-2027 school year*, during `createYear()` *starting the 2027-2028 school year*, during `restore()`
+*restoring a backup*; each switch then finishes with nothing unsaved. Before this work order the same
+`update()` did not throw (and the change was then dropped). **Line 11:** backup test:
+`portfolios-refused-duplicate-id-backup.json` is refused `shape`, *2 students with the id “K7M3QX”*;
+`portfolios-refused-bad-id-backup.json` is refused `shape`, *“H2N 5ZC” has a space (U+0020) in it*; a
+25-character id is refused; through `restoreFromText()` on a stand-in page, no confirmation is offered,
+`confirmRestore()` does nothing, and the open document, the stored record and the write count are
+unchanged. `portfolios-extra-student-field-backup.json` parses with `dropped: 3`, the confirmation's file
+side says *3 fields inside student records that Portfolios does not keep will be removed*, and after Replace
+the stored students hold none of `nickname`, `testNote`, `seat`, with every named field kept. The code
+before this work order accepted all three files whole. **Line 12:** store test, *in flight 1–4*, each with
+a put held open: an edit during a write is saved by the next write (rev 3); a debounce and a ceiling firing
+during a write start no second write, and the edit is saved after; `flush()` during a write waits, then
+writes what came after, with no timer left; an edit during the retry wait is in the retried write, one rev.
+**Line 13:** `node tools/test.mjs` printed `all passed` (21 test files, with the new
+`edit-strip.test.mjs`) and exited 0; the conformance check printed `PASS — 0 violations`, with the one
+existing warning (`mockups/interface.html:96 [SHAPE-01]`).
+**What headless Chrome showed for the 🙋 lines (not a tick: one desktop browser, no person, no iPad).** Tab
+A opened as editor; tab B showed the strip, *Portfolios is open in another window, so this one is
+read-only.*, with the +, all five *Import a class list…* buttons and the restore file input disabled. A
+class added in A appeared in B's class tabs within 2 s, without a reload. B's *Edit here instead*: A showed
+the strip with its controls disabled, B's strip went and its controls were enabled. A asked back, then A's
+tab was closed: B became the editor by itself. With A paused in the debugger (a frozen tab), B's question
+went unanswered, and after 4 s B's strip read *The other window has not answered.* with *Edit here anyway*;
+pressing it made B the editor, and A, resumed, was read-only (its `update()` threw `ReadOnlyError`). A
+synthetic `beforeunload` was cancelled with an edit unsaved and not with none, and a real navigation away
+with an edit unsaved opened Chrome's *Leave site?* dialog (only after a user gesture: Chrome asks only on
+a page the person has interacted with). No console error or exception in any tab.
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`, in a **Guest window**
+so the fictional classes are thrown away when it closes; every tab in that one Guest window).
+
+1. **🙋 A second tab is read-only.** Open the app in tab 1 and import `data/samples/roster-two-periods-with-ids.csv`.
+   Open http://localhost:5178/ in tab 2. Tab 2 shows the violet strip under the header: *Portfolios is open
+   in another window, so this one is read-only.* and *Edit here instead*. In tab 2 these are all disabled
+   (dimmed, the pointer a no-entry sign): the + on the class tabs, every *Import a class list…*, *Add a
+   student…*, each row's *Edit id*, *Delete class…* on an empty class, *Start …* in the school year dialog,
+   and in Settings the restore file input. Dropping a backup on the drop target does nothing. *Download
+   backup* and opening another year still work. Tab 1 shows no strip, and all of them work.
+2. **🙋 Edit here instead.** In tab 1, import `roster-demo-three-periods.csv` from All classes, and at once
+   switch to tab 2 and press *Edit here instead*. Tab 2's strip says *Asking the other window…*, then goes;
+   tab 1 now shows the strip and its controls are disabled. Tab 2 has the three demo classes, and can add a
+   student. Back in tab 1, nothing can be changed.
+3. **🙋 Closing the editor.** With tab 2 editing, add a student in tab 2, wait for *✓ Saved*, then close
+   tab 2. Tab 1's strip goes by itself within a second or two, it shows that student, and it can edit.
+4. **🙋 A redraw without a reload.** Open a third tab (read-only). In the editing tab, make a class with the
+   +. The third tab shows the new class tab within a second or two, without a reload.
+5. **🙋 Closing with the chip red.** In the editing tab, open DevTools' Console and force a save failure as
+   § WO-1.6 does: `const { store } = await import('/shell/shell.js'); store.update((d) => { d.t = () => {}; });`
+   Wait for *✕ Save failed*. Close the tab with the ✕ on the tab: Chrome asks *Leave site?*; choose
+   *Cancel*. Run `store.update((d) => { delete d.t; })` and wait for *✓ Saved*. Close the tab: it closes
+   without asking. (Chrome asks only after a click or a key in the page; click anywhere in the page first.)
+6. **A restore's id checks.** In Settings, restore `data/samples/portfolios-refused-duplicate-id-backup.json`:
+   refused, naming *K7M3QX*, ending *Nothing on this computer has been changed.* The same with
+   `portfolios-refused-bad-id-backup.json`, naming *H2N 5ZC* and the space. Restore
+   `portfolios-extra-student-field-backup.json`: the file side of the confirmation says *3 fields inside
+   student records that Portfolios does not keep will be removed.*; Replace. Settings' second line under
+   the backup button says whether this browser keeps the storage.
+
+**👤 On the iPad** (at https://portfolios.hwgteach.com once this is pushed; the app installed to the home
+screen, and Safari).
+
+7. **🙋 The installed app and a Safari tab.** Open the installed app. Then open the site in a Safari tab:
+   the tab shows the strip and its writing controls are disabled. Steps 2–4 between the two. Write which
+   one edits after each step in a note below.
+8. **🙋 A takeover from the background.** With the installed app editing, add a student, and switch to
+   Safari at once (the app is now in the background, frozen by iPadOS). In the Safari tab press *Edit here
+   instead*. If the app does not answer within about 4 seconds, the strip says *The other window has not
+   answered.*; press *Edit here anyway*. Safari now edits. Switch back to the app: it shows the strip and is
+   read-only, and if its last change had not saved, its chip says *✕ Save failed: another window*.
+9. **🙋 The back-forward cache.** In the Safari tab that edits, go to another site, then press Back. Does
+   the tab come back still editing, and does the installed app (opened meanwhile) say read-only or edit?
+   Then close the Safari tab, open the app, and check it becomes the editor within a few seconds. Write
+   what happened in a note below: whether a page in the back-forward cache keeps the lock is the open
+   question here (WO-1.16, Traps).
+10. **🙋 Closing with the chip red.** Not reproducible by hand on the iPad without the console: skip, unless
+    the laptop's step 5 failed.
+
+*2026-12-14, the owner, on the laptop (Chrome, a Guest window) at http://localhost:5178 (`node tools/serve.mjs`):
+steps 1–5 done with no flags. Lines 1–4 and the close-prompt line ticked. The iPad line (steps 7–9) stays open
+until this is pushed and run on the iPad.*

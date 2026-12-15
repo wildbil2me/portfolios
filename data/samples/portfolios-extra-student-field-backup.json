@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "docId": "b5a1e6d2-7c3f-4e0a-9d21-5a7f0c3e9b10",
+  "year": "2026-2027",
+  "rev": 7,
+  "updatedAt": "2026-12-10T15:20:00-05:00",
+  "classes": [
+    {
+      "id": "c_samplea1",
+      "name": "Sample Block A",
+      "archived": false,
+      "roster": [
+        "K7M3QX",
+        "P4R8TW"
+      ]
+    },
+    {
+      "id": "c_sampleb2",
+      "name": "Sample Block B",
+      "archived": false,
+      "roster": [
+        "H2N5ZC",
+        "D9F6GJ"
+      ]
+    }
+  ],
+  "students": [
+    {
+      "id": "K7M3QX",
+      "idFrom": "random",
+      "first": "Ivy",
+      "last": "Sample",
+      "folderId": "fakeFolderId0001",
+      "folderName": "Sample, Ivy – Portfolio",
+      "nickname": "Sample nickname",
+      "testNote": "a made-up field data-model.md does not name"
+    },
+    {
+      "id": "P4R8TW",
+      "idFrom": "random",
+      "first": "Omar",
+      "last": "Example",
+      "folderId": "fakeFolderId0002",
+      "folderName": "Example, Omar – Portfolio"
+    },
+    {
+      "id": "H2N5ZC",
+      "idFrom": "random",
+      "first": "Lena",
+      "last": "Fixture",
+      "folderId": "fakeFolderId0003",
+      "folderName": "Fixture, Lena – Portfolio"
+    },
+    {
+      "id": "D9F6GJ",
+      "idFrom": "random",
+      "first": "Theo",
+      "last": "Placeholder",
+      "seat": "B4"
+    }
+  ],
+  "assignments": [
+    {
+      "id": "a_sample01",
+      "title": "Sample essay",
+      "docId": "fakeDocId0001",
+      "created": "2026-12-01T08:00:00-05:00"
+    }
+  ],
+  "portfolios": {
+    "v": 1,
+    "prints": [
+      {
+        "id": "pj_sample01",
+        "at": "2026-12-02T07:52:10-05:00",
+        "assignmentId": "a_sample01",
+        "classId": "c_samplea1",
+        "docId": "fakeDocId0001",
+        "tabs": [
+          {
+            "id": "t.sampletab01",
+            "title": "Prompt 1"
+          }
+        ],
+        "pages": 2,
+        "snapshot": "fakeSnapshotId0001",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "copies": [
+          {
+            "studentId": "K7M3QX"
+          },
+          {
+            "studentId": "P4R8TW"
+          }
+        ]
+      }
+    ],
+    "filings": [
+      {
+        "id": "fl_sample01",
+        "run": "rn_sample01",
+        "studentId": "K7M3QX",
+        "assignmentId": "a_sample01",
+        "folderId": "fakeFolderId0001",
+        "fileId": "fakeFileId0001",
+        "name": "Sample essay - Sample, Ivy.pdf",
+        "pages": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "fl_sample02",
+        "run": "rn_sample01",
+        "studentId": "P4R8TW",
+        "assignmentId": "a_sample01",
+        "folderId": "fakeFolderId0002",
+        "fileId": "fakeFileId0002",
+        "name": "Sample essay - Example, Omar.pdf",
+        "pages": [
+          3,
+          4
+        ]
+      }
+    ],
+    "runs": [
+      {
+        "id": "rn_sample01",
+        "at": "2026-12-09T15:30:02-05:00",
+        "status": "done",
+        "scan": {
+          "name": "Sample Block A scan.pdf",
+          "bytes": 123456,
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+        },
+        "pagesScanned": 4,
+        "pagesFiled": 4,
+        "pagesUnresolved": 0,
+        "unresolved": [],
+        "refused": []
+      }
+    ]
+  }
+}

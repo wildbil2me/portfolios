@@ -58,6 +58,8 @@
     data-roster-add-save         in the add-student dialog: Add student, the one write it makes
     data-class-delete            on an empty class's Roster screen: opens the delete confirmation
     data-class-delete-confirm    in the delete confirmation: the one write it makes
+    data-edit-here               the read-only strip's button (WO-1.16): Edit here instead, or, once
+                                 the other window has not answered, Edit here anyway
 
   More hooks are not clicks, and have their own delegated listeners further down, for the same
   reason: `data-backup-file` and `data-roster-file` (a file input's `change`), `data-roster-map` (a
@@ -89,6 +91,13 @@
   `const { store } = await import('/shell/shell.js')` (a module is loaded once per page, so that is
   this instance, not a second one). TESTING.md § WO-1.6 uses exactly that to make a change and to
   force a real save failure. No fault-injection hook ships.
+
+  ONE EDITING WINDOW (WO-1.16). The store is also handed the browser's Web Locks and a BroadcastChannel,
+  and says through onEditState whether this window edits. While it does not, the read-only strip shows
+  (edit-strip.js), every writing control is disabled (applyReadOnly(), after every paint and every
+  dialog drawn), any dialog that writes is closed, and the click and drop routes below refuse a writing
+  hook as a second guard. onReload repaints everything when the store replaces the open document from
+  storage: a reader showing the editor's latest save, or this window taking over.
 */
 
 import { getPref, setPref } from './prefs.js';
@@ -99,13 +108,17 @@ import { openModal, closeModal } from './modal.js';
 import { announce } from './live-region.js';
 import { showSaveState } from './save-indicator.js';
 import { refreshInstallBanner, dismissInstallBanner } from './install-banner.js';
-import { createStore, indexedDbBackend, flushWhenHidden } from './store.js';
+import {
+  createStore, indexedDbBackend, flushWhenHidden, askBeforeClosing, CHANNEL_NAME,
+} from './store.js';
+import { showEditStrip, applyReadOnly, WRITE_CONTROLS, WRITING_DIALOGS } from './edit-strip.js';
+import { askToKeep } from './persist.js';
 import {
   refreshYearButton, openYearPicker, switchYear, createOfferedYear, showBootFailure,
 } from './year-picker.js';
 import {
   openSettings, downloadBackup, downloadReplaced, confirmRestore, cancelRestore, handleChosenFile,
-  handleDropped, setDropActive, refreshBackupNag,
+  handleDropped, setDropActive, refreshBackupNag, setStorageKept,
 } from './backup.js';
 import {
   paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
@@ -118,12 +131,21 @@ import {
   commitAddStudent, openDeleteClass, commitDeleteClass, forgetClassFill,
 } from './class-fill.js';
 
-/* The one year document store (see the header). */
+/* Whether this window is read-only (WO-1.16): another window is editing. Set by the store, through
+   editStateChanged() below. */
+let readOnly = false;
+
+/* The one year document store (see the header). Web Locks and BroadcastChannel are platform APIs, not
+   libraries, and send no address; a browser without one gets null, and the store's backstop guards. */
 export const store = createStore({
   backend: indexedDbBackend(),
   onSaveState: showSaveState,
   rememberYear: (year) => setPref('openYear', year),
   rememberedYear: () => getPref('openYear'),
+  locks: navigator.locks || null,
+  channel: typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL_NAME) : null,
+  onEditState: (state) => editStateChanged(state),
+  onReload: () => afterYearChange(),
 });
 
 /* The class list, as the store hands it over: id, name and archived, and nothing else is kept. */
@@ -242,7 +264,36 @@ function paint() {
   paintScreenNavs(sel);
   paintClassFill(store, sel.classId, yearOpened);
   paintRoster(store, sel.classId);
+  applyReadOnly(readOnly);
   return sel;
+}
+
+/*
+  The store says whether this window edits (WO-1.16). Becoming read-only closes every dialog that
+  writes (edit-strip.js says why) and turns a restore confirmation into a cancel; then the strip and the
+  controls follow. Becoming the editor again comes with onReload's repaint, which enables them.
+*/
+function editStateChanged(state) {
+  const was = readOnly;
+  readOnly = !state.editing;
+  if (readOnly && !was) {
+    WRITING_DIALOGS.forEach((id) => {
+      const overlay = document.getElementById(id);
+      if (overlay && !overlay.classList.contains('hidden')) closeModal(overlay);
+    });
+    forgetImport();
+    forgetClassFill();
+    const confirm = document.getElementById('restoreConfirm');
+    if (confirm && !confirm.classList.contains('hidden')) cancelRestore();
+  }
+  showEditStrip(state);
+  applyReadOnly(readOnly);
+}
+
+/* What a writing control says when it is reached anyway while read-only (the second guard). */
+function refuseReadOnly() {
+  announce('Portfolios is open in another window, so nothing can be changed here. Choose Edit here '
+    + 'instead to make changes in this window.');
 }
 
 function tabName(classId) {
@@ -292,8 +343,17 @@ document.addEventListener('click', (e) => {
 
   if (target.closest('[data-install-dismiss]')) { dismissInstallBanner(); return; }
 
+  /* The read-only strip's one button (WO-1.16): ask first; take over without an answer only once
+     the store says none came. */
+  if (target.closest('[data-edit-here]')) {
+    if (store.editState().noAnswer) store.editAnyway(); else store.askToEdit();
+    return;
+  }
+  /* The second guard: a writing control reached while read-only does nothing but say why. */
+  if (readOnly && target.closest(WRITE_CONTROLS)) { refuseReadOnly(); return; }
+
   const picker = target.closest('[data-year-picker]');
-  if (picker) { openYearPicker(store, picker); return; }
+  if (picker) { openYearPicker(store, picker).then(() => applyReadOnly(readOnly)); return; }
 
   const yearOpen = target.closest('[data-year-switch]');
   if (yearOpen) {
@@ -310,7 +370,7 @@ document.addEventListener('click', (e) => {
   }
 
   const settings = target.closest('[data-settings-open]');
-  if (settings) { openSettings(store, settings); return; }
+  if (settings) { openSettings(store, settings); applyReadOnly(readOnly); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
@@ -362,7 +422,11 @@ document.addEventListener('change', (e) => {
   const target = e.target instanceof Element ? e.target : null;
   if (!target) return;
   const backupInput = target.closest('[data-backup-file]');
-  if (backupInput) { handleChosenFile(store, backupInput); return; }
+  if (backupInput) {
+    if (readOnly) { backupInput.value = ''; refuseReadOnly(); return; }
+    handleChosenFile(store, backupInput);
+    return;
+  }
   const csvInput = target.closest('[data-roster-file]');
   if (csvInput) { handleImportFile(store, csvInput); return; }
   const column = target.closest('[data-roster-map]');
@@ -477,7 +541,9 @@ document.addEventListener('drop', (e) => {
   if (!carriesFiles(e)) return;
   e.preventDefault();
   setDropActive(false);
-  if (dropTargetOf(e)) handleDropped(store, e.dataTransfer.files);
+  if (!dropTargetOf(e)) return;
+  if (readOnly) { refuseReadOnly(); return; }
+  handleDropped(store, e.dataTransfer.files);
 });
 
 /* Everything that describes the open year, redrawn whenever the open year changes: at launch, and
@@ -504,10 +570,14 @@ store.boot().then(afterYearChange, (e) => {
   console.error('Portfolios: no school year could be opened, so nothing can be saved. Cause:', e);
   showSaveState('error');
   showBootFailure(store, e);
-});
+}).then(() => askToKeep(navigator.storage)).then(setStorageKept);
+/* ↑ The browser is asked to keep the storage ONCE, after boot (WO-1.16, persist.js), and Settings shows
+   its answer beside the backup line. */
 
-/* The pending save is written the moment the page is hidden (store.js, flushWhenHidden). */
+/* The pending save is written the moment the page is hidden (store.js, flushWhenHidden), and closing
+   the page with a change storage has not got asks first (store.js, askBeforeClosing; WO-1.16). */
 flushWhenHidden(store, document, window);
+askBeforeClosing(store, window);
 
 /* The install warning (WO-1.4). Asked at every launch, and again whenever the page comes back on
    screen: an iPad brings a backgrounded tab back without loading anything, and a laptop tab can stay

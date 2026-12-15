@@ -19,6 +19,17 @@ Read by `tools/tests/backup.test.mjs`, and dropped by hand in [TESTING.md](../..
 
 Every refusal ends "Nothing on this computer has been changed."
 
+### The id checks on a restore (WO-1.16)
+
+Each is the 2026-2027 sample above with one thing changed. Read by `tools/tests/backup.test.mjs`, and
+restored by hand in [TESTING.md](../../TESTING.md) § WO-1.16.
+
+| File | What is changed | What a restore does with it |
+|---|---|---|
+| `portfolios-refused-duplicate-id-backup.json` | The second student's id is `K7M3QX`, the first student's | Refused, naming `K7M3QX`: 2 students with one id |
+| `portfolios-refused-bad-id-backup.json` | The third student's id is `H2N 5ZC`, with a space | Refused, naming `H2N 5ZC` and the space (U+0020) |
+| `portfolios-extra-student-field-backup.json` | 3 fields data-model.md does not name inside students: `nickname` and `testNote` on the first, `seat` on the fourth | Restores; the confirmation says 3 fields will be removed, and the restored students hold none of them |
+
 ## An id typed by hand (WO-1.10)
 
 Read by `tools/tests/roster-id-edit.test.mjs`, and restored by hand in [TESTING.md](../../TESTING.md)

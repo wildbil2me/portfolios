@@ -42,6 +42,7 @@ import {
   MAX_FILE_BYTES, UNCHANGED,
 } from './backup-file.js';
 import { SCHEMA_VERSION } from './year-document.js';
+import { keptWords } from './persist.js';
 
 const MODAL_ID = 'settingsModal';
 const TITLE_ID = 'settingsTitle';
@@ -55,9 +56,14 @@ const FILE_ID = 'backupFile';
 const DROP_ID = 'backupDrop';
 const NAG_ID = 'backupNag';
 const NAG_LEAD_ID = 'backupNagLead';
+const KEPT_ID = 'storageKept';
 
 /* The checked document waiting for the teacher's answer, and the file it came from. */
 let pending = null;
+
+/* The browser's answer to navigator.storage.persist() (persist.js, WO-1.16), asked once after boot by
+   shell.js and handed in here. */
+let storageKept = 'asking';
 
 const $ = (id) => document.getElementById(id);
 
@@ -179,6 +185,18 @@ function refreshLastBackupLine(store) {
     : 'No ' + doc.year + ' backup has been downloaded from this browser yet.';
 }
 
+/* Whether the browser keeps the storage, next to the backup line (WO-1.16). */
+function refreshKeptLine() {
+  const el = $(KEPT_ID);
+  if (el) el.textContent = keptWords(storageKept);
+}
+
+/* shell.js hands in persist.js's answer once it has it. Redrawn at once, in case Settings is open. */
+export function setStorageKept(state) {
+  storageKept = state;
+  refreshKeptLine();
+}
+
 /* Opened through its own hook rather than data-modal-open (year-picker.js's reason): the dialog states
    facts, and a dialog that opens and then fills in flickers. Always opens on the main view, with
    nothing pending. */
@@ -188,6 +206,7 @@ export function openSettings(store, opener) {
   showStatus(STATUS_ID, '');
   showStatus(CONFIRM_STATUS_ID, '');
   refreshLastBackupLine(store);
+  refreshKeptLine();
   refreshDownloadButton(store);
   const input = $(FILE_ID);
   if (input) input.value = '';
@@ -252,9 +271,16 @@ function renderConfirm(store, parsed, stored, fileName) {
         ? (stored.schemaVersion !== SCHEMA_VERSION
           ? 'Written by a different version of Portfolios (schema ' + stored.schemaVersion + ')' : '')
         : 'Nothing for ' + year + ' is stored here.');
-    side(compare, 'In the backup file', incoming,
-      parsed.applied && parsed.applied.length
-        ? 'Brought up to date from an older version (' + parsed.applied.join(', ') + ')' : '');
+    /* Said here, before the answer (WO-1.16): what the restore will leave out of the file. */
+    const notes = [];
+    if (parsed.applied && parsed.applied.length) {
+      notes.push('Brought up to date from an older version (' + parsed.applied.join(', ') + ').');
+    }
+    if (parsed.dropped) {
+      notes.push(plural(parsed.dropped, 'field', 'fields') + ' inside student records that Portfolios '
+        + 'does not keep will be removed.');
+    }
+    side(compare, 'In the backup file', incoming, notes.join(' '));
   }
 
   const note = $('restoreNote');

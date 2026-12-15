@@ -14,7 +14,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  createStore, flushWhenHidden, DEBOUNCE_MS, MAX_WAIT_MS, RETRY_AFTER_MS,
+  createStore, flushWhenHidden, askBeforeClosing, DEBOUNCE_MS, MAX_WAIT_MS, RETRY_AFTER_MS,
+  ASK_WAIT_MS, HANDOVER_HOLD_MS, READ_ONLY, SWITCHING, CONFLICT, conflictError, storedMatches,
 } from '../../app/shell/store.js';
 import {
   SCHEMA_VERSION, MIGRATIONS, newYearDocument, currentSchoolYear, normalizeYear, nextSchoolYear,
@@ -62,30 +63,149 @@ function fakeClock(start = new Date(2026, 11, 14, 8, 40, 0)) {
   };
 }
 
-/* IndexedDB's contract, in memory: put() clones synchronously and resolves when "landed". */
+/*
+  IndexedDB's contract, in memory: put() clones synchronously and resolves when "landed". Since
+  WO-1.16 it is also indexedDbBackend()'s backstop: put(doc, expect) reads the stored record and writes
+  in one step (one transaction, in the real one), refusing with conflictError() unless the stored rev
+  is `expect`. And any put() or get() can be HELD OPEN (holdPuts / holdGets): it waits in `heldPuts` /
+  `heldGets` until the test lets it go, which is how a write in flight, a timer firing during it and a
+  switch with an await in the middle are proved. A held put has taken its copy already, as the real one
+  has; its check and its write happen together when it is let go.
+*/
 function memoryBackend() {
   const records = new Map();
   const b = {
     records,
     puts: 0,
     failing: 0,
-    async get(year) { const r = records.get(year); return r ? structuredClone(r) : undefined; },
+    holdPuts: 0,
+    holdGets: 0,
+    heldPuts: [],
+    heldGets: [],
+    get(year) {
+      const answer = () => { const r = records.get(year); return r ? structuredClone(r) : undefined; };
+      if (b.holdGets > 0) {
+        b.holdGets--;
+        return new Promise((resolve) => b.heldGets.push(() => resolve(answer())));
+      }
+      return Promise.resolve(answer());
+    },
     async keys() { return [...records.keys()]; },
-    put(doc) {
+    put(doc, expect) {
       if (b.failing > 0) { b.failing--; return Promise.reject(new Error('simulated: QuotaExceededError')); }
       const copy = structuredClone(doc);   // throws DataCloneError on a function, as IndexedDB does
-      b.puts++;
-      records.set(copy.year, copy);
-      return Promise.resolve();
+      const land = () => {
+        const stored = records.get(copy.year);
+        if (!storedMatches(stored, expect)) {
+          throw conflictError(copy.year, stored === undefined ? undefined : stored.rev, expect);
+        }
+        b.puts++;
+        records.set(copy.year, copy);
+      };
+      if (b.holdPuts > 0) {
+        b.holdPuts--;
+        return new Promise((resolve, reject) => b.heldPuts.push(() => {
+          try { land(); resolve(); } catch (e) { reject(e); }
+        }));
+      }
+      try { land(); return Promise.resolve(); } catch (e) { return Promise.reject(e); }
     },
+    releasePut() { b.heldPuts.shift()(); },
+    releaseGet() { b.heldGets.shift()(); },
   };
   return b;
 }
 
+/*
+  Web Locks for one origin, in memory: the semantics the store relies on. A request is granted when
+  the lock is free, else queued in order; `ifAvailable` answers null at once when it is taken; `steal`
+  takes it from the holder at once (the holder's request rejects with an AbortError) and is granted
+  ahead of the queue. A grant is held until the callback's promise settles. closeWindow() is a tab
+  closing: its grant is freed and its queued requests are dropped.
+*/
+function lockHub() {
+  let holder = null;
+  const queue = [];
+  function grant(entry) {
+    holder = entry;
+    let p;
+    try { p = Promise.resolve(entry.cb({ name: 'fake-lock' })); } catch (e) { p = Promise.reject(e); }
+    p.then((v) => { if (holder === entry) { holder = null; next(); } entry.resolve(v); },
+      (e) => { if (holder === entry) { holder = null; next(); } entry.reject(e); });
+  }
+  function next() {
+    while (!holder && queue.length) {
+      const entry = queue.shift();
+      if (!entry.dead) grant(entry);
+    }
+  }
+  const hub = {
+    holderWindow: () => (holder ? holder.win : null),
+    forWindow(win) {
+      return {
+        request(name, options, cb) {
+          if (typeof options === 'function') { cb = options; options = {}; }
+          return new Promise((resolve, reject) => {
+            const entry = { cb, resolve, reject, win };
+            if (options && options.steal) {
+              if (holder) {
+                const old = holder;
+                holder = null;
+                const e = new Error('the lock was stolen'); e.name = 'AbortError';
+                old.reject(e);
+              }
+              grant(entry);
+              return;
+            }
+            if (options && options.ifAvailable && (holder || queue.length)) {
+              Promise.resolve(cb(null)).then(resolve, reject);
+              return;
+            }
+            if (!holder) grant(entry); else queue.push(entry);
+          });
+        },
+      };
+    },
+    closeWindow(win) {
+      for (const e of queue) if (e.win === win) e.dead = true;
+      if (holder && holder.win === win) { holder = null; next(); }
+    },
+  };
+  return hub;
+}
+
+/* BroadcastChannel at one origin, in memory: a message goes to every OTHER member, never back to the
+   sender, a turn later, as a structured clone. A member can be deafened (a frozen background tab, which
+   cannot answer) or closed. */
+function channelHub() {
+  const members = new Set();
+  return {
+    join() {
+      const ch = {
+        listeners: [], deaf: false, closed: false,
+        postMessage(data) {
+          if (ch.closed) return;
+          for (const m of members) {
+            if (m === ch || m.closed || m.deaf) continue;
+            const copy = structuredClone(data);
+            setImmediate(() => { if (!m.closed && !m.deaf) m.listeners.forEach((fn) => fn({ data: copy })); });
+          }
+        },
+        addEventListener(type, fn) { if (type === 'message') ch.listeners.push(fn); },
+        close() { ch.closed = true; members.delete(ch); },
+      };
+      members.add(ch);
+      return ch;
+    },
+  };
+}
+
 let uuidSeq = 0;
-function makeStore(backend, clock, prefs = { year: '' }) {
+function makeStore(backend, clock, prefs = { year: '' }, extra = {}) {
   const states = [];
   const errors = [];
+  const edits = [];
+  const reloads = [];
   const store = createStore({
     backend,
     onSaveState: (s) => states.push(s),
@@ -96,8 +216,25 @@ function makeStore(backend, clock, prefs = { year: '' }) {
     now: clock.now,
     uuid: () => 'test-doc-' + (++uuidSeq),
     log: { error: (...a) => errors.push(a), info: () => {} },
+    onEditState: (s) => edits.push(s),
+    onReload: (doc) => reloads.push(doc ? structuredClone(doc) : null),
+    ...extra,
   });
-  return { store, states, errors, prefs };
+  return { store, states, errors, prefs, edits, reloads };
+}
+
+/* A window of the app: a store over the shared storage, with its own lock handle and channel. */
+function openWindow(name, { backend, clock, prefs, locks, channels }) {
+  const channel = channels ? channels.join() : undefined;
+  const w = makeStore(backend, clock, prefs, {
+    locks: locks ? locks.forWindow(name) : undefined,
+    channel,
+    windowId: name,
+  });
+  w.name = name;
+  w.channel = channel;
+  w.close = () => { if (channel) channel.close(); if (locks) locks.closeWindow(name); };
+  return w;
 }
 
 const DOC_KEYS = ['assignments', 'classes', 'docId', 'rev', 'schemaVersion', 'students', 'updatedAt', 'year'];
@@ -466,6 +603,439 @@ await check('a switch is refused while the open year has a change that will not 
   assert.match(await outcome, /would not save/);
   assert.equal(store.getDoc().year, '2027-2028');
   assert.equal(store.getDoc().testMarker, 'stuck');
+});
+
+/* ── the save loop with a write in the air (WO-1.16) ────────────────────── */
+/* The four paths no test reached while the fake backend answered at once: each holds a put() open. */
+
+const settleAll = async (n = 12) => { for (let i = 0; i < n; i++) await settle(); };
+const YEAR = '2026-2027';
+
+await check('in flight 1: an edit made while a write is in the air is saved by the next write', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  backend.holdPuts = 1;
+  store.update((d) => { d.testMarker = 'first'; });
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(backend.heldPuts.length, 1, 'the write is in the air');
+  store.update((d) => { d.testMarker = 'second'; });
+  backend.releasePut();
+  await settleAll();
+  assert.equal(backend.records.get(YEAR).testMarker, 'first', 'the held write carried the copy taken when it started');
+  assert.equal(store.hasUnsaved(), true, 'the second edit is still owed');
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(backend.records.get(YEAR).testMarker, 'second');
+  assert.equal(backend.records.get(YEAR).rev, 3, 'two saves, two revs');
+  assert.equal(store.hasUnsaved(), false);
+});
+
+await check('in flight 2: a timer that fires during a write starts no second write, and is not lost', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  backend.holdPuts = 1;
+  store.update((d) => { d.testMarker = 'first'; });
+  await clock.tick(DEBOUNCE_MS);
+  store.update((d) => { d.testMarker = 'second'; });
+  await clock.tick(MAX_WAIT_MS);   // the debounce and the ceiling both fire while the write is held
+  assert.equal(backend.heldPuts.length, 1, 'still one write in the air, none started beside it');
+  assert.equal(backend.puts, 1);
+  backend.releasePut();
+  await settleAll();
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(backend.records.get(YEAR).testMarker, 'second', 'the edit the timer was for was saved after all');
+  assert.equal(backend.records.get(YEAR).rev, 3);
+  assert.equal(store.hasUnsaved(), false);
+});
+
+await check('in flight 3: flush() during a write waits for it, then writes what came after', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  backend.holdPuts = 1;
+  store.update((d) => { d.testMarker = 'first'; });
+  await clock.tick(DEBOUNCE_MS);
+  store.update((d) => { d.testMarker = 'second'; });
+  let done = null;
+  store.flush().then((clean) => { done = clean; });
+  await settleAll();
+  assert.equal(done, null, 'flush waits for the write in the air');
+  backend.releasePut();
+  await settleAll();
+  assert.equal(done, true, 'and resolves true with nothing left unsaved');
+  assert.equal(backend.records.get(YEAR).testMarker, 'second');
+  assert.equal(backend.records.get(YEAR).rev, 3);
+  assert.equal(clock.pending(), 0, 'no timer left to write it a third time');
+});
+
+await check('in flight 4: an edit during the retry wait is in the retried write, and nothing is lost', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store, states } = makeStore(backend, clock);
+  await store.boot();
+  states.length = 0;
+  backend.failing = 1;
+  store.update((d) => { d.testMarker = 'first'; });
+  await clock.tick(DEBOUNCE_MS);
+  assert.deepEqual(states, ['saving', 'retry']);
+  store.update((d) => { d.testMarker = 'during the wait'; });
+  await clock.tick(RETRY_AFTER_MS);
+  assert.equal(states[states.length - 1], 'saved');
+  assert.equal(backend.records.get(YEAR).testMarker, 'during the wait', 'the retry copies the document as it is then');
+  assert.equal(backend.records.get(YEAR).rev, 2, 'the retry is the same save: one rev');
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(store.hasUnsaved(), false);
+  assert.equal(store.getDoc().rev, backend.records.get(YEAR).rev, 'memory and storage agree');
+});
+
+/* ── nothing dropped during a switch (WO-1.16) ──────────────────────────── */
+
+await check('update() during openYear() throws SWITCHING (backend.get() held open), and the year opens clean', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  await store.createYear('2027-2028');
+  backend.holdGets = 1;
+  const opening = store.openYear(YEAR);
+  await settleAll();
+  assert.equal(backend.heldGets.length, 1, 'the switch is waiting on storage');
+  assert.throws(() => store.update((d) => { d.testMarker = 'lost?'; }),
+    (e) => e.name === SWITCHING && /opening the 2026-2027 school year/.test(e.message));
+  backend.releaseGet();
+  const doc = await opening;
+  assert.equal(doc.year, YEAR);
+  assert.equal(doc.testMarker, undefined);
+  assert.equal(store.hasUnsaved(), false, 'nothing was half-made and then dropped');
+  assert.equal(backend.records.get('2027-2028').testMarker, undefined);
+  store.update((d) => { d.testMarker = 'after'; });   // allowed again once it is over
+});
+
+await check('update() during createYear() and restore() throws SWITCHING too, naming the switch', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+
+  backend.holdGets = 1;
+  const creating = store.createYear('2027-2028');
+  await settleAll();
+  assert.throws(() => store.update((d) => { d.testMarker = 'x'; }),
+    (e) => e.name === SWITCHING && /starting the 2027-2028 school year/.test(e.message));
+  backend.releaseGet();
+  await creating;
+
+  const incoming = structuredClone(backend.records.get(YEAR));
+  incoming.testMarker = 'restored';
+  backend.holdGets = 1;
+  const restoring = store.restore(incoming);
+  await settleAll();
+  assert.throws(() => store.update((d) => { d.testMarker = 'x'; }),
+    (e) => e.name === SWITCHING && /restoring a backup/.test(e.message));
+  backend.releaseGet();
+  const doc = await restoring;
+  assert.equal(doc.testMarker, 'restored');
+  assert.equal(store.hasUnsaved(), false);
+});
+
+/* ── the backstop: a write never overwrites a newer copy (WO-1.16) ──────── */
+
+await check('the review\'s example, with no Web Locks: B saving its older copy is refused, and A\'s import stays', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const prefs = { year: '' };
+  const a = openWindow('A', { backend, clock, prefs });
+  await a.store.boot();
+  const b = openWindow('B', { backend, clock, prefs });
+  await b.store.boot();
+  a.store.update((d) => { d.classes.push({ id: 'c_test1', name: 'Imported in A', archived: false, roster: [] }); });
+  await clock.tick(DEBOUNCE_MS);
+  b.store.update((d) => { d.testMarker = 'renamed in B'; });
+  await clock.tick(DEBOUNCE_MS);
+  const stored = backend.records.get(YEAR);
+  assert.equal(stored.classes.length, 1, 'the import is still there');
+  assert.equal(stored.testMarker, undefined, "B's older copy was not written over it");
+  assert.equal(stored.rev, 2);
+  assert.equal(b.states[b.states.length - 1], 'conflict', "B's chip is red, saying another window changed it");
+  assert.ok(b.errors.some((e) => e[1] && e[1].name === CONFLICT), 'logged, with the named error');
+  assert.equal(b.store.editState().editing, false, 'B dropped to read-only');
+  assert.throws(() => b.store.update(() => {}), (e) => e.name === READ_ONLY);
+  assert.equal(b.store.getDoc().rev, 1, "B's rev was put back: memory claims no save storage never saw");
+});
+
+await check('the check: a retry passes the same check, a new year expects no record, a missing record is a conflict', async () => {
+  assert.equal(storedMatches(undefined, null), true);
+  assert.equal(storedMatches({ rev: 1 }, null), false);
+  assert.equal(storedMatches({ rev: 4 }, 4), true);
+  assert.equal(storedMatches({ rev: 5 }, 4), false);
+  assert.equal(storedMatches(undefined, 4), false);
+  assert.equal(conflictError(YEAR, 5, 4).name, CONFLICT);
+
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store, states } = makeStore(backend, clock);
+  await store.boot();   // a new year's first write: no record, expected none
+  assert.equal(backend.records.get(YEAR).rev, 1);
+  states.length = 0;
+  backend.failing = 1;
+  store.update((d) => { d.testMarker = 'retried'; });
+  await clock.tick(DEBOUNCE_MS + RETRY_AFTER_MS);
+  assert.deepEqual(states, ['saving', 'retry', 'saved'], 'the retry is the same save and passes the same check');
+  assert.equal(backend.records.get(YEAR).rev, 2);
+
+  backend.records.delete(YEAR);   // deleted elsewhere
+  store.update((d) => { d.testMarker = 'orphan'; });
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(states[states.length - 1], 'conflict');
+  assert.equal(backend.records.has(YEAR), false, 'a missing record is not quietly made again');
+});
+
+await check('a year started in two windows at once: the second first write finds a record, and is refused', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const a = makeStore(backend, clock);
+  await a.store.boot();
+  backend.holdGets = 0;
+  const b = makeStore(backend, clock);
+  await b.store.boot();
+  backend.holdPuts = 1;
+  const first = a.store.createYear('2027-2028');
+  await settleAll();
+  await b.store.createYear('2027-2028');   // lands first
+  backend.releasePut();
+  await first;
+  assert.equal(a.states[a.states.length - 1], 'conflict');
+  assert.equal(backend.records.get('2027-2028').docId, b.store.getDoc().docId);
+});
+
+/* ── one editing window: the lock and the channel (WO-1.16) ─────────────── */
+
+function windows() {
+  return { backend: memoryBackend(), clock: fakeClock(), prefs: { year: '' }, locks: lockHub(), channels: channelHub() };
+}
+
+await check('a second window opens read-only: update(), createYear and restore throw READ_ONLY and write nothing', async () => {
+  const env = windows();
+  const a = openWindow('A', env);
+  await a.store.boot();
+  const b = openWindow('B', env);
+  await b.store.boot();
+  assert.equal(a.store.editState().editing, true);
+  assert.equal(b.store.editState().editing, false);
+  assert.equal(b.edits[b.edits.length - 1].editing, false, 'the banner was told');
+  assert.equal(b.store.getDoc().year, YEAR, 'it shows the year, read-only');
+  const before = structuredClone(env.backend.records.get(YEAR));
+  const puts = env.backend.puts;
+  assert.throws(() => b.store.update((d) => { d.testMarker = 'x'; }), (e) => e.name === READ_ONLY);
+  assert.throws(() => b.store.core.update((blk) => { blk.v = 1; }), (e) => e.name === READ_ONLY);
+  await assert.rejects(b.store.createYear('2027-2028'), (e) => e.name === READ_ONLY);
+  await assert.rejects(b.store.restore({ ...before, testMarker: 'r' }), (e) => e.name === READ_ONLY);
+  await env.clock.tick(MAX_WAIT_MS);
+  assert.equal(env.backend.puts, puts, 'nothing written');
+  assert.deepEqual(env.backend.records.get(YEAR), before);
+  assert.deepEqual(await b.store.listYears(), [YEAR]);
+  assert.equal(b.store.getDoc().testMarker, undefined);
+});
+
+await check('Edit here instead: the editor saves, goes read-only, and the asker reloads that save and edits', async () => {
+  const env = windows();
+  const a = openWindow('A', env);
+  await a.store.boot();
+  const b = openWindow('B', env);
+  await b.store.boot();
+  a.store.update((d) => { d.testMarker = 'imported in A just before'; });   // not saved yet
+  await b.store.askToEdit();
+  assert.equal(b.store.editState().asking, true);
+  await settleAll();
+  assert.equal(a.store.editState().editing, false, 'A is read-only');
+  assert.equal(a.edits[a.edits.length - 1].editing, false, "A's banner was told");
+  assert.equal(env.backend.records.get(YEAR).testMarker, 'imported in A just before', 'A flushed first');
+  assert.equal(env.locks.holderWindow(), 'B');
+  assert.equal(b.store.editState().editing, true);
+  assert.equal(b.store.getDoc().testMarker, 'imported in A just before', 'B reloaded that save');
+  assert.equal(b.store.getDoc().rev, env.backend.records.get(YEAR).rev);
+  assert.ok(b.reloads.length >= 1, "B's screens were told to repaint");
+  assert.throws(() => a.store.update(() => {}), (e) => e.name === READ_ONLY);
+
+  b.store.update((d) => { d.testMarker2 = 'B edits'; });
+  await env.clock.tick(DEBOUNCE_MS);
+  const stored = env.backend.records.get(YEAR);
+  assert.equal(stored.testMarker2, 'B edits');
+  assert.equal(stored.testMarker, 'imported in A just before');
+  assert.equal(b.states.includes('conflict'), false);
+  await settleAll();
+  assert.equal(a.store.getDoc().testMarker2, 'B edits', 'A, now reading, shows B\'s save');
+});
+
+await check('no answer (a frozen editor): Edit here anyway is offered, steals the lock, and the old editor stops', async () => {
+  const env = windows();
+  const a = openWindow('A', env);
+  await a.store.boot();
+  const b = openWindow('B', env);
+  await b.store.boot();
+  a.channel.deaf = true;   // asleep in the background: cannot answer
+  await b.store.askToEdit();
+  await settleAll();
+  assert.equal(b.store.editState().asking, true);
+  assert.equal(b.store.editState().editing, false, 'nothing is taken while the question is open');
+  await env.clock.tick(ASK_WAIT_MS);
+  assert.deepEqual(b.store.editState(), { editing: false, asking: false, noAnswer: true, refused: false });
+  await b.store.editAnyway();
+  await settleAll();
+  assert.equal(env.locks.holderWindow(), 'B');
+  assert.equal(b.store.editState().editing, true);
+  assert.equal(a.store.editState().editing, false, 'A lost the lock, and knows');
+  assert.throws(() => a.store.update(() => {}), (e) => e.name === READ_ONLY);
+});
+
+await check('ACCEPTANCE: the lock is stolen while the old editor has a write pending; the rev check refuses it', async () => {
+  const env = windows();
+  const a = openWindow('A', env);
+  await a.store.boot();
+  const b = openWindow('B', env);
+  await b.store.boot();
+  env.backend.holdPuts = 1;
+  a.store.update((d) => { d.testMarker = 'A, late'; });
+  await env.clock.tick(DEBOUNCE_MS);
+  assert.equal(env.backend.heldPuts.length, 1, "A's write is in the air (rev 2, expecting 1)");
+
+  a.channel.deaf = true;
+  await b.store.editAnyway();   // the steal
+  await settleAll();
+  assert.equal(b.store.getDoc().rev, 1, 'B reloaded what storage holds');
+  b.store.update((d) => { d.testMarker = 'B'; });
+  await env.clock.tick(DEBOUNCE_MS);
+  assert.equal(env.backend.records.get(YEAR).rev, 2);
+
+  env.backend.releasePut();   // A's write finally reaches storage
+  await settleAll();
+  const stored = env.backend.records.get(YEAR);
+  assert.equal(stored.testMarker, 'B', "the stored copy is the new editor's");
+  assert.equal(stored.rev, 2);
+  assert.equal(a.states[a.states.length - 1], 'conflict', "A's chip is red");
+  assert.ok(a.errors.some((e) => e[1] && e[1].name === CONFLICT && /saved by another window/.test(e[1].message)),
+    'refused by the rev check, inside the write');
+  assert.equal(a.store.editState().editing, false);
+});
+
+await check('a stolen lock with a save not yet started: the old window writes nothing, and says so', async () => {
+  const env = windows();
+  const a = openWindow('A', env);
+  await a.store.boot();
+  const b = openWindow('B', env);
+  await b.store.boot();
+  a.store.update((d) => { d.testMarker = 'A, debounced'; });
+  a.channel.deaf = true;
+  await b.store.editAnyway();
+  await settleAll();
+  const puts = env.backend.puts;
+  await env.clock.tick(MAX_WAIT_MS);
+  await a.store.flush();
+  assert.equal(env.backend.puts, puts, 'A wrote nothing after losing the lock');
+  assert.equal(env.backend.records.get(YEAR).testMarker, undefined);
+  assert.equal(a.states[a.states.length - 1], 'conflict');
+  assert.equal(a.store.hasUnsaved(), true, 'the change is said to be unsaved, which it is');
+});
+
+await check('closing the editing window lets a reader become the editor by itself, holding the latest save', async () => {
+  const env = windows();
+  const a = openWindow('A', env);
+  await a.store.boot();
+  const b = openWindow('B', env);
+  await b.store.boot();
+  a.store.update((d) => { d.testMarker = 'last save in A'; });
+  await env.clock.tick(DEBOUNCE_MS);
+  a.close();
+  await settleAll();
+  assert.equal(env.locks.holderWindow(), 'B');
+  assert.equal(b.store.editState().editing, true);
+  assert.equal(b.edits[b.edits.length - 1].editing, true, "B's banner was told");
+  assert.equal(b.store.getDoc().testMarker, 'last save in A');
+  b.store.update((d) => { d.testMarker = 'B carries on'; });
+  await env.clock.tick(DEBOUNCE_MS);
+  assert.equal(env.backend.records.get(YEAR).testMarker, 'B carries on');
+  assert.equal(b.states.includes('conflict'), false);
+});
+
+await check('a reader redraws on every save of its year, and on a restore (a new rev like any save)', async () => {
+  const env = windows();
+  const a = openWindow('A', env);
+  await a.store.boot();
+  const b = openWindow('B', env);
+  await b.store.boot();
+  a.store.update((d) => { d.testMarker = 'one'; });
+  await env.clock.tick(DEBOUNCE_MS);
+  await settleAll();
+  assert.equal(b.store.getDoc().testMarker, 'one');
+  assert.equal(b.reloads[b.reloads.length - 1].testMarker, 'one', 'and the screens were told');
+  const incoming = structuredClone(env.backend.records.get(YEAR));
+  incoming.testMarker = 'restored';
+  await a.store.restore(incoming);
+  await settleAll();
+  assert.equal(b.store.getDoc().testMarker, 'restored');
+  assert.equal(b.store.getDoc().rev, env.backend.records.get(YEAR).rev, 'max + 1, as stored');
+});
+
+await check('a handover the editor cannot make (its save fails) is refused, and it keeps editing', async () => {
+  const env = windows();
+  const a = openWindow('A', env);
+  await a.store.boot();
+  const b = openWindow('B', env);
+  await b.store.boot();
+  env.backend.failing = 2;
+  a.store.update((d) => { d.testMarker = 'stuck'; });
+  await b.store.askToEdit();
+  await settleAll();
+  await env.clock.tick(RETRY_AFTER_MS);
+  await settleAll();
+  assert.equal(a.store.editState().editing, true, 'A did not throw its unsaved change away');
+  assert.equal(env.locks.holderWindow(), 'A');
+  assert.deepEqual(b.store.editState(), { editing: false, asking: false, noAnswer: true, refused: true });
+});
+
+await check('an asker that goes away: the old editor lets go after a while, and takes the lock back', async () => {
+  const env = windows();
+  const a = openWindow('A', env);
+  await a.store.boot();
+  const b = openWindow('B', env);
+  await b.store.boot();
+  await b.store.askToEdit();
+  b.close();
+  await settleAll();
+  assert.equal(a.store.editState().editing, false, 'A answered and stopped editing');
+  await env.clock.tick(HANDOVER_HOLD_MS);
+  await settleAll();
+  assert.equal(env.locks.holderWindow(), 'A');
+  assert.equal(a.store.editState().editing, true, 'nobody took it, so A edits again, reloaded');
+});
+
+/* ── asking before the page closes (WO-1.16) ────────────────────────────── */
+
+await check('beforeunload asks only when something is unsaved', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  const win = new EventTarget();
+  askBeforeClosing(store, win);
+  const close = () => { const e = new Event('beforeunload', { cancelable: true }); win.dispatchEvent(e); return e; };
+
+  assert.equal(close().defaultPrevented, false, 'nothing unsaved: no question');
+  backend.failing = 2;
+  store.update((d) => { d.testMarker = 'stuck'; });
+  await clock.tick(DEBOUNCE_MS + RETRY_AFTER_MS);   // the chip is red
+  backend.failing = 2;
+  const asked = close();
+  assert.equal(asked.defaultPrevented, true, 'the chip is red: ask first');
+  await clock.tick(RETRY_AFTER_MS);
+  store.update((d) => { delete d.testMarker; });
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(store.hasUnsaved(), false);
+  assert.equal(close().defaultPrevented, false);
 });
 
 /* ── the door to IndexedDB ──────────────────────────────────────────────── */

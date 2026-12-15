@@ -9,6 +9,25 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Store corrections from the Phase 1 review — 2026-12-14
+
+WO-1.16.
+
+- Two windows can no longer overwrite each other's saves. Only one window edits at a time (a Web Locks
+  lock for the whole app); any other opens read-only under a strip, with every writing control disabled.
+  **Edit here instead** asks the editing window to save and let go; **Edit here anyway** takes over from
+  one that does not answer. A read-only window shows each save as it lands, and becomes the editor by
+  itself when the editing window closes.
+- A write never overwrites a newer copy: the stored `rev` is checked in the same IndexedDB transaction as
+  the write; a mismatch is refused, the chip goes red (*✕ Save failed: another window*) and the window
+  turns read-only.
+- An edit made while a year switches or a backup restores is refused by name instead of dropped.
+- Closing the page with an unsaved change asks first.
+- A restore refuses duplicate student ids and ids that break the id rules, naming the id, and drops fields
+  inside a student record that the data model does not name, saying how many.
+- Portfolios asks the browser to keep its storage once at launch; Settings says whether it is kept.
+- Shell cache `portfolios-shell-v14`.
+
 ### Roster corrections from the Phase 1 review — 2026-12-14
 
 WO-1.15.

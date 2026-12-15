@@ -45,8 +45,10 @@
    v11 (WO-1.13): a class made by hand and filled by import or by hand, shell/roster-hand.js,
    shell/class-fill.js and shell/import-route.js, the + on the class tabs, All classes' import, and
    the new-class, add-student and delete dialogs in index.html. v12 (WO-1.13): bumped past a v11 dev
-   browsers had cached mid-build; All classes' import hidden while the year has no students. */
-const CACHE = 'portfolios-shell-v13';
+   browsers had cached mid-build; All classes' import hidden while the year has no students. v14
+   (WO-1.16): one editing window, shell/edit-strip.js and the read-only strip in index.html, the store's
+   lock, channel and backstop, and shell/persist.js; nothing about which window edits is cached. */
+const CACHE = 'portfolios-shell-v14';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -97,6 +99,8 @@ const SHELL = [
   './shell/roster-hand.js',
   './shell/class-fill.js',
   './shell/import-route.js',
+  './shell/edit-strip.js',
+  './shell/persist.js',
   './core/logic/ids.js',
   './icons/icon-152.png',
   './icons/icon-167.png',

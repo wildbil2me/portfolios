@@ -71,6 +71,20 @@
   </div>
 </header>
 
+<!-- One editing window (WO-1.16): shown when Portfolios is open in another window that is editing, so
+     this one is read-only. The style book's mode strip (`.presentation-strip`, BANNER-01: violet, because
+     read-only is a mode this window is in, tokens.json `special`), first under the header, before the
+     cautions (BANNER-03). Ships `hidden`; shell/edit-strip.js fills the words and the button for each
+     moment: read-only, asking the other window, no answer (the button then says Edit here anyway), or
+     refused. The button is solid (BANNER-02), because it is the way out of the mode. -->
+<aside class="presentation-strip hidden" id="editStrip" aria-labelledby="editStripHeading">
+  <div class="presentation-strip-text">
+    <p><strong id="editStripHeading"></strong></p>
+    <p id="editStripBody"></p>
+  </div>
+  <button class="presentation-strip-btn" type="button" id="editStripBtn" data-edit-here>Edit here instead</button>
+</aside>
+
 <!-- The install warning (WO-1.4): data safety, not polish. In normal flow directly under the header,
      where a caution banner goes (BANNER-01, BANNER-03, LAYOUT-05), gold because not being installed is
      a standing condition (ACCENT-04). Ships `hidden` and is only ever revealed by
@@ -288,6 +302,8 @@
           <button class="class-action-btn primary" type="button" id="backupDownloadBtn" data-backup-download>Download backup</button>
         </div>
         <p class="backup-last" id="backupLast"></p>
+        <!-- Whether this browser keeps the storage or may erase it (WO-1.16, shell/persist.js). -->
+        <p class="backup-last" id="storageKept"></p>
 
         <!-- What the file holds, said plainly (WO-1.7 deliverable). -->
         <div class="backup-notice">

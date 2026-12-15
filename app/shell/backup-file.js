@@ -42,6 +42,8 @@
 */
 
 import { SCHEMA_VERSION, newYearDocument, normalizeYear, migrateDocument } from './year-document.js';
+import { checkStudentId } from '../core/logic/ids.js';
+import { whyNotAnId, ID_RULE_WORDS } from './roster-csv.js';
 
 /* Every refusal ends with this (rubricPrint §26's words). A teacher who has just been told her backup
    file is no good is one sentence away from believing she has broken the copy she still has. */
@@ -130,8 +132,9 @@ function refuse(kind, message) {
 }
 
 /*
-  Read a backup file into a document, or refuse it by name. Returns { doc, applied }: the document,
-  new and never the open one, and the migration steps it climbed (empty while the ladder is).
+  Read a backup file into a document, or refuse it by name. Returns { doc, applied, dropped }: the
+  document, new and never the open one, the migration steps it climbed (empty while the ladder is),
+  and how many fields were dropped from inside student records (WO-1.16).
 
   THE ORDER IS THE DECISION, and each step is Planbook's or rubricPrint's:
     1. empty, then not JSON at all;
@@ -143,9 +146,12 @@ function refuse(kind, message) {
     6. the shape, against what newYearDocument() makes, so this check cannot drift from the document
        it checks. AFTER the ladder, because an older document is legitimately missing what its step
        adds, and checking first would refuse exactly the files migration exists to accept.
+    7. the student ids, by the id rules, and no two alike (WO-1.16).
 
-  Unknown extra keys are kept, not stripped: anything extra came from a later field or a hand edit,
-  and silently editing a file on the way in is not what "restore" means (Planbook).
+  Unknown extra keys at the top of the document are kept, not stripped: anything extra came from a
+  later field or a hand edit, and silently editing a file on the way in is not what "restore" means
+  (Planbook). Inside a STUDENT record they are dropped and counted (WO-1.16, below): `dropped` in the
+  answer, which the confirmation says.
 */
 export function parseBackup(text, fileName) {
   const what = fileName ? '“' + fileName + '”' : 'That file';
@@ -244,8 +250,41 @@ export function parseBackup(text, fileName) {
       + 'whole Portfolios school year. It may have been edited by hand.');
   }
 
-  return { doc, applied: migrated.applied };
+  /* THE ID RULES, ON THE THIRD WAY IN (WO-1.16). data-model.md checks every student id "on import and
+     on manual entry", and a restore puts a whole roster in at once: an id that fails qr-spec.md § 1
+     could never be printed in a code, and two students sharing one would be filed into each other's
+     folders. The first id at fault is named, in the import's words (roster-csv.js, whyNotAnId()). */
+  const seen = new Set();
+  for (const s of doc.students) {
+    const verdict = checkStudentId(s.id);
+    if (!verdict.ok) {
+      throw refuse('shape', what + ' has a student whose id “' + s.id + '” ' + whyNotAnId(verdict)
+        + '. ' + ID_RULE_WORDS + '. It may have been edited by hand.');
+    }
+    if (seen.has(s.id)) {
+      throw refuse('shape', what + ' has 2 students with the id “' + s.id + '”, and an id belongs to '
+        + 'one student only: their scans would be filed into one folder. It may have been edited by hand.');
+    }
+    seen.add(s.id);
+  }
+
+  /* FIELDS INSIDE A STUDENT that data-model.md does not name are dropped, and counted for the
+     confirmation (WO-1.16). Unlike an unknown key at the top of the document (kept, above): a student
+     record is where a hand-edited or foreign file carries what this app must never hold (Planbook's
+     student carries accommodations, medical notes and guardians), and nothing reads an unnamed field
+     there, so keeping it would only keep it. */
+  let dropped = 0;
+  for (const s of doc.students) {
+    for (const key of Object.keys(s)) {
+      if (!STUDENT_FIELDS.includes(key)) { delete s[key]; dropped++; }
+    }
+  }
+
+  return { doc, applied: migrated.applied, dropped };
 }
+
+/* The fields a student record holds (data-model.md § The standalone's year document). */
+export const STUDENT_FIELDS = ['id', 'idFrom', 'first', 'last', 'folderId', 'folderName'];
 
 /* ── what a document holds ──────────────────────────────────────────────── */
 
