@@ -9,6 +9,20 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### The libraries handed in, and a PDF check page — 2026-12-15
+
+WO-3.2.
+
+- `app/shell/libs.js`: `loadPdfLibs()` loads pdf-lib, fontkit, jsQR, pdf.js and the two Noto Sans files on
+  its first call and hands them over as one object; later calls load nothing again. A missing library is a
+  `MissingLibraryError` naming it. Only the Print and File screens will call it, so Roster and Assignments
+  load no library.
+- `tools/tests/lib/vendored.mjs`: the Node tests load pdf-lib, fontkit, jsQR and the fonts straight from
+  `app/vendor/`, with no package manager; docs/libraries.md no longer says "npm copies".
+- `/spike/pdf-check/`: a localhost-only page that loads the libraries through `libs.js` and reports each
+  check as JSON for a script; later work orders add their rendering checks to it.
+- Service worker cache v18.
+
 ### The QR payload and writer, in the core — 2026-12-15
 
 WO-3.1.
