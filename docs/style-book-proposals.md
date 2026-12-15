@@ -108,21 +108,25 @@ truthful markup.
 **The rule it would change:** "`.active` with `aria-pressed` on a toggle or pill; with `aria-current` on
 a navigation control (a class tab, a context pill that picks a view, a screen switcher segment)."
 
-## 4. The on-dark icon specimen draws a different gear from the header specimen
+## 4. Neither gear specimen draws a gear
 
-**Would change** the book's specimen at `style-guide.html:2137` (§ 7 Components), and **add** an icon
-rule beside `ICON-01`: one path per meaning.
+**Would change** both gear specimens: the header specimen at `style-guide.html:787-789` and the on-dark
+specimen at `style-guide.html:2137` (§ 7 Components). **Add** an icon rule beside `ICON-01`: one path
+per meaning.
 
-**What the book shows.** The header specimen's `.hdr-icon-btn` (`style-guide.html:787-789`) draws an
-8-spoke gear:
+**What the book shows.** The header specimen's `.hdr-icon-btn` draws a circle with 8 straight spokes:
 `M12 1v6m0 10v6M4.2 4.2l4.3 4.3m7 7l4.3 4.3M1 12h6m10 0h6M4.2 19.8l4.3-4.3m7-7l4.3-4.3`.
-The on-dark specimen in § 7 Components (`style-guide.html:2137`), the same `.hdr-icon-btn`, draws 4:
-`M12 1v6m0 10v6M1 12h6m10 0h6`, which reads as a crosshair or a sun, not as settings.
+The on-dark specimen, the same `.hdr-icon-btn`, draws 4: `M12 1v6m0 10v6M1 12h6m10 0h6`. Neither has
+teeth; the first reads as a sun, the second as a crosshair.
 
-**What it cost.** This app copied the 4-spoke one into its settings button (WO-1.3), and it shipped to
-the live site that way until WO-1.18 replaced it with the header specimen's path.
+**What the suite ships.** Planbook's live settings button (`index.html:470-474`, at 127e962) and its
+decided settings-hub mockup draw a toothed cog: the same circle of radius 3, with an outline path
+starting `M19.4 15a1.65 1.65 0 0 0 .33 1.82`, at the same 16px, 24-unit viewBox and 2.2 stroke. Planbook's
+older mockups still carry the 8-spoke path, copied from the book.
 
-**The change it would make:** draw the on-dark specimen with the header specimen's path, so there is one
-gear in the book, and add to § Icons: "Draw one path per meaning, copied from the book's header
-specimen; settings is the 8-spoke gear." If a reduced 4-spoke glyph is wanted for something else, it
-gets its own name there.
+**What it cost.** This app copied the 4-spoke path (WO-1.3), then the 8-spoke one (WO-1.18), and the
+owner caught on the iPad that neither looks like settings. It now draws Planbook's cog.
+
+**The change it would make:** draw both specimens with Planbook's cog path, and add to § Icons: "Draw
+one path per meaning, copied from the book's header specimen; settings is the toothed cog." If a spoked
+glyph is wanted for something else, it gets its own name there.

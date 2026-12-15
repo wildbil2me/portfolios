@@ -1025,7 +1025,8 @@ two items on the live site.)*
   a comment left open or closed twice, and on a selector that is not a selector, such as prose left
   outside a comment. Run it over every `.css` file in `app/` (not `app/vendor/`, not `app/spike/`). It
   fails against `shell.css` as it is on `main`.
-- **The 8-spoke gear** from `style-guide.html:787-789` in the settings button.
+- **The 8-spoke gear** from `style-guide.html:787-789` in the settings button. *Corrected 2026-12-15 by
+  the owner after the iPad check: that path draws a sun; the button draws Planbook's toothed cog instead.*
 - **One in-dialog caution component**, `.pf-callout`, replacing `.backup-notice`, `.import-notes`,
   `.import-refusals` and `.id-warning`:
   - two tones built from `tokens.json` alone: caution (wash `#fff8e6`, deep text `#8a6d1a`, bar
@@ -1072,7 +1073,8 @@ two items on the live site.)*
       bottom rule, its padding and deep-gold text, matching `.backup-nag` beside it.
 - [ ] The CSS test fails with the `/*` at `shell.css:158` removed again, naming the file and line, and
       passes with it restored.
-- [ ] The settings button draws the 8-spoke gear, the same path as `style-guide.html:788`.
+- [ ] The settings button draws Planbook's toothed cog, the same path as Planbook's live settings button
+      (corrected 2026-12-15 from the style book's 8-spoke path, which draws a sun).
 - [ ] `.backup-notice`, `.import-notes`, `.import-refusals` and `.id-warning` appear nowhere in `app/`;
       every in-dialog warning and refusal is a `.pf-callout` with its tone's wash, 3px left bar and deep
       text. Checked in the browser for Settings, a CSV import with a folder note and a refusal, a

@@ -1374,10 +1374,11 @@ That is a browser, not a person looking: the boxes are left for the verifier and
       `app/shell/shell.css:159  not a selector, so the browser drops this whole rule: "The install warning
       (WO-1.4; app/shell/install-banner.js)…"`, exit 1; restored, `all passed`. Run on `git show
       main:app/shell/shell.css` saved to a scratch file, it names line 158 the same way.*
-- [ ] The settings button draws the 8-spoke gear, the same path as `style-guide.html:788`.
-      *Evidence: `app/index.html`, the `[data-settings-open]` svg; in the browser its path `d` read
-      `M12 1v6m0 10v6M4.2 4.2l4.3 4.3m7 7l4.3 4.3M1 12h6m10 0h6M4.2 19.8l4.3-4.3m7-7l4.3-4.3`, identical
-      to `design/style-guide.html:788`.*
+- [ ] The settings button draws Planbook's toothed cog, the same path as Planbook's live settings
+      button (`index.html:473` at planbook 127e962).
+      *Corrected 2026-12-15 on the owner's iPad check: the style book's 8-spoke path, first asked for
+      here, drew a sun, not a cog. Evidence: the `[data-settings-open]` svg's path in `app/index.html` is
+      identical to Planbook's, starting `M19.4 15a1.65 1.65 0 0 0 .33 1.82`; cache bumped to v16.*
 - [ ] `.backup-notice`, `.import-notes`, `.import-refusals` and `.id-warning` appear nowhere in `app/`;
       every in-dialog warning and refusal is a `.pf-callout` with its tone's wash, 3px left bar and deep
       text. Checked in the browser for Settings, a CSV import with a folder note and a refusal, a
@@ -1439,6 +1440,6 @@ is, open https://portfolios.hwgteach.com/ in a Safari tab, not from the icon).
    installed on this device." sits on a pale gold wash, with a thin gold line under the strip, its text
    deep gold (not black), and space around the text: it matches the "There is no backup…" strip under
    it, if that one shows.
-2. **The callout's bar.** Tap the gear (it has 8 spokes). In the Settings dialog, "What is in the file."
+2. **The callout's bar.** Tap the gear (a toothed cog, as in Planbook). In the Settings dialog, "What is in the file."
    is in a pale gold box with a gold bar down its left edge, square on that side and rounded on the right,
    with no line round the other three sides, a ⚠ at the top left, and its two paragraphs in deep gold.
