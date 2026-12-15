@@ -760,7 +760,7 @@ one way for a file to lose students without saying so. Each was reproduced again
 
 ## WO-1.16 — Corrections from the Phase 1 review: the store
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — the 🙋 iPad check owed · **Size** M · 🚩 · **Depends on** WO-1.14
+**Ship** 1 · **Status** ✅ DONE — 2026-12-14 · **Size** M · 🚩 · **Depends on** WO-1.14
 **Closes roadmap** (no box)
 *(Added 2026-12-14, the owner's call, from the Phase 1 code review. Can run alongside WO-1.15: no file in
 common. The owner chose one editing window over refuse-and-reload the same day, because a refusal comes
@@ -844,7 +844,7 @@ only after the teacher has made a change it then throws away.)*
 - [x] 🙋 Closing the editing tab lets the read-only tab become the editor by itself, holding the latest
       save.
 - [x] 🙋 A read-only tab shows a change saved in the editing tab without a reload.
-- [ ] 🙋 On the iPad: the installed app and a Safari tab on the same device behave as above, including a
+- [x] 🙋 On the iPad: the installed app and a Safari tab on the same device behave as above, including a
       takeover from a tab left in the background.
 - [x] A test steals the lock while the old editor has a write pending. The old editor's write is refused
       by the `rev` check, and the stored copy is the new editor's.

@@ -1167,7 +1167,7 @@ so the fictional classes are thrown away when it closes).
 - [x] 🙋 Closing the editing tab lets the read-only tab become the editor by itself, holding the latest
       save.
 - [x] 🙋 A read-only tab shows a change saved in the editing tab without a reload.
-- [ ] 🙋 On the iPad: the installed app and a Safari tab on the same device behave as above, including a
+- [x] 🙋 On the iPad: the installed app and a Safari tab on the same device behave as above, including a
       takeover from a tab left in the background.
 - [x] A test steals the lock while the old editor has a write pending. The old editor's write is refused
       by the `rev` check, and the stored copy is the new editor's.
@@ -1285,3 +1285,6 @@ screen, and Safari).
 *2026-12-14, the owner, on the laptop (Chrome, a Guest window) at http://localhost:5178 (`node tools/serve.mjs`):
 steps 1–5 done with no flags. Lines 1–4 and the close-prompt line ticked. The iPad line (steps 7–9) stays open
 until this is pushed and run on the iPad.*
+
+*2026-12-14, the owner, on the iPad at https://portfolios.hwgteach.com (after 03afa48): steps 7–9 done with no
+flags. The iPad line ticked.*
