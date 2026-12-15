@@ -1060,7 +1060,7 @@ so the fictional classes are thrown away when it closes).
       still does.
 - [x] A file with an unclosed quote is refused, naming the row it opened on, and nothing is imported.
 - [x] A name holding a line break is refused, naming the row.
-- [ ] 🙋 Picking a large Planbook backup, cancelling during the read, then opening a class's import: the
+- [x] 🙋 Picking a large Planbook backup, cancelling during the read, then opening a class's import: the
       second dialog shows its own choose view, and nothing is announced about the first file.
 - [x] Re-importing the original CSV after a hand id edit shows the warning that names both ids.
 - [x] A Planbook backup with a repeated class id is refused with `class_id_twice`.
