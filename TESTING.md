@@ -1445,3 +1445,55 @@ is, open https://portfolios.hwgteach.com/ in a Safari tab, not from the icon).
 2. **The callout's bar.** Tap the gear (a toothed cog, as in Planbook). In the Settings dialog, "What is in the file."
    is in a pale gold box with a gold bar down its left edge, square on that side and rounded on the right,
    with no line round the other three sides, a ⚠ at the top left, and its two paragraphs in deep gold.
+
+## Phase 3 — Print cover sheets
+
+*Goal: one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is
+spent.*
+
+### WO-3.1 — The payload and the QR writer, in the core
+
+- [x] Every rule in qr-spec.md § 1 and § 2 has a test, and the tests pass.
+      *Evidence: `node tools/tests/payload.test.mjs` prints 21 `ok` lines and no `FAIL`, exit 0. § 1: the
+      format `PF1|<studentId>|<assignmentId>` with nothing else in it; exactly two U+007C; the longest
+      payload is 41 bytes and encodes; 42 cannot occur (every student/assignment length pair from 1–30 ×
+      1–20 builds at most 41 bytes or is refused, the longest built is 41); over 24 / over 12 bytes,
+      `|`, a space, non-ASCII and an empty id are each `id_not_encodable` naming the field and carrying
+      ids.js's own answer; case kept and nothing cleaned up; a source check that payload.js imports
+      `./ids.js` and holds no alphabet or limit. § 2: rule 2 (`''`, a web address, `pf1|…`, a leading
+      space or BOM → `not_ours`), rule 3 (`PF2|…`, `PF`, `PF1`, `PF10|…`, `PF1:…` → `unknown_format`),
+      rule 4 (a third `|` → `field_count`, `fields: 4`; one `|` → `fields: 2`; an empty field, a bad
+      character, a trailing newline, 25 / 13 bytes → `unreadable_payload` naming the field), rule 5
+      (`ours`, ids exactly as on paper), and every built payload reads back as `ours`. Rule 1 (decoding
+      the crop window, then the deep pass) is reading a page, WO-3.4's, out of this work order's scope.*
+- [x] The encoder has no version parameter, and a matrix is always 29 × 29.
+      *Evidence: `app/core/logic/qr-encode.js` exports `encodeQr(text)`, one parameter, with no version
+      table or choice. `node tools/tests/qr-encode.test.mjs`: `encodeQr.length === 1`, a second argument
+      (`4`, `{ version: 6 }`) changes nothing, the source has no `maxVersion`, `chooseVersion` or
+      `VERSIONS`; every text from 0 to 42 bytes gives 29 arrays of 29 booleans and decodes as jsQR
+      `version: 3`; 43 bytes and rubricPrint's own 54-byte payload are
+      `{ ok: false, reason: 'id_not_encodable', bytes, max: 42 }`, never a bigger symbol.*
+- [x] Matrices for the longest payload, a random-code id and a Planbook `s_…` id decode, through the
+      vendored jsQR in Node, to exactly their payloads.
+      *Evidence: `qr-encode.test.mjs` loads `app/vendor/jsqr-1.4.0/jsQR.js` with `createRequire` (no npm
+      copy), rasterizes each matrix at 8 px per module with a 4-module quiet zone, and decodes:
+      `PF1|Ab0-_.Cd1-_.Ef2-_.Gh3-_.|Zz9-_.Yy8-_.` (41 bytes), `PF1|K7M3QX|a_k3j9x0q2mz` and
+      `PF1|s_0a9z8y7x6w|a_k3j9x0q2mz` each come back exactly, as version 3, and `readPayload` reads each
+      as `ours` with its ids. The longest also decodes at 3, 4, 5 and 7 px per module.*
+- [x] Both files import only inside `app/core/logic/`, and the seam check passes.
+      *Evidence: payload.js imports only `./ids.js`; qr-encode.js imports nothing (a check in each test
+      file). `node tools/check-core.mjs` → `check-core: ok, 3 file(s) under app/core/, nothing reaches
+      outside the core`, exit 0.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: every line `ok`, `payload.test.mjs` and `qr-encode.test.mjs` among them, `all passed`,
+      exit 0.*
+
+*2026-12-15, the implementer, on the laptop, Node 24.18.0. Nothing here has a screen, so every line is a
+Node check and there is no 👤 line. rubricPrint's self-test vectors came too: the 8 published format-bit
+values at level M (mask 0 is exactly `0x5412`), the decode margin, the UTF-8 round trip, and "42 bytes fits
+version 3, 43 does not" (where rubricPrint stepped up to 4). Added: the standard's Reed-Solomon worked
+example (ISO/IEC 18004 Annex I), because a jsQR round trip forgives a generator whose roots are off by one
+(tried: that mutation still decoded, and this check failed on it).*
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/payload.test.mjs` and
+`node tools/tests/qr-encode.test.mjs` to see the checks by name. Pass: none prints `FAIL`.

@@ -50,8 +50,10 @@
    lock, channel and backstop, and shell/persist.js; nothing about which window edits is cached. v15
    (WO-1.18): the style-book corrections: the install banner's CSS restored, the gear, the
    in-dialog callout (.pf-callout) in shell.css, index.html and shell/roster.js, and the badges' glyphs.
-   v16 (WO-1.18): the settings button draws Planbook's toothed cog in place of the 8-spoke burst. */
-const CACHE = 'portfolios-shell-v16';
+   v16 (WO-1.18): the settings button draws Planbook's toothed cog in place of the 8-spoke burst. v17
+   (WO-3.1): the payload and the QR writer, core/logic/payload.js and core/logic/qr-encode.js, on the
+   list before any screen imports them. */
+const CACHE = 'portfolios-shell-v17';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -105,6 +107,8 @@ const SHELL = [
   './shell/edit-strip.js',
   './shell/persist.js',
   './core/logic/ids.js',
+  './core/logic/payload.js',
+  './core/logic/qr-encode.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',

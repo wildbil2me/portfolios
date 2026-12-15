@@ -16,10 +16,12 @@
 | **Noto Sans** Regular + Bold | 2.015 | SIL OFL 1.1 | Font embedded in the stamped PDF, for names and class labels in any Latin, Greek or Cyrillic script | `noto-sans-2.015/*.ttf` | Fetched as bytes, never applied to the UI |
 
 **Not vendored: the QR writer.** rubricPrint's `app/qr.js` (byte mode, level M, versions 1–6, no
-dependencies) is the owner's own code. It moves into `core/logic/` as an ES module, under this repo's
-Apache 2.0 licence, and its Node self-test comes with it. One change: **a fixed-version option**, because
-today it picks the smallest version that fits, so a short payload comes out as version 2, and qr-spec.md
-§ 3 fixes every code at version 3. `ARCH-10`'s own reason: write it yourself when it is small.
+dependencies) is the owner's own code. It moved into `core/logic/qr-encode.js` as an ES module (WO-3.1),
+under this repo's Apache 2.0 licence, and its Node self-test came with it (`tools/tests/qr-encode.test.mjs`,
+decoding through the vendored jsQR). One change: **fixed at version 3, with no version option at all**,
+because rubricPrint picked the smallest version that fitted, so a short payload came out as version 1 or 2,
+and qr-spec.md § 3 fixes every code at version 3. A payload over its 42 bytes is refused as
+`id_not_encodable`, never given a bigger symbol. `ARCH-10`'s own reason: write it yourself when it is small.
 
 ## How the core gets them
 

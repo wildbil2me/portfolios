@@ -73,7 +73,7 @@ this phase is a deferral candidate, because every box is on the way to a printed
 
 ## WO-3.1 — The payload and the QR writer, in the core
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-1.18
+**Ship** 1 · **Status** ✅ DONE — 2026-12-15 · **Size** S · 🚩 · **Depends on** WO-1.18
 **Closes roadmap** (no box — the foundation of Phase 3's "🚩 Stamp page 1 only" box, closed by WO-3.3)
 
 **Why it exists.** The payload is on every sheet ever printed, and every later build must still read it
@@ -101,12 +101,12 @@ rubricPrint's writer is field-tested and already chosen (DESIGN.md § Architectu
 - Drawing the symbol on a page (WO-3.3) and reading one off a page (WO-3.4).
 
 **Acceptance**
-- [ ] Every rule in qr-spec.md § 1 and § 2 has a test, and the tests pass.
-- [ ] The encoder has no version parameter, and a matrix is always 29 × 29.
-- [ ] Matrices for the longest payload, a random-code id and a Planbook `s_…` id decode, through the
+- [x] Every rule in qr-spec.md § 1 and § 2 has a test, and the tests pass.
+- [x] The encoder has no version parameter, and a matrix is always 29 × 29.
+- [x] Matrices for the longest payload, a random-code id and a Planbook `s_…` id decode, through the
       vendored jsQR in Node, to exactly their payloads.
-- [ ] Both files import only inside `app/core/logic/`, and the seam check passes.
-- [ ] `node tools/test.mjs` passes.
+- [x] Both files import only inside `app/core/logic/`, and the seam check passes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 
