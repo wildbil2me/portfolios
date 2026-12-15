@@ -1536,7 +1536,8 @@ example (ISO/IEC 18004 Annex I), because a jsQR round trip forgives a generator 
       nothing narrower comes first, and a new check lists every folder under `app/spike/`,
       `pdf-check` among them, and finds each matched by that rule. As WO-1.17 says, a green here reads a
       file; only the live site proves the redirect (`https://portfolios.hwgteach.com/spike/pdf-check/`
-      should land on the app after the next deploy).*
+      should land on the app after the next deploy). **Live, 2026-12-15, the owner:** after the push of
+      `42abea8`, `https://portfolios.hwgteach.com/spike/pdf-check/` redirected to the app.*
 - [x] The conformance check shows no new violation.
       *Evidence: `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` →
       `0 violations · 1 warning` (the `mockups/interface.html:96 [SHAPE-01]` warning that predates this),
