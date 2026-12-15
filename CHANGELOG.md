@@ -9,6 +9,17 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### The QR payload and writer, in the core — 2026-12-15
+
+WO-3.1.
+
+- `app/core/logic/payload.js` builds `PF1|<studentId>|<assignmentId>` through the id rules and reads a
+  decoded code as ours, not ours, `unknown_format` or `unreadable_payload` (qr-spec.md § 1–2).
+- `app/core/logic/qr-encode.js` is rubricPrint's encoder moved into the core, fixed at version 3, level M,
+  byte mode. It returns the 29 × 29 module matrix and refuses a payload over 42 bytes as
+  `id_not_encodable`.
+- Tested in Node, every matrix decoded by the vendored jsQR. Service worker cache v17.
+
 ### Style-book corrections — 2026-12-15
 
 WO-1.18.
