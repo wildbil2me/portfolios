@@ -56,7 +56,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | Phase | What | Status | Progress |
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
-| 1 | Shell, store, roster import | 🔨 IN PROGRESS — WO-1.13's iPad step, WO-1.15's cancelled-read check, and WO-1.17 owed | 16/16 `[██████████] 100%` |
+| 1 | Shell, store, roster import | 🔨 IN PROGRESS — WO-1.15's cancelled-read check owed | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 3 | Print cover sheets | ⬜ NOT STARTED | 0/10 `[░░░░░░░░░░] 0%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |

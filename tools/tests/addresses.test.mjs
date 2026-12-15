@@ -29,23 +29,37 @@ const check = (label, fn) => {
   catch (e) { failures++; console.log(`  FAIL  ${label}  — ${e.message}`); }
 };
 
-/* Where an address is sent, navigated to or stored as a link. */
+/* Where an address is sent, navigated to or stored as a link. A dot may have space before it and an
+   optional chain (`location .hash`, `history?.pushState`), so each `.` below is written `\s*\??\.\s*`.
+   WO-1.17 added: markup that can hold a link (innerHTML, outerHTML, insertAdjacentHTML, whose address
+   a grep cannot see, so every write is a sink); the other link attributes (formAction, srcset, ping),
+   set as a property, by setAttribute or by Object.assign; a worker's importScripts; and open() as
+   self.open, globalThis.open or bare. */
+const DOT = String.raw`\s*\??\.\s*`;
+/* formAction is the property, formaction the attribute; matched as written, not case-blind, so the
+   older patterns are no wider than they were. */
+const LINK_ATTRS = 'href|src|srcset|action|formAction|formaction|ping';
 const SINK = new RegExp([
-  String.raw`\blocation(?:\.(?:href|hash|search|pathname))?\s*=(?!=)`,
-  String.raw`\blocation\.(?:assign|replace)\s*\(`,
-  String.raw`\bhistory\.(?:pushState|replaceState)\s*\(`,
-  String.raw`\.(?:href|src|action)\s*=(?!=)`,
-  String.raw`setAttribute\s*\(\s*['"](?:href|src|action|formaction)['"]`,
+  String.raw`\blocation(?:${DOT}(?:href|hash|search|pathname))?\s*=(?!=)`,
+  String.raw`\blocation${DOT}(?:assign|replace)\s*\(`,
+  String.raw`\bhistory${DOT}(?:pushState|replaceState)\s*\(`,
+  String.raw`${DOT}(?:${LINK_ATTRS})\s*=(?!=)`,
+  String.raw`setAttribute\s*\(\s*['"\`](?:${LINK_ATTRS})['"\`]`,
+  String.raw`\bObject${DOT}assign\s*\(.*\b(?:${LINK_ATTRS})\b`,
+  String.raw`${DOT}(?:innerHTML|outerHTML)\s*\+?=(?!=)`,
+  String.raw`\binsertAdjacentHTML\s*\(`,
   String.raw`\bfetch\s*\(`,
-  String.raw`\bwindow\.open\s*\(`,
+  String.raw`\b(?:window|self|globalThis)${DOT}open\s*\(`,
+  String.raw`(?<![\w$]|\.\s*)open\s*\(`,
   String.raw`\bsendBeacon\s*\(`,
   String.raw`\bXMLHttpRequest\b`,
   String.raw`\bnew\s+(?:Worker|SharedWorker|EventSource|WebSocket)\s*\(`,
+  String.raw`\bimportScripts\s*\(`,
   String.raw`\bimport\s*\(`,
 ].join('|'));
 
 /* A call whose address is one string literal and nothing else carries no data. */
-const LITERAL_ONLY = /(?:fetch|open|register|Worker|import)\s*\(\s*(['"])[^'"`+$]*\1\s*[,)]/;
+const LITERAL_ONLY = /(?:fetch|open|register|Worker|import|importScripts)\s*\(\s*(['"])[^'"`+$]*\1\s*[,)]/;
 
 /* Every reviewed sink: [file under app/, a piece of the line, why it carries no student data]. */
 const SINKS = [
@@ -64,6 +78,12 @@ const SINKS = [
     "opens a teacher's own Doc export on docs.google.com (spike route E): the Doc and tab ids, no token; strict-origin sends Google only our origin, never this page's path"],
   ['spike/csp/csp.js', "await fetch(url, { mode: 'no-cors'",
     'the policy probe: fetches the constant https://example.com/, which the policy must refuse'],
+  ['spike/folder-access.js', "box.innerHTML = '';",
+    'empties the picked-folder list (spike): an empty string holds no markup, so no link and no address'],
+  ['spike/folder-access.js', `box.innerHTML = '<span class="status">No folders yet.</span>'`,
+    'a constant status line (spike): a <span> with fixed text and no href, src or other address'],
+  ['spike/tab-export/tab-export.js', "box.innerHTML = '';",
+    'empties the tab list (spike), twice: an empty string holds no markup, so no link and no address'],
 ];
 
 /* A token or key in an address, which no listing excuses. */
@@ -117,7 +137,7 @@ check('no token or key is put in a query string anywhere in app/ (outside vendor
 });
 
 check('nothing in app/ writes the page\'s own address (location or history), where the host would log it', () => {
-  const own = hits.filter((h) => /\blocation(?:\.\w+)?\s*=(?!=)|location\.(?:assign|replace)|history\.(?:push|replace)State/.test(h.text));
+  const own = hits.filter((h) => /\blocation(?:\s*\??\.\s*\w+)?\s*=(?!=)|\blocation\s*\??\.\s*(?:assign|replace)|\bhistory\s*\??\.\s*(?:push|replace)State/.test(h.text));
   assert.deepEqual(own.map((h) => `${h.file}:${h.line}`), []);
 });
 
@@ -129,8 +149,24 @@ check('the sink grep sees what it is for (fixtures, not the repo)', () => {
     'fetch(`/api?name=${name}`)',
     "window.open('/s/' + id)",
     "link.setAttribute('href', url)",
+    // WO-1.17: each form the Phase 1 review found the grep let through
+    'row.innerHTML = `<a href="/s/${id}">${name}</a>`;',
+    'row.outerHTML = \'<img src="/s/\' + id + \'">\';',
+    "list.insertAdjacentHTML('beforeend', `<a href=\"?n=${name}\">x</a>`);",
+    'button.formAction = "/save?id=" + id;',
+    'img.srcset = `/p/${id}.png 2x`;',
+    "a.setAttribute('ping', '/log?id=' + id);",
+    'Object.assign(a, { href });',
+    "importScripts('/w.js?id=' + id);",
+    "self.open('/s/' + id);",
+    'history?.pushState({}, "", "/s/" + id);',
+    "location .hash = '#' + id;",
   ];
   for (const s of caught) assert.ok(SINK.test(s), s);
+  // open() is a sink bare or on a global object, not as anything else's method.
+  assert.ok(SINK.test("return open('/s/' + id);"));
+  for (const s of ['indexedDB.open(name, 3)', 'dialog .open()', 'const isOpen = dialog.open;', 'el.innerHTMLish = x'])
+    assert.ok(!SINK.test(s), s);
   assert.ok(TOKEN_IN_URL.test("u + '&access_token=' + t"));
   const literal = "fetch('../../vendor/noto-sans-2.015/NotoSans-Regular.ttf');";
   assert.ok(LITERAL_ONLY.test(literal));

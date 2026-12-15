@@ -13,6 +13,9 @@
 // first. The one difference: Cache-Control stays no-store locally, whatever _headers says, because a
 // dev server's files change between reloads. A _headers file that does not parse stops the request
 // with a 500 naming the line, rather than serving with no policy (which is what Pages would do).
+//
+// app/_redirects is NOT applied here. That is how the Phase 0 spike pages under /spike/ still run on
+// localhost, while the live site sends /spike/* to / (WO-1.17).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, dirname, normalize, sep } from 'node:path';
@@ -39,7 +42,11 @@ createServer(async (req, res) => {
     return res.end(`app/_headers: ${e.message}`);
   }
   delete extra['cache-control'];
-  let path = decodeURIComponent(pathname);
+  // An address that does not decode (/%E0) is the client's mistake: answer 400 and keep serving. Thrown
+  // here, inside an async handler, it would end the process (WO-1.17).
+  let path;
+  try { path = decodeURIComponent(pathname); }
+  catch { res.writeHead(400, { ...extra, 'Content-Type': 'text/plain' }); return res.end('Bad request: the address does not decode'); }
   if (path.endsWith('/')) path += 'index.html';
   const file = normalize(join(ROOT, path));
   if (file !== ROOT && !file.startsWith(ROOT + sep)) { res.writeHead(403, extra); return res.end(); }
@@ -51,5 +58,5 @@ createServer(async (req, res) => {
     res.writeHead(404, { ...extra, 'Content-Type': 'text/plain' }); res.end('Not found');
   }
 }).listen(PORT, 'localhost', () => {
-  console.log(`Portfolios: http://localhost:${PORT}/   (folder-access test: /spike/, security policy test: /spike/csp/)`);
+  console.log(`Portfolios: http://localhost:${PORT}/   (Phase 0 spike pages, localhost only: folder-access test /spike/, security policy test /spike/csp/)`);
 });

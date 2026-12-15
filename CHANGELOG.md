@@ -9,6 +9,25 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Check and tool corrections from the Phase 1 review — 2026-12-14
+
+WO-1.17.
+
+- The seam check refuses computed and indirect escapes from the core: an `import()` template holding
+  `${…}`, a global read by a computed name (`globalThis['fetch']`), `new URL('…', import.meta.url)` and
+  `import.meta.resolve('…')` judged as imports, and in `core/logic/` the names `navigator`,
+  `sessionStorage`, `caches`, `WebSocket`, `EventSource`, `Worker`, `SharedWorker`, `importScripts`,
+  `location` and `open`.
+- The address test's sink list catches `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `formAction`,
+  `srcset`, `ping`, `Object.assign` with a link, `importScripts`, `self.open`, `history?.pushState` and
+  `location .hash`.
+- `tools/serve.mjs` answers 400 to an address it cannot decode instead of exiting.
+- The live site no longer serves the Phase 0 spike pages (`/spike/*` redirects to `/`); they still run on
+  localhost.
+- A test checks every vendored file against `docs/libraries.md`'s checksums.
+- `app/_headers` and DESIGN.md state that the Google hosts `connect-src` allows also accept data from
+  anyone, and what keeps that acceptable.
+
 ### Store corrections from the Phase 1 review — 2026-12-14
 
 WO-1.16.

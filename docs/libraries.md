@@ -139,6 +139,8 @@ f3961a9cde016d41a4879aecda1474d3a36d6bf54fa0e4643de029cc2248b0e8  noto-sans-2.01
 cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a  noto-sans-2.015/OFL.txt
 ```
 
-Check them from `app/vendor/` with `sha256sum -c` against the block above. **To upgrade a library:** add the
+`node tools/test.mjs` checks them (`tools/tests/vendor.test.mjs`, WO-1.17): it reads the block above, hashes
+each file and fails naming any that differs, is missing or is in `app/vendor/` unlisted, so a changed byte or a
+line-ending change fails the tests. By hand: `sha256sum -c` from `app/vendor/` against the same block. **To upgrade a library:** add the
 new version beside the old in its own folder, update this page and its checksums, and remove the old
 folder only after the Node tests, including the byte-identical one, pass on the new version.

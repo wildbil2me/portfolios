@@ -81,6 +81,16 @@
 #                           fonts), the Drive API and its uploads (www.googleapis.com), the Docs
 #                           API's tab list (docs.googleapis.com), a Doc's per-tab PDF export
 #                           (docs.google.com) and sign-in (accounts.google.com).
+#                           THE FENCE'S LIMIT (WO-1.17). It names hosts, and these hosts also accept
+#                           data from anyone, for anyone's account: docs.google.com serves Google
+#                           Forms, and www.googleapis.com takes Cloud Storage uploads, so a script
+#                           running in this page could post the roster to a stranger's Form or
+#                           bucket. CSP cannot narrow a host to a path or an account, so this policy
+#                           cannot close that. What keeps it acceptable is what may run here: every
+#                           script is one of our files, a vendored, pinned library checked against
+#                           its checksum in docs/libraries.md (tools/tests/vendor.test.mjs), or
+#                           Google's own sign-in and Picker loader (script-src above), and the
+#                           policy allows no inline script, no inline handler and no eval.
 #   frame-src https://docs.google.com https://accounts.google.com
 #                           The Picker is a frame from docs.google.com; sign-in may frame
 #                           accounts.google.com. No frame from this site is ever needed.

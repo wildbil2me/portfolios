@@ -932,6 +932,7 @@ so the fictional classes are thrown away when it closes).
 the DevTools protocol at http://localhost:5178 (`tools/serve.mjs`, the Content Security Policy in force), a
 fresh profile with the service worker bypassed, each file chosen through the dialog's real file input.
 Every file was a fictional fixture from `data/samples/`. Nothing was run on the live site or the iPad.*
+*2026-12-15, the owner: the iPad step reported all set.*
 **Line 1:** `node tools/tests/roster-hand.test.mjs`: the + makes `{ id: c_…, name, archived: false,
 roster: [] }` with the name's ends trimmed, in one save, and no student; `Sample Block A`, `sample block a`,
 `SAMPLE BLOCK B` and ` sample block b ` are each refused `class_name_taken`, naming the class, with the
@@ -1288,3 +1289,67 @@ until this is pushed and run on the iPad.*
 
 *2026-12-14, the owner, on the iPad at https://portfolios.hwgteach.com (after 03afa48): steps 7–9 done with no
 flags. The iPad line ticked.*
+
+### WO-1.17 — Corrections from the Phase 1 review: the checks and tools
+
+- [x] Each escape in item 1, put in a scratch `core/logic/` file, fails `tools/check-core.mjs`, and
+      `check-core.test.mjs` holds each case.
+      *Evidence (implementer, 2026-12-14): a scratch `app/core/logic/escapes.js` outside the repo holding
+      ``import(`./${p}`)``, `globalThis['fetch']`, `navigator.sendBeacon`, `new WebSocket`, `sessionStorage`,
+      `new Worker(new URL('../../shell/w.js', import.meta.url))` and `import.meta.resolve('../../shell/w.js')`,
+      one per line: `node tools/check-core.mjs <scratch>/app/core` printed 8 refusals, every line 1–7
+      named, `check-core: FAIL`, exit 1. The old check (from `git show HEAD:tools/check-core.mjs`) on the
+      same file printed `check-core: ok`. `tools/tests/check-core.test.mjs` holds each case; run against
+      the old check, 24 of its new cases failed, and all pass against the new one.*
+- [x] Each form in item 2 is matched by the sink list, with a fixture for each.
+      *Evidence: `tools/tests/addresses.test.mjs`, "the sink grep sees what it is for", has one fixture per
+      form (innerHTML, outerHTML, insertAdjacentHTML, formAction, srcset, a `ping` by setAttribute,
+      `Object.assign(a, { href })`, importScripts, `self.open`, `history?.pushState`, `location .hash`).
+      With the old `SINK` all eleven were missed; with the new one all match.*
+- [x] `curl http://localhost:5178/%E0` returns 400, and the server still answers the next request.
+      *Not run as written: a server was already listening on 5178 (EADDRINUSE), not started by the
+      implementer and probably running the old code, which `/%E0` would have stopped. Run instead on a
+      copy of the new `tools/serve.mjs` differing only in port (5179) and absolute paths:
+      `curl -i http://localhost:5179/%E0` → `HTTP/1.1 400 Bad Request` with the three security headers; the
+      next `curl http://localhost:5179/` → 200, and `/spike/` → 200, *Folder access test*. The old
+      `serve.mjs` on 5180 exited with `URIError: URI malformed` on the same request. Step 1 below runs it
+      on 5178.*
+- [x] `_headers` and DESIGN.md state the Google-host limit.
+      *Evidence: `app/_headers`, under `connect-src`, "THE FENCE'S LIMIT (WO-1.17)"; `docs/DESIGN.md`
+      § Architecture, the bullet "The Content Security Policy fences the network by host…". The live
+      header line is unchanged; `headers.test.mjs` passes.*
+- [x] `app/_redirects` sends `/spike/*` to `/`, and a test reads the file and fails if that rule goes.
+      *Evidence: `/spike/*  /  301` in `app/_redirects`; `tools/tests/redirects.test.mjs`. With the rule
+      removed from a working copy it failed "/spike/* is sent to / with a 301 — expected exactly one
+      /spike/* rule"; the file restored byte for byte (`cmp`), it passes.*
+- [x] 🙋 After deploying, `https://portfolios.hwgteach.com/spike/` and `/spike/csp/` land on the app.
+      `http://localhost:5178/spike/` still serves the folder-access test.
+- [x] Changing one byte of a vendored file fails `node tools/test.mjs`.
+      *Evidence: with one bit of byte 100 of `app/vendor/jsqr-1.4.0/jsQR.js` flipped, `node tools/test.mjs`
+      exited 1, `vendor.test.mjs` naming `jsqr-1.4.0/jsQR.js: sha256 390c3eae…, docs/libraries.md says
+      bc40c8a1…` (and `sw.test.mjs` asking for a CACHE bump, as it should for a changed shell file). The
+      file restored, its sha256 is `bc40c8a1…` again. A CRLF copy of `pdfjs-6.5.438/LICENSE` failed
+      `vendor.test.mjs` the same way, restored likewise. `git status` shows nothing changed under
+      `app/vendor/`.*
+- [x] `node tools/test.mjs` passes on `main` as it stands with these changes; nothing in `app/` is newly
+      refused.
+      *Evidence: `node tools/test.mjs` → `all passed`, exit 0, with `redirects.test.mjs` and
+      `vendor.test.mjs` among its lines; the seam check `ok` on `app/core/`. No code in `app/` changed. The
+      wider sink grep did newly match four lines in `app/spike/` (`box.innerHTML = ''` three times, and a
+      constant status `<span>`); each was read and listed in `SINKS` with why it carries no address.*
+
+**🙋 On the laptop** (Chrome, at http://localhost:5178, after restarting `node tools/serve.mjs` so it runs
+this code).
+
+1. **A bad address.** Stop and restart `node tools/serve.mjs`; its start-up line says the spike pages are
+   localhost only. In a terminal: `curl -i http://localhost:5178/%E0` prints `HTTP/1.1 400 Bad Request`.
+   Then `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:5178/` prints `200`, and the server's
+   terminal shows no error.
+2. **The spike pages, locally.** Open http://localhost:5178/spike/: the *Folder access test* page loads.
+   http://localhost:5178/spike/csp/ loads the policy test.
+
+**🙋 On the live site** (the laptop, Chrome, after this is deployed).
+
+3. Open https://portfolios.hwgteach.com/spike/: the address bar ends on https://portfolios.hwgteach.com/
+   and the app shows. The same for https://portfolios.hwgteach.com/spike/csp/. In a terminal,
+   `curl -sI https://portfolios.hwgteach.com/spike/` shows `301` and `location: /` (or the full origin).

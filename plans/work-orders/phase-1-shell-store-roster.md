@@ -883,7 +883,7 @@ only after the teacher has made a change it then throws away.)*
 
 ## WO-1.17 — Corrections from the Phase 1 review: the checks and tools
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-1.14
+**Ship** 1 · **Status** ✅ DONE — 2026-12-15 · **Size** S · **Depends on** WO-1.14
 **Closes roadmap** (no box)
 *(Added 2026-12-14, the owner's call, from the Phase 1 code review. Nothing breaks today. These are holes
 in the tests that guard the rules, and they matter before Phase 3 puts real code in the core.)*
@@ -942,16 +942,16 @@ in the tests that guard the rules, and they matter before Phase 3 puts real code
   published.
 
 **Acceptance**
-- [ ] Each escape in item 1, put in a scratch `core/logic/` file, fails `tools/check-core.mjs`, and
+- [x] Each escape in item 1, put in a scratch `core/logic/` file, fails `tools/check-core.mjs`, and
       `check-core.test.mjs` holds each case.
-- [ ] Each form in item 2 is matched by the sink list, with a fixture for each.
-- [ ] `curl http://localhost:5178/%E0` returns 400, and the server still answers the next request.
-- [ ] `_headers` and DESIGN.md state the Google-host limit.
-- [ ] `app/_redirects` sends `/spike/*` to `/`, and a test reads the file and fails if that rule goes.
-- [ ] 🙋 After deploying, `https://portfolios.hwgteach.com/spike/` and `/spike/csp/` land on the app.
+- [x] Each form in item 2 is matched by the sink list, with a fixture for each.
+- [x] `curl http://localhost:5178/%E0` returns 400, and the server still answers the next request.
+- [x] `_headers` and DESIGN.md state the Google-host limit.
+- [x] `app/_redirects` sends `/spike/*` to `/`, and a test reads the file and fails if that rule goes.
+- [x] 🙋 After deploying, `https://portfolios.hwgteach.com/spike/` and `/spike/csp/` land on the app.
       `http://localhost:5178/spike/` still serves the folder-access test.
-- [ ] Changing one byte of a vendored file fails `node tools/test.mjs`.
-- [ ] `node tools/test.mjs` passes on `main` as it stands with these changes; nothing in `app/` is newly
+- [x] Changing one byte of a vendored file fails `node tools/test.mjs`.
+- [x] `node tools/test.mjs` passes on `main` as it stands with these changes; nothing in `app/` is newly
       refused.
 
 **Traps**

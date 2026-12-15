@@ -359,6 +359,15 @@ does not appear as owing.
   is rubricPrint's own, moved into the core. Versions, licences, checksums and what was proven:
   [libraries.md](libraries.md). *(First proposed as TypeScript + Vite with npm packages; dropped for the
   suite's no-build rule.)*
+- **The Content Security Policy fences the network by host, and a host is wider than our use of it.**
+  `connect-src` (`app/_headers`, WO-1.5) lets a page send data only to this site and Google's hosts, but
+  those hosts also accept data from anyone, for anyone's account: `docs.google.com` serves Google Forms
+  and `www.googleapis.com` takes Cloud Storage uploads, so a script in the page could post the roster to
+  a stranger's Form. CSP cannot narrow a host to a path or an account. What keeps this acceptable is what
+  may run in the page: every script is our own file, a vendored, pinned library checked against its
+  checksum in [libraries.md](libraries.md) by `node tools/test.mjs`, or Google's own sign-in and Picker
+  loader, and the policy allows no inline script, no inline event handler and no `eval`. *(Written down 2026-12-14, WO-1.17,
+  from the Phase 1 review.)*
 - **Testability**: stamping, splitting, QR reading and review logic sit behind a thin Google layer, so they can
   be built and tested with sample PDFs before any Google setup.
 

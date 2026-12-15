@@ -4,8 +4,16 @@
 
    - any import that is not relative, or that resolves outside the core folder: a shell, a store,
      a roster source, app/google/ or app/vendor/. The core is handed those, never imports them;
-   - in logic/, any use of document, window, localStorage, indexedDB, fetch or XMLHttpRequest:
-     pure functions over plain objects, testable in bare Node;
+   - an import() whose path is computed (a variable, or a template holding ${…}), and the path in
+     new URL('…', import.meta.url) or import.meta.resolve('…'), judged as an import: each is a way to
+     reach a file, so a literal is held to the import rule and anything else is refused (WO-1.17);
+   - in logic/, any use of document, window, localStorage, sessionStorage, indexedDB, caches, fetch,
+     XMLHttpRequest, navigator, WebSocket, EventSource, Worker, SharedWorker, importScripts, location
+     or open: pure functions over plain objects, testable in bare Node. Each is refused as a bare name
+     or as a property of a global object (window.open), never as a property of anything else
+     (dialog.open, doc.location) or an object key;
+   - anywhere in the core, a global object read by a computed name (globalThis['fetch'],
+     self[name], window?.[x]): the name cannot be checked, so the read is refused (WO-1.17);
    - anywhere in the core, a library read as a global (PDFLib, fontkit, jsQR, pdfjsLib). core/pdf/
      is handed the libraries as one object (docs/libraries.md § How the core gets them), so it
      writes `libs.PDFLib.PDFDocument`, never `PDFLib.PDFDocument` or `window.PDFLib`.
@@ -25,8 +33,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_CORE = join(REPO, 'app', 'core');
 
-/* What logic/ may not touch: the DOM, browser storage and the network. */
-const LOGIC_BANNED = ['document', 'window', 'localStorage', 'indexedDB', 'fetch', 'XMLHttpRequest'];
+/* What logic/ may not touch: the DOM, browser storage and the network. The second line (WO-1.17) is
+   the rest of the ways a page sends or stores: a beacon (navigator.sendBeacon), a socket or stream, a
+   worker given an address, a worker's script load, the Cache API, and the page's own address. */
+const LOGIC_BANNED = ['document', 'window', 'localStorage', 'indexedDB', 'fetch', 'XMLHttpRequest',
+  'navigator', 'sessionStorage', 'caches', 'WebSocket', 'EventSource', 'Worker', 'SharedWorker',
+  'importScripts', 'location', 'open'];
 /* The globals the vendored libraries set when loaded as classic scripts. The handed-in object's
    keys are PDFLib, fontkit, pdfjs, jsQR, so these names are fine as properties (`libs.PDFLib`) and
    refused as bare identifiers or as properties of a global object. */
@@ -92,7 +104,30 @@ const lineAt = (src, index) => src.slice(0, index).split('\n').length;
 
 /* ── The checks ────────────────────────────────────────────────────────────────────────────── */
 
-function checkImports(code, file, coreRoot, refuse) {
+/* The arguments of the call whose `(` is at `open`, as raw source text, split at top-level commas.
+   Brackets are counted in `bare` (strings and comments blanked, the same length as `raw`), so a
+   bracket or comma inside a string does not count. */
+function callArgs(raw, bare, open) {
+  const args = [];
+  let depth = 0, from = open + 1;
+  for (let i = open; i < bare.length; i++) {
+    const c = bare[i];
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') {
+      depth--;
+      if (depth === 0) { args.push(raw.slice(from, i).trim()); return args; }
+    } else if (c === ',' && depth === 1) { args.push(raw.slice(from, i).trim()); from = i + 1; }
+  }
+  return args;                                   // unclosed: whatever was read
+}
+
+/* A path written as one string literal: '…', "…" or a template with no ${…}. Else null. */
+function literalPath(arg) {
+  const m = /^(['"])([^'"\\\n]*)\1$/.exec(arg) || /^(`)([^`\\$]*(?:\$(?!\{)[^`\\$]*)*)`$/.exec(arg);
+  return m ? m[2] : null;
+}
+
+function checkImports(code, bare, file, coreRoot, refuse) {
   const coreName = relative(REPO, coreRoot).split(sep).join('/') || coreRoot;
   const judge = (spec, index) => {
     const line = lineAt(code, index);
@@ -112,10 +147,27 @@ function checkImports(code, file, coreRoot, refuse) {
   // import '…'  (side effect only)
   for (const m of code.matchAll(/(?<![\w$.])import\s*(['"])([^'"\n]*)\1/g))
     judge(m[2], m.index + m[0].indexOf(m[1]));
-  // import('…')  — a literal is judged; anything else cannot be checked, so it is refused
+  // import('…')  — a literal is judged; anything else cannot be checked, so it is refused. A template
+  // holding ${…} is computed, however literal its first characters look (WO-1.17).
   for (const m of code.matchAll(/(?<![\w$.])import\s*\(\s*(?:(['"`])([^'"`\n]*)\1\s*\))?/g)) {
-    if (m[1]) judge(m[2], m.index + m[0].indexOf(m[1]));
+    if (m[1] && !(m[1] === '`' && m[2].includes('${'))) judge(m[2], m.index + m[0].indexOf(m[1]));
     else refuse(lineAt(code, m.index), 'import(…) with a computed path cannot be checked: use a literal relative path');
+  }
+  // new URL('…', import.meta.url) and import.meta.resolve('…') name a file as an import does: a Worker
+  // or a fetch handed one reaches it. The path is judged as an import; a computed one is refused.
+  const asImport = (open, arg, what) => {
+    const path = literalPath(arg);
+    if (path !== null) judge(path, open + 1 + code.slice(open + 1).indexOf(arg));
+    else refuse(lineAt(code, open), `${what} with a computed path cannot be checked: use a literal relative path`);
+  };
+  for (const m of bare.matchAll(/(?<![\w$.])new\s+URL\s*\(/g)) {
+    const open = m.index + m[0].length - 1;
+    const args = callArgs(code, bare, open);
+    if (args.length >= 2 && /^import\s*\.\s*meta\s*\.\s*url$/.test(args[1])) asImport(open, args[0], "new URL(…, import.meta.url)");
+  }
+  for (const m of bare.matchAll(/(?<![\w$.])import\s*\.\s*meta\s*\.\s*resolve\s*\(/g)) {
+    const open = m.index + m[0].length - 1;
+    asImport(open, callArgs(code, bare, open)[0] || '', 'import.meta.resolve(…)');
   }
   for (const m of code.matchAll(/(?<![\w$.])require\s*\(/g))
     refuse(lineAt(code, m.index), 'require(…): the core is plain ES modules');
@@ -138,6 +190,13 @@ function checkNames(code, names, why, refuse) {
     const viaGlobal = new RegExp(`(?<![\\w$.])(?:${GLOBAL_OBJECTS.join('|')})\\s*\\??\\.\\s*${name}(?![\\w$])`, 'g');
     for (const m of code.matchAll(viaGlobal)) refuse(lineAt(code, m.index), `${name}: ${why}`);
   }
+}
+
+/* globalThis['fetch'], self[name], window?.[x]: a global read by a name the check cannot see. */
+function checkComputedGlobals(code, refuse) {
+  const re = new RegExp(`(?<![\\w$.])(?:${GLOBAL_OBJECTS.join('|')})\\s*(?:\\?\\.\\s*)?\\[`, 'g');
+  for (const m of code.matchAll(re))
+    refuse(lineAt(code, m.index), 'a global object read by a computed name cannot be checked: name what is read, or be handed it');
 }
 
 function jsFiles(dir, acc = []) {
@@ -164,8 +223,9 @@ export function checkCore(coreDir = DEFAULT_CORE) {
     const refuse = (line, message) => refusals.push({ file: shown, line, message });
     const inPdf = relative(coreRoot, file).split(sep)[0] === 'pdf';
 
-    checkImports(blank(src, { strings: false }), file, coreRoot, refuse);
     const code = blank(src, { strings: true });
+    checkImports(blank(src, { strings: false }), code, file, coreRoot, refuse);
+    checkComputedGlobals(code, refuse);
     checkNames(code, LIBRARY_GLOBALS,
       'a library read as a global; the core is handed the libraries as one object (docs/libraries.md)', refuse);
     if (!inPdf) {

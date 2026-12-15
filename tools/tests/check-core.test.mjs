@@ -97,6 +97,22 @@ try {
   refused('require( is refused', 'logic/a.js', "const x = require('./helper.js');\n", /require/);
   passes('relative imports inside the core pass, from logic/ and from pdf/', 'pdf/a.js',
     "import { h } from '../logic/helper.js';\nexport const f = () => import('../logic/helper.js');\nexport const g = h;\n");
+  // WO-1.17: computed and indirect ways to reach a file
+  refused('a dynamic import of a template holding ${…} is refused, though it starts ./', 'logic/a.js',
+    'export const f = (p) => import(`./${p}`);\n', /computed/);
+  refused('new URL(…, import.meta.url) to app/shell/ is refused as an import, in core/pdf/ too', 'pdf/a.js',
+    "export const u = new URL('../../shell/w.js', import.meta.url);\n", /leaves/);
+  refused('new Worker(new URL(…shell…, import.meta.url)) is refused in core/logic/', 'logic/a.js',
+    "export const w = () => new Worker(new URL('../../shell/w.js', import.meta.url));\n", /leaves/);
+  refused('new URL(p, import.meta.url) with a computed path is refused', 'pdf/a.js',
+    'export const u = (p) => new URL(p, import.meta.url);\n', /computed/);
+  refused('import.meta.resolve to app/shell/ is refused as an import', 'pdf/a.js',
+    "export const u = import.meta.resolve('../../shell/w.js');\n", /leaves/);
+  refused('import.meta.resolve of a template holding ${…} is refused', 'pdf/a.js',
+    'export const u = (p) => import.meta.resolve(`./${p}`);\n', /computed/);
+  passes('new URL and import.meta.resolve to a file inside the core pass; a plain new URL is not read', 'pdf/a.js',
+    "export const u = new URL('../logic/helper.js', import.meta.url);\n" +
+    "export const v = import.meta.resolve('./a.js');\nexport const w = (s) => new URL(s, 'https://x/');\n");
   passes('an import named only in a comment passes', 'logic/a.js',
     "// import x from '../../shell/x.js';\n/* import '../../google/y.js' */\nexport const a = 1;\n");
 
@@ -113,6 +129,27 @@ try {
   passes('a property, an object key, a comment, a string and a regex pass in core/logic/', 'logic/a.js',
     "// fetch the roster\nexport const a = { fetch: 1, document: 2 };\nexport const b = (o) => o.fetch + o.window;\n" +
     "export const c = 'window.localStorage';\nexport const d = `fetch ${'x'}`;\nexport const e = /fetch'/;\n");
+  // WO-1.17: the rest of the ways a page sends or stores, refused as bare names in core/logic/
+  for (const name of ['navigator', 'sessionStorage', 'caches', 'WebSocket', 'EventSource', 'Worker',
+    'SharedWorker', 'importScripts', 'location', 'open'])
+    refused(`${name} in core/logic/ is refused`, 'logic/a.js', `export const f = () => ${name};\n`,
+      new RegExp(`^${name}:`));
+  refused('navigator.sendBeacon in core/logic/ is refused', 'logic/a.js',
+    "export const f = (b) => navigator.sendBeacon('/x', b);\n", /^navigator:/);
+  refused('new WebSocket in core/logic/ is refused', 'logic/a.js',
+    "export const f = () => new WebSocket('wss://x');\n", /^WebSocket:/);
+  refused('sessionStorage.setItem in core/logic/ is refused', 'logic/a.js',
+    "export const f = (v) => sessionStorage.setItem('k', v);\n", /^sessionStorage:/);
+  refused('self.open in core/logic/ is refused', 'logic/a.js', 'export const f = (u) => self.open(u);\n', /^open:/);
+  refused('window?.location in core/logic/ is refused', 'logic/a.js', 'export const f = () => window?.location;\n', /^location:/);
+  refused("globalThis['fetch'] is refused, in core/logic/", 'logic/a.js',
+    "export const f = () => globalThis['fetch'];\n", /computed name/);
+  refused('self[name] is refused, in core/pdf/ too', 'pdf/a.js', 'export const f = (n) => self[n];\n', /computed name/);
+  refused('window?.[name] is refused', 'pdf/a.js', 'export const f = (n) => window?.[n];\n', /computed name/);
+  passes('open and location as properties and keys pass in core/logic/ (dialog.open, doc.location)', 'logic/a.js',
+    'export const a = (dialog, doc) => [dialog.open, doc.location, dialog?.open];\n' +
+    "export const b = { open: true, location: 'Room 4' };\nexport const c = (o) => o.navigator + o.caches;\n" +
+    'export const d = (x) => x[0] + x.self[0] + x.window[1];\n');
   check('a refusal names the right line', () => {
     const r = run('logic/a.js', 'export const a = 1;\n\n\nexport const b = indexedDB;\n');
     assert.equal(only(r).line, 4);

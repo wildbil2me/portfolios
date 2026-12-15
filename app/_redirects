@@ -5,3 +5,10 @@
 /core/pdf/README.md    /  301
 /google/README.md      /  301
 /shell/README.md       /  301
+
+# The Phase 0 spike pages (WO-1.17, the owner's decision 2026-12-14). Phase 0 is closed, and these are
+# working Google sign-in and Drive-write test pages that keep a client id and an API key in this
+# origin's localStorage, which the app shares. They stay in the repo as Phase 0's evidence and still
+# run on localhost (tools/serve.mjs does not apply this file); the live site sends every /spike/
+# address to the app. tools/tests/redirects.test.mjs fails if this rule goes.
+/spike/*  /  301

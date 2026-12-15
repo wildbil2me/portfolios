@@ -15,9 +15,13 @@ copied into Planbook unchanged and never edited there ([core-contract.md](../../
 
 **Does not belong here**
 
-- `document`, `window`, `localStorage`, `indexedDB`, `fetch`, `XMLHttpRequest`, or any library.
+- `document`, `window`, `localStorage`, `sessionStorage`, `indexedDB`, `caches`, `fetch`, `XMLHttpRequest`,
+  `navigator`, `WebSocket`, `EventSource`, `Worker`, `SharedWorker`, `importScripts`, `location`, `open`
+  (as names or on a global object, not as another object's property), a global read by a computed name
+  (`globalThis[x]`), or any library.
 - Any import that is not relative and inside `app/core/`: no shell, store, roster source, `app/google/`
-  or `app/vendor/`.
+  or `app/vendor/`. A computed `import()` is refused, and `new URL('…', import.meta.url)` and
+  `import.meta.resolve('…')` are judged as imports.
 - CSV parsing, Planbook backup reading, screens.
 
 `node tools/check-core.mjs` enforces the two lists above and fails naming the file and line.
