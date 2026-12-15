@@ -11,7 +11,8 @@ snapshot, `store`, `snapshots`, Google adapter, `now()` and `newId()`
 - The DOM, `localStorage` (UI preferences only), IndexedDB, sign-in, the Picker.
 - Imports from `app/core/` and `app/google/`. This is the one folder that may import the others.
 - Loading `app/vendor/` and handing the libraries to `core/pdf/` as one object
-  ([libraries.md](../../docs/libraries.md) § How the core gets them).
+  ([libraries.md](../../docs/libraries.md) § How the core gets them). That is `libs.js`'s
+  `loadPdfLibs()`, and only the Print and File screens call it (WO-3.2).
 
 **Does not belong here**
 

@@ -53,7 +53,7 @@ const POLICY = {
    worker, a font, the spike pages and a path that does not exist. */
 const PATHS = ['/', '/index.html', '/sw.js', '/shell/shell.js', '/vendor/pdf-lib-1.17.1/pdf-lib.min.js',
   '/vendor/pdfjs-6.5.438/pdf.worker.min.mjs', '/vendor/noto-sans-2.015/NotoSans-Regular.ttf',
-  '/manifest.webmanifest', '/spike/', '/spike/tab-export/', '/spike/csp/', '/no/such/page'];
+  '/manifest.webmanifest', '/spike/', '/spike/tab-export/', '/spike/csp/', '/spike/pdf-check/', '/no/such/page'];
 
 let rules = [];
 

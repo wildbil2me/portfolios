@@ -34,7 +34,8 @@ const check = (label, fn) => {
    WO-1.17 added: markup that can hold a link (innerHTML, outerHTML, insertAdjacentHTML, whose address
    a grep cannot see, so every write is a sink); the other link attributes (formAction, srcset, ping),
    set as a property, by setAttribute or by Object.assign; a worker's importScripts; and open() as
-   self.open, globalThis.open or bare. */
+   self.open, globalThis.open or bare. WO-3.2 added pdf.js's workerSrc: the address its worker is
+   started from, which is a load like any other. */
 const DOT = String.raw`\s*\??\.\s*`;
 /* formAction is the property, formaction the attribute; matched as written, not case-blind, so the
    older patterns are no wider than they were. */
@@ -55,6 +56,7 @@ const SINK = new RegExp([
   String.raw`\bXMLHttpRequest\b`,
   String.raw`\bnew\s+(?:Worker|SharedWorker|EventSource|WebSocket)\s*\(`,
   String.raw`\bimportScripts\s*\(`,
+  String.raw`${DOT}workerSrc\s*=(?!=)`,
   String.raw`\bimport\s*\(`,
 ].join('|'));
 
@@ -84,6 +86,17 @@ const SINKS = [
     'a constant status line (spike): a <span> with fixed text and no href, src or other address'],
   ['spike/tab-export/tab-export.js', "box.innerHTML = '';",
     'empties the tab list (spike), twice: an empty string holds no markup, so no link and no address'],
+  ['spike/csp/csp.js', 'pdfjs.GlobalWorkerOptions.workerSrc = new URL(',
+    "pdf.js's worker (spike): the constant vendor/pdfjs-6.5.438/pdf.worker.min.mjs, resolved against the module's own address"],
+  // WO-3.2: the libraries, loaded on first use by the Print and File screens (shell/libs.js)
+  ['shell/libs.js', 's.src = url(VENDORED[part]);',
+    "a classic library script (pdf-lib, fontkit, jsQR): a constant file under app/vendor/, named in VENDORED and resolved against the module's own address; nothing else is ever put in it"],
+  ['shell/libs.js', 'res = await env.fetch(url(file));',
+    "a Noto Sans file's bytes: a constant file under app/vendor/, named in VENDORED and resolved the same way"],
+  ['shell/libs.js', 'fetch: (u) => fetch(u),',
+    "the page's fetch, wrapped so it keeps its `this`; libs.js hands it only the two font addresses above"],
+  ['shell/libs.js', 'GlobalWorkerOptions.workerSrc = url(VENDORED.pdfjsWorker);',
+    "pdf.js's worker: the constant vendor/pdfjs-6.5.438/pdf.worker.min.mjs, named in VENDORED and resolved the same way"],
 ];
 
 /* A token or key in an address, which no listing excuses. */
@@ -161,6 +174,8 @@ check('the sink grep sees what it is for (fixtures, not the repo)', () => {
     "self.open('/s/' + id);",
     'history?.pushState({}, "", "/s/" + id);',
     "location .hash = '#' + id;",
+    // WO-3.2: the address pdf.js starts its worker from
+    "pdfjs.GlobalWorkerOptions.workerSrc = '/w.mjs?id=' + id;",
   ];
   for (const s of caught) assert.ok(SINK.test(s), s);
   // open() is a sink bare or on a global object, not as anything else's method.

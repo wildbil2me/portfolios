@@ -3,7 +3,9 @@
    1. The seam check (check-core.mjs) on app/core/.
    2. The manifest check: no package.json, lockfile, deno.json or node_modules/ anywhere outside .git/
       (ARCH-10: vendored files, no package manager).
-   3. Every *.test.mjs under tools/tests/, each in its own `node` process.
+   3. Every *.test.mjs under tools/tests/, each in its own `node` process. Only that name runs:
+      tools/tests/lib/ holds what the tests import (vendored.mjs, the Node loader for the vendored
+      libraries, WO-3.2), and tools/tests/fixtures/ fake trees; neither is a test.
 
    One line per check and per test file; a failing one prints its output beneath. Exits 1 on any
    failure. No framework: a test file is a plain script that uses node:assert or sets a non-zero

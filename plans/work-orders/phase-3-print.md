@@ -112,7 +112,7 @@ rubricPrint's writer is field-tested and already chosen (DESIGN.md § Architectu
 
 ## WO-3.2 — The libraries handed in, and a browser check page
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-3.1
+**Ship** 1 · **Status** ✅ DONE — 2026-12-15 · **Size** S · **Depends on** WO-3.1
 **Closes roadmap** (no box)
 
 **Why it exists.** `core/pdf/` never names a library path or reads a global; the shell loads the libraries
@@ -141,12 +141,12 @@ browser, so later work orders need one page to check it on.
 - Any stamping, rendering or decoding beyond proving each library loaded.
 
 **Acceptance**
-- [ ] `loadPdfLibs()` returns all five, and a second call does not load anything again.
-- [ ] Opening Roster or Assignments loads no PDF library (the network panel).
-- [ ] The Node loader hands a test pdf-lib, fontkit, jsQR and the fonts with no `package.json` or
+- [x] `loadPdfLibs()` returns all five, and a second call does not load anything again.
+- [x] Opening Roster or Assignments loads no PDF library (the network panel).
+- [x] The Node loader hands a test pdf-lib, fontkit, jsQR and the fonts with no `package.json` or
       `node_modules` anywhere, and `node tools/test.mjs` (which refuses both) passes.
-- [ ] `/spike/pdf-check/` loads on localhost and redirects to `/` on the live site (`redirects.test.mjs`).
-- [ ] The conformance check shows no new violation.
+- [x] `/spike/pdf-check/` loads on localhost and redirects to `/` on the live site (`redirects.test.mjs`).
+- [x] The conformance check shows no new violation.
 
 ---
 

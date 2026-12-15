@@ -6,25 +6,23 @@
    decode with jsQR, an independent implementation that finds the finders, reads the format bits,
    unmasks, runs Reed-Solomon correction and reassembles the bytes. A wrong generator polynomial, zigzag,
    mask or format BCH would come back null or garbled. jsQR is the vendored copy in app/vendor/, loaded
-   from the file as it ships (no npm copy, no node_modules; ARCH-10), and the matrix is rasterized here,
-   in the test, because the encoder returns modules, not an image.
+   from the file as it ships (no npm copy, no node_modules; ARCH-10) by tools/tests/lib/vendored.mjs, and
+   the matrix is rasterized here, in the test, because the encoder returns modules, not an image.
 
    The ids are fictional, or the examples printed in qr-spec.md and data-model.md.
 
    Run:  node tools/tests/qr-encode.test.mjs */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join, dirname, resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodeQr, formatBits, rsEncode, QR_VERSION, QR_SIZE, QR_BYTE_CAPACITY } from '../../app/core/logic/qr-encode.js';
 import { buildPayload, readPayload } from '../../app/core/logic/payload.js';
+import { loadVendored } from './lib/vendored.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LOGIC = join(REPO, 'app', 'core', 'logic');
-const require = createRequire(import.meta.url);
-const jsQRModule = require(join(REPO, 'app', 'vendor', 'jsqr-1.4.0', 'jsQR.js'));
-const jsQR = jsQRModule.default || jsQRModule;
+const { jsQR } = loadVendored();   // the vendored file, through the one Node loader (WO-3.2)
 
 let failures = 0;
 const check = (label, fn) => {

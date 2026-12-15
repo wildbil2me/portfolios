@@ -29,10 +29,26 @@ and qr-spec.md § 3 fixes every code at version 3. A payload over its 42 bytes i
 (core-contract.md § 2): `core/pdf/` receives `{ PDFLib, fontkit, pdfjs, jsQR, fonts }` and never names a
 path or reads a global. So:
 
-- In Node, the core's tests hand in the npm copies of the same versions.
+- **In the standalone, `app/shell/libs.js`** (WO-3.2): `loadPdfLibs()` loads the three classic scripts,
+  pdf.js's module (its worker pointed at the file beside it) and the two Noto Sans files as bytes, on
+  the first call, and hands back `{ PDFLib, fontkit, pdfjs, jsQR, fonts: { regular, bold } }`; every
+  later call gets the same object and loads nothing. Importing the file loads nothing, and only the
+  Print and File screens call it, so Roster and Assignments pay nothing (`tools/tests/libs.test.mjs`
+  holds the list of files allowed to import it). The service worker still precaches all seven files,
+  so a screen that calls it works offline.
+- **In Node, the core's tests hand in the vendored files themselves, never npm copies.**
+  `tools/tests/lib/vendored.mjs` reads pdf-lib, fontkit and jsQR from `app/vendor/` (each is a UMD file
+  that sets `module.exports` in a CommonJS scope, so `createRequire` loads it) and the fonts as bytes,
+  through the same hand-over check as the browser. There is no `package.json` and no `node_modules/`,
+  and `node tools/test.mjs` refuses both (`ARCH-10`). *Corrected in WO-3.2: this line said "the npm
+  copies of the same versions", which predated that refusal.* **pdf.js is not loaded in Node**:
+  rendering needs a canvas, and a canvas in Node needs a native package, so anything that renders is
+  checked in a browser on `/spike/pdf-check/` (localhost only), which loads the libraries through
+  `libs.js`.
 - In Planbook, the module loads them only on the screens that print or file (ROADMAP Phase 7: Planbook's
   written exception), and the rest of Planbook pays nothing.
-- A missing library is a loud error at the hand-over, not a `ReferenceError` mid-run.
+- A missing library is a loud error at the hand-over, not a `ReferenceError` mid-run: `libs.js`'s
+  `handOver()` throws a `MissingLibraryError` naming the library and its file.
 
 **Why classic scripts for three of them:** fontkit's ES-module build imports `pako` by bare name, which
 a browser cannot resolve without a build step or an import map. The self-contained UMD builds of pdf-lib,
@@ -144,5 +160,7 @@ cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a  noto-sans-2.01
 `node tools/test.mjs` checks them (`tools/tests/vendor.test.mjs`, WO-1.17): it reads the block above, hashes
 each file and fails naming any that differs, is missing or is in `app/vendor/` unlisted, so a changed byte or a
 line-ending change fails the tests. By hand: `sha256sum -c` from `app/vendor/` against the same block. **To upgrade a library:** add the
-new version beside the old in its own folder, update this page and its checksums, and remove the old
+new version beside the old in its own folder, update this page and its checksums, `VENDORED` in
+`app/shell/libs.js` (and, for pdf.js, its one `import()` path) and `SHELL` in `app/sw.js`
+(`tools/tests/libs.test.mjs` fails until all three agree), and remove the old
 folder only after the Node tests, including the byte-identical one, pass on the new version.

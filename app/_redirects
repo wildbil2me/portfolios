@@ -10,5 +10,6 @@
 # working Google sign-in and Drive-write test pages that keep a client id and an API key in this
 # origin's localStorage, which the app shares. They stay in the repo as Phase 0's evidence and still
 # run on localhost (tools/serve.mjs does not apply this file); the live site sends every /spike/
-# address to the app. tools/tests/redirects.test.mjs fails if this rule goes.
+# address to the app. tools/tests/redirects.test.mjs fails if this rule goes. The same rule keeps
+# /spike/pdf-check/ (WO-3.2), the page later work orders check rendering on, localhost only.
 /spike/*  /  301

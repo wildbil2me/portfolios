@@ -1497,3 +1497,59 @@ example (ISO/IEC 18004 Annex I), because a jsQR round trip forgives a generator 
 
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/payload.test.mjs` and
 `node tools/tests/qr-encode.test.mjs` to see the checks by name. Pass: none prints `FAIL`.
+
+### WO-3.2 — The libraries handed in, and a browser check page
+
+- [x] `loadPdfLibs()` returns all five, and a second call does not load anything again.
+      *Evidence, Node: `node tools/tests/libs.test.mjs` drives `createLoader()` (what `loadPdfLibs()` is,
+      over the real page) on a fake page that counts loads: the first call inserts 3 scripts, makes 2
+      fetches and 1 import and hands over `PDFLib, fontkit, pdfjs, jsQR, fonts`, frozen; a second call
+      returns the same object with the counts unchanged; two calls at once share one load. A refused
+      script, a script that sets no global, a pdf.js that will not import, a font answered 404 and a
+      font that is not a TrueType file are each a `MissingLibraryError` naming the library (and its
+      file); a failed load is forgotten and the next call loads only what did not arrive. Browser:
+      `/spike/pdf-check/` in headless Chrome on localhost: `state: pass`, the first call fetched 6
+      `/vendor/` files, the second "same object: true; /vendor/ files fetched: 6 then 6", and "Run
+      again" (a third call) made 0 new `/vendor/` requests in the network log.*
+- [x] Opening Roster or Assignments loads no PDF library (the network panel).
+      *Evidence: headless Chrome on http://localhost:5178/ with the network log on, a fictional class
+      handed to `setClasses()`, Roster and Assignments opened on it and Assignments on All classes:
+      the page made no `/vendor/` request, its resource timing lists none, `PDFLib`, `fontkit`, `jsQR`
+      and `pdfjsLib` are all `undefined`, and the document's only script is `shell/shell.js`. No Print
+      or File screen code exists yet; `libs.test.mjs` fails if any file but the listed ones imports
+      `shell/libs.js` (today only the check page), or if anything in app/ but `libs.js`, `sw.js` and the
+      spike pages names a vendored file. **What the network panel will also show:** on the first visit
+      and after each deploy, the service worker's precache fetches the seven vendored files, in the
+      worker, marked with a gear in Chrome's panel. That is install, not the screen (see sw.js's SHELL
+      note), and the page itself loads none of them.*
+- [x] The Node loader hands a test pdf-lib, fontkit, jsQR and the fonts with no `package.json` or
+      `node_modules` anywhere, and `node tools/test.mjs` (which refuses both) passes.
+      *Evidence: `node tools/tests/vendored.test.mjs`: no manifest or `node_modules/` in the repo
+      (`findManifests` from `tools/test.mjs`); `loadVendored()` hands `PDFLib, fontkit, jsQR, fonts`, frozen,
+      the same object twice; `PDFDocument.create` and `registerFontkit` exist; fontkit reads the vendored
+      Regular and Bold as "Noto Sans" Regular and Bold; jsQR finds nothing in a blank image.
+      `qr-encode.test.mjs` now gets its jsQR from the same loader. `node tools/test.mjs`: every line `ok`,
+      `no dependency manifest outside .git/ (ARCH-10)` among them, `all passed`.*
+- [x] `/spike/pdf-check/` loads on localhost and redirects to `/` on the live site (`redirects.test.mjs`).
+      *Evidence: on localhost, the page loaded and passed in headless Chrome (above), with no policy
+      refusal in the console. `node tools/tests/redirects.test.mjs`: `/spike/*` is sent to `/` with a 301,
+      nothing narrower comes first, and a new check lists every folder under `app/spike/`,
+      `pdf-check` among them, and finds each matched by that rule. As WO-1.17 says, a green here reads a
+      file; only the live site proves the redirect (`https://portfolios.hwgteach.com/spike/pdf-check/`
+      should land on the app after the next deploy).*
+- [x] The conformance check shows no new violation.
+      *Evidence: `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` →
+      `0 violations · 1 warning` (the `mockups/interface.html:96 [SHAPE-01]` warning that predates this),
+      `PASS`.*
+
+*2026-12-15, the implementer, on the laptop: Node 24.18.0, Chrome (headless, a fresh profile) driven over
+its DevTools protocol from a scratch script outside the repo, against `node tools/serve.mjs`. No 👤 line:
+nothing here needs a person's eyes. The only console line on either page was Chrome's existing
+`apple-mobile-web-app-capable` deprecation notice.*
+
+**To re-run.** `node tools/test.mjs`, then `node tools/tests/libs.test.mjs` and
+`node tools/tests/vendored.test.mjs` to see the checks by name. In a browser: `node tools/serve.mjs`, open
+http://localhost:5178/spike/pdf-check/ and wait for every row to show ✓ pass; a script waits for `#result`'s
+`data-state` to be `pass` or `fail` and reads its JSON. For Roster and Assignments: open
+http://localhost:5178/ with DevTools' network panel filtered to `vendor`, open both screens, and see no
+request from the page (a gear-marked request is the service worker's precache, not the screen).

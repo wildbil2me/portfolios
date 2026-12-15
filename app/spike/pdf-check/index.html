@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>PDF check</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧪</text></svg>">
+<!--
+  CHECK PAGE (WO-3.2), not the app: not linked from it, not precached by sw.js, and localhost only
+  (app/_redirects sends /spike/* to / on the live site; tools/serve.mjs does not apply that file).
+
+  Rendering a page cannot be tested in Node (pdf.js needs a canvas, and a canvas in Node needs a native
+  package, which ARCH-10 forbids), so this is where Phase 3 and 4 check what renders: the stamped
+  sample, preflight, the stamp-area check, the reader. It loads the libraries the way the Print and
+  File screens will, through app/shell/libs.js, and runs every check in pdf-check.js's CHECKS when it
+  opens. WO-3.2's checks only prove each library arrived, and that a second load loads nothing.
+
+  FOR A SCRIPT (the verifier drives this with Playwright): wait until #result's data-state is "pass" or
+  "fail"; its text is JSON, { state, checks: [{ id, ok, detail }] }. Nothing on the page is a student.
+
+  Its style is the spike pages' copy of the style book (../spike.css).
+-->
+<link rel="stylesheet" href="../spike.css">
+</head>
+<body>
+
+<header class="header">
+  <h1>PDF check</h1>
+  <p>The vendored libraries, loaded as the Print and File screens load them · <a href="../csp/">Security policy test</a></p>
+</header>
+
+<main class="main">
+
+  <section class="panel">
+    <h2>Checks</h2>
+    <p>Run when the page opens. Each row is one check; a later work order adds its own. "Run again" asks for the libraries again, which must load nothing new.</p>
+    <div class="actions actions-spaced">
+      <button class="class-action-btn primary" id="runAgain" type="button" disabled>Run again</button>
+      <span class="status" id="runStatus">Loading the libraries…</span>
+    </div>
+    <div id="checks"><span class="status">No checks run yet.</span></div>
+  </section>
+
+  <section class="panel">
+    <h2>Result</h2>
+    <p>The same results as JSON, for a script to read. Safe to copy into the chat: nothing here is a student, a token or a key.</p>
+    <pre class="log" id="result" data-state="running">{ "state": "running" }</pre>
+  </section>
+
+</main>
+
+<!-- conformance-ignore ARCH-04 served app, ARCH-10 -->
+<script type="module" src="pdf-check.js"></script>
+</body>
+</html>

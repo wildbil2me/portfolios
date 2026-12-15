@@ -52,8 +52,10 @@
    in-dialog callout (.pf-callout) in shell.css, index.html and shell/roster.js, and the badges' glyphs.
    v16 (WO-1.18): the settings button draws Planbook's toothed cog in place of the 8-spoke burst. v17
    (WO-3.1): the payload and the QR writer, core/logic/payload.js and core/logic/qr-encode.js, on the
-   list before any screen imports them. */
-const CACHE = 'portfolios-shell-v17';
+   list before any screen imports them. v18 (WO-3.2): shell/libs.js, the loader the Print and File screens
+   will call for the vendored libraries; it loads nothing when imported, and the libraries themselves were
+   already on the list. */
+const CACHE = 'portfolios-shell-v18';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -74,9 +76,13 @@ const SHELL_PREFIX = 'portfolios-shell-';
      - `./sw.js` itself, which the browser fetches on its own terms, and `_headers` and `_redirects`,
        which Pages reads and never serves.
 
-   THE VENDORED LIBRARIES ARE ON IT, all seven files, although no screen loads them yet: they are what
-   lets the installed app stamp cover sheets and split a scan with the network off (docs/libraries.md).
-   A version upgrade changes their folder name, so it changes this list and needs a bump. */
+   THE VENDORED LIBRARIES ARE ON IT, all seven files: they are what lets the installed app stamp cover
+   sheets and split a scan with the network off (docs/libraries.md). The PAGE loads them only when the
+   Print or File screen calls shell/libs.js's loadPdfLibs() (WO-3.2), so Roster and Assignments never
+   parse them; the precache fetches their bytes once, in this worker, at install. Kept that way on
+   purpose (WO-3.2): a teacher who opens Print with the network off must still get the libraries, and a
+   page cannot fetch them for the first time offline. A version upgrade changes their folder name, so
+   it changes this list and needs a bump. */
 const SHELL = [
   './',
   './manifest.webmanifest',
@@ -106,6 +112,7 @@ const SHELL = [
   './shell/import-route.js',
   './shell/edit-strip.js',
   './shell/persist.js',
+  './shell/libs.js',
   './core/logic/ids.js',
   './core/logic/payload.js',
   './core/logic/qr-encode.js',

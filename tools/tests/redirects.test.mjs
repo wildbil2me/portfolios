@@ -11,7 +11,7 @@
 
    Run:  node tools/tests/redirects.test.mjs */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -47,6 +47,19 @@ check('nothing narrower under /spike/ comes first and sends a spike page anywher
   const at = rules.findIndex((r) => r.from === '/spike/*');
   const earlier = rules.slice(0, at).filter((r) => r.from.startsWith('/spike'));
   assert.deepEqual(earlier.map((r) => `line ${r.line}: ${r.text}`), []);
+});
+
+check('every page under app/spike/, the PDF check page (WO-3.2) among them, is sent to / by that rule', () => {
+  // Pages' splat: /spike/* matches /spike/ followed by anything, so each folder's page and its files.
+  const spike = rules.find((r) => r.from === '/spike/*');
+  const matches = (path) => path.startsWith(spike.from.slice(0, -1));
+  const pages = ['/spike/', ...readdirSync(join(REPO, 'app', 'spike'))
+    .filter((e) => statSync(join(REPO, 'app', 'spike', e)).isDirectory())
+    .map((e) => `/spike/${e}/`)];
+  assert.ok(pages.includes('/spike/pdf-check/'), 'app/spike/pdf-check/ is missing');
+  assert.deepEqual(pages.filter((p) => !matches(p)), []);
+  assert.ok(matches('/spike/pdf-check/pdf-check.js'));
+  assert.equal(spike.to, '/');
 });
 
 console.log(failures ? `\n${failures} failed` : '\nall passed');

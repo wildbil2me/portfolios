@@ -14,8 +14,8 @@
 // dev server's files change between reloads. A _headers file that does not parse stops the request
 // with a 500 naming the line, rather than serving with no policy (which is what Pages would do).
 //
-// app/_redirects is NOT applied here. That is how the Phase 0 spike pages under /spike/ still run on
-// localhost, while the live site sends /spike/* to / (WO-1.17).
+// app/_redirects is NOT applied here. That is how the test pages under /spike/ (Phase 0's, and the
+// PDF check page, WO-3.2) run on localhost, while the live site sends /spike/* to / (WO-1.17).
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, dirname, normalize, sep } from 'node:path';
@@ -58,5 +58,5 @@ createServer(async (req, res) => {
     res.writeHead(404, { ...extra, 'Content-Type': 'text/plain' }); res.end('Not found');
   }
 }).listen(PORT, 'localhost', () => {
-  console.log(`Portfolios: http://localhost:${PORT}/   (Phase 0 spike pages, localhost only: folder-access test /spike/, security policy test /spike/csp/)`);
+  console.log(`Portfolios: http://localhost:${PORT}/   (test pages, localhost only: folder-access test /spike/, security policy test /spike/csp/; PDF check /spike/pdf-check/)`);
 });

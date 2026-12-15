@@ -8,6 +8,8 @@ decode, rendering pages and reading their codes. Copied into Planbook unchanged
 
 - Code that works on PDF bytes and pixels, using the libraries **handed in** as one object,
   `{ PDFLib, fontkit, pdfjs, jsQR, fonts }` ([libraries.md](../../../docs/libraries.md) § How the core gets them).
+  `fonts` is `{ regular, bold }`, Noto Sans as `Uint8Array` bytes. In the page the shell's `libs.js` builds
+  the object; in Node tests `tools/tests/lib/vendored.mjs` does, without pdf.js (WO-3.2).
 - A canvas: rendering a page to read its code is this folder's job.
 - Calls into `core/logic/` for every decision. The boundary rule is logic's, handed "page n decoded to
   this payload, or nothing".
