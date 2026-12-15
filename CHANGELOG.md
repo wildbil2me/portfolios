@@ -9,6 +9,25 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Style-book corrections — 2026-12-15
+
+WO-1.18.
+
+- The install banner has its gold wash, bottom rule and padding again: a comment opener lost in WO-1.16
+  had made the browser drop its whole rule. `tools/tests/css.test.mjs` now parses every stylesheet in
+  `app/` as a browser reads it.
+- Every warning and refusal inside a dialog is one component, `.pf-callout`, in a caution or danger tone
+  with a 3px left bar, replacing four improvised boxes; the Edit-id Planbook warning is deep gold, no
+  longer grey (ACCENT-06); a Planbook backup of another year gets its own callout.
+- The settings button draws Planbook's toothed cog, not the style book's spoked glyph, which read as a
+  sun.
+- Badges carry a glyph from CHIP-02's set, hidden from screen readers, or a word alone; no emoji in body
+  text (VOICE-02, CHIP-02, ICON-03).
+- No fifth shadow on the active screen tab (SHAPE-03), the year button's text white (COLOR-05), the touch
+  and phone row sizes, "3 days" and "1 click" (VOICE-06), the dialog close button at 14px normal weight.
+- `docs/style-book-proposals.md`: four proposals for the style book (the callout, `.screen-nav`,
+  `aria-current`, the gear specimens).
+
 ### Check and tool corrections from the Phase 1 review — 2026-12-14
 
 WO-1.17.

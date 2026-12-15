@@ -968,7 +968,7 @@ in the tests that guard the rules, and they matter before Phase 3 puts real code
 
 ## WO-1.18 — Corrections from the style-book review
 
-**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-15 · **Size** M · **Depends on** WO-1.17
+**Ship** 1 · **Status** ✅ DONE — 2026-12-15 · **Size** M · **Depends on** WO-1.17
 **Closes roadmap** (no box)
 *(Added 2026-12-15, the owner's call, from a read of `app/` against `design/RULES.md` after Phase 1
 closed. The conformance auditor passes, but it reads only `.html` and `.css` and only what a script can
@@ -1069,27 +1069,27 @@ two items on the live site.)*
 - Rewording the year list's empty state and `roster-hand.js:209` (VOICE-03, borderline).
 
 **Acceptance**
-- [ ] On localhost, with the app not installed, the install banner shows the gold wash, the 1px tint
+- [x] On localhost, with the app not installed, the install banner shows the gold wash, the 1px tint
       bottom rule, its padding and deep-gold text, matching `.backup-nag` beside it.
-- [ ] The CSS test fails with the `/*` at `shell.css:158` removed again, naming the file and line, and
+- [x] The CSS test fails with the `/*` at `shell.css:158` removed again, naming the file and line, and
       passes with it restored.
-- [ ] The settings button draws Planbook's toothed cog, the same path as Planbook's live settings button
+- [x] The settings button draws Planbook's toothed cog, the same path as Planbook's live settings button
       (corrected 2026-12-15 from the style book's 8-spoke path, which draws a sun).
-- [ ] `.backup-notice`, `.import-notes`, `.import-refusals` and `.id-warning` appear nowhere in `app/`;
+- [x] `.backup-notice`, `.import-notes`, `.import-refusals` and `.id-warning` appear nowhere in `app/`;
       every in-dialog warning and refusal is a `.pf-callout` with its tone's wash, 3px left bar and deep
       text. Checked in the browser for Settings, a CSV import with a folder note and a refusal, a
       re-import that takes a student off the roster, the Edit-id Planbook warning, and a Planbook backup
       of another year.
-- [ ] The Edit-id Planbook warning's text computes to `#8a6d1a`, not `#6b7a8d`.
-- [ ] Each item in 5 is fixed, and no `box-shadow` in `app/` is outside tokens.json's four (plus
+- [x] The Edit-id Planbook warning's text computes to `#8a6d1a`, not `#6b7a8d`.
+- [x] Each item in 5 is fixed, and no `box-shadow` in `app/` is outside tokens.json's four (plus
       `selectedRowInset`).
-- [ ] No body text in `app/` holds 📋 or an inline ⚠; no badge holds `＋`, `✎` or 📋; every remaining
+- [x] No body text in `app/` holds 📋 or an inline ⚠; no badge holds `＋`, `✎` or 📋; every remaining
       glyph in a badge, banner or callout is inside an `aria-hidden="true"` element.
-- [ ] `docs/style-book-proposals.md` holds the four sections, each naming the rule it would add or change.
-- [ ] `git diff --stat main -- design/` is empty.
-- [ ] 🙋 On the iPad, after deploying: the install banner (in Safari, not installed) is gold and padded,
+- [x] `docs/style-book-proposals.md` holds the four sections, each naming the rule it would add or change.
+- [x] `git diff --stat main -- design/` is empty.
+- [x] 🙋 On the iPad, after deploying: the install banner (in Safari, not installed) is gold and padded,
       and the Settings dialog's "What is in the file" callout shows its bar.
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
 
 **Traps**
 - The bug in item 1 is invisible to a test that greps for class names: the selector text is there, inside

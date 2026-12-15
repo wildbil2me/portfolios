@@ -1361,25 +1361,25 @@ driven over the DevTools protocol against `node tools/serve.mjs` on a fresh prof
 installed), with `getComputedStyle` on each element and a screenshot of the Settings and Planbook dialogs.
 That is a browser, not a person looking: the boxes are left for the verifier and the owner.*
 
-- [ ] On localhost, with the app not installed, the install banner shows the gold wash, the 1px tint
+- [x] On localhost, with the app not installed, the install banner shows the gold wash, the 1px tint
       bottom rule, its padding and deep-gold text, matching `.backup-nag` beside it.
       *Evidence: `#installBanner` shown, computed `background rgb(255,248,230)` (#fff8e6), `color
       rgb(138,109,26)` (#8a6d1a), `border-bottom 1px solid rgb(240,223,168)` (#f0dfa8), `padding 10px 20px`,
       `font-size 12.5px`; an unhidden copy of `#backupNag` computed the same five values. On `main` the whole
       `.install-banner` rule was dropped (see the next line).*
-- [ ] The CSS test fails with the `/*` at `shell.css:158` removed again, naming the file and line, and
+- [x] The CSS test fails with the `/*` at `shell.css:158` removed again, naming the file and line, and
       passes with it restored.
       *Evidence: `tools/tests/css.test.mjs`. With the `/*` removed in place (it is line 159 now: WO-1.18
       added a line to the `.hdr-year-btn` comment above it), `node tools/tests/css.test.mjs` printed
       `app/shell/shell.css:159  not a selector, so the browser drops this whole rule: "The install warning
       (WO-1.4; app/shell/install-banner.js)…"`, exit 1; restored, `all passed`. Run on `git show
       main:app/shell/shell.css` saved to a scratch file, it names line 158 the same way.*
-- [ ] The settings button draws Planbook's toothed cog, the same path as Planbook's live settings
+- [x] The settings button draws Planbook's toothed cog, the same path as Planbook's live settings
       button (`index.html:473` at planbook 127e962).
       *Corrected 2026-12-15 on the owner's iPad check: the style book's 8-spoke path, first asked for
       here, drew a sun, not a cog. Evidence: the `[data-settings-open]` svg's path in `app/index.html` is
       identical to Planbook's, starting `M19.4 15a1.65 1.65 0 0 0 .33 1.82`; cache bumped to v16.*
-- [ ] `.backup-notice`, `.import-notes`, `.import-refusals` and `.id-warning` appear nowhere in `app/`;
+- [x] `.backup-notice`, `.import-notes`, `.import-refusals` and `.id-warning` appear nowhere in `app/`;
       every in-dialog warning and refusal is a `.pf-callout` with its tone's wash, 3px left bar and deep
       text. Checked in the browser for Settings, a CSV import with a folder note and a refusal, a
       re-import that takes a student off the roster, the Edit-id Planbook warning, and a Planbook backup
@@ -1394,10 +1394,10 @@ That is a browser, not a person looking: the boxes are left for the verifier and
       Block R roster (1)" callout, caution); `portfolios-2025-2026-id-edit-backup.json` restored, Edit id
       on `s_samplepb01` (`#rosterIdWarning`, caution); `planbook-sample-backup.json` (2026-2027) with
       2025-2026 open (`#rosterPbYearWarning`, caution, under the lead, and the lead no longer holds ⚠).*
-- [ ] The Edit-id Planbook warning's text computes to `#8a6d1a`, not `#6b7a8d`.
+- [x] The Edit-id Planbook warning's text computes to `#8a6d1a`, not `#6b7a8d`.
       *Evidence: `getComputedStyle(document.querySelector('#rosterIdWarning p')).color` →
       `rgb(138, 109, 26)`.*
-- [ ] Each item in 5 is fixed, and no `box-shadow` in `app/` is outside tokens.json's four (plus
+- [x] Each item in 5 is fixed, and no `box-shadow` in `app/` is outside tokens.json's four (plus
       `selectedRowInset`).
       *Evidence: computed in the browser: `.screen-nav-btn.active` `box-shadow: none`, background white;
       `.hdr-year-btn` `color rgb(255,255,255)`; `.modal-close` `14px`, weight `400`. With touch emulated
@@ -1406,7 +1406,7 @@ That is a browser, not a person looking: the boxes are left for the verifier and
       (`app/shell/install-banner.js:77`) and "It takes 1 click" (`app/index.html`, the backup nag).
       `grep -rn "box-shadow" app` (vendor aside): the header's, the panel's, the modal's,
       `inset 3px 0 0 #5b6fcc` and print's `none` in `shell.css`; the panel's in the two spike CSS files.*
-- [ ] No body text in `app/` holds 📋 or an inline ⚠; no badge holds `＋`, `✎` or 📋; every remaining
+- [x] No body text in `app/` holds 📋 or an inline ⚠; no badge holds `＋`, `✎` or 📋; every remaining
       glyph in a badge, banner or callout is inside an `aria-hidden="true"` element.
       *Evidence: `grep -rn "📋\|＋\|✎" app` (vendor and spike aside) prints nothing. Every ⚠ left in the
       shell is in a badge, banner or callout, inside an `aria-hidden="true"` span (`index.html` lines with
@@ -1416,16 +1416,18 @@ That is a browser, not a person looking: the boxes are left for the verifier and
       `app/`: the localhost-only spike pages (`app/spike/folder-access.js:61`,
       `app/spike/tab-export/tab-export.js:53, 168, 341`) log lines that start with ⚠. The work order did
       not name them and they are not served on the live site; left for the verifier's call.*
-- [ ] `docs/style-book-proposals.md` holds the four sections, each naming the rule it would add or change.
+- [x] `docs/style-book-proposals.md` holds the four sections, each naming the rule it would add or change.
       *Evidence: its §§ 1-4: the callout (adds a callout rule, changes SHAPE-02), `.screen-nav` (adds a
       component, touches ARCH-06, BTN-01, SHAPE-01), `aria-current` (changes STATE-04, A11Y-02), the two
       gears (changes the specimen at `style-guide.html:2137`, adds a one-path-per-meaning icon rule).*
-- [ ] `git diff --stat main -- design/` is empty.
+- [x] `git diff --stat main -- design/` is empty.
       *Evidence: it printed nothing; the conformance check printed `design/style-guide.html`,
       `RULES.md` and `tokens.json` "matches canonical".*
-- [ ] 🙋 On the iPad, after deploying: the install banner (in Safari, not installed) is gold and padded,
+- [x] 🙋 On the iPad, after deploying: the install banner (in Safari, not installed) is gold and padded,
       and the Settings dialog's "What is in the file" callout shows its bar.
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+      *2026-12-15, the owner, on the iPad in Safari: banner and callout passed; the gear flagged as a sun,
+      replaced with Planbook's cog (5215361) and passed.*
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
       *Evidence: `node tools/test.mjs` → every line `ok`, `css.test.mjs` among them, `all passed`. The
       conformance check → `0 violations · 1 warning` (`mockups/interface.html:96 [SHAPE-01]`, as before),
       `PASS`. The callout's 3px bar carries a `conformance-ignore SHAPE-02` comment.*
