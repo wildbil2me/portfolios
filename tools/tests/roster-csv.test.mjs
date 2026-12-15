@@ -21,6 +21,7 @@ import {
   folderFrom, displayName, FIELDS, MAX_FILE_BYTES,
 } from '../../app/shell/roster-csv.js';
 import { createStore } from '../../app/shell/store.js';
+import { createClass } from '../../app/shell/roster-hand.js';
 import { parseBackup } from '../../app/shell/backup-file.js';
 import { checkStudentId } from '../../app/core/logic/ids.js';
 import { CODE_ALPHABET } from '../../app/shell/ids.js';
@@ -126,9 +127,22 @@ await check('every header variant in the fixtures is matched to what it should b
 await check('more variants: a bare `Student`, `lastname`, `Folder ID` is a folder not an id, `Class ID` is not an id', () => {
   assert.deepEqual(matchHeaders(['Student', 'Hour']), ['name', 'class']);
   assert.deepEqual(matchHeaders(['lastname', 'first_name', 'Course']), ['last', 'first', 'class']);
-  assert.deepEqual(matchHeaders(['Folder ID', 'Number']), ['folder', 'id']);
+  assert.deepEqual(matchHeaders(['Folder ID', 'Student Number']), ['folder', 'id']);
   assert.deepEqual(matchHeaders(['Class ID', 'Name']), ['class', 'name']);
   assert.deepEqual(matchHeaders(['Phone', 'Email', 'Notes']), ['skip', 'skip', 'skip']);
+});
+
+await check('a row-number column (`No.`, `Number`) is not proposed as the id; `ID`, `Student ID`, `Student Number`, `Code` still are (WO-1.15)', () => {
+  /* The review's file: its `No.` column is a list's row numbers, 1, 2, 3. */
+  assert.deepEqual(matchHeaders(readCsvFile('No.,Last Name,First Name\n1,Smith,Bob\n').headers), ['skip', 'last', 'first']);
+  for (const h of ['No.', 'No', 'Number', ' number ', 'NO.']) assert.deepEqual(matchHeaders([h, 'Name']), ['skip', 'name'], h);
+  for (const h of ['ID', 'Student ID', 'Student Number', 'Student number', 'Student No.', 'Code', 'student code', 'StudentID']) {
+    assert.deepEqual(matchHeaders([h, 'Name']), ['id', 'name'], h);
+  }
+  /* The fixture headers that are ids, from the check above, are unchanged by the narrower rule. */
+  assert.equal(mapped(fileOf('roster-given-surname.csv'))['Student number'], 'id');
+  assert.equal(mapped(fileOf('roster-two-periods-with-ids.csv'))['Student ID'], 'id');
+  assert.equal(mapped(fileOf('roster-last-first-header.csv')).ID, 'id');
 });
 
 await check('one column is one field: a second match is left Not imported, and first+last beat a full name', () => {
@@ -392,6 +406,129 @@ await check('ids that clash in the file, and with the year, are refused (roster_
 await check('ids clash exactly: MB2026 and mb2026 are two ids', () => {
   const file = readCsvFile('Name,ID,Class\nA B,MB2026,X\nC D,mb2026,X\n');
   assert.equal(planImport({ year: 'y', classes: [], students: [] }, file, matchHeaders(file.headers), '').ready, true);
+});
+
+/* ── WO-1.15: the review's corrections ───────────────────────────────────── */
+
+/* The review's year: the sample year, plus Period 1 holding Joy Adeyemi, id `1`, folder F_JOY, and an
+   empty Period 2 made with the + (roster-hand.js createClass(), as the screen makes it). */
+async function reviewYear() {
+  const { store, backend } = await sampleYear();
+  store.update((d) => {
+    d.students.push({ id: '1', idFrom: 'csv', first: 'Joy', last: 'Adeyemi', folderId: 'F_JOY' });
+    d.classes.push({ id: 'c_period1', name: 'Period 1', archived: false, roster: ['1'] });
+  });
+  const made = createClass(store, 'Period 2', { recordId: () => 'c_period2' });
+  assert.equal(made.ok, true);
+  await store.flush();
+  return { store, backend };
+}
+const joyOf = (doc) => ({
+  joy: doc.students.filter((s) => s.id === '1'),
+  rosters: doc.classes.filter((c) => c.roster.includes('1')).map((c) => c.name),
+});
+
+await check('the review\'s example: Joy\'s id with Bob\'s name, into an EMPTY Period 2 made with +, is refused (joins_other_name); Joy unchanged', async () => {
+  const { store, backend } = await reviewYear();
+  const before = joyOf(store.getDoc());
+  /* `No.` is no longer proposed as the id, so the teacher would have to choose it: chosen here, by hand. */
+  const file = readCsvFile('No.,Last Name,First Name\n1,Smith,Bob\n');
+  const mapping = ['id', 'last', 'first'];
+  const out = await assertUnchanged(store, backend, () => importRoster(store, file, mapping, { classId: 'c_period2' }));
+  assert.equal(out.ok, false);
+  assert.equal(out.plan.ready, false);
+  assert.deepEqual(out.plan.refusals.map((x) => [x.code, x.rows, x.id]), [['joins_other_name', [2], '1']]);
+  const said = out.plan.refusals[0].message;
+  /* Both people, the other's classes, and what to do; an empty Period 2 makes a code, so that is offered. */
+  assert.match(said, /^Row 2: the id “1” already belongs to Adeyemi, Joy, in “Period 1”, but this row names Smith, Bob\./);
+  assert.match(said, /give this row its own id, or leave the cell empty for a new code\./);
+  assert.deepEqual(joyOf(store.getDoc()), before);
+  assert.deepEqual(before.joy, [{ id: '1', idFrom: 'csv', first: 'Joy', last: 'Adeyemi', folderId: 'F_JOY' }]);
+  assert.deepEqual(before.rosters, ['Period 1']);
+});
+
+await check('the same with Period 2 holding students, and from All classes by its name: refused, Joy unchanged', async () => {
+  const { store, backend } = await reviewYear();
+  store.update((d) => {
+    d.students.push({ id: 'P2X01', idFrom: 'csv', first: 'Lena', last: 'Fixture' });
+    d.classes.find((c) => c.id === 'c_period2').roster.push('P2X01');
+  });
+  await store.flush();
+  const before = joyOf(store.getDoc());
+  const file = readCsvFile('ID,Last Name,First Name\nP2X01,Fixture,Lena\n1,Smith,Bob\n');
+  const fixed = await assertUnchanged(store, backend,
+    () => importRoster(store, file, matchHeaders(file.headers), { classId: 'c_period2' }));
+  assert.deepEqual(fixed.plan.refusals.map((x) => [x.code, x.rows, x.id]), [['joins_other_name', [3], '1']]);
+  /* A class with students would refuse an empty cell, so that is not offered (WO-1.14's rule). */
+  const said = fixed.plan.refusals[0].message;
+  assert.ok(!said.includes('leave the cell empty'), said);
+  assert.match(said, /give this row its own id\. “Period 2” already has students/);
+
+  /* From All classes, the class named in a column. */
+  const named = readCsvFile('ID,Last Name,First Name,Class\nP2X01,Fixture,Lena,Period 2\n1,Smith,Bob,period 2\n');
+  const all = await assertUnchanged(store, backend, () => importRoster(store, named, matchHeaders(named.headers), ''));
+  assert.deepEqual(all.plan.refusals.map((x) => [x.code, x.rows]), [['joins_other_name', [3]]]);
+  assert.deepEqual(joyOf(store.getDoc()), before);
+});
+
+await check('a row with an existing student\'s id AND name still joins that student to the class', async () => {
+  const { store } = await reviewYear();
+  const file = readCsvFile('ID,Last Name,First Name\n1,Adeyemi,Joy\n');
+  const out = importRoster(store, file, matchHeaders(file.headers), { classId: 'c_period2' });
+  assert.equal(out.ok, true, JSON.stringify(out.plan.refusals));
+  assert.equal(out.plan.rows[0].status, 'joins');
+  await store.flush();
+  const doc = store.getDoc();
+  assert.deepEqual(joyOf(doc).rosters, ['Period 1', 'Period 2']);
+  assert.deepEqual(joyOf(doc).joy, [{ id: '1', idFrom: 'csv', first: 'Joy', last: 'Adeyemi', folderId: 'F_JOY' }]);
+});
+
+await check('a rename of a student already on THIS class\'s roster is still a rename (WO-1.11), not a refusal', async () => {
+  const { store } = await reviewYear();
+  const file = readCsvFile('ID,Last Name,First Name\n1,Adeyemi-Cole,Joy\n');
+  const out = importRoster(store, file, matchHeaders(file.headers), { classId: 'c_period1' });
+  assert.equal(out.ok, true, JSON.stringify(out.plan.refusals));
+  assert.equal(out.plan.rows[0].status, 'same');
+  assert.ok(out.plan.rows[0].rename);
+  await store.flush();
+  assert.equal(store.getDoc().students.find((s) => s.id === '1').last, 'Adeyemi-Cole');
+});
+
+await check('the same file into a NEW class is still roster_id_collision, as before', async () => {
+  const { store } = await reviewYear();
+  const file = readCsvFile('ID,Last Name,First Name\n1,Smith,Bob\n');
+  const plan = planImport(store.getDoc(), file, matchHeaders(file.headers), 'Period 9');
+  assert.deepEqual(plan.refusals.map((x) => x.code), ['roster_id_collision']);
+});
+
+await check('a quote never closed: the file is refused, naming the row it opened on, and nothing is imported', async () => {
+  /* The review's example: A2 and every row after it would vanish into Bob's name. */
+  const read = readCsvFile('ID,Name\nA1,"Smith, Bob\nA2,"Jones, Ann"\n');
+  assert.equal(read.ok, false);
+  assert.equal(read.row, 2);
+  assert.match(read.message, /^Row 2 of that file opens a quote mark \(“?"”?\) that is never closed/);
+  assert.match(read.message, /Nothing has been imported\.$/);
+  /* Further down, past a blank row and a good quoted name: still the row the quote opened on. */
+  const later = readCsvFile('Name,Class\n"Adeyemi, Joy",B\n\n"Chen, Alex,B\n"Brennan, Mason",B\n');
+  assert.equal(later.ok, false);
+  assert.equal(later.row, 4);
+  /* The dialog takes readCsvFile()'s answer: with ok false there is no file to plan, so nothing to import. */
+  const { store, backend } = await sampleYear();
+  await assertUnchanged(store, backend, () => readCsvFile('ID,Name\nA1,"Smith, Bob\n'));
+});
+
+await check('a name holding a line break is refused (name_line_break), naming the row; nothing saved', async () => {
+  const { store, backend } = await sampleYear();
+  /* Quotes closed properly: the parser lets it through, the import does not. */
+  const full = readCsvFile('Name,ID,Class\n"Adeyemi, Joy",JA1,Block Q\n"Smith, Bob\nJones",SB1,Block Q\n');
+  assert.equal(full.ok, true);
+  const out = await assertUnchanged(store, backend, () => importRoster(store, full, matchHeaders(full.headers), ''));
+  assert.deepEqual(out.plan.refusals.map((x) => [x.code, x.rows, x.id]), [['name_line_break', [3], 'SB1']]);
+  assert.match(out.plan.refusals[0].message, /^Row 3: the name has a line break in it \(it has the id “SB1”\)/);
+  /* First and last columns, and a CR alone. */
+  const split = readCsvFile('First,Last,Class\nJoy,"Ade\ryemi",Block Q\n');
+  const plan = planImport(store.getDoc(), split, matchHeaders(split.headers), '');
+  assert.deepEqual(plan.refusals.map((x) => [x.code, x.rows]), [['name_line_break', [2]]]);
 });
 
 await check('a row with no name is refused, naming the row and its id; nothing saved', async () => {

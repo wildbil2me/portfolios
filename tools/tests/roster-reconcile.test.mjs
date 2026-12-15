@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readCsvFile, matchHeaders, planImport, importRoster } from '../../app/shell/roster-csv.js';
-import { planReconcile, applyReconcile } from '../../app/shell/roster-reconcile.js';
+import { planReconcile, applyReconcile, probableIdEdits } from '../../app/shell/roster-reconcile.js';
 import { editStudentId } from '../../app/shell/roster-id-edit.js';
 import { createStore } from '../../app/shell/store.js';
 import { parseBackup } from '../../app/shell/backup-file.js';
@@ -387,6 +387,73 @@ await check('a folder the file brings is shown and stored; the Picker\'s old fol
   assert.equal(ivy.folderId, 'fakeFolderIdChangedForIvy01');
   assert.equal('folderName' in ivy, false);
   assert.equal(student(store.getDoc(), 'P4R8TW').folderId, 'fakeFolderId0002', 'a blank cell cleared a folder');
+});
+
+/* ── WO-1.15: an id typed by hand, met by the file it replaced ─────────────── */
+
+await check('re-importing the original CSV after a hand id edit warns, naming both ids, before anything is saved', async () => {
+  const { store, backend } = await sampleYear();
+  assert.equal(importFile(store, fileOf('roster-reimport-before.csv')).ok, true);
+  await store.flush();
+  /* Nadia's CSV id RB2026A typed over by hand (WO-1.10). */
+  const edited = editStudentId(store, 'RB2026A', 'HAND7Q');
+  assert.equal(edited.ok, true, edited.message);
+  await store.flush();
+
+  const original = fileOf('roster-reimport-before.csv');
+  const plan = planImport(store.getDoc(), original, matchHeaders(original.headers), '');
+  /* A warning, not a refusal: the teacher may mean it. */
+  assert.equal(plan.ready, true, JSON.stringify(plan.refusals));
+  const [c] = plan.classes;
+  assert.deepEqual(c.reconcile.removed.map((r) => r.id), ['HAND7Q']);
+  assert.deepEqual(c.reconcile.entries.filter((e) => e.status === 'new').map((e) => e.id), ['RB2026A']);
+  assert.deepEqual(c.idEdits.map((p) => [p.editedId, p.fileId, p.row.row]), [['HAND7Q', 'RB2026A', 2]]);
+  assert.match(c.idEdits[0].message, /^Okonkwo, Nadia’s id was changed by hand to “HAND7Q”\. This file has Okonkwo, Nadia under “RB2026A” \(row 2\)/);
+  assert.match(c.idEdits[0].message, /“RB2026A” is added as a new student with no folder and “HAND7Q” is taken off the Sample Block R roster/);
+
+  /* Warned and still imported if she presses the button: nothing was saved by the warning. */
+  const rev = store.getDoc().rev;
+  const puts = backend.puts;
+  planImport(store.getDoc(), original, matchHeaders(original.headers), '');
+  await store.flush();
+  assert.equal(store.getDoc().rev, rev);
+  assert.equal(backend.puts, puts);
+});
+
+await check('no warning without a hand-typed id, or without the same name, or once the file carries the edited id', async () => {
+  const { store } = await sampleYear();
+  importFile(store, fileOf('roster-reimport-before.csv'));
+  await store.flush();
+  /* A CSV id dropped and a new id with the same name: no hand edit, no warning. */
+  const swapped = csv('First Name,Last Name,Student ID,Class\nNadia,Okonkwo,RB2026Z,Sample Block R\n'
+    + 'Felix,Marchetti,RB2026B,Sample Block R\nRosa,Lindqvist,RB2026C,Sample Block R\nTomas,Achebe,RB2026D,Sample Block R\n');
+  assert.equal(planImport(store.getDoc(), swapped, matchHeaders(swapped.headers), '').classes[0].idEdits, undefined);
+
+  editStudentId(store, 'RB2026A', 'HAND7Q');
+  await store.flush();
+  /* Hand-typed, but the new row is someone else: no pair is claimed on a different name. */
+  const other = csv('First Name,Last Name,Student ID,Class\nNadine,Okonkwo,RB2026A,Sample Block R\n'
+    + 'Felix,Marchetti,RB2026B,Sample Block R\nRosa,Lindqvist,RB2026C,Sample Block R\nTomas,Achebe,RB2026D,Sample Block R\n');
+  assert.equal(planImport(store.getDoc(), other, matchHeaders(other.headers), '').classes[0].idEdits, undefined);
+  /* The file updated with the edited id: nothing removed, nothing to warn of. */
+  const updated = csv('First Name,Last Name,Student ID,Class\nNadia,Okonkwo,HAND7Q,Sample Block R\n'
+    + 'Felix,Marchetti,RB2026B,Sample Block R\nRosa,Lindqvist,RB2026C,Sample Block R\nTomas,Achebe,RB2026D,Sample Block R\n');
+  assert.equal(planImport(store.getDoc(), updated, matchHeaders(updated.headers), '').classes[0].idEdits, undefined);
+});
+
+await check('probableIdEdits: pairs each removed hand-typed id with one new row of the same name, at most once', () => {
+  const doc = {
+    classes: [{ id: 'c_1', name: 'B', roster: ['H1', 'H2', 'C1'] }],
+    students: [
+      { id: 'H1', idFrom: 'manual', first: 'Sam', last: 'Lee' },
+      { id: 'H2', idFrom: 'manual', first: 'Sam', last: 'Lee' },
+      { id: 'C1', idFrom: 'csv', first: 'Ana', last: 'Cruz' },
+    ],
+  };
+  const plan = planReconcile(doc, 'c_1', [
+    { id: 'N1', first: 'Sam', last: 'Lee' }, { id: 'N2', first: 'Ana', last: 'Cruz' },
+  ]);
+  assert.deepEqual(probableIdEdits(plan).map((p) => [p.editedId, p.fileId]), [['H1', 'N1']]);
 });
 
 /* ── the reconcile on its own (what WO-1.12 will call) ─────────────────────── */

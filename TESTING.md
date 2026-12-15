@@ -1048,3 +1048,111 @@ so the fictional classes are thrown away when it closes).
    dialogs open with the keyboard up, and the page does not zoom when a field is focused. Make a class,
    add two students by hand, and relaunch from the icon: both are still there. Write the date and the
    result in a note below.
+
+### WO-1.15 — Corrections from the Phase 1 review: the roster
+
+- [x] The review's example (an empty Period 2 made with +, a file whose row gives Joy's id with Bob's name)
+      is refused with `joins_other_name`, and Joy's record, rosters and folder are unchanged. The same with
+      Period 2 holding students.
+- [x] A CSV row with an existing student's id **and** name still joins that student to the class.
+- [x] A file whose id header is `No.` gets no id column proposed. A file whose header is `Student ID`
+      still does.
+- [x] A file with an unclosed quote is refused, naming the row it opened on, and nothing is imported.
+- [x] A name holding a line break is refused, naming the row.
+- [ ] 🙋 Picking a large Planbook backup, cancelling during the read, then opening a class's import: the
+      second dialog shows its own choose view, and nothing is announced about the first file.
+- [x] Re-importing the original CSV after a hand id edit shows the warning that names both ids.
+- [x] A Planbook backup with a repeated class id is refused with `class_id_twice`.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+
+*2026-12-14, the implementer, on the laptop: Node 24.18.0, bare Node only. No browser was opened, nothing
+was run on the live site or the iPad. Every file is fictional: the `data/samples/` fixtures, or short CSV
+text written in the tests (Joy Adeyemi and Bob Smith are the work order's fictional pair). Each new check
+below was also run against the code before this work order (app/shell/ put back to `HEAD`) and failed
+there, except the two that hold behaviour that must not change (a same-name join, and a Planbook join under
+another name), which passed there too, as they should.*
+**Line 1:** `node tools/tests/roster-csv.test.mjs`: the sample year plus *Period 1* holding Joy Adeyemi (id
+`1`, folder `F_JOY`) and an empty *Period 2* made with `createClass()` (the +'s own call); the file
+`No.,Last Name,First Name` / `1,Smith,Bob` imported into Period 2 by its id, with the `No.` column chosen
+as the id by hand (it is no longer proposed), is refused `joins_other_name` on row 2 with id `1`; the
+message opens *Row 2: the id “1” already belongs to Adeyemi, Joy, in “Period 1”, but this row names Smith,
+Bob.* and ends with *give this row its own id, or leave the cell empty for a new code.*; the document, its
+rev, the stored record and the write count are unchanged, and Joy is still one record, `{ id: '1', idFrom:
+'csv', first: 'Joy', last: 'Adeyemi', folderId: 'F_JOY' }`, on Period 1 only. With Period 2 holding a
+student, the same row is refused the same way, from the class's own import and from All classes with the
+class named in a column; there the message does not offer an empty cell (an empty cell is refused in a
+class with students, WO-1.14's rule). The same file into a *new* class is still `roster_id_collision`.
+**Line 2:** the same test file: `ID,Last Name,First Name` / `1,Adeyemi,Joy` into Period 2 is `joins`, the
+import saves, and Joy is on Period 1 and Period 2 with her record unchanged. Also kept: a rename of a
+student already on the class's own roster (`same` plus `rename`) is still a rename, and saved. **Line 3:**
+`matchHeaders()` on the review's file proposes `skip, last, first`; `No.`, `No`, `Number`, ` number ` and
+`NO.` are each `skip`; `ID`, `Student ID`, `Student Number`, `Student number`, `Student No.`, `Code`,
+`student code` and `StudentID` are each `id`. Before narrowing the rule, every id header in the fixtures was
+checked: `Student ID` (roster-two-periods-with-ids, roster-refused-*, roster-reimport-*,
+roster-demo-honors-with-ids), `ID` (roster-last-first-header, roster-class-name-case) and `Student number`
+(roster-given-surname) still match; the one test that used a bare `Number` now uses `Student Number`.
+**Line 4:** `node tools/tests/csv.test.mjs`: `parseCsv()` on `ID,Name` / `A1,"Smith, Bob` / `A2,"Jones,
+Ann"` sets `unclosedQuote: { row: 2 }`, counting rows as every message does (blank rows and a quoted cell
+holding a line break included); closed quotes set nothing. `readCsvFile()` refuses it: *Row 2 of that file
+opens a quote mark (") that is never closed…* ending *Nothing has been imported.*, with `row: 2`; a quote
+opened on row 4 names row 4. `node tools/tests/roster-import-read.test.mjs` takes it through the dialog's
+own route (`handleImportFile()` on a stand-in page): the choose view's error reads *✕ Row 2 of that file
+opens a quote mark…*, no check view is drawn, and the year's rev is unchanged. **Line 5:** roster-csv
+test: a quoted full name `Smith, Bob⏎Jones` is refused `name_line_break` on row 3, naming its id, nothing
+saved; a last name holding a lone CR, from first and last columns, is refused on row 2. **Line 6 (🙋, not
+ticked):** see step 2 below. What Node shows, on a stand-in page: with a Planbook backup's read held open,
+the dialog closed and then opened again for *Sample Block A*, the late read returns without drawing: the
+choose view stays, its title stays *Import a class list into Sample Block A*, the Planbook view stays hidden,
+and the live region is empty 60 ms later; the same with the dialog closed and not reopened; a second file
+chosen in the same dialog while the first is read wins; a read with nothing in its way still fills the
+dialog. **Line 7:** `node tools/tests/roster-reconcile.test.mjs`: `roster-reimport-before.csv` imported,
+Nadia's `RB2026A` edited by hand to `HAND7Q` (`editStudentId()`, `idFrom: "manual"`), the same file again:
+the plan is ready (a warning, not a refusal) and the class carries one `idEdits` pair, `HAND7Q` and
+`RB2026A`, row 2, whose message opens *Okonkwo, Nadia’s id was changed by hand to “HAND7Q”. This file has
+Okonkwo, Nadia under “RB2026A” (row 2)*; nothing is saved by planning. No warning when the removed id was
+not typed by hand, when the new row's name differs, or when the file carries `HAND7Q`. Through the dialog
+(roster-import-read test, stand-in page): the class's card holds *⚠ 1 id typed by hand, and the file has
+the same name under another id* with that message, above the *New to the year (1)* and *taken off the Sample
+Block R roster (1)* lists. Not seen in a real browser: step 3 below. **Line 8:**
+`node tools/tests/roster-planbook.test.mjs`: the sample backup with its second class given the first's id:
+`readPlanbookText()` refuses it, `kind: 'class_id_twice'`, naming *2 classes share the class id “…” (“…”,
+“…”)* with both class names; `planPlanbookImport()` on such a book refuses `class_id_twice` and
+`importPlanbook()` saves nothing; an archived class sharing an offered class's id is refused too. Planbook
+joins are unchanged: a Planbook id already in the year under another name joins and is renamed. **Line 9:**
+`node tools/test.mjs` printed `all passed` (20 test files, with the new `roster-import-read.test.mjs`) and
+exited 0; `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` printed
+`PASS — 0 violations`, with the one existing warning (`mockups/interface.html:96 [SHAPE-01]`).
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`, in a **Guest window**
+so the fictional classes are thrown away when it closes).
+
+1. **Joy and Bob.** Import `data/samples/roster-two-periods-with-ids.csv` from All classes. Make *Block J*
+   with the +, open *Import a class list…* from its empty state and choose a CSV you write in Notepad:
+   `ID,Last Name,First Name` / `MB2026,Smith,Bob` (MB2026 is Mason Brennan's id in Period 1). The red box
+   names row 2, *Brennan, Mason* in *Period 1*, and *Smith, Bob*, the import button is disabled, and Mason
+   is unchanged on Period 1's Roster screen. Change the row to `MB2026,Brennan,Mason`: it imports, and
+   Mason is on both rosters. A file headed `No.,Last Name,First Name` shows the `No.` column as *Not
+   imported*.
+2. **🙋 A cancelled read.** On the laptop the read cannot be caught by hand: only `file.text()` can be
+   interrupted, a local disk reads even a 30 MB file in hundredths of a second, and CPU throttling does not
+   slow it (tried 2026-12-14). So delay the read itself. In DevTools' Console, paste (type `allow pasting`
+   first if Chrome asks), and do not reload afterwards:
+   `const realText = File.prototype.text; File.prototype.text = function () { return new Promise(r => setTimeout(() => r(realText.call(this)), 5000)); };`
+   From All classes press *Import a class list…*, choose `data/samples/planbook-sample-backup.json`, and
+   within 5 seconds press Cancel (or Escape). Open Block J's *Import a class list…* at once: it shows its
+   own choose view, titled *Import a class list into Block J*, and stays there for 10 seconds; no Planbook
+   class list appears, and the `#srLive` element (Elements, Ctrl+F) stays empty. Control: choose the same
+   file and do not cancel; after 5 seconds the Planbook class list appears. Reload to remove the delay.
+   *2026-12-14: skipped by the owner for now; the line stays owed.*
+3. **A hand-edited id met by its old file.** On Period 1's Roster screen, edit Mason's id `MB2026` to
+   `HAND7Q`. Import `roster-two-periods-with-ids.csv` again from All classes: Period 1's card opens with a
+   gold box naming *HAND7Q* and *MB2026*, above the lists that show MB2026 as new and HAND7Q as taken off.
+   Cancel.
+4. **An unclosed quote.** Choose a CSV whose row 2 is `A1,"Smith, Bob` (no closing quote): the dialog
+   stays on its choose view with *✕ Row 2 of that file opens a quote mark (") that is never closed…*.
+
+**👤 On the iPad** (installed to the home screen, at https://portfolios.hwgteach.com, once this is pushed).
+
+5. Step 2 again on the iPad, with the large backup chosen from Files: tap Cancel while it is read, then open
+   a class's import. Its own choose view shows, and VoiceOver says nothing about the first file. Write the
+   date and the result in a note below.

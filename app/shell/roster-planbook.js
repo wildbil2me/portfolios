@@ -55,7 +55,14 @@
   Every chosen class is read and checked before any of them is written: one refusal blocks the import
   and nothing is saved. A dangling roster id (a class listing a student the backup does not contain) is
   refused with the id named: Planbook's screens resolve a stale id to something that exists, but a cover
-  sheet printed for nobody is one nobody hands in (rubricPrint §18).
+  sheet printed for nobody is one nobody hands in (rubricPrint §18). A backup that gives two classes one
+  id (`class_id_twice`, WO-1.15) is refused whole, naming the classes: a class is chosen, found and
+  reconciled by its id, so one would be filled with the other's students. Planbook never writes one; a
+  hand-edited or damaged file can.
+
+  A student id here that is already a student's in the year, under another name, still JOINS and is
+  renamed (WO-1.15 left it so): the id is Planbook's own, and a different name on it is a rename made in
+  Planbook. The CSV import refuses the same row (roster-csv.js, joins_other_name).
 */
 
 import { checkStudentId } from '../core/logic/ids.js';
@@ -142,11 +149,38 @@ export function readPlanbookText(text, fileName) {
       + 'backup file Planbook downloads.' + NOTHING };
   }
   const book = readPlanbookBackup(raw);
+  const twice = classIdsTwice(book);
+  if (twice.length) {
+    return { ok: false, kind: 'class_id_twice', message: what + ' is a Planbook backup, but ' + classIdTwiceWords(twice)
+      + ' Planbook never writes a backup like this: it may have been edited by hand or damaged. Download a new '
+      + 'backup from Planbook and choose that.' + NOTHING };
+  }
   if (!offeredClasses(book).length) {
     return { ok: false, kind: 'empty', message: what + ' is a Planbook backup' + (book.year ? ' of ' + book.year : '')
       + ', but it has no class that is not archived, so there is no class to import.' + NOTHING };
   }
   return { ok: true, book };
+}
+
+/* Every class id the backup gives more than one class, archived ones included (WO-1.15), as
+   [{ id, names }] in the backup's order. A class is chosen, found and reconciled by its id, so two classes
+   with one id would fill one with the other's students. */
+export function classIdsTwice(book) {
+  const byId = new Map();
+  for (const c of book.classes) {
+    if (typeof c.id !== 'string' || c.id === '') continue;
+    if (!byId.has(c.id)) byId.set(c.id, []);
+    byId.get(c.id).push(c.name);
+  }
+  return [...byId].filter(([, names]) => names.length > 1).map(([id, names]) => ({ id, names }));
+}
+
+/* class_id_twice, in words: every repeated id, with the classes that share it. */
+function classIdTwiceWords(twice) {
+  return twice.map((t) => plural(t.names.length, 'class', 'classes') + ' share the class id ' + quoted(t.id) + ' ('
+    + t.names.map((n) => (n ? quoted(n) : 'one with no name')).join(', ') + ')').join('; ')
+    + '. A class is found by its id, so Portfolios cannot tell them apart, and would fill one with the other’s '
+    + 'students.';
 }
 
 /* The classes offered: every class that is not archived, in the backup's order (rubricPrint §18).
@@ -237,6 +271,14 @@ export function planPlanbookImport(doc, book, chosenIds) {
     year, backupYear: book.year, offered: [], archived: book.classes.length - offeredClasses(book).length,
     classes: [], refusals: [], added: 0, changes: 0, ready: false,
   };
+  /* readPlanbookText() refuses such a file before it is offered; a book that reaches here another way is
+     refused too, before any class is planned (WO-1.15). */
+  const twice = classIdsTwice(book);
+  if (twice.length) {
+    plan.refusals.push({ code: 'class_id_twice', classId: twice[0].id, id: '', message: 'This backup is not '
+      + 'importable: ' + classIdTwiceWords(twice) + ' Download a new backup from Planbook and choose that.' });
+    return plan;
+  }
 
   /* A copy of the year's classes and students, each record copied, that the plan applies each chosen
      class to in turn, so the next is planned against what the last would leave. The year itself is not

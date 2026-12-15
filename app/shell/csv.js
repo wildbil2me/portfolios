@@ -25,6 +25,14 @@
   Rows are returned as they are, blank ones included, so a row's index + 1 is its row number in the
   spreadsheet: every message about a row names that number (roster-csv.js). Cells are not trimmed here;
   what is trimmed, and what never is (an id), is the caller's decision.
+
+  ── A QUOTE NEVER CLOSED (WO-1.15) ──
+
+  A quote that opens and is never closed takes the rest of the file into one cell: `A1,"Smith, Bob` and
+  then `A2,"Jones, Ann"` read as one row whose name holds a line break, and A2 and every row after it
+  are gone. So the end of the input is checked. Still inside quotes there, the rows come back with
+  `unclosedQuote: { row }` set on the array, `row` being the row number (counted as above) that the
+  quote still open was opened on. The reader stays a reader: refusing the file is readCsvFile()'s.
 */
 
 export function parseCsv(text) {
@@ -33,6 +41,8 @@ export function parseCsv(text) {
   let row = [];
   let cell = '';
   let quoted = false;
+  /* The row number the quote now open was opened on. */
+  let openedOn = 0;
 
   for (let i = 0; i < s.length; i++) {
     const ch = s.charAt(i);
@@ -42,7 +52,7 @@ export function parseCsv(text) {
       quoted = false;
       continue;
     }
-    if (ch === '"') { quoted = true; continue; }
+    if (ch === '"') { quoted = true; openedOn = rows.length + 1; continue; }
     if (ch === ',') { row.push(cell); cell = ''; continue; }
     if (ch === '\r' || ch === '\n') {
       if (ch === '\r' && s.charAt(i + 1) === '\n') i++;
@@ -57,5 +67,6 @@ export function parseCsv(text) {
   /* The last row, when the file does not end in a line break. A file that does leaves both empty, and
      pushing a row here would add an empty one to the end of every file a spreadsheet writes. */
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  if (quoted) rows.unclosedQuote = { row: openedOn };
   return rows;
 }

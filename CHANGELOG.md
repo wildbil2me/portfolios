@@ -9,6 +9,21 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Roster corrections from the Phase 1 review — 2026-12-14
+
+WO-1.15.
+
+- A CSV row whose id is already another student's, under a different name, is refused
+  (`joins_other_name`), naming both people, also into an empty class made with +; it used to rename that
+  student and file the row's work into their folder. A same-name join still adds the student to the class.
+- A bare `No.` or `Number` column is no longer proposed as the student id.
+- A CSV with a quote never closed is refused, naming the row it opened on, instead of silently losing every
+  row after it; a name holding a line break is refused (`name_line_break`).
+- A file read that finishes after its import dialog was cancelled or reopened no longer fills the next
+  dialog.
+- Re-importing a class list after an id was edited by hand warns, naming both ids, before saving.
+- A Planbook backup naming one class id twice is refused (`class_id_twice`).
+
 ### A class made by hand, filled by import or by hand — 2026-12-14
 
 WO-1.13.

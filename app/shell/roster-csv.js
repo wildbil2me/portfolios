@@ -37,7 +37,9 @@
 
   Every refusal names the row and the id (or says there is none): `id_not_encodable` (an id that breaks
   qr-spec.md § 1), `roster_id_collision` (two rows with one id, or a row for a NEW class whose id is
-  already a student's in the year), `row_no_name`, `row_no_class`, and WO-1.11's four below. One refusal
+  already a student's in the year), `row_no_name`, `row_no_class`, WO-1.11's four below, and WO-1.15's
+  `joins_other_name` (a row whose id is a student's in another class, under another name: see
+  planImport()) and `name_line_break` (a name with a line break in it). One refusal
   blocks the whole file: importRoster() writes nothing unless planImport() found nothing to refuse. A
   partial import is a class with students missing that nobody notices until a sheet will not print.
 
@@ -72,7 +74,7 @@ import { parseCsv } from './csv.js';
 import { checkStudentId, STUDENT_ID_MAX_BYTES } from '../core/logic/ids.js';
 import { findCollisions, randomStudentCode, newId } from './ids.js';
 import { classNameKey, classesNamed } from './class-name.js';
-import { planReconcile, applyReconcile } from './roster-reconcile.js';
+import { planReconcile, applyReconcile, probableIdEdits } from './roster-reconcile.js';
 
 /* A class list is a few kilobytes. Past this it is a whole spreadsheet exported by mistake, or not a
    spreadsheet at all, and reading it into a preview would freeze an iPad tab (Planbook's number). */
@@ -98,10 +100,14 @@ export function fieldLabel(id) {
 
 /* rubricPrint's COLUMN_RULES, in its priority order, with the headers a class list from a school system
    or a colleague's spreadsheet uses. The folder rule comes first so `Folder ID` is a folder and not an
-   id; the id rule is anchored so `Student Name` and `Class ID` are not ids. */
+   id; the id rule is anchored so `Student Name` and `Class ID` are not ids.
+
+   A bare `No.` or `Number` is NOT an id (WO-1.15): it is a list's row-number column, 1, 2, 3 down the
+   page, and proposed as the id it gave every class's first student the id `1`, which is how a file put
+   one student on another's record. `Student Number` (and `Student No.`) still is one. */
 const RULES = [
   ['folder', /folder|portfolio|drive/i],
-  ['id', /^\s*(student\s*)?(id|number|no\.?|code)\s*$/i],
+  ['id', /^\s*(student\s*)?(id|code)\s*$|^\s*student\s*(number|no\.?)\s*$/i],
   ['name', /^\s*last\s*,\s*first\s*$|^\s*(full|student)\s*name\s*$|^\s*name\s*$|^\s*student\s*$/i],
   ['last', /^\s*(last|surname|family)[\s_-]*(name)?\s*$/i],
   ['first', /^\s*(first|given)[\s_-]*(name)?\s*$/i],
@@ -113,6 +119,9 @@ const RULES = [
    word typed in the column ("Portfolio", "pending") from being taken for one. */
 const DRIVE_ID = /^[A-Za-z0-9_-]{19,100}$/;
 
+/* A line break of any kind, inside a name (WO-1.15's name_line_break). */
+const LINE_BREAK = /[\r\n\u2028\u2029]/;
+
 /* ── small words ─────────────────────────────────────────────────────────── */
 
 export function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
@@ -122,6 +131,12 @@ export function rowWords(rows) {
   const list = rows.slice();
   if (list.length === 1) return 'Row ' + list[0];
   return 'Rows ' + list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+}
+
+/* 'Block A', 'Block A and Block B', 'A, B and C' (roster.js's own words for a list). */
+function listWords(items) {
+  if (items.length < 2) return items.join('');
+  return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
 }
 
 /* A student's name as the roster shows it: `Last, First` (the mockup's), or whichever half exists. */
@@ -165,6 +180,7 @@ function blank(cell) { return String(cell == null ? '' : cell).trim() === ''; }
   The file, before any column is matched. Returns { ok: true, headers, rows } with `rows` the
   non-blank rows under the header as { row, cells } (`row` is the spreadsheet's row number), or
   { ok: false, message }. A blank row is decoration and is skipped, keeping every other row's number.
+  A quote never closed refuses the file, naming the row it opened on (`row` in the answer too, WO-1.15).
 
   The first non-blank row is the header. A file with no header row at all shows its first student as
   the column names, matched to nothing, and the dialog says no column is read as a name: visible, and
@@ -183,6 +199,14 @@ export function readCsvFile(text) {
       + 'is restored from Settings (the gear in the header). Nothing has been imported.' };
   }
   const all = parseCsv(raw);
+  /* A quote never closed took every row after it into one cell (csv.js, WO-1.15): what is left to read
+     is not the file, so none of it is offered. */
+  if (all.unclosedQuote) {
+    const at = all.unclosedQuote.row;
+    return { ok: false, row: at, message: 'Row ' + at + ' of that file opens a quote mark (") that is never '
+      + 'closed, so everything after it reads as one cell and the rows below it would be lost. Close the quote '
+      + 'in the spreadsheet, or take it out, save it as CSV again and choose it again. Nothing has been imported.' };
+  }
   const first = all.findIndex((cells) => !cells.every(blank));
   if (first < 0) {
     return { ok: false, message: 'That file has no words in it, only separators, so there is nothing to '
@@ -320,7 +344,9 @@ export function folderFrom(cell) {
     classes       the classes the file names, in order of first appearance, one per name by
                   class-name.js's rule: { name, count, existing, classId, reconcile }. `existing` is
                   true for a class already in the year, and `reconcile` is then roster-reconcile.js's
-                  plan for it (its `removed` are the students the file takes off the roster)
+                  plan for it (its `removed` are the students the file takes off the roster), and
+                  `idEdits` when the file probably meets an id typed by hand (WO-1.15): { editedId,
+                  fileId, student, row, message }, a warning shown on the class, never a refusal
     refusals      { code, rows, id, message }: the file cannot be imported until each is fixed in it
     folderNotes   { row, value, message }: a folder value that is not a Drive folder, named and not stored
     idHeader      the header of the column read as the id, or ''
@@ -404,6 +430,16 @@ export function planImport(doc, file, mapping, className) {
     if (!r.first && !r.last) {
       refuse('row_no_name', [r.row], r.id, 'Row ' + r.row + ' has no name (it has ' + idWords(r.id) + '). '
         + 'Every student needs a name to go on the cover sheet: add it in the spreadsheet, or delete the row.');
+    }
+  }
+
+  /* A name holding a line break (WO-1.15). A quoted cell may hold one (csv.js), and a quote closed late
+     can sweep the next row into a name: either way it is not a name a cover sheet can carry. */
+  for (const r of plan.rows) {
+    if (LINE_BREAK.test(r.first) || LINE_BREAK.test(r.last)) {
+      refuse('name_line_break', [r.row], r.id, 'Row ' + r.row + ': the name has a line break in it (it has '
+        + idWords(r.id) + '), so it is not one name, and part of the next row may be in it. A name goes on a '
+        + 'cover sheet as one line: check the row and the quotes around it in the spreadsheet.');
     }
   }
 
@@ -497,6 +533,33 @@ export function planImport(doc, file, mapping, className) {
     return !g || !g.existing || !!(g.reconcile && g.reconcile.canMint);
   };
 
+  /* A row joining a class whose id is already a student's in the year, under ANOTHER name
+     (joins_other_name, WO-1.15). The reconcile reads it as that student joining and being renamed, so
+     the row's student would take over the other's record, folder and all, and sit on both rosters: the
+     id a list numbers its rows with (`1`, `2`, ...) does exactly that. Refused here and not in
+     roster-reconcile.js, because a Planbook backup's ids are Planbook's own, and a different name on
+     one of them is a rename made in Planbook (roster-planbook.js keeps joining). "Another name" is the
+     reconcile's own test, the one that gives the Name change badge (`rename`), so a refusal and a badge
+     never disagree about one row. The same name joins: one student, two classes. A rename of a student
+     already on this class's roster (`same`) is WO-1.11's, and still allowed. */
+  for (const g of groups.values()) {
+    if (!g.reconcile) continue;
+    for (const e of g.reconcile.entries) {
+      if (e.status !== 'joins' || !e.rename) continue;
+      const r = e.row;
+      const theirs = displayName(e.student) || 'a student with no name';
+      const where = e.classNames && e.classNames.length ? ', in ' + listWords(e.classNames.map(quoted)) : ', in no class now';
+      refuse('joins_other_name', [r.row], r.id, 'Row ' + r.row + ': the id ' + quoted(r.id) + ' already belongs to '
+        + theirs + where + ', but this row names ' + (displayName(r) || 'someone with no name') + '. One id is one '
+        + 'student: imported as it is, this row would rename ' + theirs + ', add them to ' + quoted(g.name)
+        + ' and file this row’s work into their folder. If this is a different student, give this row its own id'
+        + (emptyCellMints(r) ? ', or leave the cell empty for a new code.'
+          : '. ' + quoted(g.name) + ' already has students and is matched on each student’s id, so an empty id '
+            + 'cell there would be refused.')
+        + ' If it is ' + theirs + ' under a new name, change the name in the list for their class first.');
+    }
+  }
+
   /* An id that cannot go in a code (qr-spec.md § 1), checked exactly as the cell holds it. Leaving the
      cell empty is offered only where that would make a new code; anywhere else it would be refused too. */
   for (const r of plan.rows) {
@@ -533,10 +596,28 @@ export function planImport(doc, file, mapping, className) {
       + 'cannot share an id. Give this row a different id, or leave it empty for a new code.');
   }
 
+  /* A probable id typed by hand, met by the file it replaced (WO-1.15, roster-reconcile.js
+     probableIdEdits()): a warning on the class, naming both ids, before anything is saved. */
+  for (const g of groups.values()) {
+    if (!g.reconcile) continue;
+    g.idEdits = probableIdEdits(g.reconcile).map((p) => {
+      const who = displayName(p.student) || 'A student with no name';
+      return {
+        ...p,
+        message: who + '’s id was changed by hand to ' + quoted(p.editedId) + '. This file has ' + who + ' under '
+          + quoted(p.fileId) + ' (row ' + p.row.row + '), so imported as it is, ' + quoted(p.fileId) + ' is added as a '
+          + 'new student with no folder and ' + quoted(p.editedId) + ' is taken off the ' + g.name + ' roster: one '
+          + 'student with two records. If ' + quoted(p.fileId) + ' is their old id, put ' + quoted(p.editedId)
+          + ' in its place in the file and choose it again. If they are two students with one name, import it.',
+      };
+    });
+  }
+
   plan.classes = [...groups.values()].map((g) => {
     const c = { name: g.name, count: g.members.length, existing: g.existing };
     if (g.classId) c.classId = g.classId;
     if (g.reconcile) c.reconcile = g.reconcile;
+    if (g.idEdits && g.idEdits.length) c.idEdits = g.idEdits;
     return c;
   });
 

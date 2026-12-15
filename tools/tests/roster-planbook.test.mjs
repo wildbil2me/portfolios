@@ -390,6 +390,54 @@ await check('a class from this backup that is archived here is refused', async (
   await assertUnchanged(store, backend, () => importPlanbook(store, bookOf(SAMPLE), [OFFERED[2]]));
 });
 
+/* ── WO-1.15 ───────────────────────────────────────────────────────────────── */
+
+await check('a backup giving one class id to two classes is refused (class_id_twice), naming the classes; nothing saved', async () => {
+  const raw = structuredClone(RAW);
+  const one = raw.classes.find((c) => c.id === OFFERED[0]);
+  const two = raw.classes.find((c) => c.id === OFFERED[1]);
+  two.id = one.id;
+  const read = readPlanbookText(JSON.stringify(raw), 'edited.json');
+  assert.equal(read.ok, false);
+  assert.equal(read.kind, 'class_id_twice');
+  assert.ok(read.message.includes('2 classes share the class id “' + one.id + '” (“' + one.name + '”, “' + two.name + '”)'),
+    read.message);
+  assert.match(read.message, /Nothing has been imported\.$/);
+  /* A book that reaches the planner another way is refused there too, and nothing is saved. */
+  const book = readPlanbookBackup(raw);
+  const { store, backend } = await sampleYear();
+  const plan = planPlanbookImport(store.getDoc(), book, [one.id]);
+  assert.equal(plan.ready, false);
+  assert.deepEqual(plan.refusals.map((x) => x.code), ['class_id_twice']);
+  await assertUnchanged(store, backend, () => importPlanbook(store, book, [one.id]));
+  /* An archived class sharing an offered class's id counts too. */
+  const arch = structuredClone(RAW);
+  arch.classes.find((c) => c.id === ARCHIVED).id = OFFERED[2];
+  assert.equal(readPlanbookText(JSON.stringify(arch), 'edited.json').kind, 'class_id_twice');
+});
+
+await check('Planbook joins keep today\'s behaviour: a Planbook id already in the year under ANOTHER name joins, and is renamed', async () => {
+  const { store } = await sampleYear();
+  const book = bookOf(SAMPLE);
+  const shared = book.classes.find((c) => c.id === OFFERED[0]).roster[0];
+  const s = book.students.get(shared);
+  /* The student is in the year already (a class made from this backup before), under a name since changed
+     in Planbook. */
+  store.update((d) => {
+    d.students.push({ id: shared, idFrom: 'planbook', first: s.first, last: s.last + '-Old' });
+    d.classes.push({ id: 'c_elsewhere', name: 'Elsewhere', archived: false, roster: [shared] });
+  });
+  await store.flush();
+  const plan = planPlanbookImport(store.getDoc(), book, [OFFERED[0]]);
+  assert.equal(plan.ready, true, JSON.stringify(plan.refusals));
+  const e = plan.classes[0].reconcile.entries.find((x) => x.id === shared);
+  assert.equal(e.status, 'joins');
+  assert.ok(e.rename, 'the different name is a rename');
+  assert.equal(importPlanbook(store, book, [OFFERED[0]]).ok, true);
+  await store.flush();
+  assert.equal(store.getDoc().students.find((x) => x.id === shared).last, s.last);
+});
+
 await check('a backup with no class to offer is refused', () => {
   const raw = structuredClone(RAW);
   raw.classes.forEach((c) => { c.archived = true; });

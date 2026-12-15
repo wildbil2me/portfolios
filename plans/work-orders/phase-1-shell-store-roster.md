@@ -657,7 +657,7 @@ new code" rule into the message: ask the planner the same question the refusal d
 
 ## WO-1.15 — Corrections from the Phase 1 review: the roster
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.14
+**Ship** 1 · **Status** 🔨 IN PROGRESS — the 🙋 cancelled-read check owed · **Size** M · 🚩 · **Depends on** WO-1.14
 **Closes roadmap** (no box)
 *(Added 2026-12-14, the owner's call, from the Phase 1 code review held before closing the phase. Runs
 first of the three review work orders: its first item puts one student on another's record.)*
@@ -733,19 +733,19 @@ one way for a file to lose students without saying so. Each was reproduced again
   separator.
 
 **Acceptance**
-- [ ] The review's example (an empty Period 2 made with +, a file whose row gives Joy's id with Bob's name)
+- [x] The review's example (an empty Period 2 made with +, a file whose row gives Joy's id with Bob's name)
       is refused with `joins_other_name`, and Joy's record, rosters and folder are unchanged. The same with
       Period 2 holding students.
-- [ ] A CSV row with an existing student's id **and** name still joins that student to the class.
-- [ ] A file whose id header is `No.` gets no id column proposed. A file whose header is `Student ID`
+- [x] A CSV row with an existing student's id **and** name still joins that student to the class.
+- [x] A file whose id header is `No.` gets no id column proposed. A file whose header is `Student ID`
       still does.
-- [ ] A file with an unclosed quote is refused, naming the row it opened on, and nothing is imported.
-- [ ] A name holding a line break is refused, naming the row.
+- [x] A file with an unclosed quote is refused, naming the row it opened on, and nothing is imported.
+- [x] A name holding a line break is refused, naming the row.
 - [ ] 🙋 Picking a large Planbook backup, cancelling during the read, then opening a class's import: the
       second dialog shows its own choose view, and nothing is announced about the first file.
-- [ ] Re-importing the original CSV after a hand id edit shows the warning that names both ids.
-- [ ] A Planbook backup with a repeated class id is refused with `class_id_twice`.
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+- [x] Re-importing the original CSV after a hand id edit shows the warning that names both ids.
+- [x] A Planbook backup with a repeated class id is refused with `class_id_twice`.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
 
 **Traps**
 - Don't put the name check in `planReconcile` alone. Both importers call it (`roster-planbook.js:305`,

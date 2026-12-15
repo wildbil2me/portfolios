@@ -46,7 +46,7 @@
    shell/class-fill.js and shell/import-route.js, the + on the class tabs, All classes' import, and
    the new-class, add-student and delete dialogs in index.html. v12 (WO-1.13): bumped past a v11 dev
    browsers had cached mid-build; All classes' import hidden while the year has no students. */
-const CACHE = 'portfolios-shell-v12';
+const CACHE = 'portfolios-shell-v13';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

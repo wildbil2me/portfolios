@@ -82,6 +82,19 @@ check('a quote opening part way through a cell is read the forgiving way (quotin
   assert.deepEqual(parseCsv('Bo "Jr, X" Smith,b'), [['Bo Jr, X Smith', 'b']]);
 });
 
+check('a quote never closed is reported with the row it opened on (WO-1.15); a closed one is not', () => {
+  /* The review's example: read as one row whose name holds a line break, A2 swallowed. */
+  const rows = parseCsv('ID,Name\nA1,"Smith, Bob\nA2,"Jones, Ann"\n');
+  assert.deepEqual(rows.unclosedQuote, { row: 2 });
+  assert.equal(rows.length, 2, 'A2 was read as its own row');
+  /* Counted as every row number is, blank rows included, and after a quoted cell that holds a line break. */
+  assert.deepEqual(parseCsv('a\n\n"two\nlines",b\nc,"d\ne\n').unclosedQuote, { row: 4 });
+  assert.deepEqual(parseCsv('"').unclosedQuote, { row: 1 });
+  for (const ok of ['"Adeyemi, Joy",B\n', '"two\nlines",b', '""""', 'a,b\n', '']) {
+    assert.equal(parseCsv(ok).unclosedQuote, undefined, ok);
+  }
+});
+
 check('the Excel-style fixture (BOM, CRLF, quoted names, a doubled quote, an empty last line)', () => {
   const text = sample('roster-block-c-no-ids.csv');
   assert.ok(text.startsWith('﻿') && text.includes('\r\n'), 'the fixture keeps its BOM and CRLF (.gitattributes)');

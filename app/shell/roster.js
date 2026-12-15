@@ -119,6 +119,10 @@ let lastStatus = null;
 /* The student whose id is being edited, by the id they had when the dialog opened (WO-1.10), and the
    class whose Roster screen opened it. */
 let editing = null;
+/* Which opening of the import dialog, and which file read in it, is the current one (WO-1.15). Bumped by
+   openImport() and by each read; a read that finds it moved on when its await returns belongs to a
+   dialog closed or opened again since (or to a file chosen after it), and lands nowhere. */
+let importTicket = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -296,6 +300,7 @@ function setClassInvalid(message) {
   (WO-1.9: All classes, and the year's "no class list yet" state).
 */
 export function openImport(store, opener, classId) {
+  importTicket++;
   pending = null;
   importInto = '';
   const doc = store.getDoc();
@@ -342,17 +347,29 @@ export async function handleImportFile(store, input) {
       + 'Nothing has been imported.');
     return false;
   }
+  /* A Planbook year takes a moment to read. Cancelled meanwhile, or the dialog opened again, and the late
+     read must not fill a dialog with a file nobody chose there (WO-1.15). */
+  const ticket = ++importTicket;
+  const stale = () => ticket !== importTicket || !importDialogOpen();
   let text;
   try {
     text = await file.text();
   } catch (e) {
+    if (stale()) return false;
     clear();
     showChooseError('“' + file.name + '” could not be read from this device ('
       + String(e && e.message ? e.message : e) + '). Nothing has been imported.');
     return false;
   }
+  if (stale()) return false;
   clear();
   return checkText(store, text, file.name);
+}
+
+/* Is the import dialog on screen. modal.js hides an overlay it closes with `.hidden`. */
+function importDialogOpen() {
+  const overlay = $(MODAL_ID);
+  return !!overlay && !overlay.classList.contains('hidden');
 }
 
 /* The same path with the file already read (a test at the console uses it, as backup.js's does). */
@@ -672,6 +689,18 @@ function renderReconcile(updating, doc, cards) {
     card.append(el('div', 'pf-doc-sub', rec.changes
       ? 'Matched on each student’s id: ' + said.join(', ') + '. No id changes.'
       : 'This ' + cards.source + ' matches it exactly: every student is here, with the same name and id. Nothing to change.'));
+
+    /* A probable id typed by hand, met by the file it replaced (WO-1.15): first in the card, in the
+       caution box, because the add and the removal below would otherwise read as two unrelated students. */
+    if (c.idEdits && c.idEdits.length) {
+      const warn = el('div', 'import-notes');
+      warn.append(el('p', 'import-box-head', '⚠ ' + plural(c.idEdits.length, 'id', 'ids') + ' typed by hand, and '
+        + 'the file has the same ' + (c.idEdits.length === 1 ? 'name' : 'names') + ' under another id'));
+      const list = el('ul', 'import-box-list');
+      c.idEdits.forEach((p) => list.append(el('li', '', p.message)));
+      warn.append(list);
+      card.append(warn);
+    }
 
     const entries = rec.entries;
     changeList(card, '＋ New to the year (' + k.added + ')', entries.filter((e) => e.status === 'new')

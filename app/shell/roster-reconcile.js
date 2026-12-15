@@ -127,6 +127,36 @@ export function planReconcile(doc, classId, rows) {
 }
 
 /*
+  A probable id typed by hand, met by the file it replaced (WO-1.15). Say CSV student `1001` had their id
+  edited by hand to `K7M3QX` (WO-1.10, `idFrom: "manual"`), and the original file is brought in again:
+  `1001` reads as a new student with no folder, and `K7M3QX` is taken off the roster. One child, two
+  records, shown only as one add and one removal. So each student the plan takes off the roster whose id
+  was typed by hand is paired with a NEW row in the file under the same name, if there is one: the
+  same comparison as `rename` above, field by field and exact, so a pair is never claimed on a looser
+  match than a name change is. Each new row is paired at most once, in file order.
+
+  Returns [{ editedId, fileId, student, row }], in roster order: `editedId` the id typed by hand,
+  `fileId` the file's id for the same name, `student` the record taken off, `row` the file's row. A
+  warning, never a refusal: the teacher may mean it (two students can share a name). Read-only, and
+  called only by the CSV import: roster-planbook.js does not ask it.
+*/
+export function probableIdEdits(plan) {
+  const added = plan.entries.filter((e) => e.status === 'new' && e.id);
+  const used = new Set();
+  const pairs = [];
+  for (const r of plan.removed) {
+    const s = r.student;
+    if (!s || s.idFrom !== 'manual') continue;
+    const e = added.find((x) => !used.has(x)
+      && text(x.row && x.row.first) === text(s.first) && text(x.row && x.row.last) === text(s.last));
+    if (!e) continue;
+    used.add(e);
+    pairs.push({ editedId: r.id, fileId: e.id, student: s, row: e.row });
+  }
+  return pairs;
+}
+
+/*
   The plan, applied to `doc` in place: call it inside store.update(). `opts`:
 
     idFrom   how a new student's id was set when the row brought one: 'csv' (the default) or, for
