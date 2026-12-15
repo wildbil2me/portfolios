@@ -74,5 +74,5 @@ export function dismissInstallBanner() {
     const next = document.querySelector('[data-screen-panel]:not(.hidden) [data-screen-nav] [aria-current]');
     if (next) next.focus({ preventScroll: true });
   }
-  announce('Install reminder hidden. It comes back in three days, until Portfolios is installed.');
+  announce('Install reminder hidden. It comes back in 3 days, until Portfolios is installed.');
 }

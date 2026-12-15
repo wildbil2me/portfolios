@@ -30,7 +30,7 @@
 
   A file naming a class the year already has UPDATES it (WO-1.11; roster-reconcile.js has the rules):
   a card per such class lists every student new, joining, renamed or given a folder, and, in a caution
-  box, every student the file takes off the roster, each named and promised to stay in the year. Each
+  callout, every student the file takes off the roster, each named and promised to stay in the year. Each
   row of the preview carries a badge saying what happens to it. The teacher saves all of it or cancels:
   nothing is ticked one by one. A file that changes nothing says so, and its button is disabled.
 
@@ -133,6 +133,33 @@ function el(tag, className, text) {
   return node;
 }
 
+/* A glyph a screen reader skips (ICON-03): its own span, so the words beside it are read without
+   "warning sign" or "multiplication x" before them. Never `textContent = '⚠ ' + words`, which cannot be
+   hidden (WO-1.18). */
+function glyph(symbol, className) {
+  const node = el('span', className || '', symbol);
+  node.setAttribute('aria-hidden', 'true');
+  return node;
+}
+
+/* A badge (CHIP-01): a glyph from CHIP-02's set (⏳ ✓ ✕ ↻ ⚠) in its own hidden span, or none when the
+   word alone says it (New, Joins, Name change, Folder, On paper). */
+function badge(tone, words, symbol) {
+  const node = el('span', 'badge ' + tone);
+  if (symbol) node.append(glyph(symbol));
+  node.append(el('span', '', words));
+  return node;
+}
+
+/* Empties an in-dialog callout (WO-1.18, `.pf-callout`, its tone in the markup or the class given) and
+   starts it again with its one signpost, ⚠ or ✕, in the span the CSS puts in the callout's first column.
+   The lines are appended after it by the caller. */
+function startCallout(box, symbol) {
+  box.textContent = '';
+  box.append(glyph(symbol, 'pf-callout-glyph'));
+  return box;
+}
+
 /* 'Block A', 'Block A and Block B', 'A, B and C'. */
 function listWords(items) {
   if (items.length < 2) return items.join('');
@@ -229,17 +256,17 @@ export function paintRoster(store, classId) {
       span.title = s.folderName ? s.folderName + ' (' + s.folderId + ')' : s.folderId;
       folder.append(span);
     } else {
-      folder.append(el('span', 'badge badge-warn', '⚠ No folder yet'));
+      folder.append(badge('badge-warn', 'No folder yet', '⚠'));
     }
     tr.append(folder);
     /* The id's own control (WO-1.10; the mockup's row action, "Edit id"). A student on paper keeps the
-       button, with the mockup's "📋 On paper" badge beside it: the dialog it opens shows the id locked
+       button, with the mockup's "On paper" badge beside it (the word alone, WO-1.18): the dialog it opens shows the id locked
        and says why (BTN-03: a control that is there and cannot act now stays in place). A roster id
        with no student record has nobody whose id could change, so it has no button. */
     const actions = el('td', 'pf-actions');
     if (s) {
       const box = el('div', 'pf-row-actions');
-      if (onPaper.has(id)) box.append(el('span', 'badge badge-neutral', '📋 On paper'));
+      if (onPaper.has(id)) box.append(badge('badge-neutral', 'On paper'));
       const edit = el('button', 'class-action-btn', 'Edit id');
       edit.type = 'button';
       edit.setAttribute('data-roster-edit-id', id);
@@ -441,12 +468,15 @@ function renderColumns() {
   });
 }
 
-function lines(containerId, items, heading) {
+/* A callout in the markup (its tone there), filled with its signpost, a heading and a line per item, or
+   emptied and hidden when there are none. */
+function lines(containerId, items, symbol, heading) {
   const box = $(containerId);
   if (!box) return;
   box.textContent = '';
   box.classList.toggle('hidden', !items.length);
   if (!items.length) return;
+  startCallout(box, symbol);
   if (heading) box.append(el('p', 'import-box-head', heading));
   const list = el('ul', 'import-box-list');
   items.forEach((text) => list.append(el('li', '', text)));
@@ -545,13 +575,13 @@ function renderPlan(store) {
      row and id. A missing class name is the field's own error, shown on the attempt (FORM-08). */
   const blocking = plan.problems.filter((p) => p.code !== 'class_name_missing').map((p) => p.message)
     .concat(plan.refusals.map((r) => r.message));
-  lines('rosterRefusals', blocking, blocking.length
-    ? '✕ Nothing can be imported from this file yet. '
+  lines('rosterRefusals', blocking, '✕', blocking.length
+    ? 'Nothing can be imported from this file yet. '
       + (plan.refusals.length ? 'Fix ' + (plan.refusals.length === 1 ? 'this' : 'these') + ' in the spreadsheet, '
         + 'save it as CSV again and choose it with “Choose another file”:' : 'Change the columns above:')
     : '');
-  lines('rosterFolderNotes', plan.folderNotes.map((x) => x.message),
-    plan.folderNotes.length ? '⚠ ' + plural(plan.folderNotes.length, 'folder cell is', 'folder cells are')
+  lines('rosterFolderNotes', plan.folderNotes.map((x) => x.message), '⚠',
+    plan.folderNotes.length ? plural(plan.folderNotes.length, 'folder cell is', 'folder cells are')
       + ' not a Drive folder. The rest imports; these students show “no folder yet”:' : '');
 
   /* What the file changes in each class the year already has (WO-1.11), before anything is saved. */
@@ -570,7 +600,7 @@ function renderPlan(store) {
       const change = rowChange(r);
       const changeCell = el('td');
       if (change.title) changeCell.title = change.title;
-      changeCell.append(el('span', 'badge ' + change.tone, change.text));
+      changeCell.append(badge(change.tone, change.words, change.symbol));
       tr.append(changeCell);
       if (r.id) cell(tr, 'pf-mono', r.id, r.id);
       else if (r.status === 'no_id') cell(tr, 'pf-dim', 'no id');
@@ -579,7 +609,7 @@ function renderPlan(store) {
       if (r.folderId) cell(tr, 'pf-mono pf-name', r.folderId, r.folderId);
       else if (r.folderBad) {
         const td = el('td');
-        td.append(el('span', 'badge badge-warn', '⚠ Not a folder'));
+        td.append(badge('badge-warn', 'Not a folder', '⚠'));
         tr.append(td);
       } else cell(tr, 'pf-dim', '—');
       tbody.append(tr);
@@ -618,21 +648,21 @@ function renderPlan(store) {
   return plan;
 }
 
-/* What happens to one row, as a badge with its glyph (CHIP-02): a row for a new class is new; a row
-   for a class already in the year says what the reconcile found (roster-reconcile.js). */
+/* What happens to one row, as a badge with a glyph from CHIP-02's set or its word alone: a row for a new
+   class is new; a row for a class already in the year says what the reconcile found (roster-reconcile.js). */
 function rowChange(r) {
-  if (!r.status) return { text: '＋ New', tone: 'badge-info' };
-  if (r.status === 'no_id') return { text: '✕ No id', tone: 'badge-bad' };
-  if (r.status === 'new') return { text: '＋ New', tone: 'badge-info' };
+  if (!r.status) return { words: 'New', tone: 'badge-info' };
+  if (r.status === 'no_id') return { words: 'No id', symbol: '✕', tone: 'badge-bad' };
+  if (r.status === 'new') return { words: 'New', tone: 'badge-info' };
   if (r.rename) {
-    return { text: '✎ Name change', tone: 'badge-warn', title: displayName(r.rename.from) + ' → ' + displayName(r.rename.to) };
+    return { words: 'Name change', tone: 'badge-warn', title: displayName(r.rename.from) + ' → ' + displayName(r.rename.to) };
   }
   if (r.status === 'joins') {
-    return { text: '＋ Joins', tone: 'badge-info', title: r.joinsFrom && r.joinsFrom.length
+    return { words: 'Joins', tone: 'badge-info', title: r.joinsFrom && r.joinsFrom.length
       ? 'Already in ' + listWords(r.joinsFrom) : 'Already in this year, in no class' };
   }
-  if (r.folderChange) return { text: '✎ Folder', tone: 'badge-info' };
-  return { text: '✓ Already here', tone: 'badge-neutral' };
+  if (r.folderChange) return { words: 'Folder', tone: 'badge-info' };
+  return { words: 'Already here', symbol: '✓', tone: 'badge-neutral' };
 }
 
 /* One list in a class's card: a heading and a line per student. */
@@ -648,7 +678,7 @@ function changeList(box, heading, items) {
 
 /*
   The reconcile, shown (WO-1.11): a card for each class the file names that the year already has, with
-  every student added, joining, renamed or given a folder, and, in the caution box, every student the
+  every student added, joining, renamed or given a folder, and, in a caution callout, every student the
   file takes off the roster, named, with the promise that they stay in the year. Nothing here can be
   ticked or unticked: the teacher saves all of it or cancels, and a student who should stay is put back
   in the spreadsheet (the drop is the change the file makes, shown, not a choice made here).
@@ -691,10 +721,10 @@ function renderReconcile(updating, doc, cards) {
       : 'This ' + cards.source + ' matches it exactly: every student is here, with the same name and id. Nothing to change.'));
 
     /* A probable id typed by hand, met by the file it replaced (WO-1.15): first in the card, in the
-       caution box, because the add and the removal below would otherwise read as two unrelated students. */
+       caution callout, because the add and the removal below would otherwise read as two unrelated students. */
     if (c.idEdits && c.idEdits.length) {
-      const warn = el('div', 'import-notes');
-      warn.append(el('p', 'import-box-head', '⚠ ' + plural(c.idEdits.length, 'id', 'ids') + ' typed by hand, and '
+      const warn = startCallout(el('div', 'pf-callout pf-callout-caution'), '⚠');
+      warn.append(el('p', 'import-box-head', plural(c.idEdits.length, 'id', 'ids') + ' typed by hand, and '
         + 'the file has the same ' + (c.idEdits.length === 1 ? 'name' : 'names') + ' under another id'));
       const list = el('ul', 'import-box-list');
       c.idEdits.forEach((p) => list.append(el('li', '', p.message)));
@@ -703,20 +733,20 @@ function renderReconcile(updating, doc, cards) {
     }
 
     const entries = rec.entries;
-    changeList(card, '＋ New to the year (' + k.added + ')', entries.filter((e) => e.status === 'new')
+    changeList(card, 'New to the year (' + k.added + ')', entries.filter((e) => e.status === 'new')
       .map((e) => studentWords(e.row, e.id || 'a new code')));
-    changeList(card, '＋ Already in the year, joining ' + c.name + ' (' + k.joined + ')', entries
+    changeList(card, 'Already in the year, joining ' + c.name + ' (' + k.joined + ')', entries
       .filter((e) => e.status === 'joins')
       .map((e) => studentWords(e.student, e.id) + ' · ' + (e.classNames && e.classNames.length
         ? 'also in ' + listWords(e.classNames) : 'in no class now')));
-    changeList(card, '✎ Name changes (' + k.renamed + ')', entries.filter((e) => e.rename)
+    changeList(card, 'Name changes (' + k.renamed + ')', entries.filter((e) => e.rename)
       .map((e) => displayName(e.rename.from) + ' → ' + displayName(e.rename.to) + ' · ' + e.id));
-    changeList(card, '✎ Folders the ' + cards.source + ' sets (' + k.folders + ')', entries.filter((e) => e.folder)
+    changeList(card, 'Folders the ' + cards.source + ' sets (' + k.folders + ')', entries.filter((e) => e.folder)
       .map((e) => studentWords(e.student, e.id) + ' · ' + (e.folder.from ? e.folder.from + ' → ' : 'no folder yet → ')
         + e.folder.to));
     if (rec.removed.length) {
-      const note = el('div', 'import-notes');
-      note.append(el('p', 'import-box-head', '⚠ Not in this ' + cards.source + ', so taken off the ' + c.name + ' roster ('
+      const note = startCallout(el('div', 'pf-callout pf-callout-caution'), '⚠');
+      note.append(el('p', 'import-box-head', 'Not in this ' + cards.source + ', so taken off the ' + c.name + ' roster ('
         + rec.removed.length + ')'));
       const list = el('ul', 'import-box-list');
       rec.removed.forEach((r) => list.append(el('li', '', studentWords(r.student, r.id))));
@@ -876,17 +906,18 @@ function checkPlanbookText(store, text, fileName) {
   return true;
 }
 
-/* What happens to one student, as a badge with its glyph (CHIP-02): roster-reconcile.js's answer. */
+/* What happens to one student, as a badge with a glyph from CHIP-02's set or its word alone:
+   roster-reconcile.js's answer. */
 function entryChange(e) {
-  if (e.status === 'new') return { text: '＋ New', tone: 'badge-info' };
+  if (e.status === 'new') return { words: 'New', tone: 'badge-info' };
   if (e.rename) {
-    return { text: '✎ Name change', tone: 'badge-warn', title: displayName(e.rename.from) + ' → ' + displayName(e.rename.to) };
+    return { words: 'Name change', tone: 'badge-warn', title: displayName(e.rename.from) + ' → ' + displayName(e.rename.to) };
   }
   if (e.status === 'joins') {
-    return { text: '＋ Joins', tone: 'badge-info', title: e.classNames && e.classNames.length
+    return { words: 'Joins', tone: 'badge-info', title: e.classNames && e.classNames.length
       ? 'Already in ' + listWords(e.classNames) : 'Already in this year, in no class' };
   }
-  return { text: '✓ Already here', tone: 'badge-neutral' };
+  return { words: 'Already here', symbol: '✓', tone: 'badge-neutral' };
 }
 
 /* One row per class offered (LIST-02: name and sub, status badge, then the toggle in .row-actions). */
@@ -907,12 +938,12 @@ function classRow(offer, planned, year) {
   main.append(name, el('div', 'row-sub', sub.join(' · ')));
   row.append(main);
 
-  let badge;
-  if (offer.noId) badge = el('span', 'badge badge-bad', '✕ No id');
-  else if (offer.refused) badge = el('span', 'badge badge-bad', '✕ Cannot import');
-  else if (offer.existing) badge = el('span', 'badge badge-neutral', '✓ Already here');
-  else badge = el('span', 'badge badge-info', '＋ New class');
-  row.append(badge);
+  let tag;
+  if (offer.noId) tag = badge('badge-bad', 'No id', '✕');
+  else if (offer.refused) tag = badge('badge-bad', 'Cannot import', '✕');
+  else if (offer.existing) tag = badge('badge-neutral', 'Already here', '✓');
+  else tag = badge('badge-info', 'New class');
+  row.append(tag);
 
   const actions = el('div', 'row-actions');
   const toggle = el('button', 'toggle-btn' + (offer.chosen ? ' active' : ''), offer.chosen ? '✓ Import' : 'Import');
@@ -946,10 +977,18 @@ function renderPlanbook(store) {
         + 'import is not fixed to ' + fixed.name + ': it changes ' + fixed.name + ' only if you import a Planbook '
         + 'class of that name.';
     }
-    if (plan.backupYear && doc && plan.backupYear !== String(doc.year)) {
-      words += ' ⚠ The backup is of ' + plan.backupYear + ', and the year open here is ' + year + '.';
-    }
     lead.textContent = words;
+  }
+  /* A backup of another school year (WO-1.18): a caution callout under the lead, not a ⚠ inside it. */
+  const otherYear = $('rosterPbYearWarning');
+  if (otherYear) {
+    const differs = !!(plan.backupYear && doc && plan.backupYear !== String(doc.year));
+    otherYear.textContent = '';
+    otherYear.classList.toggle('hidden', !differs);
+    if (differs) {
+      startCallout(otherYear, '⚠').append(el('p', '', 'The backup is of ' + plan.backupYear
+        + ', and the year open here is ' + year + '.'));
+    }
   }
 
   const byId = new Map(plan.classes.map((c) => [c.id, c]));
@@ -966,8 +1005,8 @@ function renderPlanbook(store) {
     archived.classList.toggle('hidden', !plan.archived);
   }
 
-  lines('rosterPbRefusals', plan.refusals.map((r) => r.message), plan.refusals.length
-    ? '✕ Nothing can be imported while ' + (plan.refusals.length === 1 ? 'this is' : 'these are') + ' chosen. '
+  lines('rosterPbRefusals', plan.refusals.map((r) => r.message), '✕', plan.refusals.length
+    ? 'Nothing can be imported while ' + (plan.refusals.length === 1 ? 'this is' : 'these are') + ' chosen. '
       + 'Leave the class out with its Import toggle, or fix it in Planbook and choose a new backup:'
     : '');
 
@@ -985,7 +1024,7 @@ function renderPlanbook(store) {
         const change = entryChange(e);
         const td = el('td');
         if (change.title) td.title = change.title;
-        td.append(el('span', 'badge ' + change.tone, change.text));
+        td.append(badge(change.tone, change.words, change.symbol));
         tr.append(td);
         cell(tr, 'pf-mono', e.id, e.id);
         cell(tr, 'pf-name', c.name, c.name);
@@ -1110,7 +1149,7 @@ export function setRosterStatus(classIds, message) {
       qr-spec rules and every id in the year; a refusal is the field's error (FORM-04), names the id,
       and nothing is saved. Checked on Save, not on every keystroke (FORM-08), and once the field has
       an error it clears the moment the id would pass.
-    - A PLANBOOK ID: the same, with the caution box under the field from the moment it opens, and the
+    - A PLANBOOK ID: the same, with the caution callout under the field from the moment it opens, and the
       button naming what it does ("Replace the Planbook id", VOICE-07). The warning comes before the
       save because it is on screen before anything can be pressed.
     - ON PAPER: the field is disabled (the style book's disabled field) and its hint says why, with the
@@ -1162,10 +1201,13 @@ export function openIdEdit(store, opener, classId) {
     input.disabled = about.locked;
   }
   const hint = $(ID_HINT_ID);
-  if (hint) hint.textContent = about.locked ? '📋 ' + about.lockedWhy : ID_HINT;
+  if (hint) hint.textContent = about.locked ? about.lockedWhy : ID_HINT;
+  /* The Planbook warning: a caution callout, its words in a <p> the callout's own rule colours, so
+     `.modal-body p` cannot turn it grey (WO-1.18). */
   const warning = $(ID_WARNING_ID);
   if (warning) {
-    warning.textContent = about.warning ? '⚠ ' + about.warning : '';
+    warning.textContent = '';
+    if (about.warning) startCallout(warning, '⚠').append(el('p', '', about.warning));
     warning.classList.toggle('hidden', !about.warning);
   }
   setIdInvalid('');

@@ -54,11 +54,13 @@
            save loop (WO-1.6). See shell/save-indicator.js. -->
       <span class="save-indicator" id="saveIndicator"></span>
       <!-- data-settings-open, not data-modal-open (WO-1.7): shell/backup.js fills in the open year
-           and the last backup before the dialog opens, so it does not open and then change. -->
+           and the last backup before the dialog opens, so it does not open and then change. The gear
+           is the style book's header specimen, 8 spokes (design/style-guide.html:788; WO-1.18). -->
       <button class="hdr-icon-btn" type="button" data-settings-open aria-haspopup="dialog"
               title="Settings: backup, restore, sign out" aria-label="Settings: backup, restore, sign out">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/>
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M12 1v6m0 10v6M4.2 4.2l4.3 4.3m7 7l4.3 4.3M1 12h6m10 0h6M4.2 19.8l4.3-4.3m7-7l4.3-4.3"/>
         </svg>
       </button>
     </div>
@@ -124,7 +126,7 @@
     <p>
       Portfolios keeps its record in this browser: which Drive folder is each student's, and every
       cover sheet printed and scan filed. A backup file you keep is the only copy that survives a
-      wiped browser or a laptop that will not start. It takes one click.
+      wiped browser or a laptop that will not start. It takes 1 click.
     </p>
   </div>
   <button class="backup-nag-btn" type="button" data-backup-download>Download backup</button>
@@ -305,8 +307,10 @@
         <!-- Whether this browser keeps the storage or may erase it (WO-1.16, shell/persist.js). -->
         <p class="backup-last" id="storageKept"></p>
 
-        <!-- What the file holds, said plainly (WO-1.7 deliverable). -->
-        <div class="backup-notice">
+        <!-- What the file holds, said plainly (WO-1.7 deliverable), in a caution callout (WO-1.18,
+             .pf-callout): a thing to keep carefully, not a problem. -->
+        <div class="pf-callout pf-callout-caution">
+          <span class="pf-callout-glyph" aria-hidden="true">⚠</span>
           <p>
             <strong>What is in the file.</strong> The whole school year: your students' names and ids,
             the Drive folder id of each student's portfolio folder, your classes and assignments, and
@@ -464,8 +468,10 @@
           <div class="pf-doc-sub" id="rosterImportIdSub"></div>
         </div>
 
-        <div class="import-refusals hidden" id="rosterRefusals"></div>
-        <div class="import-notes hidden" id="rosterFolderNotes"></div>
+        <!-- WO-1.18: what blocks the import (danger) and the folder cells that are not folders (caution),
+             each a .pf-callout, filled with its signpost and lines by shell/roster.js. -->
+        <div class="pf-callout pf-callout-danger hidden" id="rosterRefusals"></div>
+        <div class="pf-callout pf-callout-caution hidden" id="rosterFolderNotes"></div>
 
         <!-- WO-1.11: what the file changes in each class the year already has, a card per class. -->
         <div class="hidden" id="rosterReconcileWrap">
@@ -499,6 +505,8 @@
     <div class="hidden" id="rosterImportPlanbook">
       <div class="modal-body">
         <p id="rosterPbLead"></p>
+        <!-- WO-1.18: a backup of another school year than the one open, said under the lead. -->
+        <div class="pf-callout pf-callout-caution hidden" id="rosterPbYearWarning"></div>
 
         <div class="modal-section-label" id="rosterPbClassesLabel">Classes in the backup</div>
         <div class="row-list pick-list" id="rosterPbClasses" role="group" aria-labelledby="rosterPbClassesLabel"></div>
@@ -513,7 +521,7 @@
             cover sheet, and keeping Planbook’s means this class can later move to Planbook and still match.</div>
         </div>
 
-        <div class="import-refusals hidden" id="rosterPbRefusals"></div>
+        <div class="pf-callout pf-callout-danger hidden" id="rosterPbRefusals"></div>
 
         <div class="hidden" id="rosterPbReconcileWrap">
           <div class="modal-section-label">What changes in classes already in the year</div>
@@ -563,7 +571,9 @@
         <div class="field-hint" id="rosterIdHint"></div>
         <div class="field-error hidden" id="rosterIdError"></div>
       </div>
-      <p class="id-warning hidden" id="rosterIdWarning"></p>
+      <!-- WO-1.18: a caution .pf-callout, filled by shell/roster.js. A div, not a <p>: a paragraph with one
+           class lost its colour to .modal-body p. -->
+      <div class="pf-callout pf-callout-caution hidden" id="rosterIdWarning"></div>
     </div>
     <div class="modal-footer">
       <button class="class-action-btn" type="button" id="rosterIdCancelBtn" data-modal-close>Cancel</button>

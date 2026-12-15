@@ -1353,3 +1353,92 @@ this code).
 3. Open https://portfolios.hwgteach.com/spike/: the address bar ends on https://portfolios.hwgteach.com/
    and the app shows. The same for https://portfolios.hwgteach.com/spike/csp/. In a terminal,
    `curl -sI https://portfolios.hwgteach.com/spike/` shows `301` and `location: /` (or the full origin).
+
+### WO-1.18 — Corrections from the style-book review
+
+*Evidence below is the implementer's (2026-12-15). The browser lines were read in headless Chrome 158,
+driven over the DevTools protocol against `node tools/serve.mjs` on a fresh profile (so the app was not
+installed), with `getComputedStyle` on each element and a screenshot of the Settings and Planbook dialogs.
+That is a browser, not a person looking: the boxes are left for the verifier and the owner.*
+
+- [ ] On localhost, with the app not installed, the install banner shows the gold wash, the 1px tint
+      bottom rule, its padding and deep-gold text, matching `.backup-nag` beside it.
+      *Evidence: `#installBanner` shown, computed `background rgb(255,248,230)` (#fff8e6), `color
+      rgb(138,109,26)` (#8a6d1a), `border-bottom 1px solid rgb(240,223,168)` (#f0dfa8), `padding 10px 20px`,
+      `font-size 12.5px`; an unhidden copy of `#backupNag` computed the same five values. On `main` the whole
+      `.install-banner` rule was dropped (see the next line).*
+- [ ] The CSS test fails with the `/*` at `shell.css:158` removed again, naming the file and line, and
+      passes with it restored.
+      *Evidence: `tools/tests/css.test.mjs`. With the `/*` removed in place (it is line 159 now: WO-1.18
+      added a line to the `.hdr-year-btn` comment above it), `node tools/tests/css.test.mjs` printed
+      `app/shell/shell.css:159  not a selector, so the browser drops this whole rule: "The install warning
+      (WO-1.4; app/shell/install-banner.js)…"`, exit 1; restored, `all passed`. Run on `git show
+      main:app/shell/shell.css` saved to a scratch file, it names line 158 the same way.*
+- [ ] The settings button draws the 8-spoke gear, the same path as `style-guide.html:788`.
+      *Evidence: `app/index.html`, the `[data-settings-open]` svg; in the browser its path `d` read
+      `M12 1v6m0 10v6M4.2 4.2l4.3 4.3m7 7l4.3 4.3M1 12h6m10 0h6M4.2 19.8l4.3-4.3m7-7l4.3-4.3`, identical
+      to `design/style-guide.html:788`.*
+- [ ] `.backup-notice`, `.import-notes`, `.import-refusals` and `.id-warning` appear nowhere in `app/`;
+      every in-dialog warning and refusal is a `.pf-callout` with its tone's wash, 3px left bar and deep
+      text. Checked in the browser for Settings, a CSV import with a folder note and a refusal, a
+      re-import that takes a student off the roster, the Edit-id Planbook warning, and a Planbook backup
+      of another year.
+      *Evidence: `grep -rn "backup-notice\|import-notes\|import-refusals\|id-warning" app` prints nothing.
+      In the browser, every callout had borders `0px` top, right and bottom, radius `0px 10px 10px 0px`,
+      a glyph span with `aria-hidden="true"`, and every `p`/`li` inside it in the deep tone:
+      Settings "What is in the file" (caution: `#fff8e6`, `3px solid #c9a83f`, text `#8a6d1a`); a scratch
+      fictional CSV with a file link in the folder column and the id `2026|0042` (`#rosterRefusals`
+      danger: `#fdeaea`, `3px solid #e74c3c`, text `#c0392b`, ✕; `#rosterFolderNotes` caution, ⚠);
+      `roster-reimport-before.csv` imported then `roster-reimport-after.csv` (the "taken off the Sample
+      Block R roster (1)" callout, caution); `portfolios-2025-2026-id-edit-backup.json` restored, Edit id
+      on `s_samplepb01` (`#rosterIdWarning`, caution); `planbook-sample-backup.json` (2026-2027) with
+      2025-2026 open (`#rosterPbYearWarning`, caution, under the lead, and the lead no longer holds ⚠).*
+- [ ] The Edit-id Planbook warning's text computes to `#8a6d1a`, not `#6b7a8d`.
+      *Evidence: `getComputedStyle(document.querySelector('#rosterIdWarning p')).color` →
+      `rgb(138, 109, 26)`.*
+- [ ] Each item in 5 is fixed, and no `box-shadow` in `app/` is outside tokens.json's four (plus
+      `selectedRowInset`).
+      *Evidence: computed in the browser: `.screen-nav-btn.active` `box-shadow: none`, background white;
+      `.hdr-year-btn` `color rgb(255,255,255)`; `.modal-close` `14px`, weight `400`. With touch emulated
+      (`matchMedia('(pointer: coarse)')` true) a `.row` computed `padding 12px 20px`, `min-height 56px`
+      and `.panel-title p` `13px`; at 600px wide, `.row` `padding 9px 14px`. "It comes back in 3 days"
+      (`app/shell/install-banner.js:77`) and "It takes 1 click" (`app/index.html`, the backup nag).
+      `grep -rn "box-shadow" app` (vendor aside): the header's, the panel's, the modal's,
+      `inset 3px 0 0 #5b6fcc` and print's `none` in `shell.css`; the panel's in the two spike CSS files.*
+- [ ] No body text in `app/` holds 📋 or an inline ⚠; no badge holds `＋`, `✎` or 📋; every remaining
+      glyph in a badge, banner or callout is inside an `aria-hidden="true"` element.
+      *Evidence: `grep -rn "📋\|＋\|✎" app` (vendor and spike aside) prints nothing. Every ⚠ left in the
+      shell is in a badge, banner or callout, inside an `aria-hidden="true"` span (`index.html` lines with
+      `aria-hidden="true">⚠`; `roster.js` `badge()`/`startCallout()`); the badges read in the browser,
+      e.g. `<span class="badge badge-warn"><span aria-hidden="true">⚠</span><span>Not a folder</span></span>`,
+      `<span class="badge badge-neutral"><span>On paper</span></span>`. Not true literally of all of
+      `app/`: the localhost-only spike pages (`app/spike/folder-access.js:61`,
+      `app/spike/tab-export/tab-export.js:53, 168, 341`) log lines that start with ⚠. The work order did
+      not name them and they are not served on the live site; left for the verifier's call.*
+- [ ] `docs/style-book-proposals.md` holds the four sections, each naming the rule it would add or change.
+      *Evidence: its §§ 1-4: the callout (adds a callout rule, changes SHAPE-02), `.screen-nav` (adds a
+      component, touches ARCH-06, BTN-01, SHAPE-01), `aria-current` (changes STATE-04, A11Y-02), the two
+      gears (changes the specimen at `style-guide.html:2137`, adds a one-path-per-meaning icon rule).*
+- [ ] `git diff --stat main -- design/` is empty.
+      *Evidence: it printed nothing; the conformance check printed `design/style-guide.html`,
+      `RULES.md` and `tokens.json` "matches canonical".*
+- [ ] 🙋 On the iPad, after deploying: the install banner (in Safari, not installed) is gold and padded,
+      and the Settings dialog's "What is in the file" callout shows its bar.
+- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+      *Evidence: `node tools/test.mjs` → every line `ok`, `css.test.mjs` among them, `all passed`. The
+      conformance check → `0 violations · 1 warning` (`mockups/interface.html:96 [SHAPE-01]`, as before),
+      `PASS`. The callout's 3px bar carries a `conformance-ignore SHAPE-02` comment.*
+
+**🙋 On the iPad** (Safari, after this is deployed, with Portfolios *not* added to the home screen; if it
+is, open https://portfolios.hwgteach.com/ in a Safari tab, not from the icon).
+
+1. **The install banner.** Open https://portfolios.hwgteach.com/ in Safari. If the page was open before,
+   pull to reload twice so the new service worker (`portfolios-shell-v15`) takes over. If "Not now" was
+   pressed in the last 3 days the banner stays hidden until they are up; do this step then (do not clear
+   the site's data to bring it back: that erases the year). Under the header, "Portfolios is not
+   installed on this device." sits on a pale gold wash, with a thin gold line under the strip, its text
+   deep gold (not black), and space around the text: it matches the "There is no backup…" strip under
+   it, if that one shows.
+2. **The callout's bar.** Tap the gear (it has 8 spokes). In the Settings dialog, "What is in the file."
+   is in a pale gold box with a gold bar down its left edge, square on that side and rounded on the right,
+   with no line round the other three sides, a ⚠ at the top left, and its two paragraphs in deep gold.

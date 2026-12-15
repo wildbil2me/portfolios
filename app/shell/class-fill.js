@@ -198,7 +198,7 @@ export function paintClassFill(store, classId, known) {
   const note = $('rosterPrintedNote');
   if (note) {
     const printed = has && about.printed;
-    note.textContent = printed ? '📋 ' + printedWords(name) : '';
+    note.textContent = printed ? printedWords(name) : '';
     note.classList.toggle('hidden', !printed);
   }
 }

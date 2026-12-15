@@ -968,7 +968,7 @@ in the tests that guard the rules, and they matter before Phase 3 puts real code
 
 ## WO-1.18 — Corrections from the style-book review
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-1.17
+**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-15 · **Size** M · **Depends on** WO-1.17
 **Closes roadmap** (no box)
 *(Added 2026-12-15, the owner's call, from a read of `app/` against `design/RULES.md` after Phase 1
 closed. The conformance auditor passes, but it reads only `.html` and `.css` and only what a script can

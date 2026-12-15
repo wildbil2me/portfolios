@@ -47,8 +47,10 @@
    the new-class, add-student and delete dialogs in index.html. v12 (WO-1.13): bumped past a v11 dev
    browsers had cached mid-build; All classes' import hidden while the year has no students. v14
    (WO-1.16): one editing window, shell/edit-strip.js and the read-only strip in index.html, the store's
-   lock, channel and backstop, and shell/persist.js; nothing about which window edits is cached. */
-const CACHE = 'portfolios-shell-v14';
+   lock, channel and backstop, and shell/persist.js; nothing about which window edits is cached. v15
+   (WO-1.18): the style-book corrections: the install banner's CSS restored, the 8-spoke gear, the
+   in-dialog callout (.pf-callout) in shell.css, index.html and shell/roster.js, and the badges' glyphs. */
+const CACHE = 'portfolios-shell-v15';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

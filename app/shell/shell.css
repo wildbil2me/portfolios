@@ -87,12 +87,13 @@ button, input, select, textarea { font-family: inherit; }
 .hdr-icon-btn:active { transform: scale(0.95); }
 /* The open school year (WO-1.6), lifted from Planbook's src/shell.css: `.hdr-icon-btn`'s
    on-dark grammar, value for value, but text-shaped, because the year is the label and there is no
-   glyph for "2026-2027". `flex-shrink: 0` keeps it whole; the title beside it is what gives way. */
+   glyph for "2026-2027". `flex-shrink: 0` keeps it whole; the title beside it is what gives way. Its
+   text is #fff, COLOR-05's text value (WO-1.18; Planbook's 0.85 alpha is not one the rule allows). */
 .hdr-year-btn {
   display: flex; align-items: center; gap: 6px;
   padding: 5px 12px; border-radius: 7px;
   background: rgba(255,255,255,0.08); border: 1.5px solid rgba(255,255,255,0.15);
-  color: rgba(255,255,255,0.85); font-size: 13px; font-weight: 700;
+  color: #fff; font-size: 13px; font-weight: 700;
   cursor: pointer; transition: all 0.15s; white-space: nowrap; flex-shrink: 0;
 }
 .hdr-year-btn:hover { background: rgba(255,255,255,0.18); color: #fff; border-color: rgba(255,255,255,0.3); }
@@ -155,7 +156,7 @@ button, input, select, textarea { font-family: inherit; }
 .presentation-strip-btn:active:not(:disabled) { transform: scale(0.95); }
 /* BTN-03: while the other window is being asked, the button stays in place and cannot be pressed. */
 .presentation-strip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-   The install warning (WO-1.4; app/shell/install-banner.js). The style book's caution banner
+/* The install warning (WO-1.4; app/shell/install-banner.js). The style book's caution banner
    (`.backup-nag` in design/style-guide.html), copied value for value under its own name, as Planbook
    keeps `.install-banner` and `.backup-nag` apart: two components that look alike, and the day one
    changes is the day sharing a class costs more than it saved. Gold, because not being installed is a
@@ -230,7 +231,10 @@ button, input, select, textarea { font-family: inherit; }
    Lifted from Planbook's src/assignments.css `.screen-nav*` by way of the mockup, unchanged. White on
    the grey trough is the same "you are here" inversion `.cls-tab.active` makes on the navy, read the
    other way up. `flex-wrap` is Planbook's ruling: a strip that wraps on a phone rather than one that
-   scrolls silently under a teacher who does not know it scrolls. */
+   scrolls silently under a teacher who does not know it scrolls. The active segment has no shadow
+   (WO-1.18): Planbook's `0 1px 3px` lift is a fifth shadow, which SHAPE-03 forbids; the white on the
+   grey trough, the weight and the dark text carry "you are here" without it. The switcher itself is
+   proposed to the style book in docs/style-book-proposals.md. */
 .screen-nav {
   display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px;
   /* conformance-ignore SHAPE-01 9px trough radius lifted verbatim from Planbook .screen-nav */
@@ -244,10 +248,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 .screen-nav-btn:hover:not(.active) { background: rgba(255,255,255,0.7); color: #1a1a2e; }
 .screen-nav-btn:active { transform: scale(0.95); }
-.screen-nav-btn.active {
-  background: #fff; color: #1a1a2e;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.10);
-}
+.screen-nav-btn.active { background: #fff; color: #1a1a2e; }
 
 /* ── CONTROLS — BTN-01..03. ──────────────────────────────────────────────── */
 .class-action-btn {
@@ -344,7 +345,7 @@ button, input, select, textarea { font-family: inherit; }
 .modal-close {
   background: rgba(255,255,255,0.12); border: none; color: #fff;
   width: 28px; height: 28px; border-radius: 6px; cursor: pointer;
-  font-size: 13px; font-weight: 700; flex-shrink: 0; transition: all 0.15s;
+  font-size: 14px; flex-shrink: 0; transition: all 0.15s;
 }
 .modal-close:hover { background: rgba(255,255,255,0.22); }
 .modal-close:active { transform: scale(0.95); }
@@ -359,7 +360,42 @@ button, input, select, textarea { font-family: inherit; }
   letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 8px;
 }
 .modal-body p + .modal-section-label,
-.modal-body .backup-notice + .modal-section-label { margin-top: 18px; }
+.modal-body .pf-callout + .modal-section-label { margin-top: 18px; }
+
+/* ── THE IN-DIALOG CALLOUT (WO-1.18) — `.pf-callout`, app-only (CODE-02). ──────
+   A warning or a refusal inside a dialog: the Settings dialog's "What is in the file", the import's
+   refusals and folder notes, the students a re-import takes off the roster, an id typed by hand met by
+   the file it replaced, the Edit-id Planbook warning, and a Planbook backup of another year. The style
+   book has no in-dialog caution, and the app had improvised four boxes for it, each with a border all
+   round. This is one component, built from the book's banner grammar (a wash and a bar, BANNER-01) and
+   proposed to it in docs/style-book-proposals.md.
+
+   Two tones, every value from tokens.json `accent`: caution (`caution.wash`, `.deep`, `.strong`), a
+   thing to know before saving (ACCENT-04's gold); danger (`danger.wash`, `.deep`, `.strong`), what
+   blocks the save. The bar is a 3px `border-left` in the tone's strong colour, the width of the book's
+   selected-row bar (`shadow.selectedRowInset`), and nothing else has a border. Padding is the subdued
+   card's (12px 14px, within SHAPE-05's 12-16 step), radius the card's 10 (SHAPE-01), kept off the
+   barred side so the bar runs straight. Text is the deep tone (ACCENT-06).
+
+   The markup: the callout, then its one signpost, `<span class="pf-callout-glyph" aria-hidden="true">`
+   (⚠ for caution, ✕ for danger: a screen reader skips it, ICON-03), then the lines. A grid puts the
+   signpost in its own column and every line after it in the second, so wrapped text hangs clear of it.
+
+   `.modal-body .pf-callout p` beats `.modal-body p` (0,2,1 over 0,1,1), so a paragraph in a callout
+   cannot turn grey: that is how the Edit-id warning, a `<p>` with one class, ended up #6b7a8d. */
+.pf-callout {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: start;
+  margin-top: 14px; padding: 12px 14px; border-radius: 0 10px 10px 0;
+  /* conformance-ignore SHAPE-02 the callout's 3px bar, as tokens.json selectedRowInset, proposed to the book */
+  border-left: 3px solid transparent;
+  font-size: 12px; line-height: 1.5;
+}
+.pf-callout > * { grid-column: 2; }
+.pf-callout > .pf-callout-glyph { grid-column: 1; grid-row: 1; font-weight: 700; }
+.pf-callout-caution { background: #fff8e6; color: #8a6d1a; border-left-color: #c9a83f; }
+.pf-callout-danger  { background: #fdeaea; color: #c0392b; border-left-color: #e74c3c; }
+.modal-body .pf-callout p { color: inherit; font-size: 12px; line-height: 1.5; }
+.modal-body .pf-callout p + p { margin-top: 6px; }
 
 /* ── BACKUP AND RESTORE (WO-1.7) ─────────────────────────────────────────────
    The Settings dialog's backup section and the restore confirmation that replaces it (MODAL-06).
@@ -369,14 +405,8 @@ button, input, select, textarea { font-family: inherit; }
    #f8f9fb wash; and the success line is the deep green (ACCENT-06). */
 .backup-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .modal-body .backup-last { font-size: 11px; color: #6b7a8d; margin-top: 8px; }
-/* What the file holds. Caution wash, not danger: the file is not a problem, it is a thing to keep
-   carefully. The same gold as the strips at the top of the page (Planbook). */
-.backup-notice {
-  margin-top: 12px; padding: 10px 12px; border-radius: 8px;
-  background: #fff8e6; border: 1.5px solid #f0dfa8;
-}
-.modal-body .backup-notice p { color: #8a6d1a; font-size: 12px; line-height: 1.55; }
-.modal-body .backup-notice p + p { margin-top: 6px; }
+/* What the file holds is a caution `.pf-callout` (above), not danger: the file is not a problem, it is a
+   thing to keep carefully. The same gold as the strips at the top of the page (Planbook). */
 /* The drop target: dashed, the shape every teacher reads as "put a file here", and always visible
    rather than appearing on dragover, so there is a target to aim for (Planbook). Active while a file
    is dragged over it: the indigo wash. */
@@ -483,8 +513,8 @@ button, input, select, textarea { font-family: inherit; }
 /* Inside a dialog the body's own padding is the left edge. */
 .modal-body .pf-table th, .modal-body .pf-table td { padding-left: 0; }
 .modal-body .pf-table td .field-select { min-width: 200px; }
-/* A row's own actions, at its right-hand end (LIST-02): the id's "Edit id" (WO-1.10), with "📋 On paper"
-   beside it once the student has been printed. */
+/* A row's own actions, at its right-hand end (LIST-02): the id's "Edit id" (WO-1.10), with the "On paper"
+   badge beside it once the student has been printed. */
 .pf-table .pf-actions { text-align: right; }
 .pf-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 
@@ -500,7 +530,8 @@ button, input, select, textarea { font-family: inherit; }
 .stat-value { font-size: 20px; font-weight: 800; color: #1a1a2e; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .stat-label { font-size: 10px; font-weight: 700; color: #6b7a8d; letter-spacing: 0.8px; text-transform: uppercase; margin-top: 3px; }
 
-/* CHIP-01: the badges, wash and deep tone (ACCENT-06), each used with a glyph (CHIP-02). */
+/* CHIP-01: the badges, wash and deep tone (ACCENT-06), each with a glyph from CHIP-02's set (⏳ ✓ ✕ ↻ ⚠)
+   in its own aria-hidden span (ICON-03), or a word alone: New, Joins, Name change, Folder, On paper. */
 .badge-ok      { background: #eafaf1; color: #1a6b3a; }
 .badge-warn    { background: #fff3cd; color: #8a6d1a; }
 .badge-bad     { background: #fdeaea; color: #c0392b; }
@@ -512,7 +543,7 @@ button, input, select, textarea { font-family: inherit; }
   background: #eafaf1; color: #1a6b3a; font-size: 12px; line-height: 1.5;
 }
 /* Why "Add a student…" is not offered on a class already printed for (WO-1.13): a fact about the class,
-   not an error, so the info tone (ACCENT-06), opening with 📋 as the On paper badge does. */
+   not an error, so the info tone (ACCENT-06). Words only: an emoji would decorate body text (VOICE-02). */
 .roster-note {
   margin: 0 20px 12px; padding: 8px 11px; border-radius: 8px;
   background: #eef2ff; color: #4a5fbb; font-size: 12px; line-height: 1.5;
@@ -527,20 +558,16 @@ button, input, select, textarea { font-family: inherit; }
   border: 1.5px dashed #d0d8e4; background: #f8f9fb;
 }
 .file-pick-hint { display: block; font-size: 12px; color: #6b7a8d; margin-bottom: 8px; }
-/* What blocks the import (danger tone) and the folder cells that are not folders (caution tone, as the
-   backup notice). Each line names its row and its id. */
-.import-refusals, .import-notes, .id-warning { margin-top: 14px; padding: 10px 12px; border-radius: 8px; }
-.import-refusals { background: #fdeaea; color: #c0392b; }
-/* The id dialog's Planbook warning (WO-1.10) is the same caution box: a thing to know before saving,
-   not an error. */
-.import-notes, .id-warning { background: #fff8e6; color: #8a6d1a; border: 1.5px solid #f0dfa8; }
-.id-warning { font-size: 12px; line-height: 1.5; }
+/* What blocks the import is a danger `.pf-callout`, and the folder cells that are not folders a caution
+   one; each line names its row and its id. The id dialog's Planbook warning (WO-1.10) is a caution
+   callout too: a thing to know before saving, not an error. A callout's heading and list, and a reconcile
+   card's, share the two classes below; in a callout they take its deep tone, in a card the card's text. */
 .modal-body .import-box-head { font-size: 12px; font-weight: 700; line-height: 1.5; color: inherit; }
 .import-box-list { margin: 6px 0 0 18px; font-size: 12px; line-height: 1.5; }
 .import-box-list li + li { margin-top: 4px; }
 /* A class list brought in again over a class the year has (WO-1.11): a subdued card per class, its
-   lists of what changes one under another, and the students taken off the roster in the caution box
-   above (the folder notes' tone: a thing to see before saving, not an error). No control in it. */
+   lists of what changes one under another, and the students taken off the roster in a caution callout
+   (the folder notes' tone: a thing to see before saving, not an error). No control in it. */
 .reconcile-card + .reconcile-card { margin-top: 10px; }
 .reconcile-group { margin-top: 10px; }
 .modal-body .reconcile-note { margin-top: 6px; font-size: 12px; line-height: 1.5; color: inherit; }
@@ -593,8 +620,13 @@ button, input, select, textarea { font-family: inherit; }
   input, select, textarea { font-size: 16px; }
   /* Repeated on the classes, which out-rank the bare elements above and set 13px. */
   .field-input, .field-select { min-height: 44px; font-size: 16px; }
-  .file-pick-hint, .import-box-list, .modal-body .import-box-head, .roster-status, .id-warning,
+  .file-pick-hint, .import-box-list, .modal-body .import-box-head, .roster-status,
   .modal-body .reconcile-note { font-size: 13px; }
+  /* WO-1.18: the in-dialog callout and its paragraphs. */
+  .pf-callout, .modal-body .pf-callout p { font-size: 13px; }
+  /* The style book's touch row and panel subtitle (style-guide.html:707, 709). */
+  .row { padding: 12px 20px; min-height: 56px; }
+  .panel-title p { font-size: 13px; }
   /* WO-1.12: a class's Import toggle in the Planbook view. */
   .toggle-btn { min-height: 44px; font-size: 12px; padding: 0 14px; }
   .modal-body .pick-note { font-size: 13px; }
@@ -608,6 +640,7 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 640px) {
   .main { padding: 10px; gap: 12px; }
   .panel-header { padding: 14px 14px 0; }
+  .row { padding: 9px 14px; }
   .install-banner, .backup-nag, .presentation-strip {
     padding: 10px 14px;
     padding-left: max(14px, env(safe-area-inset-left, 0px));
