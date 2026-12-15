@@ -27,6 +27,12 @@ Phase 7's work orders live in **Planbook's** `plans/work-orders/`, under Planboo
 **They are run by a three-agent pipeline** (`/wo <id>`): an orchestrator, an implementer, and a read-only
 verifier that reads the work cold. It is Planbook's, streamlined: [`work-orders/README.md`](work-orders/README.md)
 § The pipeline. *(Phase 1's work orders, 2026-12-13: [`work-orders/phase-1-shell-store-roster.md`](work-orders/phase-1-shell-store-roster.md);
+Phases 2–5's, 2026-12-15, written together for the Dec 23 review (the owner's call):
+[`phase-2-signin-folders.md`](work-orders/phase-2-signin-folders.md),
+[`phase-3-print.md`](work-orders/phase-3-print.md),
+[`phase-4-split-review.md`](work-orders/phase-4-split-review.md),
+[`phase-5-file-to-drive.md`](work-orders/phase-5-file-to-drive.md), run in the one order set in
+[`run-order.md`](work-orders/run-order.md);
 the Ship 1 gate: [`work-orders/gates.md`](work-orders/gates.md).)*
 
 A work order that contradicts this roadmap is wrong. Keep both ticked together.
@@ -351,6 +357,9 @@ spent.
       *(Phase 1 review, 2026-12-14: the core cannot yet wait for a write to land — `update()` only starts
       the store's 800 ms debounce — so a filing made just before the app is killed is lost and uploaded
       again. This box needs an awaitable write and a core-contract amendment.)*
+      *(2026-12-15, Phase 2's decisions: a confirmed section whose student has no folder is held as
+      unresolved with the reason `no_folder`, not attempted and refused: in review by WO-4.5, which adds the
+      reason to data-model.md § Runs, and again at upload by WO-5.6. The awaitable write is WO-5.1.)*
 - [ ] **Tag every upload** with Drive `appProperties` (`studentId`, `assignmentId`, `runId`), as Planbook tags
       its synced document with `appProperties.docId`. The files then describe themselves, in Drive.
 - [ ] **Rebuild and check the record from Drive**: list this app's own files by their tags — `drive.file`

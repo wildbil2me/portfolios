@@ -16,7 +16,8 @@ The pipeline and its reasons are in `plans/work-orders/README.md` § The pipelin
 ### 1. Resolve, and check the gates
 
 - **The argument** is a work order id, `next`, or `verify <id>`. `next` is the first `⬜ NOT STARTED`
-  row of the running order in the open phase's file under `plans/work-orders/`.
+  row of `plans/work-orders/run-order.md` whose dependencies are all `✅ DONE` (until Ship 1's gate passes;
+  name any row skipped as blocked, and why), or, with no run order, of the open phase's file.
 - **Read the work order** from its phase file. Every id under **Depends on** must be `✅ DONE`. If one is
   not, stop and report which, and why it blocks. Do not start "the parts that don't depend on it".
 - **The phase file's ordering rules** (e.g. "WO-1.7 lands before WO-1.9") are gates too.

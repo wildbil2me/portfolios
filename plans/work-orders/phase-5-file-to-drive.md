@@ -1,0 +1,428 @@
+# Phase 5 work orders — File to Drive
+
+**Phase goal:** confirmed sections land in the right folders, and the app can say exactly what it did
+([`../ROADMAP.md`](../ROADMAP.md) Phase 5).
+
+Read before starting anything here: [`../ROADMAP.md`](../ROADMAP.md) § The risk and § What "Ship 1" means,
+[`../../docs/core-contract.md`](../../docs/core-contract.md) § 2c, § 2e, § 3 and § 4,
+[`../../docs/data-model.md`](../../docs/data-model.md) § Filings and § Runs,
+[`../../docs/spike-folder-access.md`](../../docs/spike-folder-access.md), and
+[`../work-orders/gates.md`](gates.md) WO-G1.
+
+*Written 2026-12-15, before the phase opened (the owner's call), so the Dec 23 review can size Ship 1 on
+work orders. Read each against the tree as it is when it runs.*
+
+**This is the phase where a mistake is seen by a student.** The folders are shared with the students as
+viewers, so a file that lands in the wrong folder shows one student another's graded work the moment it
+lands (ROADMAP § The risk). Three things make that acceptable, and every work order here keeps them:
+
+1. **Only confirmed sections are filed** (core-contract.md § 4). An unresolved or unconfirmed section handed
+   to the file job is refused by page range, never skipped silently.
+2. **The folder is the student's current one**, read at filing time from the roster snapshot, joined on the
+   student id in the code (rubricPrint §15). Never a folder remembered from printing or from the review.
+3. **Every failure is loud and per student.** A refused upload names the student and offers the fix; the
+   rest of the run goes on (DESIGN.md § Direction, the caution).
+
+**And one rule from the project's own instructions that this phase is the most likely to break: no student
+data in any web address** (CLAUDE.md, WO-1.5). A file name holds the student's name, so it goes in the
+upload's request body, never in a URL. **A Drive search (`files.list`) puts its query in the address**, so
+no search may name a student id, a name or anything else about a student: search by an app-wide tag and
+filter what comes back, in the page (WO-5.3, WO-5.7).
+
+**The open problem this phase opens with** (the roadmap's note on "Record each filing", from the Phase 1
+review): the core cannot wait for a save to land, so a filing recorded just before the app dies can be lost,
+and its file uploaded again. A save that can be awaited narrows that window but cannot close it: there is
+always a moment after Drive says "uploaded" and before the record is on disk. **What closes it is the order
+of operations plus the tags**: write the intent, upload with tags, record the filing, and on the next load
+ask Drive about any intent left open (WO-5.1, WO-5.3, WO-5.7).
+
+## Running order
+
+*This table gives the phase's dependencies. The order work orders are run in, across Phases 2–5, is
+[`run-order.md`](run-order.md) (2026-12-15).*
+
+| # | Work order | Size | 🚩 | Depends on |
+|---|---|---|---|---|
+| 1 | [WO-5.1](#wo-51--a-save-the-core-can-wait-for-and-the-runs-open-uploads) A save the core can wait for, and the run's open uploads | S | 🚩 | WO-1.18 |
+| 2 | [WO-5.2](#wo-52--upload-one-pdf-per-confirmed-section) Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.2 |
+| 3 | [WO-5.3](#wo-53--tag-every-upload) Tag every upload | S | | WO-5.2 |
+| 4 | [WO-5.4](#wo-54--record-each-filing-and-the-run) Record each filing, and the run | M | 🚩 | WO-5.1, WO-5.3 |
+| 5 | [WO-5.5](#wo-55--2-and-3-never-an-overwrite) `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 |
+| 6 | [WO-5.6](#wo-56--a-refused-upload-fails-loudly-for-that-student) A refused upload fails loudly for that student | M | 🚩 | WO-5.4, WO-2.5 |
+| 7 | [WO-5.7](#wo-57--rebuild-and-check-the-record-from-drive) Rebuild and check the record from Drive | M | | WO-5.4 |
+| 8 | [WO-5.8](#wo-58--progress-and-a-dropped-run-resumed) Progress, and a dropped run resumed | M | | WO-5.7 |
+| 9 | [WO-5.9](#wo-59--the-run-report) The run report | S | | WO-5.4 |
+| 10 | [WO-5.10](#wo-510--the-ship-1-run) The Ship 1 run | M | 🚩 | every Phase 2–5 work order |
+
+*WO-5.1 touches only the store and the contract, so it can run any time, in parallel with Phases 2–4.*
+**Until WO-5.4 lands, nothing uploads into a real student's folder**: uploads go to test folders only, because
+a file with no record is a file the app will not know it filed.
+
+**At the Dec 23 review**, WO-5.8's resume is the roadmap's named deferral candidate ("the resumable upload"):
+without it, a dropped run is finished by running the same scan again, and WO-5.7's check keeps that from
+filing anything twice. WO-5.9's downloadable report can also follow Ship 1; the run record itself cannot.
+
+---
+
+## WO-5.1 — A save the core can wait for, and the run's open uploads
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-1.18
+**Closes roadmap** (no box — the prerequisite the roadmap's note on "🚩 **Record each filing**" names: "an
+awaitable write and a core-contract amendment")
+
+**Why it exists.** `store.update(fn)` changes the year in memory and starts an 800 ms timer; it returns before
+anything is on disk, and the core cannot wait for it (WO-1.16's Out of scope). For a print record that is
+fine. For a filing it is not: a filing must be durable as its upload lands (data-model.md § Filings), and
+before an upload starts, its intent must be durable too, so a crash in between leaves a trace to check
+against Drive rather than nothing.
+
+**Reference.** `app/shell/store.js` (`update()`, `flush()`, which already resolves when nothing is left
+unsaved, and `core`); core-contract.md § 2c; data-model.md § Runs (the one record edited in place).
+
+**Deliverables**
+- **The contract's `store.update(fn)` returns a promise** that resolves `true` once a write containing this
+  change has landed, and `false` if that write failed (the save chip already shows why). Callers that do not
+  need it ignore it, as every caller does today. core-contract.md § 2c says so, and says the module's store
+  must give the same promise through Planbook's `update()` (recorded in data-model.md § In Planbook, for
+  Phase 7).
+- In the standalone, `store.core.update()` schedules as now and resolves through `flush()`; it does not make
+  every core write immediate, and the debounce stays for the shell's own edits.
+- **The run's open uploads**, in data-model.md § Runs: `run.open`, a list of `{ studentId, assignmentId,
+  pages, name, folderId }`, one entry added (and awaited) **before** each upload starts and removed in the
+  same save that writes that upload's filing. The run is already the block's one record completed in place,
+  so this adds no new kind of edit. A run left `"filing"` with entries in `open` is an interrupted run whose
+  open uploads are unknown, and WO-5.7 settles them against Drive.
+- `tools/tests/store.test.mjs` grows, with a backend whose `put()` can be held open: the promise does not
+  resolve while the write is held, resolves `true` when it lands, `false` when it fails; an edit made during
+  a held write is in the next write, and its promise waits for that one.
+
+**Out of scope**
+- Any filing code (WO-5.4). Changing how the shell's own edits save.
+
+**Acceptance**
+- [ ] `store.core.update()` returns a promise that resolves only after the write holding its change has
+      landed, and `false` on a failed write (tests with a held backend).
+- [ ] An edit made while a write is in flight resolves only when the following write lands.
+- [ ] core-contract.md § 2c and data-model.md § Runs and § In Planbook say what this changed, and why.
+- [ ] Every existing caller of `update()` behaves as before (the whole test suite passes unchanged).
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-5.2 — Upload one PDF per confirmed section
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-4.7, WO-2.2
+**Closes roadmap** Phase 5 → "🚩 Upload one PDF per confirmed section into the student's current folder; name
+from the pattern."
+
+**Why it exists.** This is the act the whole app exists for. Each confirmed section becomes its own PDF and
+goes into the folder the student has **now**, under the name the review showed.
+
+**Reference.** core-contract.md § 2e (`uploadPdf`, a refusal returned as a value) and § 4 (only confirmed
+sections); spike-folder-access.md (upload into a folder by id works under `drive.file`, picked or not); the
+spike's upload call in `app/spike/folder-access.js`.
+
+**Deliverables**
+- `uploadPdf({ folderId, name, bytes, appProperties })` in `app/google/`: a multipart upload to Drive with
+  the metadata (name, parent, properties) in the body and `supportsAllDrives=true`; → `{ fileId }` or a
+  named refusal (`upload_refused` with Google's status, `not_signed_in` on a 401 after calling WO-2.2's
+  `refused()`, `network`). Never throws for a Google answer.
+- `app/core/pdf/section-pdf.js`: the section's pages copied out of the scan into a new PDF with pdf-lib.
+- `app/core/logic/file-job.js`: `fileSections(sections, ctx)`, where `ctx` holds the roster snapshot, the
+  libraries, the adapter and the store. It takes **only confirmed sections** and refuses any other by page
+  range; reads each student's `folderId` from the snapshot at that moment; uploads one at a time; returns
+  per section filed `{ fileId, name }` or refused `{ why }`.
+- **On the review screen**: **File N confirmed sections**, asking for a token on that tap (WO-2.2's
+  `ensureToken()`), then filing.
+
+**Out of scope**
+- The record (WO-5.4) and tags (WO-5.3); until both land, filing is enabled on localhost only and the screen
+  says it is a test. Retries and resume (WO-5.6, WO-5.8).
+
+**Acceptance**
+- [ ] On localhost, with test folders mapped to fictional students, each confirmed section lands as one PDF in
+      its student's folder, named as the review showed, holding exactly its pages.
+- [ ] An unresolved or unconfirmed section handed to `fileSections()` is refused by page range, and nothing
+      is uploaded for it (a test with a fake adapter).
+- [ ] A student whose folder was changed after the review gets the new folder (a test).
+- [ ] The file name travels only in the request body; no address holds a name or student id
+      (`addresses.test.mjs` lists the upload call).
+- [ ] `node tools/test.mjs` passes, and the seam check passes.
+
+**Traps**
+- **Uploading in parallel** to save time makes a refused upload and a dropped connection much harder to say
+  plainly. One at a time; thirty uploads of a few hundred KB each is not slow.
+- **The folder from the review.** Read it from the snapshot when the upload starts.
+
+---
+
+## WO-5.3 — Tag every upload
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-5.2
+**Closes roadmap** Phase 5 → "**Tag every upload** with Drive `appProperties` (`studentId`, `assignmentId`,
+`runId`), as Planbook tags its synced document with `appProperties.docId`. The files then describe
+themselves, in Drive."
+
+**Why it exists.** Under `drive.file` the app can always see the files it created. Tagged, each filed PDF
+says whose it is, for which assignment and from which run, so a lost record can be rebuilt and a crash can
+be settled (WO-5.7), from Drive alone.
+
+**Reference.** Planbook `src/drive-sync.js` (`appProperties.docId`); the CLAUDE.md rule on addresses.
+
+**Deliverables**
+- Every upload carries `appProperties`: `pf: "1"` (the app-wide tag every search uses), `studentId`,
+  `assignmentId`, `runId`, and `pages` (the scan's range).
+- `findFiledFiles()` in `app/google/`: lists this app's files with `appProperties has { key='pf' and
+  value='1' }`, paged, with their properties, `trashed` state and parents, and **filters by student or run in
+  the page**, never in the query.
+- A test that every query string `app/google/` builds contains no student id, name or run id.
+
+**Acceptance**
+- [ ] A filed PDF shows the five properties (read back with `findFiledFiles()`).
+- [ ] Every Drive search's address holds only the `pf` tag; the test proves no student id, name or run id
+      can reach a query string.
+- [ ] `node tools/test.mjs` passes, including `addresses.test.mjs`.
+
+**Traps**
+- **`files.list?q=…studentId…`** is the natural query and it puts a student id in an address. Search by
+  `pf`, filter locally. A teacher's whole year is a few thousand files: one paged list.
+
+---
+
+## WO-5.4 — Record each filing, and the run
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-5.1, WO-5.3
+**Closes roadmap** Phase 5 → "🚩 **Record each filing**: Drive file id, student, assignment, folder, file
+name, pages, run, date. The file id is the permanent handle: it survives the teacher renaming or moving the
+file."
+
+**Why it exists.** The record is what the make-up list, `(2)` and the run report read, and the app cannot
+learn any of it from the folders. So it is written as each upload lands, never in a batch at the end, and the
+run is recorded even when it files nothing (data-model.md § Filings, § Runs; rubricPrint §17).
+
+**Reference.** data-model.md § Filings and § Runs; core-contract.md § 3 (File row); WO-5.1 (the awaited save
+and `run.open`).
+
+**Deliverables**
+- `fileSections()` (WO-5.2) now, in order, for a run:
+  1. writes the run record as `"filing"` with the scan's name, size and SHA-256 and `pagesScanned`, **and
+     awaits it**;
+  2. for each section: adds its entry to `run.open` and **awaits it**; uploads; on success writes the filing
+     and removes the `open` entry **in one save, and awaits it**; on refusal removes the entry and adds to
+     `run.refused`;
+  3. completes the run: `"done"`, `pagesFiled`, `pagesUnresolved`, `unresolved` (every unresolved section's
+     range and reason), awaited.
+- If an awaited save fails, the run stops before the next upload and says so: an upload whose record cannot
+  be kept must not be followed by another.
+- **An interrupted run** (left `"filing"`) is shown on the File screen on the next load, with its filings
+  intact and its open uploads waiting for WO-5.7's check.
+- `tools/tests/file-job.test.mjs`, with a fake adapter and a held store: the order of writes; a crash between
+  upload and record leaves the entry in `open`; a run that files nothing is recorded as `"done"` with its
+  unresolved pages; `pagesFiled + pagesUnresolved === pagesScanned`.
+
+**Acceptance**
+- [ ] Each filing record holds every field data-model.md § Filings names, and is written as its upload lands.
+- [ ] A run that files nothing is still recorded, with its unresolved ranges.
+- [ ] The run's page totals balance on every run (a test, and on the File screen).
+- [ ] A save that fails stops the run before the next upload (a test).
+- [ ] An interrupted run shows on the next load with its filings.
+- [ ] `node tools/test.mjs` passes, and the seam check passes.
+
+---
+
+## WO-5.5 — `(2)` and `(3)`, never an overwrite
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-5.4, WO-4.11
+**Closes roadmap** Phase 5 → "🚩 `(2)`, `(3)` for resubmissions, from the filing record. Never overwrite."
+
+**Why it exists.** A resubmission is evidence of its own, and the first attempt may already be graded. Drive
+allows two files with one name, so "never overwrite" means always creating a new file, and the number comes
+from the record, because the folder cannot be listed (DESIGN.md § Upload).
+
+**Reference.** WO-4.11's `suffixFor()`; data-model.md § Derived, never stored.
+
+**Deliverables**
+- Each upload's name is computed **at upload time** from the record as it stands then, so two sections for
+  one student in the same run are `…` and `… (2)`, and a run after an earlier one continues the count.
+- The upload never names an existing file id and never calls an update: every upload is `files.create`.
+- Tests: a third submission is `(3)`; two in one run are numbered in order; a filing deleted in Drive still
+  counts (the record is not edited by deletion; WO-5.7 names it).
+
+**Acceptance**
+- [ ] The second filing for a student and assignment is named `(2)`, the third `(3)`, from the record.
+- [ ] No code path in `app/google/` updates or replaces an existing file (a grep for update and PATCH calls).
+- [ ] Two sections for one student in one run file as two files, numbered.
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-5.6 — A refused upload fails loudly for that student
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-5.4, WO-2.5
+**Closes roadmap** Phase 5 → "🚩 **A refused upload fails loudly for that student**, names them, and offers
+"pick this folder"; the rest of the run continues (DESIGN.md § Direction, the caution)."
+
+**Why it exists.** Writing into a folder the app never picked works today, but no Google documentation says
+it will keep working (DESIGN.md § Direction, the caution). If it is tightened, uploads start failing, and the
+documented fix is to pick the folder. A folder can also be deleted, or the app's access removed. Each of
+these must name the student and offer the fix, and must not stop the other twenty-nine.
+
+**Reference.** DESIGN.md § Direction (the caution, and "still untested: removing the app's access");
+WO-2.5's single pick; WO-2.2 (`ensureToken()`, `refused()`).
+
+**Deliverables**
+- **Refusals by kind**, each a named value and a sentence:
+  - `upload_refused` (403 or 404 on the folder): "Joy Adeyemi's folder refused the file." with **Pick this
+    folder**, which opens WO-2.5's single pick for that student, updates their folder, and retries that
+    section alone.
+  - `not_signed_in` (401, the token lapsed or the access was removed): the run **pauses** after the current
+    section and asks to sign in; on that tap it continues where it stopped. Never a timer.
+  - `network`: the section is left open and the run pauses with **Try again**.
+  - `no_folder` at upload time (the folder was removed after the review): held as unresolved, not attempted.
+- The run goes on after `upload_refused` and `no_folder`; it pauses on `not_signed_in` and `network`, because
+  those will fail for everyone.
+- A refused section stays in the review as unresolved with its reason, ready to file again.
+- 👤 the untested case: remove the app's access in the Google account's security settings mid-run, on test
+  folders, and record what happens.
+
+**Acceptance**
+- [ ] A section whose folder refuses (a test folder the account cannot write to) is named with its student,
+      and the other sections file.
+- [ ] Pick this folder, then the retry, files that section into the newly picked folder.
+- [ ] A 401 mid-run pauses after the current section; signing in continues from the next one, with nothing
+      filed twice (a test with a fake adapter).
+- [ ] 🙋 On test folders: removing the app's access in Google account settings mid-run pauses the run with a
+      sign-in request, and signing in again continues it. What Google returned is recorded in `TESTING.md`
+      and DESIGN.md's "still untested" line is replaced with the result.
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-5.7 — Rebuild and check the record from Drive
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-5.4
+**Closes roadmap** Phase 5 → "**Rebuild and check the record from Drive**: list this app's own files by their
+tags — `drive.file` can always see files the app created — to restore a lost filing record, and to name any
+filed file since deleted or trashed rather than counting it as turned in."
+
+**Why it exists.** Three ways the record and Drive can disagree, each settled from the tags: a crash left an
+upload open (did it land or not?); a record was lost (restored from an old backup, or a new device); a
+teacher deleted a filed file (it is not turned in any more, whatever the record says).
+
+**Reference.** WO-5.3's `findFiledFiles()`; WO-5.1's `run.open`; data-model.md § Filings ("whether that check
+also writes a marker is decided in Phase 5").
+
+**Deliverables**
+- `app/core/logic/reconcile-drive.js`, pure: `compare(block, files)` → `{ settled, missing, gone }`:
+  - **settled**: each `run.open` entry matched to a tagged file (same run, student, assignment, pages), which
+    becomes its filing; an entry with no file is closed as not uploaded.
+  - **missing**: tagged files with no filing in the record, proposed as filings to restore.
+  - **gone**: filings whose file is trashed or no longer listed.
+- **Check against Drive**, on the File screen (and offered automatically when an interrupted run is found):
+  shows the three lists and **applies settled and missing only on the teacher's confirmation**, in one save.
+- **Gone is shown, not written**: the make-up list and turned-in counts (Phase 6) treat a gone filing as not
+  turned in when a check has run, and the record keeps the filing. *(The decision data-model.md left to
+  Phase 5: no marker is written, because a file restored from Drive's trash would then need the marker
+  removed. data-model.md § Filings is updated to say so.)*
+- Tests for each list, including an interrupted run with one landed and one unlanded upload.
+
+**Acceptance**
+- [ ] An interrupted run's open upload that landed becomes a filing after the check; one that did not is
+      closed and its section can be filed again.
+- [ ] With the record's filings removed (a restored older backup), the check proposes every tagged file as a
+      filing, and confirming restores them.
+- [ ] A filed file trashed in Drive is named as gone, and nothing in the record is deleted.
+- [ ] The check's only Drive search is by the `pf` tag (WO-5.3's test covers it).
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-5.8 — Progress, and a dropped run resumed
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-5.7
+**Closes roadmap** Phase 5 → "Progress shown per file; a dropped connection mid-run resumes without
+re-uploading what landed."
+
+**Why it exists.** Thirty uploads on school wifi take a minute or two, and wifi drops. The teacher should see
+where the run is, and a drop should cost nothing but a tap.
+
+**Deliverables**
+- **Progress per file** on the File screen: each section's state (waiting, uploading, filed, refused), and
+  "12 of 30 filed".
+- **Resume**: an interrupted or paused run continues with the sections that have no filing, after WO-5.7's
+  check has settled any open upload. A section with a filing is never uploaded again in the same run.
+- The scan must be dropped in again to resume after a reload (it is not kept, by design); the run is matched
+  by its SHA-256, and a different file is refused by name.
+
+**Acceptance**
+- [ ] Progress shows each section's state and the running count.
+- [ ] With the network cut after 10 of 30 uploads, resuming files the remaining 20 and nothing twice (on
+      test folders, checked in Drive).
+- [ ] After a reload, dropping the same scan resumes the run; a different scan is refused as not this run's.
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-5.9 — The run report
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-5.4
+**Closes roadmap** Phase 5 → "Run report kept: what was filed where, what stayed unresolved, the scan's hash —
+not the scan (rubricPrint §17)."
+
+**Why it exists.** The refused run is the one somebody needs to reconstruct later (rubricPrint §17). The run
+record already holds what happened; the teacher needs to read it, and to keep it outside the app if they
+choose.
+
+**Deliverables**
+- **The run's summary** at the end of every run, and for any past run from the File screen: filed (student,
+  file name, folder), refused (student, why), unresolved (page range, reason), the arithmetic, the scan's name
+  and SHA-256.
+- **Download the report** as a plain text file, named by the run's date only (no student data in the file
+  name, so it can sit in Downloads safely).
+- The scan is not kept anywhere; the summary says "Keep the paper and the scan until the filed copies are
+  checked." (ROADMAP § The risk).
+
+**Acceptance**
+- [ ] Every run, including one that filed nothing, has a summary, reachable later.
+- [ ] The downloaded report lists every filed, refused and unresolved section and the scan's SHA-256, and its
+      file name holds only a date.
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-5.10 — The Ship 1 run
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** every Phase 2–5 work order
+**Closes roadmap** Phase 5 → "🚩 **Ship 1 run**: one real class, one homework assignment, end to end, every
+page reconciled, the filed PDFs opened and checked in three students' folders."
+
+**Why it exists.** Ship 1 is judged on criteria, on the real run, not on how finished it feels (ROADMAP § What
+"Ship 1" means). This work order is that run, done once, recorded, and handed to WO-G1 as its evidence.
+
+**Reference.** ROADMAP § What "Ship 1" means; gates.md WO-G1; rubricPrint §13 (grade the paper, then scan).
+
+**Deliverables**
+- **The owner's sitting** (👤), on the laptop, on the live site, with one real class and a homework
+  assignment (a low-stakes first run, rubricPrint's laddered rollout):
+  1. A backup downloaded first.
+  2. Folders confirmed for the class (no student with "no folder yet").
+  3. Printed, duplex, preflight passed; sheets handed out and collected.
+  4. Graded on paper, then scanned at 300 dpi.
+  5. Reviewed: every unresolved section resolved or left unresolved on purpose; the arithmetic checked by
+     hand against the scan's page count.
+  6. Filed.
+  7. **Three students' folders opened in Drive** (from the teacher's account), each filed PDF opened and
+     checked page by page against the paper.
+  8. A backup downloaded after.
+- **`TESTING.md` § WO-5.10**: the date, the class size and page counts, the arithmetic, every unresolved
+  section and what was done with it, any refusal, and the three checks, **with no student names**.
+- The paper and the scan kept until all filed copies have been checked (a desk rule, written in the record).
+
+**Acceptance**
+- [ ] 🙋 One real class and one homework assignment are filed end to end, recorded in `TESTING.md` without
+      names.
+- [ ] 🙋 Pages ready + unresolved = scanned, checked by hand against the scan.
+- [ ] 🙋 Three students' filed PDFs are opened in their folders and match the paper, page for page.
+- [ ] 🙋 No file landed in a folder other than its student's (each filed file's folder, from the run report,
+      matches the student's folder on the Roster screen).
+- [ ] `node tools/test.mjs` passes on the commit the run used.

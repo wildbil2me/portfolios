@@ -1,0 +1,83 @@
+# Ship 1 run order
+
+**Set 2026-12-15, the owner's call.** Phases 2–5 were written together, and their work orders cross phase
+lines (WO-3.12 waits for WO-4.1; WO-5.2 waits for WO-4.7). So until Ship 1 passes its gate, **this list is
+the running order `/wo next` follows**, not each phase file's own table. A phase file's table still gives that
+phase's dependencies; this list puts all forty in one line.
+
+**`/wo next` takes the first row here that is `⬜ NOT STARTED` and whose dependencies are all `✅ DONE`.** If
+a row is blocked (say, WO-4.2 waiting for the field test), `next` moves on to the next row that isn't blocked,
+and says which row it skipped and why. One work order runs at a time: they share a working tree, and every one
+edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
+
+## How the order was set
+
+1. **The field test first.** WO-4.1 is the only step that needs hours at the copier, and it is the last
+   chance to move the code's size or position. Its chain (WO-3.1 → 3.5) is all core: no Google, no screen,
+   and S/M sized. So it leads, and the sitting is booked while the rest goes on.
+2. **Owner prep early.** WO-2.3 needs the Picker key made in the Cloud console (🙋, by the owner, never in
+   chat), so sign-in and the Picker come right after the field-test kit is ready.
+3. **Unblocked core next.** WO-4.3, WO-4.5 and WO-5.1 depend on nothing unfinished, and the review screen and
+   filing both stand on them.
+4. **Deferral candidates last in their block** (marked ✂), so trimming them at the Dec 23 review blocks
+   nothing that follows.
+5. **WO-4.2 and WO-4.10 wait for the field test's numbers** and are revised from them before they run.
+
+## The order
+
+| # | Work order | Size | 🚩 | Depends on | Note |
+|---|---|---|---|---|---|
+| | **A. The field-test kit** | | | | |
+| 1 | WO-3.1 The payload and the QR writer | S | 🚩 | WO-1.18 | |
+| 2 | WO-3.2 The libraries handed in, and a browser check page | S | | WO-3.1 | |
+| 3 | WO-3.3 Stamp page 1 | M | 🚩 | WO-3.2 | |
+| 4 | WO-3.4 Read a code, and preflight | M | 🚩 | WO-3.3 | |
+| 5 | WO-3.5 One PDF per class, padded for duplex | S | | WO-3.4 | Book the copier sitting now |
+| 6 | WO-4.1 Field test on real paper | M | 🚩 | WO-3.5 | 🙋 the owner's sitting; rows 7–22 go on meanwhile |
+| | **B. Sign-in and folders** | | | | |
+| 7 | WO-2.1 Google sign-in | M | | WO-1.18 | |
+| 8 | WO-2.2 Sign-out and an expired token | S | | WO-2.1 | |
+| 9 | WO-2.3 The Picker: a range of folders | M | 🚩 | WO-2.1 | 🙋 make the Picker key first |
+| 10 | WO-2.4 The app proposes, the teacher confirms | L | 🚩 | WO-2.3 | |
+| | **C. Core that blocks review and filing** | | | | |
+| 11 | WO-4.3 The boundary rule | S | 🚩 | WO-3.1 | |
+| 12 | WO-4.5 Quarantine, don't refuse | M | 🚩 | WO-4.3 | |
+| 13 | WO-5.1 A save the core can wait for | S | 🚩 | WO-1.18 | |
+| 14 | WO-2.7 Who has no folder yet | S | 🚩 | WO-1.18 | |
+| 15 | WO-2.5 One student's folder | S | | WO-2.3 | ✂ |
+| 16 | WO-2.6 Change a student's folder later | S | | WO-2.4, WO-2.5 | ✂ |
+| | **D. The Print screen** | | | | |
+| 17 | WO-3.6 Choose the prompt Doc | S | 🚩 | WO-2.3 | |
+| 18 | WO-3.7 The Doc's tabs | S | | WO-3.6 | |
+| 19 | WO-3.8 The assignment | S | | WO-3.6 | |
+| 20 | WO-3.9 Export the chosen tab, kept as the snapshot | M | | WO-3.7 | Corrects the route A text |
+| 21 | WO-3.10 Warn when the stamp areas hold something | S | | WO-3.4, WO-3.9 | |
+| 22 | WO-3.11 Choose the students | S | | WO-3.5, WO-2.7 | |
+| 23 | WO-3.12 Print, confirm, record | M | 🚩 | WO-3.8, 3.10, 3.11, WO-4.1 | Waits for the field test |
+| | **E. Split and review** | | | | |
+| 24 | WO-4.2 Read every page: crop, then deep pass | M | | WO-4.1 | Revised from the field test first |
+| 25 | WO-4.4 Every page kept, blanks labelled | S | 🚩 | WO-4.2, WO-4.3 | |
+| 26 | WO-4.7 The review screen | M | | WO-4.2, WO-4.5 | |
+| 27 | WO-4.6 The arithmetic on screen | S | 🚩 | WO-4.5, WO-4.7 | |
+| 28 | WO-4.8 Move, merge, split, assign | L | | WO-4.7 | |
+| 29 | WO-4.11 Already filed, shown as `(2)` | S | | WO-4.7 | |
+| 30 | WO-4.10 Memory, measured and said | M | | WO-4.2, WO-4.7 | Revised from the field test first |
+| 31 | WO-4.9 Mixed classes and assignments in one scan | S | | WO-4.7 | ✂ |
+| | **F. File to Drive** | | | | |
+| 32 | WO-5.2 Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.2 | Test folders only until row 34 |
+| 33 | WO-5.3 Tag every upload | S | | WO-5.2 | |
+| 34 | WO-5.4 Record each filing, and the run | M | 🚩 | WO-5.1, WO-5.3 | |
+| 35 | WO-5.5 `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 | |
+| 36 | WO-5.6 A refused upload fails loudly | M | 🚩 | WO-5.4, WO-2.5 | Without WO-2.5, its fix button points to WO-2.4 |
+| 37 | WO-5.7 Rebuild and check the record from Drive | M | | WO-5.4 | |
+| 38 | WO-5.9 The run report | S | | WO-5.4 | ✂ |
+| 39 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ |
+| 40 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed | 🙋 one real class |
+
+## At the Dec 23 review
+
+- **Aim to have block A done and the copier sitting held**, with B under way. If WO-4.1 hasn't run by then,
+  every row from 23 on is at risk: say so at the review, not after.
+- **Trim from the ✂ rows.** Trimming WO-2.5 means WO-5.6's "pick this folder" opens the range Picker
+  (WO-2.4) instead; the work order is amended when trimmed.
+- **Re-cut this list then**, from what is done, and date the change here.

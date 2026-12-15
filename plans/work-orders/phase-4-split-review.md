@@ -1,0 +1,429 @@
+# Phase 4 work orders — Split & review a scan
+
+**Phase goal:** a scan becomes per-student sections the teacher has checked, with every page accounted for
+([`../ROADMAP.md`](../ROADMAP.md) Phase 4).
+
+Read before starting anything here: [`../../docs/qr-spec.md`](../../docs/qr-spec.md) § 2 (reading a code)
+and § 8 (the field test), [`../../docs/DESIGN.md`](../../docs/DESIGN.md) § Part 2 (splitting rules and the
+review screen), [`../../docs/core-contract.md`](../../docs/core-contract.md) § 3 (a split and a review write
+nothing), and rubricPrint `docs/decisions.md` §3, §5, §12, §28 and § Known limits.
+
+*Written 2026-12-15, before the phase opened (the owner's call), so the Dec 23 review can size Ship 1 on
+work orders. **WO-4.2 and WO-4.10 are provisional**: they depend on what the field test (WO-4.1) measures,
+and are revised in its maintenance step before either runs. The rest depend only on the rules, which the
+field test does not move.*
+
+**What this phase rests on.** A split is a **proposal**, and the review is where a person accepts it
+(rubricPrint §6). Nothing in this phase writes to the record or reaches Drive: the core returns sections,
+the screen shows them, and filing (Phase 5) takes only what the teacher confirmed (core-contract.md § 4).
+That is what lets the review be thorough without being careful about side effects.
+
+**Four rules for this phase, all rubricPrint's, all field-tested:**
+
+1. **A code starts a section; every page after it belongs to that student until the next code. Nothing else
+   is inferred** (§3). Not page counts, not blank pages, not handwriting.
+2. **Every page is kept, blanks included and labelled** (§5, which deleted a whole drop-blanks subsystem).
+3. **The run always finishes, and quarantines what it is unsure of** (§28). One absent student never blocks
+   thirty correct sections, and an unsure section is never filed until the teacher resolves it.
+4. **The arithmetic is on screen on every run**: pages ready + pages unresolved = pages scanned.
+
+**Memory is the real limit, not time** (rubricPrint § Known limits: ~1.7 GB for a 35-student scan in Node,
+doubled when a code needs the deep pass). Filing is a laptop job. Every work order that renders pages
+renders the smallest thing it can, into one reused canvas, and releases each page.
+
+## Running order
+
+*This table gives the phase's dependencies. The order work orders are run in, across Phases 2–5, is
+[`run-order.md`](run-order.md) (2026-12-15).*
+
+| # | Work order | Size | 🚩 | Depends on |
+|---|---|---|---|---|
+| 1 | [WO-4.1](#wo-41--field-test-on-real-paper) Field test on real paper | M | 🚩 | WO-3.5 |
+| 2 | [WO-4.2](#wo-42--read-every-page-the-crop-first-then-the-deep-pass) Read every page: the crop first, then the deep pass *(provisional)* | M | | WO-4.1 |
+| 3 | [WO-4.3](#wo-43--the-boundary-rule) The boundary rule | S | 🚩 | WO-3.1 |
+| 4 | [WO-4.4](#wo-44--every-page-kept-blanks-labelled) Every page kept, blanks labelled | S | 🚩 | WO-4.2, WO-4.3 |
+| 5 | [WO-4.5](#wo-45--quarantine-dont-refuse) Quarantine, don't refuse | M | 🚩 | WO-4.3 |
+| 6 | [WO-4.6](#wo-46--the-arithmetic-on-screen) The arithmetic on screen | S | 🚩 | WO-4.5, WO-4.7 |
+| 7 | [WO-4.7](#wo-47--the-review-screen) The review screen | M | | WO-4.2, WO-4.5 |
+| 8 | [WO-4.8](#wo-48--move-merge-split-assign) Move, merge, split, assign | L | | WO-4.7 |
+| 9 | [WO-4.9](#wo-49--mixed-classes-and-assignments-in-one-scan) Mixed classes and assignments in one scan | S | | WO-4.7 |
+| 10 | [WO-4.10](#wo-410--memory-measured-and-said) Memory, measured and said *(provisional)* | M | | WO-4.2, WO-4.7 |
+| 11 | [WO-4.11](#wo-411--already-filed-shown-as-2) Already filed, shown as `(2)` | S | | WO-4.7 |
+
+*WO-4.3 and WO-4.5 are pure logic and can be built as soon as WO-3.1 exists, in parallel with Phase 3's
+screens; they are tested on lists of per-page results, with no scan.*
+
+**At the Dec 23 review**, WO-4.9 (mixed classes in one scan) is the roadmap's named deferral candidate: one
+class per scan is the normal case. WO-4.8's split and merge could follow Ship 1 if needed, but assigning an
+unresolved range by hand cannot: without it, an absent-then-late student's sheet has no way to file.
+
+---
+
+## WO-4.1 — Field test on real paper
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-3.5
+**Closes roadmap** Phase 4 → "🚩 **Field test on real paper before building the full pipeline**: print,
+mark, scan at 300 dpi on the school copier, decode in the browser. Measure hit rate, time and memory per
+page."
+
+**Why it exists.** qr-spec.md moved rubricPrint's field-tested symbol (higher, further right, version 3
+instead of 4) and has only been read off generated PDFs. Paper, a copier's feeder and a student's pen are
+what break codes. **This is the last moment the symbol's size or position can change**: after the first real
+class is printed, the reader must read those sheets forever (qr-spec.md § 8).
+
+**Reference.** qr-spec.md § 8; rubricPrint `docs/field-test-2026-09-14.md` and `field-test-2026-09-16.md`
+(the method and the table to compare against); `/spike/pdf-check/` (WO-3.2 to WO-3.5).
+
+**Deliverables**
+- **A scan-reading check on `/spike/pdf-check/`**: drop a scanned PDF; every page is read with WO-3.4's
+  `readCode()` (crop window, Otsu, jsQR), and the page reports, per page, decoded or not and the time, and
+  for the run, the hit rate, total time, and memory (`performance.measureUserAgentSpecificMemory()` where
+  Chrome allows it, else the task manager's figure typed in by the owner). It reports codes, never names.
+- **The owner's sitting** (👤), with fictional names only:
+  1. Print WO-3.5's 30-student build of the 2-page sample, duplex, on the school copier.
+  2. Mark the sheets as students would: pen across the page, one sheet folded, one with a sticky note near
+     the code, one crumpled and flattened, one with extra lined paper behind it.
+  3. Scan the stack face-up at 300 dpi into one PDF, as a teacher would.
+  4. Run the check, and repeat the scan once at the copier's default settings.
+- **`docs/field-test-<date>.md`**: the copier, settings, hit rate, time and memory per page, every miss with
+  what was on the sheet, and the comparison with rubricPrint's 5 of 5. **No scan, no image of a sheet** in
+  the repo (the names are fictional, but the rule is the rule).
+- **The verdict, written into qr-spec.md § 8**: the symbol stands, or the change it needs. A change to the
+  symbol is a new, owner-approved edit to qr-spec.md and WO-3.3, made before WO-3.12 prints a real class.
+- **WO-4.2 and WO-4.10 revised** in this work order's maintenance step, from the measurements.
+
+**Out of scope**
+- The deep pass (WO-4.2). This measures the fast path alone, which is the path that should catch every
+  sheet; a miss here is the number that matters.
+
+**Acceptance**
+- [ ] The check page reads a scanned PDF and reports hit rate, time and memory, with no name shown.
+- [ ] 🙋 The owner's sitting is done on the school copier at 300 dpi, and `docs/field-test-<date>.md`
+      records it, including every miss and its cause.
+- [ ] The hit rate on the fast path is recorded against rubricPrint's 5 of 5, and qr-spec.md § 8 states the
+      verdict: the symbol stands, or the owner-approved change.
+- [ ] No scan or sheet image is in the repo (`git status` and a search for `.pdf` and image files outside
+      `app/` and `tools/tests/fixtures/`).
+- [ ] `node tools/test.mjs` passes.
+
+**Traps**
+- **Testing with clean sheets.** The marks in step 2 are the test. A field test of untouched paper measures
+  the printer.
+- **Moving the symbol after a real print.** Once WO-3.12 prints a real class, the rectangle is frozen.
+
+---
+
+## WO-4.2 — Read every page: the crop first, then the deep pass
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.1 · *provisional until WO-4.1's
+maintenance step*
+**Closes roadmap** Phase 4 → "Decode the fixed rectangle first, Otsu-threshold the crop, then decode; a deep
+full-page pass only for pages that fail (rubricPrint §12)."
+
+**Why it exists.** The crop path is fast and cheap and should catch every sheet. A code that it misses (a
+crooked feed, a sheet scanned upside down) still has to be found, but the full-page pass roughly doubles
+time and memory, so it runs only on the pages that need it (rubricPrint § Known limits).
+
+**Reference.** WO-3.4's `readCode()`; rubricPrint `tools/lib/pdf.mjs` (its deep pass) and § Known limits;
+WO-4.1's field-test numbers.
+
+**Deliverables**
+- `app/core/pdf/read-scan.js`: `readScan(libs, scanBytes, canvas, onProgress)` → one result per page:
+  `{ page, text | null, path: 'crop' | 'deep' | 'none' }`. Every page goes through `readCode()`; only a page
+  with no code there gets the deep pass (full page at a resolution WO-4.1 sets, Otsu, jsQR; also tried
+  rotated 180°). Progress is reported per page.
+- On `/spike/pdf-check/`: the field-test scan read end to end, with the count found on each path.
+
+**Out of scope**
+- What a result means (WO-4.3, WO-4.5). Memory work beyond releasing each page (WO-4.10).
+
+**Acceptance**
+- [ ] On the field-test scan, every page whose code was readable by eye is found by one path or the other,
+      and the counts per path are recorded in `TESTING.md`.
+- [ ] A sheet scanned upside down is found by the deep pass.
+- [ ] Only pages the crop missed are given the deep pass (the per-page `path`).
+- [ ] `node tools/test.mjs` passes, and the seam check passes.
+
+---
+
+## WO-4.3 — The boundary rule
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-3.1
+**Closes roadmap** Phase 4 → "🚩 The boundary rule: a code starts a section; every page after it belongs to
+that student until the next code. Nothing else is inferred (rubricPrint §3)."
+
+**Why it exists.** This one rule is the whole split. It is simple on purpose: every inference added to it
+(page counts, blank pages, a guess at a missing cover) is a way for one student's pages to end up in
+another's section without anyone seeing why.
+
+**Reference.** rubricPrint `docs/decisions.md` §3 and `tools/lib/packets.mjs`; qr-spec.md § 2 (only `ours`
+starts a section; `not_ours` is a picture; `unknown_format` and `unreadable_payload` quarantine).
+
+**Deliverables**
+- `app/core/logic/split.js`: `splitPages(results)` → sections, each `{ from, to, code: { studentId,
+  assignmentId } | null, issue? }`, in page order. A page whose code `readPayload()` calls `ours` starts a
+  section; `not_ours` and `null` do not; `unknown_format` and `unreadable_payload` start a section marked with
+  that issue (so the pages after it are not given to the previous student). Pages before the first code are
+  one section with the issue `leading_pages`.
+- `tools/tests/split.test.mjs`: the rule and every way it goes wrong — no codes at all, a code on every page,
+  a code on the last page, a student's QR pasted into their work (`not_ours`), a `PF2` sheet, two codes for
+  the same student in a row (`duplicate_code`, for WO-4.5), and a scan of 210 pages.
+
+**Acceptance**
+- [ ] Every section starts at a page with a code, or is the leading section.
+- [ ] `not_ours` never starts a section; `unknown_format` and `unreadable_payload` always do, marked.
+- [ ] No page is in two sections, and no page is in none (the test sums them).
+- [ ] `split.js` imports only inside `app/core/logic/`, and the seam check passes.
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-4.4 — Every page kept, blanks labelled
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-4.2, WO-4.3
+**Closes roadmap** Phase 4 → "🚩 Every page kept, blanks labelled, never dropped (rubricPrint §5)."
+
+**Why it exists.** A blank side is evidence: the scanner caught it, and it really was empty. rubricPrint
+first dropped blanks and later deleted that whole subsystem, because a "blank" that held faint pencil was
+work thrown away (§5). Here a blank is labelled so the review is easier to read, and it is filed with the
+rest.
+
+**Reference.** rubricPrint `docs/decisions.md` §5.
+
+**Deliverables**
+- `app/core/logic/blank.js`: `looksBlank(histogram)` from a page's grey levels (ink fraction under a
+  threshold), pure and Node-tested; the threshold chosen from the field-test scan's real blanks and marked
+  pages, and recorded in the file.
+- `read-scan.js` reports each page's grey histogram from the thumbnail it already renders, so no page is
+  rendered twice.
+- Sections carry, per page, `blank: true` where it looks blank. **No function removes a page.**
+
+**Acceptance**
+- [ ] On the field-test scan, the duplex backs are labelled blank and the marked pages are not; misses are
+      recorded with the threshold in `TESTING.md`.
+- [ ] The page count of every section is the same with blank detection on or off (a test).
+- [ ] No code path drops or skips a blank page (a grep for any filter on `blank`).
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-4.5 — Quarantine, don't refuse
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-4.3
+**Closes roadmap** Phase 4 → "🚩 **Quarantine, don't refuse**: unreadable code, unknown or other-year student,
+pages before the first code, suspicious length → unresolved, shown by page range, never filed until resolved
+(rubricPrint §28)."
+
+**Why it exists.** rubricPrint once wrote nothing when one student was missing; the common cause turned out
+to be an absent student, which is Tuesday, not a defect (§28). So the run finishes: every clean section is
+ready, every unsure one is held as unresolved, shown by its page range, and never filed until a person says
+whose it is.
+
+**Reference.** rubricPrint `docs/decisions.md` §28; data-model.md § Runs (the reasons are the core's error
+names); DESIGN.md § Review screen (the flags); Phase 2's decisions (`no_folder`).
+
+**Deliverables**
+- `app/core/logic/quarantine.js`: `classify(sections, roster, assignments, prints)` → each section `ready` or
+  `unresolved` with a reason:
+  - `leading_pages`, `unknown_format`, `unreadable_payload` (from WO-4.3);
+  - `unknown_student` (not in the roster snapshot's `students` at all, dropped students included, so a
+    dropped student's late work is **not** unknown), `unknown_assignment`;
+  - `duplicate_code` (the same student and assignment twice in one scan: both held);
+  - `suspicious_length`: **fewer pages than printed** (the newest print record's `pages`) is firm; **more
+    than the class norm in this scan** is soft, shown as a flag on a ready section, not a quarantine,
+    unless it is long enough to have swallowed a neighbour whose code is missing from the scan, in which
+    case both are held (rubricPrint §28);
+  - `no_folder`: the student has no folder now (Phase 2's decisions). Held, with "set their folder" as the
+    fix, not left to fail at upload.
+- data-model.md § Runs gains `no_folder` and `unknown_format` in its list of reasons.
+- `tools/tests/quarantine.test.mjs`: each reason, a dropped student's late work resolving, the soft and firm
+  length cases, and a class of 30 with one absent student giving 29 ready sections and no unresolved one.
+
+**Acceptance**
+- [ ] Each reason has a test, and the tests pass.
+- [ ] A dropped student's sheet is `ready`, not `unknown_student`.
+- [ ] An absent student (no code in the scan) holds nothing back: every other section is ready.
+- [ ] A section short of its printed page count is unresolved; one longer than the class norm is ready with
+      a soft flag, unless it swallowed a missing neighbour.
+- [ ] `quarantine.js` imports only inside `app/core/logic/`, and `node tools/test.mjs` passes.
+
+**Traps**
+- **"Other-year student" has no separate check.** A student from another year's document is simply not in
+  this year's `students`, so it is `unknown_student`. Do not add a year field to the code.
+- **Quarantining a soft flag.** More pages than the norm is usually lined paper. Flag it; do not hold it.
+
+---
+
+## WO-4.6 — The arithmetic on screen
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-4.5, WO-4.7
+**Closes roadmap** Phase 4 → "🚩 The arithmetic on screen: pages ready + pages unresolved = pages scanned."
+
+**Why it exists.** It is the check a teacher can do by hand, on every run, without trusting the app: the
+pages it will file plus the pages it is holding equal the pages in the scan. If the sum is ever wrong, a page
+has vanished, and that must be impossible to miss (rubricPrint §28, Ship 1 criterion "Every page accounted
+for").
+
+**Deliverables**
+- `tally(sections)` in `app/core/logic/`: `{ scanned, ready, unresolved }`, and a thrown error (a bug, by
+  core-contract.md § 4) if `ready + unresolved !== scanned`.
+- **On the review screen**, always visible: "64 pages ready + 6 unresolved = 70 scanned", recomputed after
+  every change in WO-4.8.
+
+**Acceptance**
+- [ ] The sum shows on every review, and matches the scan's page count.
+- [ ] After any move, merge, split or assignment (WO-4.8, once built), it is recomputed and still balances.
+- [ ] A test shows `tally()` throws if a page is missing or doubled.
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-4.7 — The review screen
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.2, WO-4.5
+**Closes roadmap** Phase 4 → "Review screen: thumbnails, target file name, flags (short count is firm, long
+count is soft)."
+
+**Why it exists.** Nothing is filed without this screen (ROADMAP § The risk, the first of three load-bearing
+rules). It is where the teacher sees, for every section, whose it is, what it will be called, and what the
+app was unsure of, and confirms it.
+
+**Reference.** DESIGN.md § Review screen; the File panel in `app/index.html` (a placeholder today).
+
+**Deliverables**
+- **The File screen**: drop a scanned PDF (or choose it); progress per page while reading; then the review.
+- **Per section**: student and class, assignment, page range and count, a strip of small thumbnails (blanks
+  labelled), the target file name, and its flags. Unresolved sections first, then ready ones by class and
+  name. Each ready section has a **Confirm** tick; **Confirm all ready** ticks them together.
+- `fileName(student, assignment, suffix)` in `app/core/logic/naming.js`: the default pattern
+  `{assignment} - {last}, {first}` and characters Drive cannot hold replaced. The suffix comes from WO-4.11.
+- **Nothing is written** to the record or sent anywhere from this screen.
+
+**Out of scope**
+- Changing a section (WO-4.8). Uploading (Phase 5). Custom naming patterns (later, if asked for).
+
+**Acceptance**
+- [ ] A 30-student scan with one leading page and one unreadable code shows 28 ready sections, 2 unresolved
+      ones first, each with its page range and reason.
+- [ ] Each section shows its thumbnails, file name and flags; a short section's flag reads as firm, a long
+      one's as soft.
+- [ ] Reviewing writes nothing (`rev` unchanged) and makes no request to Google (the network panel).
+- [ ] `naming.js` is Node-tested, including a name with `/` and `:`.
+- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+
+---
+
+## WO-4.8 — Move, merge, split, assign
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** L · **Depends on** WO-4.7
+**Closes roadmap** Phase 4 → "Move pages between sections, merge, split, assign an unresolved range to a
+student."
+
+**Why it exists.** Grading catches what the scan got wrong: two pages that belong to the student before, a
+cover that went in upside down. rubricPrint never closed this gap (DESIGN.md § Lessons); here it is in the
+review from the start. And an unresolved range must be assignable by hand, or a late student's unreadable
+sheet can never be filed.
+
+**Reference.** DESIGN.md § Review screen; core-contract.md § 1 (review logic is the core's).
+
+**Deliverables**
+- `app/core/logic/review.js`, pure: `movePages`, `merge`, `splitAt`, `assign(section, studentId)`,
+  `exclude(section)`, each returning new sections (never mutating), each keeping every page somewhere.
+  An assigned section is re-classified by WO-4.5's rules (an assigned unknown student is still checked
+  for a folder and a length).
+- **On the review screen**: select pages in a section's strip and move them to the section before or after,
+  or to any section; merge two neighbours; split a section at a page; assign an unresolved section to a
+  student from the roster (searchable by name); exclude a section (kept in the arithmetic as unresolved,
+  never filed). Undo for the last change.
+- `tools/tests/review.test.mjs`: every operation keeps `tally()` balanced; assigning re-runs the checks;
+  nothing is mutated.
+
+**Acceptance**
+- [ ] Each operation is tested, and `tally()` balances after every one.
+- [ ] An unresolved range assigned to a student becomes ready only if WO-4.5's checks pass for them.
+- [ ] Moving two pages to the previous section updates both sections' counts, names and flags.
+- [ ] Undo restores the previous sections exactly.
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-4.9 — Mixed classes and assignments in one scan
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.7
+**Closes roadmap** Phase 4 → "Mixed classes and mixed assignments in one scan."
+
+**Why it exists.** The code carries the assignment and the student, not the class, so one scan can hold a
+stack of make-ups from three classes and two assignments (DESIGN.md § QR payload). The logic already allows
+it; the screen has to make it readable.
+
+**Deliverables**
+- The review groups sections by assignment, then class, with a heading for each, when a scan holds more than
+  one; the class of each student is looked up from the roster (a student in two classes is shown under the
+  class whose print job printed this assignment for them).
+- The "class norm" for WO-4.5's soft length flag is computed per assignment, not across the whole scan.
+- Tests: a scan of two assignments across three classes.
+
+**Acceptance**
+- [ ] A mixed scan shows each assignment and class as its own group, with the right counts.
+- [ ] The soft length flag compares a section only with others of the same assignment.
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-4.10 — Memory, measured and said
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.2, WO-4.7 · *provisional until
+WO-4.1's maintenance step*
+**Closes roadmap** Phase 4 → "Memory: one reused canvas, render the crop not the page where possible, release
+each page. State the limit found in the field test in the app's own words."
+
+**Why it exists.** rubricPrint's memory was native, in canvases and pdf.js's rendering, and capping the
+JavaScript heap made it worse (§ Known limits). A browser tab that runs out does not fail politely: it
+reloads, and the review is gone. So the reader keeps memory flat, and the app says plainly how big a scan
+this device can take.
+
+**Reference.** rubricPrint § Known limits (the three untested fixes: render the crop, `page.cleanup()` per
+page, one reused canvas); WO-4.1's measurements.
+
+**Deliverables**
+- **One canvas** for the crop reads and one for the deep pass, reused across pages; `page.cleanup()` after
+  each page; thumbnails rendered small, once, and kept as compressed images, not canvases.
+- **Measured** on the laptop for a 35-student scan and the largest scan WO-4.1 allows, before and after, in
+  `TESTING.md`.
+- **Said in the app**: on the File screen, one sentence with the limit as measured ("A scan of one class, up
+  to about N pages, works on this laptop. Scan a larger stack in parts."), from the measurement, not a guess.
+- If the scan is over the stated limit, the File screen says so before reading starts, and lets the teacher
+  go ahead anyway.
+
+**Acceptance**
+- [ ] Peak memory for the 35-student scan is recorded before and after, and it does not grow with page count
+      on the crop path (the per-page figures).
+- [ ] The File screen states the limit in plain words, matching `TESTING.md`.
+- [ ] An over-limit scan is warned about, not refused.
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-4.11 — Already filed, shown as `(2)`
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.7
+**Closes roadmap** Phase 4 → "Students already filed for this assignment marked `(2)` from the record."
+
+**Why it exists.** A resubmission, or a make-up after a first attempt, is filed beside the first, never over
+it. The teacher should see that before confirming, and the count must come from the app's own record, because
+the app cannot list the folder (DESIGN.md § Direction; data-model.md § Filings).
+
+**Reference.** data-model.md § Derived, never stored (the suffix rule: 0 earlier filings → none, 1 → `(2)`,
+2 → `(3)`).
+
+**Deliverables**
+- `suffixFor(filings, studentId, assignmentId)` in `app/core/logic/naming.js`, from the record, Node-tested;
+  the review's file name uses it, and the section shows "Already filed once: this will be (2)".
+- Two sections for the same student and assignment in one scan are both held as `duplicate_code` (WO-4.5);
+  if the teacher confirms both, the second is numbered after the first.
+
+**Acceptance**
+- [ ] With one earlier filing in the record, the section's file name ends `(2)` and says why.
+- [ ] With none, there is no suffix.
+- [ ] The suffix is computed from the record only; no request goes to Drive (the network panel).
+- [ ] `node tools/test.mjs` passes.

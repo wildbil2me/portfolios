@@ -13,7 +13,10 @@ streamlined, because Phase 7 is worked under Planbook's process. What was kept a
 § The pipeline.
 
 Each phase's work orders are written **when the phase opens**, not before: a work order written two phases
-early describes a codebase that does not exist yet.
+early describes a codebase that does not exist yet. *(Exception, the owner's call, 2026-12-15: Phases 3–5
+were written with Phase 2, so the Dec 23 review could size Ship 1 on work orders. Each says so at its top,
+and is read against the tree as it is when it runs; Phase 4's provisional ones are revised after its field
+test.)*
 
 ---
 
@@ -58,7 +61,8 @@ wrong thing for weeks, because nothing read it.
 
 ## How to use one
 
-1. **`/wo <id>`**, or `/wo next`. The orchestrator refuses if a dependency isn't ✅ or the tree isn't clean.
+1. **`/wo <id>`**, or `/wo next` (the next unblocked row of [`run-order.md`](run-order.md) while Ship 1 is
+   built). The orchestrator refuses if a dependency isn't ✅ or the tree isn't clean.
 2. **Read the verdict it relays.** `PASS`, `PASS WITH MANUAL CHECKS` (run the 👤 checklist) or `FAIL` (a
    correction brief goes to the same work order when you say so).
 3. **Say go**, and the orchestrator applies the maintenance ([`../ROADMAP.md`](../ROADMAP.md) § Maintenance
@@ -112,4 +116,9 @@ somebody wants it). Neither counts toward a dashboard.
 | File | Holds |
 |---|---|
 | [`phase-1-shell-store-roster.md`](phase-1-shell-store-roster.md) | Phase 1: shell, store, roster import |
+| [`phase-2-signin-folders.md`](phase-2-signin-folders.md) | Phase 2: Google sign-in and portfolio folders |
+| [`phase-3-print.md`](phase-3-print.md) | Phase 3: print cover sheets |
+| [`phase-4-split-review.md`](phase-4-split-review.md) | Phase 4: split and review a scan |
+| [`phase-5-file-to-drive.md`](phase-5-file-to-drive.md) | Phase 5: file to Drive |
+| [`run-order.md`](run-order.md) | The Ship 1 run order across Phases 2–5: the list `/wo next` follows until Ship 1's gate passes |
 | [`gates.md`](gates.md) | The ship gates: one work order per ship, run against [`../ROADMAP.md`](../ROADMAP.md) § What "Ship 1" means |
