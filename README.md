@@ -20,4 +20,6 @@ Run locally:
 node tools/serve.mjs     # http://localhost:5178/
 ```
 
+On a new machine: [docs/jumpstart.md](docs/jumpstart.md).
+
 Style: the educator suite style book, vendored in [design/](design/).
