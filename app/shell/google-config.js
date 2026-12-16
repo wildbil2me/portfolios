@@ -40,4 +40,4 @@ export const PROJECT_NUMBER = '953887983230';
 
   Never typed here by anyone but the owner, and never asked for in a chat. Nothing reads it until WO-2.3.
 */
-export const PICKER_API_KEY = '';
+export const PICKER_API_KEY = 'AIzaSyALJDOYVHoRhRN11XLsOtFWlQyFY-G--EE';
