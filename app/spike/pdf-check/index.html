@@ -18,6 +18,10 @@
   WO-3.3's (stamp-page-1) stamps a fictional sample with core/pdf/stamp.js and renders its page 1 into
   canvas#stampRender at 300 dpi (data-dpi says so): one canvas pixel is 1/300 in, from the page's
   top-left, so a script can measure the name block and the code in it directly.
+  WO-3.4's (preflight-correct, preflight-wrong-payload, preflight-moved, preflight-extra-code,
+  read-code) stamp a fictional class of three, break Joy's copy three ways, and run core/pdf/
+  preflight.js over each; read-code runs core/pdf/read-code.js on page 1 into canvas#cropRender, which
+  is the crop's size (about 893 × 990 px), not the page's. Each check's detail names what it found.
 
   FOR A SCRIPT (the verifier drives this with Playwright): wait until #result's data-state is "pass" or
   "fail"; its text is JSON, { state, checks: [{ id, ok, detail }] }. Nothing on the page is a student.
@@ -49,6 +53,12 @@
     <h2>Stamped sample, page 1</h2>
     <p>A fictional prompt stamped for a fictional student (WO-3.3), page 1 rendered by pdf.js at 300 dpi. The name block belongs at 0.50–5.50 in across and 0.30–1.21 in down, the code at 7.30–8.10 in across and 0.30–1.10 in down.</p>
     <canvas class="page-render hidden" id="stampRender" aria-label="Page 1 of the stamped sample, rendered"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>Crop window, page 1</h2>
+    <p>The canvas readCode() rendered into for page 1 of the correct class (WO-3.4): only the crop window, 0.65–1.00 of the page across and 0–0.30 down, at 300 dpi, before it is thresholded.</p>
+    <canvas class="page-render hidden" id="cropRender" aria-label="The crop window of page 1 of the correct class, rendered"></canvas>
   </section>
 
   <section class="panel">

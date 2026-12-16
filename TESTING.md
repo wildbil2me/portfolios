@@ -1613,3 +1613,50 @@ on. See libraries.md § Proven before vendoring, corrected.
 **To re-run.** `node tools/tests/stamp.test.mjs` to see the checks by name. In a browser: `node tools/serve.mjs`,
 open http://localhost:5178/spike/pdf-check/, wait for every row to show ✓ pass, and look at "Stamped
 sample, page 1": the name, label and id at the top left, the code at the top right.
+
+### WO-3.4 — Read a code, and preflight
+
+- [x] `otsu.js` is tested in Node on a known histogram and on an all-white one.
+      *Evidence: `node tools/tests/otsu.test.mjs`, 12 checks `ok`. Known histograms: two levels (20 × 100,
+      220 × 300) → 20; a hand-worked one (0×2, 1×1, 6×1, 7×2) → 1, where the between-class variance is
+      largest (361); a page-like crop (paper 240–250, ink 15–40) → between the two, equal to a brute-force
+      search; and 50 random histograms, each equal to the brute force. All-white (255 × 893·990) → -1, so
+      nothing is black, and `binarize()` of an all-white crop stays all white. Also: one level or none → -1,
+      the input is never changed, a handed buffer is reused, and a grey, noisy, low-contrast code decodes
+      with the vendored jsQR after `binarize()`.*
+- [x] Preflight passes a correctly stamped class on `/spike/pdf-check/`, and names the student and page for
+      each of the three broken samples, with the right failure for each.
+      *Evidence: headless Chrome on http://localhost:5178/spike/pdf-check/ (`node tools/serve.mjs`), driven
+      over its DevTools protocol from a scratch script outside the repo: `state: pass`, no console error, and
+      the rows `preflight-correct`: "passed; Nguyễn Thị Hương p1 decoded, in its rectangle; Joy Adeyemi p3
+      decoded, in its rectangle; Łukasz Żółć p5 decoded, in its rectangle; failures: none; 6 pages in 765 ms";
+      `preflight-wrong-payload`: "Joy Adeyemi (J4R8TW), page 3: preflight_decode, found
+      "PF1|J4R8TW|a_wrong00001", expected "PF1|J4R8TW|a_k3j9x0q2mz""; `preflight-moved`: "Joy Adeyemi
+      (J4R8TW), page 3: preflight_position, symbol at x 7.00–7.80, y 0.30–1.10 in"; `preflight-extra-code`:
+      "Joy Adeyemi (J4R8TW), page 4: preflight_extra_code, found "PF1|P2X9HD|a_k3j9x0q2mz" (ours)". Each
+      broken sample passes its row only when preflight blocks with exactly one failure, of that reason, for
+      Joy, on that page. In Node, `node tools/tests/read-code.test.mjs` checks the same judgement against a
+      stand-in pdf.js page (plus `not_letter`, a `PF2` code on a later page, a code that is not ours left
+      alone, and nothing decoded).*
+- [x] `readCode()` renders the crop, not the page (the canvas it uses is the crop's size at 300 dpi).
+      *Evidence: the row `read-code`: "canvas 893 × 990 px (the crop is 892.5 × 990.0 at 300 dpi; the page
+      would be 2550 × 3300)"; `canvas#cropRender` on the page is that canvas, shown. In Node,
+      `read-code.test.mjs`: `cropRect(2550, 3300)` is `{ left: 1657, top: 0, width: 893, height: 990 }`, and
+      readCode sizes the canvas it is handed to 893 × 990 and renders a viewport offset by (-1657, 0), and
+      leaves a reused canvas's size alone.*
+- [x] The code is reported at x 7.30–8.10 in, y 0.30–1.10 in, ± 0.02 in, for the correct sample.
+      *Evidence: the row `read-code`: "decoded "PF1|K7M3QX|a_k3j9x0q2mz" (after Otsu); symbol at x
+      7.300–8.100, y 0.300–1.100 in (want 7.30–8.10, 0.30–1.10 ± 0.02)". These are jsQR's corners turned
+      into page inches by readCode().*
+- [x] `node tools/test.mjs` passes, and the seam check passes.
+      *Evidence: `node tools/test.mjs` → every file `ok`, `otsu.test.mjs` and `read-code.test.mjs` among
+      them, `all passed`; its first line "check-core.mjs: 7 file(s) under app/core/". Conformance:
+      `0 violations · 1 warning` (the old `mockups/interface.html:96 [SHAPE-01]`), `PASS`, and "2 stale"
+      (`design/RULES.md` and `design/style-guide.html` have 156 rules against the canonical 155; `design/`
+      is not touched here).*
+
+*2026-12-15, the implementer, on the laptop: Node 24.16.0 and headless Chrome. No 👤 line.*
+
+**To re-run.** `node tools/tests/otsu.test.mjs` and `node tools/tests/read-code.test.mjs` to see the checks
+by name. In a browser: `node tools/serve.mjs`, open http://localhost:5178/spike/pdf-check/, wait for every
+row to show ✓ pass, and look at "Crop window, page 1": the top-right corner of page 1, the code in it.

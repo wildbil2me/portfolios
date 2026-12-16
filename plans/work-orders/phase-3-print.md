@@ -211,7 +211,7 @@ measures position only, so a broken font still passes it; whether letters are wh
 
 ## WO-3.4 — Read a code, and preflight
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-3.3
+**Ship** 1 · **Status** ✅ DONE — 2026-12-15 · **Size** M · 🚩 · **Depends on** WO-3.3
 **Closes roadmap** Phase 3 → "🚩 **Preflight**: decode the generated PDF through the splitter's own crop;
 block printing if any code fails or sits outside its rectangle (rubricPrint's `verify-sheet`)."
 
@@ -241,12 +241,12 @@ its fast path, tested on clean PDFs first.
 - The stamp-area warning (WO-3.10).
 
 **Acceptance**
-- [ ] `otsu.js` is tested in Node on a known histogram and on an all-white one.
-- [ ] Preflight passes a correctly stamped class on `/spike/pdf-check/`, and names the student and page for
+- [x] `otsu.js` is tested in Node on a known histogram and on an all-white one.
+- [x] Preflight passes a correctly stamped class on `/spike/pdf-check/`, and names the student and page for
       each of the three broken samples, with the right failure for each.
-- [ ] `readCode()` renders the crop, not the page (the canvas it uses is the crop's size at 300 dpi).
-- [ ] The code is reported at x 7.30–8.10 in, y 0.30–1.10 in, ± 0.02 in, for the correct sample.
-- [ ] `node tools/test.mjs` passes, and the seam check passes.
+- [x] `readCode()` renders the crop, not the page (the canvas it uses is the crop's size at 300 dpi).
+- [x] The code is reported at x 7.30–8.10 in, y 0.30–1.10 in, ± 0.02 in, for the correct sample.
+- [x] `node tools/test.mjs` passes, and the seam check passes.
 
 ---
 

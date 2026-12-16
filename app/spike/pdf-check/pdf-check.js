@@ -8,6 +8,10 @@
    Keep `id` stable: a script reads results by it. Use fictional names only. */
 import { loadPdfLibs, PARTS } from '../../shell/libs.js';
 import { stampCopy, SYMBOL, NAME_BLOCK } from '../../core/pdf/stamp.js';
+import { readCode } from '../../core/pdf/read-code.js';
+import { preflight } from '../../core/pdf/preflight.js';
+import { buildPayload } from '../../core/logic/payload.js';
+import { encodeQr } from '../../core/logic/qr-encode.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -121,6 +125,184 @@ async function stampAndRender(libs) {
 }
 
 CHECKS.push({ id: 'stamp-page-1', label: 'A stamped sample: page 1 rendered, the code and the name block where qr-spec.md § 4 puts them', run: stampAndRender });
+
+/* ── WO-3.4: reading a code, and preflight ─────────────────────────────────────────────────────
+
+   A fictional class of three, each stamped by the core's stampCopy() on WO-3.3's two-page sample
+   prompt (samplePrompt() above), and the copies joined in order into one class PDF: six pages, each
+   student's code on pages 1, 3 and 5. Joining here is only for the check; the class PDF proper, with
+   its padding, is WO-3.5's.
+
+   Four classes are made from it, and each is handed to core/pdf/preflight.js:
+     preflight-correct        the class as stamped. Must pass, every copy decoded and in its rectangle
+     preflight-wrong-payload  Joy's copy stamped for another assignment ('a_wrong00001'): must fail
+                              preflight_decode, naming Joy (J4R8TW) and page 3, and nothing else
+     preflight-moved          Joy's page 1 shifted 0.3 in to the left, so the symbol sits at x 7.00–
+                              7.80 in, still in the crop but outside the footprint (7.19–8.21): must
+                              fail preflight_position, Joy, page 3, and nothing else
+     preflight-extra-code     a PNG image of a PF code pasted on Joy's page 2, inside the crop window
+                              (x 6.20–7.00, y 1.60–2.40 in), as a prompt with a code-like picture would
+                              have: must fail preflight_extra_code, Joy, page 4, and nothing else
+   These four call preflight() without a canvas, so it makes its own OffscreenCanvas.
+
+   read-code  core/pdf/read-code.js on page 1 of the correct class, into canvas#cropRender (handed in,
+              and left on the page to look at). Passes when the canvas is the crop's size at 300 dpi,
+              (1.00 − 0.65) × 8.5 in × 300 = 892.5 px across and 0.30 × 11 in × 300 = 990 px down,
+              within a pixel, never the page's 2550 × 3300, and the symbol's corners are at x 7.30–8.10,
+              y 0.30–1.10 in, ± 0.02 in. */
+
+const CLASS = [
+  { id: 'K7M3QX', first: 'Nguyễn Thị', last: 'Hương' },
+  { id: 'J4R8TW', first: 'Joy', last: 'Adeyemi' },
+  { id: 'P2X9HD', first: 'Łukasz', last: 'Żółć' },
+];
+const ASSIGNMENT = 'a_k3j9x0q2mz';
+const WRONG_ASSIGNMENT = 'a_wrong00001';
+const BROKEN = CLASS[1];                     // every broken sample breaks Joy's copy, pages 3–4
+const PAGES_PER_COPY = 2;
+const expectedCopies = () => CLASS.map((s) => ({ studentId: s.id, assignmentId: ASSIGNMENT, pages: PAGES_PER_COPY }));
+const nameOf = (id) => { const s = CLASS.find((c) => c.id === id); return s ? `${s.first} ${s.last}` : `(no student ${id})`; };
+
+async function stampOrThrow(libs, prompt, student, assignmentId) {
+  const r = await stampCopy(libs, prompt, { student, label: 'Block B', assignmentId });
+  if (!r.ok) throw new Error(`stampCopy refused ${student.id}: ${JSON.stringify(r)}`);
+  return r.bytes;
+}
+
+/* The copies, in order, as PDF bytes; joined into one PDF. */
+async function joinCopies(PDFLib, copies) {
+  const out = await PDFLib.PDFDocument.create({ updateMetadata: false });
+  for (const bytes of copies) {
+    const src = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+    for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p);
+  }
+  return out.save();
+}
+
+/* A copy whose page 1 is drawn `dx` points to the left: everything on it moves, the symbol included. */
+async function shiftPageOne(PDFLib, bytes, dx) {
+  const src = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+  const out = await PDFLib.PDFDocument.create({ updateMetadata: false });
+  const [first] = await out.embedPages([src.getPage(0)]);
+  out.addPage([612, 792]).drawPage(first, { x: -dx, y: 0 });
+  const rest = src.getPageIndices().slice(1);
+  for (const p of await out.copyPages(src, rest)) out.addPage(p);
+  return out.save();
+}
+
+/* A QR symbol as PNG bytes, 4 px a module with a 4-module quiet zone, drawn pixel by pixel. */
+async function codePng(text) {
+  const { modules } = encodeQr(text);
+  const scale = 4, quiet = 4, n = modules.length, dim = (n + quiet * 2) * scale;
+  const canvas = new OffscreenCanvas(dim, dim);
+  const img = new ImageData(dim, dim);
+  for (let y = 0; y < dim; y++) {
+    for (let x = 0; x < dim; x++) {
+      const r = Math.floor(y / scale) - quiet, c = Math.floor(x / scale) - quiet;
+      const v = r >= 0 && c >= 0 && r < n && c < n && modules[r][c] ? 0 : 255;
+      const k = (y * dim + x) * 4;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = v; img.data[k + 3] = 255;
+    }
+  }
+  canvas.getContext('2d').putImageData(img, 0, 0);
+  return new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
+}
+
+/* A copy with a picture of a code on page `index` (0-based), at x, y inches from the top-left, `size`
+   inches square (the image's quiet zone included). */
+async function pasteCode(PDFLib, bytes, index, text, { x, y, size }) {
+  const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+  const png = await doc.embedPng(await codePng(text));
+  doc.getPage(index).drawImage(png, { x: x * 72, y: 792 - (y + size) * 72, width: size * 72, height: size * 72 });
+  return doc.save();
+}
+
+/* The four class PDFs, made once a page load. */
+let samples = null;
+function classSamples(libs) {
+  if (!samples) {
+    samples = (async () => {
+      const prompt = await samplePrompt(libs.PDFLib);
+      const copies = [];
+      for (const s of CLASS) copies.push(await stampOrThrow(libs, prompt, s, ASSIGNMENT));
+      const i = CLASS.indexOf(BROKEN);
+      const swap = (bytes) => copies.map((c, k) => (k === i ? bytes : c));
+      const wrong = await stampOrThrow(libs, prompt, BROKEN, WRONG_ASSIGNMENT);
+      const moved = await shiftPageOne(libs.PDFLib, copies[i], 0.3 * 72);
+      const pasted = await pasteCode(libs.PDFLib, copies[i], 1, buildPayload(CLASS[2].id, ASSIGNMENT).payload, { x: 6.2, y: 1.6, size: 0.8 });
+      return {
+        correct: await joinCopies(libs.PDFLib, copies),
+        wrongPayload: await joinCopies(libs.PDFLib, swap(wrong)),
+        moved: await joinCopies(libs.PDFLib, swap(moved)),
+        extraCode: await joinCopies(libs.PDFLib, swap(pasted)),
+      };
+    })();
+    samples.catch(() => { samples = null; });
+  }
+  return samples;
+}
+
+const describe = (f) => `${nameOf(f.studentId)} (${f.studentId}), page ${f.page}: ${f.reason}` +
+  (f.reason === 'preflight_decode' ? `, found ${JSON.stringify(f.found)}, expected ${JSON.stringify(f.expected)}` : '') +
+  (f.reason === 'preflight_position' ? `, symbol at x ${f.box.left.toFixed(2)}–${f.box.right.toFixed(2)}, y ${f.box.top.toFixed(2)}–${f.box.bottom.toFixed(2)} in` : '') +
+  (f.reason === 'preflight_extra_code' ? `, found ${JSON.stringify(f.found)} (${f.kind})` : '');
+
+async function runPreflight(libs, which) {
+  const bytes = (await classSamples(libs))[which];
+  const t0 = performance.now();
+  const r = await preflight(libs, bytes, expectedCopies());
+  return { r, ms: Math.round(performance.now() - t0) };
+}
+
+/* A broken sample passes its check when preflight blocks it with exactly one failure: the one named. */
+function brokenCheck(which, reason, page) {
+  return async (libs) => {
+    const { r, ms } = await runPreflight(libs, which);
+    const f = r.failures;
+    const ok = !r.ok && f.length === 1 && f[0].reason === reason && f[0].studentId === BROKEN.id && f[0].page === page;
+    return { ok, detail: `${r.ok ? 'passed (it should not)' : 'blocked'}; ${f.length} failure(s): ${f.map(describe).join(' | ') || 'none'} (want ${reason}, ${nameOf(BROKEN.id)}, page ${page}); ${r.pages} pages in ${ms} ms` };
+  };
+}
+
+CHECKS.push(
+  { id: 'preflight-correct', label: 'Preflight passes a correctly stamped class of three',
+    run: async (libs) => {
+      const { r, ms } = await runPreflight(libs, 'correct');
+      const ok = r.ok && r.failures.length === 0 && r.copies.length === CLASS.length && r.copies.every((c) => c.decoded && c.inRectangle);
+      const copies = r.copies.map((c) => `${nameOf(c.studentId)} p${c.firstPage} ${c.decoded ? 'decoded' : 'NOT decoded'}, ${c.inRectangle ? 'in its rectangle' : 'NOT in its rectangle'}`).join('; ');
+      return { ok, detail: `${r.ok ? 'passed' : 'blocked'}; ${copies}; failures: ${r.failures.map(describe).join(' | ') || 'none'}; ${r.pages} pages in ${ms} ms` };
+    } },
+  { id: 'preflight-wrong-payload', label: 'Preflight blocks a copy stamped with the wrong payload, naming the student and page',
+    run: brokenCheck('wrongPayload', 'preflight_decode', 3) },
+  { id: 'preflight-moved', label: 'Preflight blocks a symbol moved 0.3 in, naming the student and page',
+    run: brokenCheck('moved', 'preflight_position', 3) },
+  { id: 'preflight-extra-code', label: 'Preflight blocks a code-like image on page 2, naming the student and page',
+    run: brokenCheck('extraCode', 'preflight_extra_code', 4) },
+  { id: 'read-code', label: 'readCode() renders only the crop at 300 dpi, and finds the code at x 7.30–8.10, y 0.30–1.10 in',
+    run: async (libs) => {
+      const bytes = (await classSamples(libs)).correct;
+      const task = libs.pdfjs.getDocument({ data: bytes.slice() });
+      const pdf = await task.promise;
+      try {
+        const page = await pdf.getPage(1);
+        const canvas = $('cropRender');
+        const read = await readCode(libs, page, canvas);
+        canvas.classList.remove('hidden');
+        const want = { w: (1.00 - 0.65) * 8.5 * DPI, h: 0.30 * 11 * DPI };
+        const sizeOk = Math.abs(canvas.width - want.w) <= 1 && Math.abs(canvas.height - want.h) <= 1;
+        const tol = 0.02;
+        const b = read && read.box;
+        const posOk = !!b && Math.abs(b.left - 7.30) <= tol && Math.abs(b.right - 8.10) <= tol && Math.abs(b.top - 0.30) <= tol && Math.abs(b.bottom - 1.10) <= tol;
+        const textOk = !!read && read.text === buildPayload(CLASS[0].id, ASSIGNMENT).payload;
+        canvas.dataset.dpi = String(DPI);
+        return { ok: sizeOk && posOk && textOk,
+          detail: `canvas ${canvas.width} × ${canvas.height} px (the crop is ${want.w.toFixed(1)} × ${want.h.toFixed(1)} at ${DPI} dpi; the page would be ${8.5 * DPI} × ${11 * DPI}); ` +
+            (read ? `decoded ${JSON.stringify(read.text)} (${read.thresholded ? 'after Otsu' : 'raw greys only'}); symbol at x ${b.left.toFixed(3)}–${b.right.toFixed(3)}, y ${b.top.toFixed(3)}–${b.bottom.toFixed(3)} in (want 7.30–8.10, 0.30–1.10 ± 0.02)` : 'nothing decoded') };
+      } finally {
+        await task.destroy();
+      }
+    } },
+);
 
 /* ── running them ──────────────────────────────────────────────────────────────────────────── */
 

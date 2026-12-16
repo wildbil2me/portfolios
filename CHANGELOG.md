@@ -9,6 +9,21 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Read a code, and preflight — 2026-12-15
+
+WO-3.4.
+
+- `app/core/logic/otsu.js` thresholds a crop before jsQR sees it (rubricPrint §12: 2/5 → 5/5 on paper);
+  an all-white crop gives -1, so nothing turns black.
+- `app/core/pdf/read-code.js`: `readCode()` renders only the crop window (x 0.65–1.00, y 0–0.30) at
+  300 dpi into a canvas it is handed, and returns the text and the symbol's corners in page inches. If the
+  thresholded crop decodes nothing, jsQR gets one more try on the untouched crop (rubricPrint).
+- `app/core/pdf/preflight.js`: `preflight()` reads every page of a generated PDF and blocks on
+  `preflight_decode`, `preflight_position`, `preflight_extra_code` and `not_letter`, each naming the student
+  and page (qr-spec.md § 7). Without a canvas handed in it makes its own `OffscreenCanvas`.
+- `/spike/pdf-check/` runs preflight over a correct class and three broken ones.
+- Node tests: `otsu.test.mjs`, `read-code.test.mjs`. Service worker cache v20.
+
 ### Stamp page 1 — 2026-12-15
 
 WO-3.3.
