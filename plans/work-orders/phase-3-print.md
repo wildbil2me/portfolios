@@ -414,7 +414,7 @@ widening it (spike-tab-export.md § Decision).
 - **Check whether a real export's pages share one `/Resources` dictionary**, and say so in the result.
   *(Added 2026-12-15, from WO-3.3's verdict.)* If they do, pdf-lib adds the stamp's fonts to page 2's font
   list as well: page 2 still prints the same, but WO-3.3's "a later page copied out alone gives the same
-  bytes" no longer holds. If they share, WO-4.1's field test confirms page 2 prints unchanged.
+  bytes" no longer holds. If they share, WO-3.12's first real print confirms page 2 prints unchanged.
 
 **Out of scope**
 - Removing `docs.google.com` from `connect-src` now that nothing fetches it: a separate, recorded change.
@@ -531,4 +531,9 @@ shells cannot record a print differently (core-contract.md § 3).
 - [ ] The `blob:` address carries no name or id (`addresses.test.mjs`).
 - [ ] 🙋 On the laptop, on the live site: a real prompt for one real class prints on the school copier,
       duplex; every cover is on the front of its own sheet; one sheet is checked by eye against its student.
+      If WO-3.9 found that a real export's pages share one `/Resources` dictionary, use a prompt of two or
+      more pages and check that student's page 2 against the Doc: it prints the same. *(Added 2026-12-15,
+      from WO-3.3's verdict: with shared resources the stamp's fonts land in page 2's font list too, so only
+      paper shows page 2 is unchanged. Moved here from WO-4.1, which runs before WO-3.9 and has no real
+      export to stamp.)*
 - [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
