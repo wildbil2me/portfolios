@@ -79,6 +79,7 @@ import {
   MAX_FILE_BYTES as PLANBOOK_MAX_BYTES,
 } from './roster-planbook.js';
 import { planTarget } from './import-route.js';
+import { pickFolders } from './picker.js';
 
 const MODAL_ID = 'rosterImportModal';
 const TITLE_ID = 'rosterImportTitle';
@@ -1272,4 +1273,137 @@ export function commitIdEdit(store) {
   closeModal(ID_MODAL_ID);
   announce(message);
   return { studentId: out.to };
+}
+
+/* ── Set up folders: the Picker, and what came back (WO-2.3) ───────────────── */
+
+/*
+  The Roster screen's "Set up folders…": Google's Picker on folders (shell/picker.js), and a dialog that
+  shows what came back. UNTIL WO-2.4 IT SAVES NOTHING: matching folders to students is that work order's,
+  under this phase's first rule (the app proposes, the teacher confirms). So nothing in this section
+  takes the store. It is handed the class's name for its words and nothing else, which is the whole
+  implementation of "the year document's rev is unchanged after a pick": there is no store here to write
+  to (tools/tests/picker.test.mjs reads this section for it).
+
+  A folder name is shown as text, never as a link (this file's header): a link would put the folder id in
+  an address.
+
+  What the dialog says, by pickFolders()'s answer:
+    folders        the count in the heading, each name in a row (LIST-04: one line, the full name in its
+                   title), and that nothing was saved
+    no folders     a Select whose every item was not a folder: said, with what to choose instead
+    cancelled      nothing at all: the screen is left as it was, and focus goes back to the button, since
+                   Google's frame, gone, cannot give it back itself (A11Y-07)
+    no_key         the Picker is not set up yet; nothing was opened or loaded
+    not_signed_in  not signed in to Google, and how to (Settings' status line says Google's side of it)
+    network        Google could not be reached
+*/
+
+const FOLDERS_MODAL_ID = 'folderSetupModal';
+const FOLDERS_TITLE_ID = 'folderSetupTitle';
+const FOLDERS_LEAD_ID = 'folderSetupLead';
+const FOLDERS_LIST_ID = 'folderSetupList';
+
+/* True from the tap until the Picker answers: a second tap meanwhile opens nothing more. */
+let folderPicking = false;
+
+/*
+  The button's tap. CALLED STRAIGHT FROM shell.js's CLICK LISTENER, and pickFolders() is the first thing
+  it calls, before any await: that is what lets a sign-in window ensureToken() opens open inside the tap
+  (picker.js, step 2). Returns pickFolders()'s answer, or null for a tap while the Picker is already out.
+*/
+export async function setUpFolders(opener, className) {
+  if (folderPicking) return null;
+  folderPicking = true;
+  let out;
+  try {
+    out = await pickFolders();
+  } finally {
+    folderPicking = false;
+  }
+  showFolderSetup(out, className, opener);
+  return out;
+}
+
+/* The dialog's words for each answer but `cancelled`. Pure, so the tests can read them. */
+export function folderSetupWords(out, className) {
+  const cls = className || 'this class';
+  if (out && out.ok) {
+    const n = out.folders.length;
+    if (!n) {
+      return {
+        title: 'No folders chosen',
+        lead: 'Nothing you chose was a folder, so nothing came back. Choose the students’ folders themselves '
+          + 'in the list (click the first, Shift-click the last, then Select). Nothing has been saved.',
+      };
+    }
+    return {
+      title: plural(n, 'folder', 'folders') + ' chosen',
+      lead: (n === 1 ? 'This is the folder' : 'These are the ' + plural(n, 'folder', 'folders')) + ' you chose for '
+        + cls + '. Portfolios does not match folders to students yet, so nothing has been saved: the roster is '
+        + 'as it was.',
+    };
+  }
+  const reason = out && out.reason;
+  if (reason === 'no_key') {
+    return {
+      title: 'The folder picker is not set up yet',
+      lead: 'Choosing folders uses Google’s file picker, and this copy of Portfolios does not have the '
+        + 'Google key it needs yet. Whoever runs this copy adds it once. Nothing was opened, and nothing has '
+        + 'changed.',
+    };
+  }
+  if (reason === 'network') {
+    return {
+      title: 'Google could not be reached',
+      lead: 'Choosing folders needs Google, and it could not be reached. Check the network: some school '
+        + 'networks block Google. Nothing has changed.',
+    };
+  }
+  if (out && out.signIn === 'popup_blocked') {
+    return {
+      title: 'Not signed in to Google',
+      lead: 'The browser blocked Google’s sign-in window. Tap Set up folders… again: Google’s sign-in is '
+        + 'ready now, so it opens. If it is blocked again, allow pop-ups for Portfolios. Nothing has changed.',
+    };
+  }
+  return {
+    title: 'Not signed in to Google',
+    lead: 'Choosing folders needs you signed in to Google, and the sign-in did not finish. Tap Set up '
+      + 'folders… again to sign in, or sign in from Settings first. Nothing has changed.',
+  };
+}
+
+/*
+  Draw the dialog for pickFolders()'s answer and open it, or, for `cancelled` (and a null), give focus
+  back to the button and open nothing. Exported for the tests. Writes nothing but the dialog.
+*/
+export function showFolderSetup(out, className, opener) {
+  if (!out || (!out.ok && out.reason === 'cancelled')) {
+    if (opener && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+    return false;
+  }
+  const words = folderSetupWords(out, className);
+  const title = $(FOLDERS_TITLE_ID);
+  if (title) title.textContent = words.title;
+  const lead = $(FOLDERS_LEAD_ID);
+  if (lead) lead.textContent = words.lead;
+  const list = $(FOLDERS_LIST_ID);
+  if (list) {
+    list.textContent = '';
+    const folders = out.ok ? out.folders : [];
+    for (const f of folders) {
+      const row = el('div', 'row');
+      row.setAttribute('role', 'listitem');
+      const main = el('div', 'row-main');
+      const name = el('div', 'row-name', f.name || 'A folder with no name');
+      name.title = f.name || '';
+      main.append(name);
+      row.append(main);
+      list.append(row);
+    }
+    list.classList.toggle('hidden', !folders.length);
+  }
+  openModal(FOLDERS_MODAL_ID, opener);
+  return true;
 }

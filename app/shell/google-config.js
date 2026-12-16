@@ -32,12 +32,15 @@ export const CLIENT_ID = '953887983230-ub72ee8rs6r6ejggn55l83pva3e8pedl.apps.goo
 export const PROJECT_NUMBER = '953887983230';
 
 /*
-  THE PICKER'S API KEY: EMPTY UNTIL THE OWNER PASTES IT IN (WO-2.3; the owner's decision, 2026-12-15, in
+  THE PICKER'S API KEY: FILLED IN BY THE OWNER, BY HAND (WO-2.3; the owner's decision, 2026-12-15, in
   plans/work-orders/phase-2-signin-folders.md). A Picker key ships to every browser that opens the Picker,
   in every app that uses one; what protects it is its restriction to our two origins and to the Picker API
   alone, and the daily quota cap in the Cloud console, so a copied key can at most spend a limit. It is
   Portfolios' own key, not Planbook's, so either can be replaced alone.
 
-  Never typed here by anyone but the owner, and never asked for in a chat. Nothing reads it until WO-2.3.
+  Never typed here by anyone but the owner, and never asked for in a chat. Its one reader is
+  shell/picker.js (WO-2.3), which hands it to the Picker's setDeveloperKey() and nowhere else. With the
+  slot empty, as in a copy of Portfolios set up by someone without a key, Set up folders says the Picker
+  is not set up yet and loads no Google script.
 */
 export const PICKER_API_KEY = 'AIzaSyALJDOYVHoRhRN11XLsOtFWlQyFY-G--EE';

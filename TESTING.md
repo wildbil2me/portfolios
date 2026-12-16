@@ -1667,6 +1667,131 @@ Network, "Preserve log" on, and the Console).
    It prints 401, and Settings reads "Not signed in." at once. (If it prints 200, Google has not yet
    applied the removal: wait a minute and run it again.)
 
+### WO-2.3 — The Picker: a range of folders in one selection
+
+- [x] With the key empty, Set up folders says the Picker is not set up, and no Google script loads.
+      *Evidence (2026-12-16, the implementer). The key's slot is filled in the served file and was not
+      edited, so the empty slot was handed in through `pickFolders()`'s `apiKey` option, which replaces
+      the file's value and is otherwise the same call the button makes. In Node, `picker.test.mjs`: `''`,
+      whitespace, `undefined` and `null` each answer `{ ok: false, reason: 'no_key' }`, ensureToken() is
+      not called, and nothing is appended to `<head>`, also through the real ensureToken() (so not even
+      Google sign-in's script); the dialog then reads "The folder picker is not set up yet". In headless
+      Chrome at http://localhost:5178 (service worker `portfolios-shell-v26`, a fictional class from
+      `data/samples/roster-demo-step5-three-students.csv`), `showFolderSetup(await pickFolders({ apiKey: ''
+      }), …)` opened the dialog with that title and "… Nothing was opened, and nothing has changed.", the
+      page had no script from another origin, `window.gapi` and `window.google` were undefined, and the
+      Network log recorded no request at all.*
+- [x] With the key filled in and signed in, the Picker opens on folders, in list view.
+      *Evidence, not ticked (a real sign-in is needed to see the folders): `picker.test.mjs` records
+      every builder call against a stand-in of Google's API: one `DocsView(ViewId.FOLDERS)` with
+      `setIncludeFolders(true)`, `setSelectFolderEnabled(true)`, `setMimeTypes(<folder type>)` and
+      `setMode(DocsViewMode.LIST)`; `MULTISELECT_ENABLED`; `setSelectableMimeTypes(<folder type>)`; the
+      token, key and project number handed in; `setVisible(true)`. In headless Chrome, with a synthetic
+      token (`acceptTokenResponse()`, Google never issued it) and the filled key, a real mouse press on
+      **Set up folders…** loaded `apis.google.com/js/api.js` and the Picker, and opened Google's frame
+      (`docs.google.com/picker`, 1052 × 650 px, dialog positioned, not 150 px tall) with no Content
+      Security Policy refusal; Google answered the false token with "403. That's an error." inside it.*
+      *The owner, 2026-12-16, localhost, Chrome, signed in: Set up folders… opened the Picker on folders
+      only, as a list of names with owner and date, no thumbnails.*
+- [x] Clicking the first of a run of folders and Shift-clicking the last, then Select, returns every folder
+      in the range: the dialog's count equals the number selected, and each name is listed.
+      *Evidence, not ticked (real folders and a real sign-in): `picker.test.mjs` hands the callback a
+      `picked` answer of 30 folders with a document, a shortcut and a repeat mixed in; exactly the 30
+      come back, in order, as `{ id, name }`; the dialog's heading reads "3 folders chosen" for three
+      and each name is a row (a name with `<b>` in it shown as text).*
+      *The owner, 2026-12-16, localhost: a Shift-click range of 5 student folders (My Drive, no shortcuts),
+      5 in the dialog. A second pick of 4 (two folders, a shortcut to a folder, a folder shared with the
+      owner) also came back 4 of 4: the shortcut is not dropped, so the Picker hands back what it points to.*
+- [x] A document in the same parent folder cannot be selected, or if Google lets it be clicked, it does not
+      come back.
+      *Evidence, not ticked (Google's side needs the real Picker): the view shows the folder type only
+      and the builder makes only it selectable; whatever Google sends, `foldersFrom()` keeps only
+      `mimeType === 'application/vnd.google-apps.folder'` (`picker.test.mjs`: a Doc, a Sheet, a PDF and a
+      shortcut are each dropped; a Select of only documents comes back as no folders, and the dialog says
+      "Nothing you chose was a folder").*
+      *The owner, 2026-12-16, localhost: documents in the parent folder are not shown in the Picker at all.*
+- [x] Cancelling the Picker leaves the screen as it was, with no error.
+      *Evidence (2026-12-16, the implementer, headless Chrome as above): with Google's real Picker open
+      (on its 403 page), Escape closed it, Google's callback answered `cancel`, no dialog of ours opened
+      (`#folderSetupModal` hidden), focus was on **Set up folders…**, the year's `rev` was 2 before and
+      after, and a second press opened the Picker again without loading Google's script a second time.
+      In Node: `cancel` answers `cancelled`, and a later answer from Google changes nothing. The Cancel
+      button of a signed-in Picker is the desk check's step 6.*
+      *The owner, 2026-12-16, localhost, signed in: the Picker's own Cancel button closed it, no error,
+      the Roster screen unchanged.*
+- [x] Nothing is written to the year document (its `rev` is unchanged after a pick).
+      *Evidence, not ticked (a pick of real folders is the owner's): nothing on the path can write.
+      `shell/picker.js` imports only `auth.js` and `google-config.js`; the Set up folders section of
+      `shell/roster.js` takes no store and calls no `update()`; shell.js hands it the class name and
+      nothing else (`picker.test.mjs` reads all three). In headless Chrome `rev` stayed 2 through two
+      Picker openings and cancels.* The verifier, 2026-12-16: `rev` stayed 11 throughout in the browser.
+- [x] 🙋 In the Cloud console: the key is Portfolios' own, restricted to the two origins and the Picker API,
+      and the Picker API has a daily quota cap.
+      *The owner, 2026-12-16: a separate key that allows only Portfolios, restricted to the two origins
+      and to the Picker API alone, quotas capped at 1,000. It sits in the Planbook Cloud project, so it can
+      be replaced alone, but the Picker quota is the project's and is shared with anything else there.*
+- [ ] 🙋 On the laptop, on the live site: a range of the owner's real student folders for one class comes
+      back complete. The count is recorded in `TESTING.md`; the folder names are not. 👤
+      *Count:* ____ folders selected, ____ in the dialog. (Never the names.) On localhost: 5 selected, 5 in the dialog; the live site is still owed.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+      *Evidence: `node tools/test.mjs` exit 0, 37 `ok` lines, `all passed` (`picker.test.mjs` 27 `ok`).
+      `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/`: "0 violations
+      · 1 warning", the warning `mockups/interface.html:96 [SHAPE-01]`, which this work order did not
+      touch.*
+
+*2026-12-16, the implementer: a finding for the owner. Google's Picker frame carries the token and the
+key in its address: the frame Google's library opens is `https://docs.google.com/picker?…` with
+`oauth_token` and `developerKey` among its query parameters (seen in the Network log and the frame's
+`src`; the values were not recorded). It is Google's documented Picker and Google's own code, the address
+goes only to Google and never to our host's logs, and it carries no student data; but CLAUDE.md says the
+Google token travels "only in the `Authorization` header". Recorded in `addresses.test.mjs` beside the
+loader; whether the rule needs a sentence for the Picker is the owner's call.*
+
+*2026-12-16, the owner, for whoever tests next: with DevTools open, a Network throttle left on Offline
+made Set up folders say "Google could not be reached", and a docked DevTools panel resizes the Picker
+as it opens. Neither is the app. Keep DevTools closed while using the Picker.*
+
+**The one-time setup, in the Cloud console** (quoted from
+[docs/spike-folder-access.md](docs/spike-folder-access.md) § One-time setup, steps 2 and 3), with the
+work order's two additions:
+
+> 2. **Enable the Google Picker API.** APIs & Services → Library → "Google Picker API" → Enable.
+>    The Google Drive API should already be enabled for Planbook's sync.
+> 3. **An API key for the Picker.** Credentials → Create credentials → API key. Restrict it:
+>    *Application restrictions* → Websites → `https://portfolios.hwgteach.com/*` and `http://localhost:5178/*`;
+>    *API restrictions* → Google Picker API only.
+
+- The key is **Portfolios' own**: not Planbook's key, and not used by anything else (Credentials shows it
+  by its own name).
+- **A daily quota cap on the Picker API**: on the Google Picker API's quotas page (APIs & Services →
+  Enabled APIs & services → Google Picker API → its quotas tab), a per-day limit lowered from the
+  default, so a copied key can at most spend that.
+- The key goes into `app/shell/google-config.js` by hand, and never into a commit message, a test or a
+  chat.
+
+**At the desk** (laptop, Chrome; first http://localhost:5178 after `node tools/serve.mjs`, then
+https://portfolios.hwgteach.com; DevTools open on Network, "Preserve log" on, and the Console).
+
+1. Open a class with students and its Roster screen. **Set up folders…** is beside Import a class list….
+2. **The empty slot, without editing the file.** In the Console:
+   `const r = await import('/shell/roster.js'); const p = await import('/shell/picker.js'); r.showFolderSetup(await p.pickFolders({ apiKey: '' }), 'test', document.getElementById('rosterFoldersBtn'))`
+   The dialog reads "The folder picker is not set up yet", and Network shows nothing sent to any Google
+   host. Close it.
+3. In the Console, note the year's `rev`: `(await import('/shell/shell.js')).store.getDoc().rev`
+4. Tap **Set up folders…**. Not signed in, Google's sign-in window opens first (on the first tap of a
+   page it may be blocked: the dialog then says to tap again, and the second tap opens it). Signed in,
+   the Picker opens on **folders only, as a list** (names in rows, not a grid of thumbnails), with no
+   Content Security Policy refusal in the Console.
+5. Go to the parent folder of one class's student folders. Click the first student folder, Shift-click
+   the last, then **Select**. The dialog's heading counts the folders: it equals the number selected,
+   and every name is listed. Record the two numbers above, never the names. If a document sits in the
+   same parent, try to include it: it cannot be selected, or it is not in the list.
+6. Tap **Set up folders…** again and press the Picker's **Cancel**: no dialog, no error, the Roster
+   screen as it was.
+7. Run step 3's line again: `rev` is the number it was.
+8. If the student folders live in a **shared drive** rather than My Drive, say so here: the view then
+   needs `setEnableDrives(true)`, in a correction brief.
+
 ## Phase 3 — Print cover sheets
 
 *Goal: one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is

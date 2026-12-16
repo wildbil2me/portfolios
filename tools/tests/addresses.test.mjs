@@ -109,6 +109,9 @@ const SINKS = [
   // WO-2.2: Sign out revokes the token at Google (shell/auth.js signOut())
   ['shell/auth.js', 'window.google.accounts.oauth2.revoke(token,',
     "Sign out's revoke, through Google's own library. Read from gsi/client on 2026-12-16: it POSTs to the constant https://oauth2.googleapis.com/revoke with the token form-encoded in the request BODY ({token: a}), without credentials; nothing is added to the address. The token goes only to Google, and no student data at all"],
+  // WO-2.3: Google's Picker loader, loaded on the first tap of Set up folders (shell/picker.js loadScript())
+  ['shell/picker.js', 'el.src = LOADER_SRC;',
+    "Google's API loader, which then loads the Picker: the constant LOADER_SRC, https://apis.google.com/js/api.js, with no path, query or fragment added; nothing is ever put in it, and it is loaded only after the key's slot is found filled and a token is in hand. THE PICKER'S FRAME IS GOOGLE'S ADDRESS, NOT OURS, AND IT DOES CARRY THE TOKEN AND THE KEY: observed 2026-12-16 in headless Chrome at localhost, Google's library opens https://docs.google.com/picker with oauth_token and developerKey (among protocol, origin, multiselectEnabled, selectableMimeTypes, title, hostId, appId and its own rpc parameters) in the frame's query string. That is Google's documented Picker, built by Google's code from the values handed to setOAuthToken() and setDeveloperKey(); our code writes no such address (the TOKEN_IN_URL check below still holds for every line in app/), it goes only to Google, never to our host's logs, and it carries no student data: the Picker is handed no name or id of ours, and its title is a constant. strict-origin sends Google only our origin"],
 ];
 
 /* A token or key in an address, which no listing excuses. */

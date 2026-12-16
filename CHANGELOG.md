@@ -9,6 +9,19 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Set up folders: the Picker, a range of folders in one selection — 2026-12-16
+
+WO-2.3 (in progress: the live-site count, line 8, is owed).
+
+- **Set up folders…** on a class's Roster screen opens Google's Picker on your Drive folders, in list
+  view, so one click and one Shift-click select a whole class's student folders. The folders chosen are
+  listed with their count; nothing is saved yet (matching folders to students is WO-2.4).
+- If the Picker is not set up, you are not signed in, or Google cannot be reached, it says which; with
+  no Picker key nothing is loaded from Google at all. Documents are not shown, and one that came back
+  would be dropped.
+- Checked by the owner on localhost: 5 of 5 folders in one range; a shortcut and a shared folder both
+  came back. The shell cache is now `portfolios-shell-v26`.
+
 ### Field test on real paper: the symbol stands — 2026-12-16
 
 WO-4.1 (the owner's copier sitting).

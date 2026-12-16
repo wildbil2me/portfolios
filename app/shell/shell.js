@@ -35,6 +35,9 @@
                                  control that asks Google for a token by itself
     data-google-sign-out         Settings' Sign out of Google (auth.js signOut(), WO-2.2): forgets
                                  the token, revokes it at Google, and writes no record
+    data-folders-setup           the Roster screen's Set up folders… (roster.js setUpFolders(),
+                                 WO-2.3): Google's Picker on folders, and a dialog of what came back.
+                                 Writes nothing until WO-2.4
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -127,7 +130,7 @@ import {
 import {
   paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
   chooseAnotherFile, commitImport, forgetImport, openIdEdit, changeIdInput, commitIdEdit,
-  togglePlanbookClass,
+  togglePlanbookClass, setUpFolders,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
@@ -385,6 +388,12 @@ document.addEventListener('click', (e) => {
   /* Sign out (WO-2.2): forgets the token here first, then revokes it at Google. It is not a write, so
      it is not on WRITE_CONTROLS and works in a read-only tab too: auth.js cannot reach the store. */
   if (target.closest('[data-google-sign-out]')) { signOut(); return; }
+  /* Set up folders… (WO-2.3): Google's Picker on folders. Called straight from this listener, with no
+     await before it, for Sign in's reason: when the token has lapsed, ensureToken() opens Google's
+     sign-in window, and only inside the tap does a browser let it through (shell/picker.js). It writes
+     nothing until WO-2.4, so it is not on WRITE_CONTROLS and works in a read-only window too. */
+  const folders = target.closest('[data-folders-setup]');
+  if (folders) { setUpFolders(folders, tabName(current().classId)); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }

@@ -67,8 +67,12 @@
    shell/auth.js (signOut(), ensureToken(), refused()), shell/shell.js, and the Settings dialog's Sign
    out button in index.html. The revoke goes from the page to oauth2.googleapis.com, never through this
    worker. v25 (WO-2.2, correction): shell/auth.js keeps keyboard focus when a paint hides the pressed
-   button: Sign in after Sign out, Sign out after a sign-in (A11Y-07). */
-const CACHE = 'portfolios-shell-v25';
+   button: Sign in after Sign out, Sign out after a sign-in (A11Y-07). v26 (WO-2.3): the Picker,
+   shell/picker.js, the Roster screen's Set up folders… and its dialog (index.html, shell/roster.js,
+   shell/class-fill.js, shell/shell.js), and google-config.js's reworded comment. Google's Picker loader
+   (apis.google.com/js/api.js) is NOT on the list, for sign-in's reason: another origin, fetched by the
+   page on a tap of Set up folders, never by this worker. */
+const CACHE = 'portfolios-shell-v26';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -128,6 +132,7 @@ const SHELL = [
   './shell/libs.js',
   './shell/auth.js',
   './shell/google-config.js',
+  './shell/picker.js',
   './core/logic/ids.js',
   './core/logic/payload.js',
   './core/logic/qr-encode.js',

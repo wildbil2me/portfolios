@@ -185,6 +185,9 @@ export function paintClassFill(store, classId, known) {
   const has = state === 'with' && about.found;
   const show = (id, on) => { const b = $(id); if (b) b.classList.toggle('hidden', !on); };
   show('rosterImportBtn', has);
+  /* Set up folders… (WO-2.3): a class with students, as its import. A class with none has no one to
+     give a folder to. */
+  show('rosterFoldersBtn', has);
   /* All classes' import, not fixed (Assignments, the screen All classes opens on): once a class has
      students it is the one way in for a file of several classes. A class's tab has its own, fixed to it.
      Hidden while the year has no students (state 'none'): the empty state's own import, also unfixed, is

@@ -246,10 +246,14 @@
                every student the file leaves out, a student added by hand among them. A file of several
                classes is imported from All classes (#allImportBtn). For a class with no students that was
                never printed for, Delete class…, hover-tinted red (BTN-02) and asking first; its import,
-               fixed to it too, is in its empty state below. -->
+               fixed to it too, is in its empty state below.
+               Set up folders… (WO-2.3), for a class with students, shown with Import by class-fill.js:
+               opens Google's Picker on folders (shell/picker.js) and, until WO-2.4 matches them to
+               students, shows what came back in #folderSetupModal and saves nothing. -->
           <div class="row-actions">
             <button class="class-action-btn delete hidden" type="button" id="rosterDeleteBtn" data-class-delete aria-haspopup="dialog">Delete class…</button>
             <button class="class-action-btn hidden" type="button" id="rosterAddBtn" data-roster-add aria-haspopup="dialog">Add a student…</button>
+            <button class="class-action-btn hidden" type="button" id="rosterFoldersBtn" data-folders-setup aria-haspopup="dialog">Set up folders…</button>
             <button class="class-action-btn" type="button" id="rosterImportBtn" data-roster-import-class aria-haspopup="dialog">Import a class list…</button>
           </div>
         </div>
@@ -700,6 +704,28 @@
     <div class="modal-footer">
       <button class="class-action-btn" type="button" id="classDeleteCancelBtn" data-modal-close>Cancel</button>
       <button class="class-action-btn danger" type="button" id="classDeleteBtn" data-class-delete-confirm>Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- The folders the Picker returned (WO-2.3), opened by Set up folders… on a class's Roster screen. Until
+     WO-2.4 matches folders to students it shows what came back and nothing more: the count in the heading,
+     each folder's name in a row (LIST-01, LIST-02; the year dialog's grammar), and that nothing was saved.
+     The same dialog says why when the Picker could not open: not set up yet (its key's slot is empty),
+     not signed in, or Google out of reach. shell/roster.js fills it with textContent, never innerHTML. It
+     writes nothing, so it is not one of edit-strip.js's WRITING_DIALOGS. -->
+<div class="modal-overlay hidden" id="folderSetupModal">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="folderSetupTitle" aria-describedby="folderSetupLead">
+    <div class="modal-header">
+      <h2 id="folderSetupTitle">Folders chosen</h2>
+      <button class="modal-close" type="button" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="folderSetupLead"></p>
+    </div>
+    <div class="row-list hidden" id="folderSetupList" role="list" aria-labelledby="folderSetupTitle"></div>
+    <div class="modal-footer">
+      <button class="class-action-btn" type="button" data-modal-close>Close</button>
     </div>
   </div>
 </div>

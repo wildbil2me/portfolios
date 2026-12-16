@@ -208,7 +208,7 @@ the clock every time it is read.
 
 ## WO-2.3 — The Picker: a range of folders in one selection
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-2.1
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 8 (live site) · **Size** M · 🚩 · **Depends on** WO-2.1
 **Closes roadmap** Phase 2 → "🚩 **Folder setup by range selection**: the Picker opens on folders in list
 view; one Shift-click selection returns every folder's id and name."
 
@@ -244,19 +244,19 @@ teacher abandons.
   view gets `setEnableDrives(true)` in a correction brief.
 
 **Acceptance**
-- [ ] With the key empty, Set up folders says the Picker is not set up, and no Google script loads.
-- [ ] With the key filled in and signed in, the Picker opens on folders, in list view.
-- [ ] Clicking the first of a run of folders and Shift-clicking the last, then Select, returns every folder
+- [x] With the key empty, Set up folders says the Picker is not set up, and no Google script loads.
+- [x] With the key filled in and signed in, the Picker opens on folders, in list view.
+- [x] Clicking the first of a run of folders and Shift-clicking the last, then Select, returns every folder
       in the range: the dialog's count equals the number selected, and each name is listed.
-- [ ] A document in the same parent folder cannot be selected, or if Google lets it be clicked, it does not
+- [x] A document in the same parent folder cannot be selected, or if Google lets it be clicked, it does not
       come back.
-- [ ] Cancelling the Picker leaves the screen as it was, with no error.
-- [ ] Nothing is written to the year document (its `rev` is unchanged after a pick).
-- [ ] 🙋 In the Cloud console: the key is Portfolios' own, restricted to the two origins and the Picker API,
+- [x] Cancelling the Picker leaves the screen as it was, with no error.
+- [x] Nothing is written to the year document (its `rev` is unchanged after a pick).
+- [x] 🙋 In the Cloud console: the key is Portfolios' own, restricted to the two origins and the Picker API,
       and the Picker API has a daily quota cap.
 - [ ] 🙋 On the laptop, on the live site: a range of the owner's real student folders for one class comes
       back complete. The count is recorded in `TESTING.md`; the folder names are not.
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
 
 **Traps**
 - **The key is not a secret, and it is not ours to paste.** The owner fills it in (this phase's decisions).
