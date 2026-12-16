@@ -63,8 +63,12 @@
    origin, fetched by the page on a tap of Sign in and never by this worker, which leaves every other
    origin to the network; the token it brings lives in the page's memory and never in this cache. v23
    (WO-2.1, correction): shell/auth.js says "Google could not be reached" when the browser is offline,
-   before loading Google's script or opening its window. */
-const CACHE = 'portfolios-shell-v23';
+   before loading Google's script or opening its window. v24 (WO-2.2): sign-out and an expired token,
+   shell/auth.js (signOut(), ensureToken(), refused()), shell/shell.js, and the Settings dialog's Sign
+   out button in index.html. The revoke goes from the page to oauth2.googleapis.com, never through this
+   worker. v25 (WO-2.2, correction): shell/auth.js keeps keyboard focus when a paint hides the pressed
+   button: Sign in after Sign out, Sign out after a sign-in (A11Y-07). */
+const CACHE = 'portfolios-shell-v25';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

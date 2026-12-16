@@ -338,10 +338,11 @@
         </div>
         <p class="backup-status hidden" id="backupStatus"></p>
 
-        <!-- Google sign-in (WO-2.1). shell/auth.js paints #googleStatus and shows or hides the button from
-             its state, each time Settings opens and as a sign-in goes out and settles; the words in the
-             status are the module's, because they are facts about a token. Nothing here signs in by
-             itself: the button is the only way a token is asked for. -->
+        <!-- Google sign-in (WO-2.1) and sign-out (WO-2.2). shell/auth.js paints #googleStatus and shows
+             one of the two buttons from its state, each time Settings opens, as a sign-in goes out and
+             settles, and on a sign-out; the words in the status are the module's, because they are facts
+             about a token. Nothing here signs in by itself. Sign out is not a write and asks nothing
+             first: it changes no record, and signing in again is one tap. -->
         <div class="modal-section-label">Google</div>
         <p>
           Sign in to Google to choose each student's portfolio folder in your Drive. Later, Portfolios
@@ -352,10 +353,13 @@
         <p>
           The sign-in lasts until you close this page or an hour passes, whichever comes first.
           Portfolios keeps no sign-in on this device, so you sign in again each time you need Google.
+          Signing out ends it now, here and at Google, and leaves your classes, students and folders on
+          this device as they were.
         </p>
         <p class="backup-last" id="googleStatus"></p>
         <div class="backup-actions">
           <button class="class-action-btn primary" type="button" id="googleSignInBtn" data-google-sign-in>Sign in with Google</button>
+          <button class="class-action-btn hidden" type="button" id="googleSignOutBtn" data-google-sign-out>Sign out of Google</button>
         </div>
       </div>
       <div class="modal-footer">

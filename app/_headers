@@ -76,11 +76,22 @@
 #                           site and Google. Our own pages keep no inline style or <style>
 #                           (tools/tests/headers.test.mjs), so this can be tightened if Google
 #                           ever stops injecting.
-#   connect-src 'self' https://www.googleapis.com https://docs.googleapis.com https://docs.google.com https://accounts.google.com
+#   connect-src 'self' https://www.googleapis.com https://docs.googleapis.com https://docs.google.com https://accounts.google.com https://oauth2.googleapis.com
 #                           THE FENCE. Where fetch may send anything: this site (the vendored
 #                           fonts), the Drive API and its uploads (www.googleapis.com), the Docs
 #                           API's tab list (docs.googleapis.com), a Doc's per-tab PDF export
-#                           (docs.google.com) and sign-in (accounts.google.com).
+#                           (docs.google.com), sign-in (accounts.google.com) and sign-out's revoke
+#                           (oauth2.googleapis.com).
+#                           oauth2.googleapis.com ADDED 2026-12-16 (WO-2.2), for Sign out, which
+#                           calls Google's google.accounts.oauth2.revoke(token, cb). Not from the
+#                           console this time but from Google's own script, read the same day: in
+#                           accounts.google.com/gsi/client, revoke is
+#                             ot("https://oauth2.googleapis.com/revoke",{token:a},!1,…)
+#                           an XHR POST with the token form-encoded in the request BODY, no
+#                           credentials. So the address carries no token; without this origin the
+#                           policy refuses the XHR and the token stays valid at Google for the rest
+#                           of its hour (the sign-out in the app still happens first). The owner's
+#                           hand check (TESTING.md § WO-2.2) watches the console for a refusal.
 #                           THE FENCE'S LIMIT (WO-1.17). It names hosts, and these hosts also accept
 #                           data from anyone, for anyone's account: docs.google.com serves Google
 #                           Forms, and www.googleapis.com takes Cloud Storage uploads, so a script
@@ -137,6 +148,6 @@
 # § WO-1.5). tools/serve.mjs applies this file on localhost too, so local and live are told alike.
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.googleapis.com https://docs.googleapis.com https://docs.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com; worker-src 'self'; font-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.googleapis.com https://docs.googleapis.com https://docs.google.com https://accounts.google.com https://oauth2.googleapis.com; frame-src https://docs.google.com https://accounts.google.com; worker-src 'self'; font-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: strict-origin
   X-Content-Type-Options: nosniff

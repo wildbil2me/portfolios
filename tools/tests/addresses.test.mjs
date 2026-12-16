@@ -35,7 +35,9 @@ const check = (label, fn) => {
    a grep cannot see, so every write is a sink); the other link attributes (formAction, srcset, ping),
    set as a property, by setAttribute or by Object.assign; a worker's importScripts; and open() as
    self.open, globalThis.open or bare. WO-3.2 added pdf.js's workerSrc: the address its worker is
-   started from, which is a load like any other. */
+   started from, which is a load like any other. WO-2.2 added Google's own revoke,
+   google.accounts.oauth2.revoke(token, cb): Google's library builds that request, so the grep cannot
+   see its address, and the call is listed as a send like any other. */
 const DOT = String.raw`\s*\??\.\s*`;
 /* formAction is the property, formaction the attribute; matched as written, not case-blind, so the
    older patterns are no wider than they were. */
@@ -58,6 +60,7 @@ const SINK = new RegExp([
   String.raw`\bimportScripts\s*\(`,
   String.raw`${DOT}workerSrc\s*=(?!=)`,
   String.raw`\bimport\s*\(`,
+  String.raw`\boauth2${DOT}revoke\s*\(`,
 ].join('|'));
 
 /* A call whose address is one string literal and nothing else carries no data. */
@@ -103,6 +106,9 @@ const SINKS = [
   // WO-2.1: Google's sign-in library, loaded on a tap of Sign in (shell/auth.js loadGis())
   ['shell/auth.js', 'el.src = GIS_SRC;',
     "Google's sign-in script: the constant GIS_SRC, https://accounts.google.com/gsi/client, with no path, query or fragment added; nothing is ever put in it. strict-origin sends Google only our origin, and the token it later brings lives in memory, never in an address"],
+  // WO-2.2: Sign out revokes the token at Google (shell/auth.js signOut())
+  ['shell/auth.js', 'window.google.accounts.oauth2.revoke(token,',
+    "Sign out's revoke, through Google's own library. Read from gsi/client on 2026-12-16: it POSTs to the constant https://oauth2.googleapis.com/revoke with the token form-encoded in the request BODY ({token: a}), without credentials; nothing is added to the address. The token goes only to Google, and no student data at all"],
 ];
 
 /* A token or key in an address, which no listing excuses. */
@@ -182,6 +188,8 @@ check('the sink grep sees what it is for (fixtures, not the repo)', () => {
     "location .hash = '#' + id;",
     // WO-3.2: the address pdf.js starts its worker from
     "pdfjs.GlobalWorkerOptions.workerSrc = '/w.mjs?id=' + id;",
+    // WO-2.2: Google's revoke, whose address its library builds
+    'window.google.accounts.oauth2.revoke(token, () => {});',
   ];
   for (const s of caught) assert.ok(SINK.test(s), s);
   // open() is a sink bare or on a global object, not as anything else's method.

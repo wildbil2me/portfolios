@@ -1567,6 +1567,106 @@ Network, "Preserve log" on, filtered to `google`). First make sure both origins 
 https://portfolios.hwgteach.com. Record whether the consent screen showed "Google hasn't verified this
 app", with the date, here for Phase 8.
 
+### WO-2.2 — Sign-out and an expired token
+
+- [x] Sign out in Settings shows signed out, and a reload or a later Sign in asks Google again.
+      *Ticked 2026-12-16 by the owner, in Chrome at http://localhost:5178 with a real Google account: after Sign out, Sign in went back to Google, which opened on its "Google hasn't verified this app" screen, the start of a fresh grant (verification is roadmap Phase 8). Keyboard focus landed on Sign out after Sign in and on Sign in after Sign out. Implementer's evidence: headless
+      Chrome at http://localhost:5178 (fresh profile, the service worker on `portfolios-shell-v25`), a
+      synthetic session handed to the page's own `shell/auth.js` with `acceptTokenResponse()` from the
+      console, then a real mouse press on **Sign out of Google**: the status read "✓ Signed out of Google.
+      Your classes, students and folders on this device are as they were.", Sign in back, Sign out hidden,
+      `#srLive` "Signed out of Google. Nothing on this device changed.", and `authState()` `signedIn:
+      false`, `fields: []`. In Node, `auth.test.mjs` § 4b: Sign out revokes the token once through
+      `google.accounts.oauth2.revoke`, clears the session, and the next `ensureToken()` reaches
+      `requestAccessToken()` again ("after Sign out, the next action needing Google asks Google again").
+      A reload signing out is WO-2.1's memory-only session, unchanged. The revoke on the wire: with
+      Google's real `gsi/client` loaded on the page (the served CSP including `oauth2.googleapis.com`),
+      `signOut()` on a synthetic session sent one `POST https://oauth2.googleapis.com/revoke` with body
+      `token=not-a-real-token` and no query string; Google answered 400 (a token it never issued), and the
+      console showed no policy refusal.* 👤
+- [x] Signing out leaves the year's classes, students and folders as they were (the Roster screen, before
+      and after).
+      *Ticked 2026-12-16 on the verifier's ✅ (WO-2.2-verdict.md: a fictional class with a student and a folder, IndexedDB and the Roster text byte-identical before and after). Implementer's evidence: `shell/auth.js` still imports only
+      `live-region.js` (`auth.test.mjs`), so there is no path from Sign out to the store. In headless
+      Chrome, every IndexedDB object store (`portfolios/years`) read before and after the Sign out press
+      was byte-identical; that profile held a fresh, empty year, not a filled roster.* 👤
+- [x] With the token's expiry pushed into the past (a test hook or the console), Settings reads signed out,
+      and the next action needing Google asks for sign-in instead of failing.
+      *Ticked 2026-12-16 on the verifier's ✅ (WO-2.2-verdict-2.md). Evidence: the hook is
+      `(await import('/shell/auth.js')).expireNowForTesting()`. In headless Chrome, with a synthetic
+      session and Settings open, it changed the status at once to "Not signed in: the Google sign-in ended
+      at <time>. Sign in again when you next need Google…", brought Sign in back, and `accessToken()`
+      returned null. In Node: the margin (61 s left hands the token out, 59 s does not), the clock moved
+      past `expiresAt` (signed out, `expiresAt` kept, nothing cleared: computed), and `ensureToken()` after
+      a lapse reaching `requestAccessToken()` before anything is awaited and handing back the new token.
+      No feature but Sign in needs Google yet (the Picker is WO-2.3), so in the app today "the next action"
+      is Settings' Sign in, which is back.* 👤
+- [ ] A Drive call answered 401 ends the session (shown with a fake fetch in the test, and in the browser
+      by revoking the app's access in the Google account's security settings mid-session).
+      *Evidence, not ticked (the browser half needs an account): `auth.test.mjs` "a Drive call answered 401
+      ends the session": a caller shaped as later work orders will write one, handed a fake fetch
+      answering 401, calls `refused()`; the session is gone (`fields: []`, `expiresAt: null`), no revoke is
+      made, Settings repaints to "Not signed in.", and the next `ensureToken()` asks Google. 200, 403, 404,
+      429, 500, 503 and a thrown fetch leave the session standing. In headless Chrome `refused()` on a
+      synthetic session repainted the open Settings to "Not signed in."* 👤
+- [x] No timer, interval or background fetch touches Google (a grep of `app/shell/auth.js`, and the network
+      panel left open for two minutes while signed in and idle).
+      *Evidence for the grep half: `auth.test.mjs` "nothing runs on its own": no `setInterval`,
+      `requestAnimationFrame`, `requestIdleCallback`, `addEventListener`, `onvisibilitychange`, `onfocus`,
+      `ononline`, `fetch(`, `XMLHttpRequest`, `sendBeacon`, `WebSocket` or `EventSource` in auth.js's
+      code; one `setTimeout`, ask()'s wait for Google's window, whose callback only settles; one
+      `requestAccessToken(`. In headless Chrome the whole session above made no request to any Google
+      host. The two idle minutes with a real token are the owner's. Ticked 2026-12-16 by the owner: signed in and idle for two minutes with the Network panel open, no request went out.* 👤
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` exit 0, every line `ok`, `all passed`; `auth.test.mjs` 47 `ok`.*
+
+*2026-12-16, the implementer, on the laptop: Node 24.16.0, headless Chrome driven over the DevTools
+protocol at http://localhost:5178. No Google account was used: every "signed in" above is a synthetic
+session handed to the page's module, which exercises everything after Google's answer and nothing before
+it. Under emulated `(pointer: coarse)` the Sign out button measured 44 px tall.*
+
+*2026-12-16, the correction (A11Y-07, the verdict's one ❌: Sign out hid itself with focus on it, and
+focus fell to `<body>` inside the open Settings dialog). `refreshAuthChrome()` in `shell/auth.js` now
+keeps the keyboard's place when its paint hides the control that held it: Sign in after Sign out, a lapse
+(`expireNowForTesting()`) or a 401 (`refused()`); Sign out after a sign-in succeeds, in Google's
+callback; the status line (`tabindex="-1"`, set by script) while Google's window is out and Sign in is
+greyed. Focus anywhere else is not touched. Evidence: `auth.test.mjs` § 4c (five `ok` lines, among them
+"after Sign out, focus is on Sign in, not <body>" and "after a sign-in succeeds …, focus is on Sign out,
+not <body>"). In headless Chrome at http://localhost:5178, fresh profile, service worker
+`portfolios-shell-v25`, Settings open, a synthetic session: a real mouse press on **Sign out of Google**
+left `document.activeElement` as `BUTTON#googleSignInBtn`, and the next Tab went to the dialog's Close
+button; a real press on **Sign in with Google** (a stand-in for Google's library) put it on
+`P#googleStatus` while the window was out, and Google's callback with a token moved it to
+`BUTTON#googleSignOutBtn`; `expireNowForTesting()` with focus there moved it to `BUTTON#googleSignInBtn`.
+After the correction `node tools/test.mjs` exits 0, 36 `ok` lines, `all passed`; `auth.test.mjs` 52 `ok`.*
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`; DevTools open on
+Network, "Preserve log" on, and the Console).
+
+1. Import a class (or open a year that has one). Open the Roster screen and note the classes, students
+   and each student's folder.
+2. Settings → **Sign in with Google**, consent. Settings says signed in; **Sign out of Google** shows
+   beside where Sign in was.
+3. Leave the page signed in and idle for two minutes with Network open: nothing goes to any Google host.
+4. Tap **Sign out of Google**. Settings reads "✓ Signed out of Google. Your classes, students and folders
+   on this device are as they were."; Sign in is back. Network shows one POST to
+   `oauth2.googleapis.com/revoke`, whose URL has no query string (the token is in the request body), and
+   the Console shows no Content Security Policy refusal. The Roster screen matches step 1.
+   **Keyboard focus:** do steps 2 and 4 once more from the keyboard (Tab to the button, then Enter). After
+   Sign in succeeds, the focus ring is on **Sign out of Google**; after Sign out, it is on **Sign in with
+   Google**. Neither time does the next Tab jump to the dialog's ✕ (in the Console,
+   `document.activeElement` is the other button, never `<body>`).
+5. Tap **Sign in with Google** again: Google's window opens and asks again (the consent screen, since the
+   revoke took the grant back). Consent.
+6. In the Console: `(await import('/shell/auth.js')).expireNowForTesting()`. Settings, open or reopened,
+   reads "Not signed in: the Google sign-in ended at <time>…" and Sign in is back. Tap it: Google's window
+   opens rather than anything failing.
+7. Signed in again, open https://myaccount.google.com/connections in another tab and remove the app's
+   access. Back in Portfolios, in the Console, make one Drive call the way later work orders will:
+   `const a = await import('/shell/auth.js'); const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=kind', { headers: { Authorization: 'Bearer ' + a.accessToken() } }); if (r.status === 401) a.refused(); r.status`
+   It prints 401, and Settings reads "Not signed in." at once. (If it prints 200, Google has not yet
+   applied the removal: wait a minute and run it again.)
+
 ## Phase 3 — Print cover sheets
 
 *Goal: one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is

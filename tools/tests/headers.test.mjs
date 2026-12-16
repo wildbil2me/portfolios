@@ -38,7 +38,8 @@ const POLICY = {
   'default-src': ["'self'"],
   'script-src': ["'self'", 'https://accounts.google.com', 'https://apis.google.com'],
   'style-src': ["'self'", "'unsafe-inline'"],
-  'connect-src': ["'self'", 'https://www.googleapis.com', 'https://docs.googleapis.com', 'https://docs.google.com', 'https://accounts.google.com'],
+  /* oauth2.googleapis.com: Sign out's revoke (WO-2.2; the reason is in _headers). */
+  'connect-src': ["'self'", 'https://www.googleapis.com', 'https://docs.googleapis.com', 'https://docs.google.com', 'https://accounts.google.com', 'https://oauth2.googleapis.com'],
   'frame-src': ['https://docs.google.com', 'https://accounts.google.com'],
   'worker-src': ["'self'"],
   'font-src': ["'self'"],
@@ -145,7 +146,8 @@ check('script-src and default-src allow no eval, no inline script, no WebAssembl
 check('connect-src, the fence, names only this site and https Google origins', () => {
   const csp = parseCsp(headersFor(rules, '/')['content-security-policy']);
   for (const s of csp['connect-src']) {
-    assert.ok(s === "'self'" || /^https:\/\/[a-z]+\.google(apis)?\.com$/.test(s), `connect-src has ${s}`);
+    /* [a-z0-9]: oauth2.googleapis.com (WO-2.2) has a digit in its host; still one label, https, Google's. */
+    assert.ok(s === "'self'" || /^https:\/\/[a-z0-9]+\.google(apis)?\.com$/.test(s), `connect-src has ${s}`);
   }
 });
 

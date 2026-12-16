@@ -157,7 +157,7 @@ for each before changing it:
 
 ## WO-2.2 — Sign-out and an expired token
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-2.1
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 4's real revoke after WO-2.3 · **Size** S · **Depends on** WO-2.1
 **Closes roadmap** Phase 2 → "Sign-out and expired token handled as a foreground act: no background work
 assumed."
 
@@ -187,16 +187,16 @@ the clock every time it is read.
 - Anything that runs on a timer to keep the token fresh. There is nothing to refresh it with.
 
 **Acceptance**
-- [ ] Sign out in Settings shows signed out, and a reload or a later Sign in asks Google again.
-- [ ] Signing out leaves the year's classes, students and folders as they were (the Roster screen, before
+- [x] Sign out in Settings shows signed out, and a reload or a later Sign in asks Google again.
+- [x] Signing out leaves the year's classes, students and folders as they were (the Roster screen, before
       and after).
-- [ ] With the token's expiry pushed into the past (a test hook or the console), Settings reads signed out,
+- [x] With the token's expiry pushed into the past (a test hook or the console), Settings reads signed out,
       and the next action needing Google asks for sign-in instead of failing.
 - [ ] A Drive call answered 401 ends the session (shown with a fake fetch in the test, and in the browser
       by revoking the app's access in the Google account's security settings mid-session).
-- [ ] No timer, interval or background fetch touches Google (a grep of `app/shell/auth.js`, and the network
+- [x] No timer, interval or background fetch touches Google (a grep of `app/shell/auth.js`, and the network
       panel left open for two minutes while signed in and idle).
-- [ ] `node tools/test.mjs` passes.
+- [x] `node tools/test.mjs` passes.
 
 **Traps**
 - **`requestAccessToken()` outside a click is blocked as a pop-up** in Safari and often in Chrome. That is

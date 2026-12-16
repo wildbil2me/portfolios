@@ -31,6 +31,10 @@
     data-backup-keep             in the restore confirmation: downloads the year about to be replaced
     data-backup-cancel           in the restore confirmation: no
     data-backup-confirm          in the restore confirmation: yes, the one write a restore makes
+    data-google-sign-in          Settings' Sign in with Google (app/shell/auth.js, WO-2.1): the one
+                                 control that asks Google for a token by itself
+    data-google-sign-out         Settings' Sign out of Google (auth.js signOut(), WO-2.2): forgets
+                                 the token, revokes it at Google, and writes no record
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -126,7 +130,7 @@ import {
   togglePlanbookClass,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
-import { signIn, refreshAuthChrome } from './auth.js';
+import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
 import {
   paintClassFill, openNewClass, changeNewClassName, commitNewClass, openAddStudent, changeAddInput,
@@ -378,6 +382,9 @@ document.addEventListener('click', (e) => {
      after an await, so that once Google's library is on the page its window opens inside the tap
      (shell/auth.js signIn()). The client id is handed in, so auth.js keeps its one import. */
   if (target.closest('[data-google-sign-in]')) { signIn(CLIENT_ID); return; }
+  /* Sign out (WO-2.2): forgets the token here first, then revokes it at Google. It is not a write, so
+     it is not on WRITE_CONTROLS and works in a read-only tab too: auth.js cannot reach the store. */
+  if (target.closest('[data-google-sign-out]')) { signOut(); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
