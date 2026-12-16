@@ -100,6 +100,9 @@ const SINKS = [
     "the page's fetch, wrapped so it keeps its `this`; libs.js hands it only the two font addresses above"],
   ['shell/libs.js', 'GlobalWorkerOptions.workerSrc = url(VENDORED.pdfjsWorker);',
     "pdf.js's worker: the constant vendor/pdfjs-6.5.438/pdf.worker.min.mjs, named in VENDORED and resolved the same way"],
+  // WO-2.1: Google's sign-in library, loaded on a tap of Sign in (shell/auth.js loadGis())
+  ['shell/auth.js', 'el.src = GIS_SRC;',
+    "Google's sign-in script: the constant GIS_SRC, https://accounts.google.com/gsi/client, with no path, query or fragment added; nothing is ever put in it. strict-origin sends Google only our origin, and the token it later brings lives in memory, never in an address"],
 ];
 
 /* A token or key in an address, which no listing excuses. */

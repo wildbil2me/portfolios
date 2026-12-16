@@ -6,7 +6,11 @@
   'use strict';
 
   var PREFIX = 'pfspike:';
-  var SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  /* The one scope string lives in shell/auth.js, and this page takes it from there (WO-2.1), so the
+     string occurs once in app/ (tools/tests/auth.test.mjs). A dynamic import works from a classic
+     script; waitForLibs() below waits for it as it waits for Google's globals. */
+  var SCOPE = null;
+  import('../../shell/auth.js').then(function (m) { SCOPE = m.SCOPE; });
   var DRIVE = 'https://www.googleapis.com/drive/v3/files/';
   var DOCS = 'https://docs.googleapis.com/v1/documents/';
   var token = null;
@@ -28,7 +32,7 @@
   /* ── Google libraries ───────────────────────────────────────────────── */
   var waited = 0;
   (function waitForLibs() {
-    if (window.google && google.accounts && google.accounts.oauth2 && window.gapi && typeof gapi.load === 'function') {
+    if (SCOPE && window.google && google.accounts && google.accounts.oauth2 && window.gapi && typeof gapi.load === 'function') {
       gapi.load('picker', function () { log('Google libraries loaded. Origin: ' + location.origin); initAuth(); });
       return;
     }

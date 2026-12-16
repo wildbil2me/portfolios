@@ -126,6 +126,8 @@ import {
   togglePlanbookClass,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
+import { signIn, refreshAuthChrome } from './auth.js';
+import { CLIENT_ID } from './google-config.js';
 import {
   paintClassFill, openNewClass, changeNewClassName, commitNewClass, openAddStudent, changeAddInput,
   commitAddStudent, openDeleteClass, commitDeleteClass, forgetClassFill,
@@ -370,7 +372,12 @@ document.addEventListener('click', (e) => {
   }
 
   const settings = target.closest('[data-settings-open]');
-  if (settings) { openSettings(store, settings); applyReadOnly(readOnly); return; }
+  if (settings) { refreshAuthChrome(); openSettings(store, settings); applyReadOnly(readOnly); return; }
+
+  /* Google sign-in (WO-2.1): the one way a token is asked for. Called straight from this listener, not
+     after an await, so that once Google's library is on the page its window opens inside the tap
+     (shell/auth.js signIn()). The client id is handed in, so auth.js keeps its one import. */
+  if (target.closest('[data-google-sign-in]')) { signIn(CLIENT_ID); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }

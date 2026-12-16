@@ -1446,6 +1446,125 @@ is, open https://portfolios.hwgteach.com/ in a Safari tab, not from the icon).
    is in a pale gold box with a gold bar down its left edge, square on that side and rounded on the right,
    with no line round the other three sides, a ⚠ at the top left, and its two paragraphs in deep gold.
 
+## Phase 2 — Google sign-in & portfolio folders
+
+*Goal: every student has a confirmed portfolio folder before a sheet is printed for them.*
+
+### WO-2.1 — Google sign-in
+
+- [x] On localhost, Sign in in Settings opens Google's window; after consenting, Settings says signed in.
+      *Met 2026-12-16, the owner, on the laptop (Chrome, http://localhost:5178): Google's window opened,
+      consent was given, and Settings said signed in. The cause of the earlier failure was the client's
+      origin entry, saved as `https://localhost:5178`; corrected to `http://localhost:5178`, with
+      `https://portfolios.hwgteach.com` beside it (bare origins, no path or `/*`).*
+      *Not met on 2026-12-15, and not for a code reason: headless Chrome 158 at http://localhost:5178 (a
+      fresh profile, a real mouse press on Sign in over the DevTools protocol) fetched
+      `accounts.google.com/gsi/client` and Google's window OPENED, on the first tap, but at
+      `accounts.google.com/signin/oauth/error`, whose `authError` decodes to `origin_mismatch` …
+      `origin http://localhost:5178`. Planbook's client (`953887983230-ub72…`) does not list
+      `http://localhost:5178` today. Before this line can be run: add `http://localhost:5178` and
+      `https://portfolios.hwgteach.com` to that client's Authorized JavaScript origins
+      (docs/spike-folder-access.md, setup step 1), or, if the spike was run on a different client,
+      say which. The "Settings says signed in" half is driven in Node only: `auth.test.mjs` hands the
+      module a synthetic Google answer and the status reads "✓ Signed in to Google, with one
+      permission: … until you close this page or until <time>", with the button hidden.* 👤
+- [x] The consent screen asks for exactly one permission, the `drive.file` line ("See, edit, create, and
+      delete only the specific Google Drive files you use with this app").
+      *Met 2026-12-16, the owner, on the laptop: the consent screen listed the `drive.file` permission and
+      nothing else.*
+      *Needs a person and a Google account. What the code guarantees: `auth.test.mjs` finds the scope
+      string once in app/, no other `googleapis.com/auth/` string anywhere in app/, no openid, email or
+      profile in auth.js, and one `initTokenClient` call, with `scope: SCOPE`. The request Google's
+      library built in headless Chrome carried `scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file`
+      and nothing else.* 👤
+- [x] A reload shows signed out, and nothing in `localStorage`, `sessionStorage`, IndexedDB or Cache
+      Storage holds a token (checked in the browser's storage panels after signing in).
+      *Met 2026-12-16, the owner, on the laptop: after a real sign-in, DevTools → Application showed no
+      `ya29.` token in Local Storage, Session Storage, IndexedDB or Cache Storage; after a reload,
+      Settings said signed out.*
+      *Needs a real sign-in. What the code guarantees: the session is a module variable in auth.js, which
+      names no storage API at all (`auth.test.mjs`: no localStorage, sessionStorage, indexedDB, caches,
+      cookie, setPref or store in its code), and imports only live-region.js. Headless, after the tests
+      above: localStorage held only `portfolios_openYear`, sessionStorage nothing, Cache Storage only
+      `portfolios-shell-v22` with no URL from another origin in it.* 👤
+- [ ] With the network off, the app boots and works as before; Sign in says Google could not be reached.
+      *Unticked 2026-12-16: the verifier failed it on 2026-12-15. The boot half holds, but once
+      `gsi/client` is in the HTTP cache (Google sends `Cache-Control: private, max-age=1800`), an offline
+      Sign in loads the cached script and opens Google's window into no network; the status reads "✕ The
+      Google sign-in window closed before it finished." instead of "could not be reached". Owed: a
+      `navigator.onLine === false` check in `signIn()` (brief 2). The evidence below covers only a
+      browser that had never loaded the script.*
+      *Evidence: headless Chrome 158, fresh profile, http://localhost:5178: loaded online, the service
+      worker controlling; then DevTools network emulation set offline and the page reloaded. It booted
+      (the header's "School year: 2026-2027" and the gear drawn); Settings → Sign in tried
+      `accounts.google.com/gsi/client` once and the status read "✕ Google could not be reached, so
+      Portfolios is not signed in. Check the network: …" (`backup-status error`), the button enabled
+      again. In Node, `auth.test.mjs` drives the same path (the script's onerror) and a second tap that
+      tries again.*
+      *Fix landed 2026-12-16 (brief 2), the implementer, not ticked: the verifier and the owner close it.
+      `signIn()` now checks `navigator.onLine === false` after the host, busy and client-id checks, and
+      says "Google could not be reached" without loading Google's script or opening its window; the
+      script's onerror path stays for a network that is up but blocks Google. Headless Chrome 158 at
+      http://localhost:5178 (the running `tools/serve.mjs`, the service worker controlling with
+      `portfolios-shell-v23`), fresh profiles, DevTools network emulation offline, real mouse presses:
+      (a) tap Sign in online first (Google's window opened, `gisReady` true), close it, go offline,
+      reload: the app booted ("School year: 2026-2027", 0 exceptions), `navigator.onLine` false, Sign in
+      made no request, appended no script and opened no window, and the status read "✕ Google could not
+      be reached, so Portfolios is not signed in…", announced in `#srLive`, the button enabled; (b) the
+      same with no reload in between (`gisReady` true, the script already on the page): the same result,
+      no window; (c) a fresh profile, offline from the first Sign in: the same; (d) online, Sign in still
+      opens Google's window; (e) network up but `accounts.google.com` blocked (`navigator.onLine` true):
+      one `gsi/client` request, failed, and the same "could not be reached". In Node, `auth.test.mjs`
+      adds "offline, script not yet loaded" (no script appended) and "offline, script already loaded"
+      (no `initTokenClient`/`requestAccessToken` call, no script, announced, button enabled).*
+- [x] No request to `accounts.google.com` happens before Sign in is tapped (the browser's network panel,
+      from a fresh load).
+      *Evidence: headless Chrome 158, fresh profile, the DevTools Network domain on from before the
+      navigation: a fresh load (32 requests), a reload, and opening Settings made no request to
+      accounts.google.com and put no Google script in the document; the first such request was the tap
+      of Sign in. The static half is `auth.test.mjs`: no Google address in index.html or on sw.js's
+      SHELL, the script address written outside the spikes only in auth.js, and `signIn(` called from
+      shell.js's Sign in click alone.*
+- [x] The scope string occurs exactly once in `app/`, and `node tools/test.mjs` passes, including
+      `auth.test.mjs`.
+      *Evidence: `grep -rn "googleapis.com/auth" app/` prints one line, `app/shell/auth.js:55`. The two
+      spike pages take it from there by `import('../shell/auth.js')` (both still reach their sign-in
+      step in headless Chrome). `node tools/test.mjs`: every line `ok`, `auth.test.mjs` among them,
+      `all passed`, exit 0.*
+- [ ] 🙋 On the live site, on the laptop: Sign in works, and the consent screen shows no "Google hasn't
+      verified this app" warning. If it does, the warning is recorded in `TESTING.md` for Phase 8 and
+      the line still closes. 👤
+
+*2026-12-15, the implementer, on the laptop: Node 24.16.0, and headless Chrome 158.0.8127.109 driven over
+the DevTools protocol at http://localhost:5178 (`node tools/serve.mjs`, the CSP in force), fresh profiles.
+No Google account was used. A script-dispatched `.click()` (no user activation) had its window blocked, and
+the app said "Portfolios had to fetch Google's sign-in first, so the browser blocked its window. It is
+ready now: tap Sign in again"; a real mouse press opened the window on the first tap.*
+
+**At the desk** (laptop, Chrome, http://localhost:5178 after `node tools/serve.mjs`; DevTools open on
+Network, "Preserve log" on, filtered to `google`). First make sure both origins are on the OAuth client
+(above).
+
+1. Load the app fresh (a Guest window). Network shows nothing from accounts.google.com.
+2. Open Settings (the gear). The Google section says what sign-in is for, "Not signed in. Everything
+   else in Portfolios works without it.", and has **Sign in with Google**. Still nothing from Google.
+3. Tap **Sign in with Google**. `gsi/client` loads, Google's window opens. The consent screen lists one
+   permission: "See, edit, create, and delete only the specific Google Drive files you use with this
+   app". No name, email or profile line. Consent.
+4. Settings says "✓ Signed in to Google, with one permission: only the Drive files and folders you use
+   with Portfolios, and nothing else in your Drive. It lasts until you close this page or until <a time
+   about an hour from now>…". The button is gone.
+5. DevTools → Application: Local storage holds only `portfolios_*` preferences, Session storage nothing,
+   IndexedDB only the year store, Cache Storage only `portfolios-shell-v23`; none holds a `ya29.` token.
+6. Reload. Open Settings: "Not signed in." and the button is back.
+7. DevTools → Network → Offline. Reload: the app boots as before. Settings → Sign in: "✕ Google could not
+   be reached…", and no Google window opens, even though step 3 left Google's script in the browser's
+   cache. Back online; tap again and it opens.
+
+**🙋 On the live site** (laptop, after the push that deploys this): the same steps 2 to 4 at
+https://portfolios.hwgteach.com. Record whether the consent screen showed "Google hasn't verified this
+app", with the date, here for Phase 8.
+
 ## Phase 3 — Print cover sheets
 
 *Goal: one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is

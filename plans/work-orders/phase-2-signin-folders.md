@@ -80,7 +80,7 @@ setup (WO-2.4), and a student added mid-year can already take a link in the add-
 
 ## WO-2.1 — Google sign-in
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-1.18
+**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-16 (brief 2) · **Size** M · **Depends on** WO-1.18
 **Closes roadmap** Phase 2 → "Google sign-in, browser-only token flow, **`drive.file` and nothing else**.
 The token lives in memory only (Planbook `docs/sync.md`)."
 

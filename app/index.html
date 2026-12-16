@@ -281,7 +281,7 @@
 <div class="sr-only" role="status" aria-live="polite" id="srLive"></div>
 
 <!-- Overlays last in the document (LAYOUT-01). Markup contract in shell/modal.js. -->
-<!-- Settings: backup and restore (WO-1.7), and Google sign-in later. Two views in one dialog, because
+<!-- Settings: backup and restore (WO-1.7), and Google sign-in (WO-2.1). Two views in one dialog, because
      the style book never stacks a second modal (MODAL-06): #settingsMain, and #restoreConfirm, which
      replaces it while a restore is being asked about. shell/backup.js switches them and renames the
      heading. The empty elements are filled there, from the open year, the file and the record on
@@ -338,8 +338,25 @@
         </div>
         <p class="backup-status hidden" id="backupStatus"></p>
 
+        <!-- Google sign-in (WO-2.1). shell/auth.js paints #googleStatus and shows or hides the button from
+             its state, each time Settings opens and as a sign-in goes out and settles; the words in the
+             status are the module's, because they are facts about a token. Nothing here signs in by
+             itself: the button is the only way a token is asked for. -->
         <div class="modal-section-label">Google</div>
-        <p>Google sign-in will be here. It is not built yet.</p>
+        <p>
+          Sign in to Google to choose each student's portfolio folder in your Drive. Later, Portfolios
+          will also use it to read a prompt Doc and to file each student's scanned work into their
+          folder. It asks for one permission: only the Drive files and folders you use with Portfolios,
+          and nothing else in your Drive.
+        </p>
+        <p>
+          The sign-in lasts until you close this page or an hour passes, whichever comes first.
+          Portfolios keeps no sign-in on this device, so you sign in again each time you need Google.
+        </p>
+        <p class="backup-last" id="googleStatus"></p>
+        <div class="backup-actions">
+          <button class="class-action-btn primary" type="button" id="googleSignInBtn" data-google-sign-in>Sign in with Google</button>
+        </div>
       </div>
       <div class="modal-footer">
         <button class="class-action-btn" type="button" data-modal-close>Close</button>

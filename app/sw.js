@@ -57,8 +57,14 @@
    already on the list. v19 (WO-3.3): the stamper, core/pdf/stamp.js, on the list before any screen
    imports it. v20 (WO-3.4): the code reader and the preflight, core/logic/otsu.js, core/pdf/read-code.js
    and core/pdf/preflight.js, on the list before any screen imports them. v21 (WO-3.5): the class PDF,
-   core/pdf/class-pdf.js, on the list before any screen imports it. */
-const CACHE = 'portfolios-shell-v21';
+   core/pdf/class-pdf.js, on the list before any screen imports it. v22 (WO-2.1): Google sign-in,
+   shell/auth.js and shell/google-config.js, and the Settings dialog's Google section in index.html.
+   Google's own sign-in script (accounts.google.com/gsi/client) is NOT on the list: it is another
+   origin, fetched by the page on a tap of Sign in and never by this worker, which leaves every other
+   origin to the network; the token it brings lives in the page's memory and never in this cache. v23
+   (WO-2.1, correction): shell/auth.js says "Google could not be reached" when the browser is offline,
+   before loading Google's script or opening its window. */
+const CACHE = 'portfolios-shell-v23';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -116,6 +122,8 @@ const SHELL = [
   './shell/edit-strip.js',
   './shell/persist.js',
   './shell/libs.js',
+  './shell/auth.js',
+  './shell/google-config.js',
   './core/logic/ids.js',
   './core/logic/payload.js',
   './core/logic/qr-encode.js',
