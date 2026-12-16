@@ -1870,12 +1870,14 @@ https://portfolios.hwgteach.com; DevTools open on Network, "Preserve log" on, an
       stored record, `rev` and the number of `put`s unchanged. Ticking it with the holder's own change in
       the same save (Theo, Period 7, moved to his own folder): one `put`, `rev` + 1, one student per
       folder. A student repeating their own folder is not a clash.*
-- [ ] 🙋 On the laptop, on the live site, with the owner's real folders for one class: the proposals are
-      checked against the folder names by eye, every ambiguous or unmatched entry is resolved, and the
-      class's Roster screen then shows no student with "No folder yet". 👤
-      *Counts (the owner, date, https://portfolios.hwgteach.com, commit):* ___ folders picked; ___ matched,
-      ___ unsure, ___ with no student; ___ given by hand; "No folder yet" on the Roster afterwards: ___.
-      (Never the names.)
+- [x] 🙋 On the laptop, on the live site, with one class's folders (the owner's test roster and test
+      folders, named by the app's convention, stand in for real ones): the proposals are checked against
+      the folder names by eye, every ambiguous or unmatched entry is resolved, and the class's Roster
+      screen then shows no student with "No folder yet". 👤
+      *Counts (the owner, 2026-12-16, https://portfolios.hwgteach.com, commit 7526697, test roster and
+      test folders):* 30 folders picked; 30 matched, 0 unsure, 0 with no student; 3 more added to try by
+      hand, each given by hand; "No folder yet" on the Roster afterwards: 0. `rev` up by exactly one on
+      Save. One folder for two students: Save refused, both named. (Never the names.)
 - [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
       *Evidence: `node tools/test.mjs` exit 0, 39 `ok` lines, "all passed" (`folder-match.test.mjs` 30
       `ok` and `folder-setup.test.mjs` 25 `ok` after correction 2 (19 before it), both new;

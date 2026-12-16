@@ -270,7 +270,7 @@ teacher abandons.
 
 ## WO-2.4 — The app proposes, the teacher confirms
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 7, the 👤 check (test roster and test folders on localhost, then the live site) · **Size** L · 🚩 · **Depends on** WO-2.3
+**Ship** 1 · **Status** ✅ DONE — 2026-12-16 · **Size** L · 🚩 · **Depends on** WO-2.3
 **Closes roadmap** Phase 2 → "🚩 **The app proposes, the teacher confirms**: folders matched to students by
 name, each match shown for confirmation; unmatched folders and unmatched students listed, nothing assigned
 silently."
@@ -328,7 +328,7 @@ confirmation dialog, which this should follow.
 - [x] An unmatched student can be given an unmatched folder by hand, and it saves.
 - [x] Saving writes `folderId` and `folderName` for exactly the ticked rows, in one save (`rev` up by one);
       Cancel writes nothing.
-- [ ] 🙋 On the laptop, on the live site, with one class's folders (the owner's test roster and test
+- [x] 🙋 On the laptop, on the live site, with one class's folders (the owner's test roster and test
       folders, named by the app's convention, stand in for real ones): the proposals are
       checked against the folder names by eye, every ambiguous or unmatched entry is resolved, and the
       class's Roster screen then shows no student with "No folder yet".

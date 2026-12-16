@@ -26,7 +26,8 @@ default).
   folder by hand, under the same rule.
 - Save writes `folderId` and `folderName` for exactly what is ticked, in one save; Cancel writes nothing.
   Set up folders… is now disabled in a read-only window. The shell cache is now `portfolios-shell-v28`.
-- Owed: the owner's check of one class (line 7), with a test roster and test folders.
+- Checked by the owner on the live site with a test roster and test folders: 30 of 30 matched, 3 more
+  given by hand, none left without a folder; one folder for two students was refused by name.
 
 ### Set up folders: the Picker, a range of folders in one selection — 2026-12-16
 
