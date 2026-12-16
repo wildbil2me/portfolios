@@ -208,7 +208,7 @@ the clock every time it is read.
 
 ## WO-2.3 — The Picker: a range of folders in one selection
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 8 (live site) · **Size** M · 🚩 · **Depends on** WO-2.1
+**Ship** 1 · **Status** ✅ DONE — 2026-12-16 · **Size** M · 🚩 · **Depends on** WO-2.1
 **Closes roadmap** Phase 2 → "🚩 **Folder setup by range selection**: the Picker opens on folders in list
 view; one Shift-click selection returns every folder's id and name."
 
@@ -254,7 +254,7 @@ teacher abandons.
 - [x] Nothing is written to the year document (its `rev` is unchanged after a pick).
 - [x] 🙋 In the Cloud console: the key is Portfolios' own, restricted to the two origins and the Picker API,
       and the Picker API has a daily quota cap.
-- [ ] 🙋 On the laptop, on the live site: a range of the owner's real student folders for one class comes
+- [x] 🙋 On the laptop, on the live site: a range of the owner's real student folders for one class comes
       back complete. The count is recorded in `TESTING.md`; the folder names are not.
 - [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
 

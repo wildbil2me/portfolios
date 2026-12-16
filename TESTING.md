@@ -1730,9 +1730,10 @@ Network, "Preserve log" on, and the Console).
       *The owner, 2026-12-16: a separate key that allows only Portfolios, restricted to the two origins
       and to the Picker API alone, quotas capped at 1,000. It sits in the Planbook Cloud project, so it can
       be replaced alone, but the Picker quota is the project's and is shared with anything else there.*
-- [ ] 🙋 On the laptop, on the live site: a range of the owner's real student folders for one class comes
+- [x] 🙋 On the laptop, on the live site: a range of the owner's real student folders for one class comes
       back complete. The count is recorded in `TESTING.md`; the folder names are not. 👤
-      *Count:* ____ folders selected, ____ in the dialog. (Never the names.) On localhost: 5 selected, 5 in the dialog; the live site is still owed.
+      *Count (the owner, 2026-12-16, https://portfolios.hwgteach.com, `dec77f9`):* 3 folders selected, 3 in
+      the dialog. (Never the names.) Earlier on localhost: 5 selected, 5 in the dialog.
 - [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
       *Evidence: `node tools/test.mjs` exit 0, 37 `ok` lines, `all passed` (`picker.test.mjs` 27 `ok`).
       `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/`: "0 violations
