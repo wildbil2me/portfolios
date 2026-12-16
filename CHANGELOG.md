@@ -9,6 +9,21 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### One PDF per class, padded for duplex — 2026-12-15
+
+WO-3.5.
+
+- `app/core/pdf/class-pdf.js`: `buildClassPdf()` stamps every student's copy in order and joins them into
+  one file, with an empty US Letter page after each copy when the prompt's page count is odd
+  (qr-spec.md § 6), and returns `pages` and `padded` for the print record. The same input gives the same
+  bytes every time.
+- One copy of each embedded font file is shared across the class (only byte-identical files are merged), so
+  a 30-student build of the 2-page sample is about 1.4 MB instead of about 14 MB.
+- `/spike/pdf-check/` builds a fictional class of 30 from the 1-, 2- and 3-page samples, preflights each,
+  and offers each passing build for download; the 2-page build is the one WO-4.1's field test prints.
+- `tools/tests/class-pdf.test.mjs`: page counts and padding, the blank's emptiness, order, byte-identity,
+  the shared fonts, and refusals. Service worker cache v21.
+
 ### Read a code, and preflight — 2026-12-15
 
 WO-3.4.

@@ -252,7 +252,7 @@ its fast path, tested on clean PDFs first.
 
 ## WO-3.5 — One PDF per class, padded for duplex
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-3.4
+**Ship** 1 · **Status** ✅ DONE — 2026-12-15 · **Size** S · **Depends on** WO-3.4
 **Closes roadmap** Phase 3 → "Odd page count: a blank page after each student so duplex keeps every cover on
 its own sheet."
 
@@ -279,11 +279,11 @@ after each odd-length copy keeps every cover on the front of its own sheet (qr-s
   owner's call, not this work order's.)*
 
 **Acceptance**
-- [ ] A 3-page prompt for 30 students gives 120 pages, every fourth one blank; a 2-page prompt gives 60.
-- [ ] `padded` is true only for an odd page count.
-- [ ] Preflight passes the 30-student builds for all three samples on `/spike/pdf-check/`.
-- [ ] Two builds of the same class are the same bytes.
-- [ ] `node tools/test.mjs` passes.
+- [x] A 3-page prompt for 30 students gives 120 pages, every fourth one blank; a 2-page prompt gives 60.
+- [x] `padded` is true only for an odd page count.
+- [x] Preflight passes the 30-student builds for all three samples on `/spike/pdf-check/`.
+- [x] Two builds of the same class are the same bytes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

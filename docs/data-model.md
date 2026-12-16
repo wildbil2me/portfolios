@@ -43,8 +43,8 @@ Two things are described here:
     "classId": "…",
     "docId": "…",                         // the Google Doc printed from
     "tabs": [{ "id": "t.mlt5zny3u1ls", "title": "Prompt 3" }],  // in print order; one today
-    "pages": 2,                           // pages in one copy, before padding
-    "padded": true,                       // absent = no blank page added after each copy
+    "pages": 3,                           // pages in one copy, before padding
+    "padded": true,                       // odd page count: a blank page after each copy; absent = none
     "snapshot": "…",                      // Drive file id of the exported PDF, in the snapshots folder
     "sha256": "…",                        // of the snapshot's bytes, so a reprint can prove it is the same
     "copies": [{ "studentId": "…" }],     // one per student printed, in print order

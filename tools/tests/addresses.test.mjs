@@ -88,6 +88,9 @@ const SINKS = [
     'empties the tab list (spike), twice: an empty string holds no markup, so no link and no address'],
   ['spike/csp/csp.js', 'pdfjs.GlobalWorkerOptions.workerSrc = new URL(',
     "pdf.js's worker (spike): the constant vendor/pdfjs-6.5.438/pdf.worker.min.mjs, resolved against the module's own address"],
+  // WO-3.5: the field-test builds, downloaded from the PDF check page
+  ['spike/pdf-check/pdf-check.js', 'a.href = URL.createObjectURL(',
+    "a field-test class PDF's download (spike, WO-3.5): a blob: address for bytes already in the page, a random id never sent anywhere; the file's NAME (a.download) is the sample's page count, field-test-<n>-page-30-students.pdf, no student"],
   // WO-3.2: the libraries, loaded on first use by the Print and File screens (shell/libs.js)
   ['shell/libs.js', 's.src = url(VENDORED[part]);',
     "a classic library script (pdf-lib, fontkit, jsQR): a constant file under app/vendor/, named in VENDORED and resolved against the module's own address; nothing else is ever put in it"],

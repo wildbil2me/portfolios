@@ -1660,3 +1660,57 @@ sample, page 1": the name, label and id at the top left, the code at the top rig
 **To re-run.** `node tools/tests/otsu.test.mjs` and `node tools/tests/read-code.test.mjs` to see the checks
 by name. In a browser: `node tools/serve.mjs`, open http://localhost:5178/spike/pdf-check/, wait for every
 row to show ✓ pass, and look at "Crop window, page 1": the top-right corner of page 1, the code in it.
+
+### WO-3.5 — One PDF per class, padded for duplex
+
+- [x] A 3-page prompt for 30 students gives 120 pages, every fourth one blank; a 2-page prompt gives 60.
+      *Evidence: `node tools/tests/class-pdf.test.mjs`, the rows "a 3-page prompt for 30 students gives 120
+      pages, every fourth one blank and no other" (the blank pages found, read back from the PDF, are
+      exactly 4, 8, … 120) and "a 2-page prompt for 30 students gives 60 pages, none blank"; also a 1-page
+      prompt for 3 gives 6 pages, blank, copy, blank…, and a 4-page one 12, none blank. In a browser, on
+      `/spike/pdf-check/`: `preflight-class-30-3-page` "120 pages (want 120)", `preflight-class-30-2-page`
+      "60 pages (want 60)", `preflight-class-30-1-page` "60 pages (want 60)".*
+- [x] `padded` is true only for an odd page count.
+      *Evidence: `class-pdf.test.mjs`, "`padded` is true only for an odd page count": 1, 2, 3 and 4 pages
+      give `[1, true] [2, false] [3, true] [4, false]` as `[pages, padded]`. The check page's rows say
+      "padded true (want true)" for 1 and 3 pages and "padded false (want false)" for 2.*
+- [x] Preflight passes the 30-student builds for all three samples on `/spike/pdf-check/`.
+      *Evidence: headless Chromium (Playwright, from a scratch script outside the repo) on
+      http://localhost:5178/spike/pdf-check/: `state: pass` after 63 s, no console error, and each of
+      `preflight-class-30-2-page`, `-1-page`, `-3-page`: "preflight passed, 30 of 30 copies decoded and in
+      their rectangles; failures: none". Preflight is handed its `expected` by the page, not by the
+      module, one entry per student with the blank counted in its copy.*
+- [x] Two builds of the same class are the same bytes.
+      *Evidence: `class-pdf.test.mjs`, "two builds of the same class are the same bytes, whatever
+      Math.random says" (the 30-student, 3-page class, with `Math.random` fixed to a different value for
+      each build), and "a different class gives different bytes".*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → "check-core.mjs: 8 file(s) under app/core/", every test file
+      `ok`, `class-pdf.test.mjs` among them, `all passed`. Conformance: `0 violations · 1 warning` (the
+      old `mockups/interface.html:96 [SHAPE-01]`), `PASS`.*
+
+**The size.** One copy of each Noto Sans face is shared across the class (class-pdf.js, "ONE COPY OF EACH
+FONT FILE, SHARED"; `class-pdf.test.mjs` checks there are 2 font files, each byte for byte the vendored
+face). Measured in the browser: 2-page build 1.36 MB (1,424,521 bytes), 1-page 1.35 MB (1,416,135), 3-page
+1.38 MB (1,449,708). Unshared, the same 30 copies of a 2-page prompt joined measured 13.80 MB in Node.
+
+*2026-12-15, the implementer, on the laptop: Node 24.16.0 and headless Chromium. No 👤 line ticked.*
+
+**Getting the field-test build onto paper (👤, for WO-4.1; not ticked here).**
+
+1. `node tools/serve.mjs`, then open http://localhost:5178/spike/pdf-check/ on the laptop. Wait for every
+   row to show ✓ pass (about a minute: three classes of 30 are built and preflighted).
+2. In "Field-test builds", the first row, **2-page prompt, 30 students · the field-test build**, shows
+   "60 pages · padded: no · preflight passed · 1.36 MB". Press its **Download**. The file is
+   `field-test-2-page-30-students.pdf`.
+3. Open it and print it on the school copier with:
+   - **Actual size / 100 %** (never "Fit to page" or "Shrink to fit": scaling moves the code off
+     qr-spec.md § 4's rectangle);
+   - **Two-sided, flip on long edge**;
+   - **US Letter**.
+4. Check before marking: 30 sheets, each with a name and a code at the top of the front, the prompt's
+   page 2 on the back.
+
+**To re-run.** `node tools/tests/class-pdf.test.mjs` (about 35 s: it stamps 30 copies four times) to see the
+checks by name. In a browser, as above; button#download-2-page, #download-1-page and #download-3-page
+are enabled only once that build's preflight has passed.

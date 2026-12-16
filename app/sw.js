@@ -56,8 +56,9 @@
    will call for the vendored libraries; it loads nothing when imported, and the libraries themselves were
    already on the list. v19 (WO-3.3): the stamper, core/pdf/stamp.js, on the list before any screen
    imports it. v20 (WO-3.4): the code reader and the preflight, core/logic/otsu.js, core/pdf/read-code.js
-   and core/pdf/preflight.js, on the list before any screen imports them. */
-const CACHE = 'portfolios-shell-v20';
+   and core/pdf/preflight.js, on the list before any screen imports them. v21 (WO-3.5): the class PDF,
+   core/pdf/class-pdf.js, on the list before any screen imports it. */
+const CACHE = 'portfolios-shell-v21';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -122,6 +123,7 @@ const SHELL = [
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',
+  './core/pdf/class-pdf.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',
