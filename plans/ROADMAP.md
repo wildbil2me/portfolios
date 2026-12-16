@@ -63,14 +63,14 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
-| 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
+| 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 1/7 `[█░░░░░░░░░] 14%` |
 | 3 | Print cover sheets | 🔨 IN PROGRESS | 3/10 `[███░░░░░░░] 30%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **34/92 `[████░░░░░░] 37%`** |
+| | | **Overall** | **35/92 `[████░░░░░░] 38%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -280,7 +280,7 @@ back.
 
 **Goal:** every student has a confirmed portfolio folder before a sheet is printed for them.
 
-- [ ] Google sign-in, browser-only token flow, **`drive.file` and nothing else**. The token lives in memory
+- [x] Google sign-in, browser-only token flow, **`drive.file` and nothing else**. The token lives in memory
       only (Planbook `docs/sync.md`).
 - [ ] 🚩 **Folder setup by range selection**: the Picker opens on folders in list view; one Shift-click
       selection returns every folder's id and name.

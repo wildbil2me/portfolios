@@ -9,6 +9,19 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Google sign-in — 2026-12-16
+
+WO-2.1 (two briefs: the second made an offline Sign in say Google could not be reached even with Google's
+script still cached).
+
+- Sign in in Settings asks for one permission, `drive.file`, and only when Sign in is tapped. Google's
+  sign-in script is fetched on that tap and never at launch. The token lives in memory only, so a reload
+  signs out. Off the network, the app boots as before and Sign in says Google could not be reached,
+  without loading Google's script or opening its window. New: `app/shell/auth.js` (lifted from Planbook's
+  `src/auth.js`), `app/shell/google-config.js` (the client id, the project number and an empty slot for the
+  Picker key), `tools/tests/auth.test.mjs`. Shell cache v23.
+- The two spike pages take the scope string from `shell/auth.js`, so it occurs once in `app/`.
+
 ### Read a scan, for the field test on real paper — 2026-12-15
 
 WO-4.1 (the build half; the copier sitting is still owed).

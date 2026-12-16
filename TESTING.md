@@ -1487,7 +1487,7 @@ is, open https://portfolios.hwgteach.com/ in a Safari tab, not from the icon).
       cookie, setPref or store in its code), and imports only live-region.js. Headless, after the tests
       above: localStorage held only `portfolios_openYear`, sessionStorage nothing, Cache Storage only
       `portfolios-shell-v22` with no URL from another origin in it.* 👤
-- [ ] With the network off, the app boots and works as before; Sign in says Google could not be reached.
+- [x] With the network off, the app boots and works as before; Sign in says Google could not be reached.
       *Unticked 2026-12-16: the verifier failed it on 2026-12-15. The boot half holds, but once
       `gsi/client` is in the HTTP cache (Google sends `Cache-Control: private, max-age=1800`), an offline
       Sign in loads the cached script and opens Google's window into no network; the status reads "✕ The
@@ -1531,9 +1531,11 @@ is, open https://portfolios.hwgteach.com/ in a Safari tab, not from the icon).
       spike pages take it from there by `import('../shell/auth.js')` (both still reach their sign-in
       step in headless Chrome). `node tools/test.mjs`: every line `ok`, `auth.test.mjs` among them,
       `all passed`, exit 0.*
-- [ ] 🙋 On the live site, on the laptop: Sign in works, and the consent screen shows no "Google hasn't
+- [x] 🙋 On the live site, on the laptop: Sign in works, and the consent screen shows no "Google hasn't
       verified this app" warning. If it does, the warning is recorded in `TESTING.md` for Phase 8 and
       the line still closes. 👤
+      *Met 2026-12-16, the owner, on the laptop at https://portfolios.hwgteach.com after the push of
+      `08d3e8c`: signed in, and the consent screen showed no "Google hasn't verified this app" warning.*
 
 *2026-12-15, the implementer, on the laptop: Node 24.16.0, and headless Chrome 158.0.8127.109 driven over
 the DevTools protocol at http://localhost:5178 (`node tools/serve.mjs`, the CSP in force), fresh profiles.

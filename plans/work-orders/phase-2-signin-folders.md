@@ -80,7 +80,7 @@ setup (WO-2.4), and a student added mid-year can already take a link in the add-
 
 ## WO-2.1 — Google sign-in
 
-**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-16 (brief 2) · **Size** M · **Depends on** WO-1.18
+**Ship** 1 · **Status** ✅ DONE — 2026-12-16 · **Size** M · **Depends on** WO-1.18
 **Closes roadmap** Phase 2 → "Google sign-in, browser-only token flow, **`drive.file` and nothing else**.
 The token lives in memory only (Planbook `docs/sync.md`)."
 
@@ -131,17 +131,17 @@ for each before changing it:
   § Decisions).
 
 **Acceptance**
-- [ ] On localhost, Sign in in Settings opens Google's window; after consenting, Settings says signed in.
-- [ ] The consent screen asks for exactly one permission, the `drive.file` line ("See, edit, create, and
+- [x] On localhost, Sign in in Settings opens Google's window; after consenting, Settings says signed in.
+- [x] The consent screen asks for exactly one permission, the `drive.file` line ("See, edit, create, and
       delete only the specific Google Drive files you use with this app").
-- [ ] A reload shows signed out, and nothing in `localStorage`, `sessionStorage`, IndexedDB or Cache
+- [x] A reload shows signed out, and nothing in `localStorage`, `sessionStorage`, IndexedDB or Cache
       Storage holds a token (checked in the browser's storage panels after signing in).
-- [ ] With the network off, the app boots and works as before; Sign in says Google could not be reached.
-- [ ] No request to `accounts.google.com` happens before Sign in is tapped (the browser's network panel,
+- [x] With the network off, the app boots and works as before; Sign in says Google could not be reached.
+- [x] No request to `accounts.google.com` happens before Sign in is tapped (the browser's network panel,
       from a fresh load).
-- [ ] The scope string occurs exactly once in `app/`, and `node tools/test.mjs` passes, including
+- [x] The scope string occurs exactly once in `app/`, and `node tools/test.mjs` passes, including
       `auth.test.mjs`.
-- [ ] 🙋 On the live site, on the laptop: Sign in works, and the consent screen shows no "Google hasn't
+- [x] 🙋 On the live site, on the laptop: Sign in works, and the consent screen shows no "Google hasn't
       verified this app" warning. If it does, the warning is recorded in `TESTING.md` for Phase 8 and
       the line still closes.
 
