@@ -64,13 +64,13 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
-| 3 | Print cover sheets | 🔨 IN PROGRESS | 0/10 `[░░░░░░░░░░] 0%` |
+| 3 | Print cover sheets | 🔨 IN PROGRESS | 1/10 `[█░░░░░░░░░] 10%` |
 | 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **31/92 `[███░░░░░░░] 34%`** |
+| | | **Overall** | **32/92 `[███░░░░░░░] 35%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -310,8 +310,10 @@ spent.
       a PDF, not a 200 sign-in page; **keep that PDF as the snapshot** so a reprint is byte-identical
       (rubricPrint §7, §13).
 - [ ] Warn if the stamp corners of page 1 already hold text.
-- [ ] 🚩 Stamp page 1 only: name and class label top left, QR top right in its fixed rectangle,
+- [x] 🚩 Stamp page 1 only: name and class label top left, QR top right in its fixed rectangle,
       `PF1|studentId|assignmentId`, byte mode, capped version (rubricPrint §2, §4).
+      *(WO-3.3, 2026-12-15. The name fonts are embedded whole, not subset as planned: fontkit 1.1.1's
+      subsetter corrupts Noto Sans, so names printed with letters missing. About 480 KB a copy.)*
 - [ ] Odd page count: a blank page after each student so duplex keeps every cover on its own sheet.
 - [ ] Choose students (leave someone out; one extra copy).
 - [ ] 🚩 **Preflight**: decode the generated PDF through the splitter's own crop; block printing if any code

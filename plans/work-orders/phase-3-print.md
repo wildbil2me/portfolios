@@ -31,8 +31,12 @@ work orders rather than roadmap boxes. Read each against the tree as it is when 
   (spike-tab-export.md § Decision, 2026-12-13). WO-3.9 corrects the roadmap box and core-contract.md § 2e.
 - **The symbol**: version 3 exactly, error correction M, byte mode, 0.80 in, vector squares, at qr-spec.md
   § 4's rectangle. **US Letter only.** The student id in the name block, not under the code.
-- **Byte-identical output** needs `updateMetadata: false` and `embedFont(…, { subset: true, customName:
+- **Byte-identical output** needs `updateMetadata: false` and `embedFont(…, { subset: false, customName:
   'PFName' })`, and the QR drawn as vector squares, not an image (libraries.md).
+  *(Corrected 2026-12-15, WO-3.3, the owner's call: this said `subset: true`. fontkit 1.1.1's subsetter
+  writes a corrupt Noto Sans, and names rendered with letters missing ("Nguyễn Thị Hương" as "Ng h g").
+  The fonts are embedded whole, about 480 KB a copy, and stay byte-identical; libraries.md § Proven before
+  vendoring has the detail.)*
 - **A student with no folder is asked about at print time, never blocked** (Phase 2's decisions, WO-2.7).
 
 **Testing PDFs without a build or a package manager.** pdf-lib, fontkit and jsQR are plain UMD files and
@@ -152,7 +156,7 @@ browser, so later work orders need one page to check it on.
 
 ## WO-3.3 — Stamp page 1
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-3.2
+**Ship** 1 · **Status** ✅ DONE — 2026-12-15 · **Size** M · 🚩 · **Depends on** WO-3.2
 **Closes roadmap** Phase 3 → "🚩 Stamp page 1 only: name and class label top left, QR top right in its fixed
 rectangle, `PF1|studentId|assignmentId`, byte mode, capped version (rubricPrint §2, §4)."
 
@@ -172,7 +176,8 @@ squares, and the CJK trap: pdf-lib draws an empty box for a missing glyph and ra
   - The QR from WO-3.1's matrix, drawn as filled squares at x 7.30–8.10 in, y 0.30–1.10 in, the quiet zone
     left white.
   - Every character checked with `hasGlyphForCodePoint()` before drawing.
-  - `updateMetadata: false`; the font embedded with `subset: true, customName: 'PFName'`.
+  - `updateMetadata: false`; the font embedded with `subset: false, customName: 'PFName'`.
+    *(Was `subset: true`; corrected 2026-12-15, see "What is already decided".)*
 - `tools/tests/stamp.test.mjs`, in Node through the vendored loader: two runs over the same input give the
   same bytes (for `Joy Adeyemi`, `Nguyễn Thị Hương`, `Łukasz Żółć`); `中` is refused as
   `name_not_drawable`; an A4 prompt is `not_letter`; pages 2 onwards are byte-for-byte the prompt's; the
@@ -182,13 +187,20 @@ squares, and the CJK trap: pdf-lib draws an empty box for a missing glyph and ra
 - Reading the code back off a rendered page (WO-3.4). Padding and assembling a class (WO-3.5).
 
 **Acceptance**
-- [ ] The byte-identical test passes for all three names.
-- [ ] A name with a character Noto Sans lacks is refused by name, and nothing is drawn.
-- [ ] A 40-character name stays inside the name block (the test reads its drawn width).
-- [ ] Pages after page 1 are unchanged.
-- [ ] On `/spike/pdf-check/`, a stamped sample prompt opens with the name block and the code where
+- [x] The byte-identical test passes for all three names.
+- [x] A name with a character Noto Sans lacks is refused by name, and nothing is drawn.
+- [x] A 40-character name stays inside the name block (the test reads its drawn width).
+- [x] Pages after page 1 are unchanged.
+- [x] On `/spike/pdf-check/`, a stamped sample prompt opens with the name block and the code where
       qr-spec.md § 4 puts them (the verifier measures them in the rendered page).
-- [ ] `node tools/test.mjs` passes, and the seam check passes.
+- [x] `node tools/test.mjs` passes, and the seam check passes.
+
+*(Verified 2026-12-15, PASS WITH MANUAL CHECKS; the owner kept the whole-font embedding. Added beyond the
+deliverables, tested: a rotated page is refused as `not_letter`, control characters are refused, names are
+NFC-normalized, the class label is checked and cut to fit too, and the student id is drawn in pdf-lib's
+built-in Courier because no monospace font is vendored. The rendered check on `/spike/pdf-check/`
+measures position only, so a broken font still passes it; whether letters are whole rests on
+`stamp.test.mjs`'s glyph test.)*
 
 **Traps**
 - **An image QR** breaks byte-identity: pdf-lib names embedded images randomly. Vector squares only.
@@ -258,6 +270,13 @@ after each odd-length copy keeps every cover on the front of its own sheet (qr-s
 - On `/spike/pdf-check/`: build a fictional class of 30 from a 1-page, a 2-page and a 3-page sample, and
   preflight each. **This is what WO-4.1's field test prints.**
 - `tools/tests/class-pdf.test.mjs`: page counts for odd and even prompts, the blank's emptiness, byte-identity.
+- **The file's size.** Since WO-3.3 each copy carries both Noto Sans faces whole (about 480 KB), so 30
+  copies that each bring their own fonts make a class PDF of about 15 MB. Share one embedded copy of the
+  fonts across the class if pdf-lib allows it without breaking byte-identity; either way, measure the
+  30-student build and report its size. *(Added 2026-12-15, after WO-3.3. If size ever matters more, the
+  fallback is a smaller Noto Sans cut once to Latin, Greek, Cyrillic and Vietnamese, vendored and
+  checksummed in libraries.md, embedded whole. It would narrow which names can be drawn, so it is the
+  owner's call, not this work order's.)*
 
 **Acceptance**
 - [ ] A 3-page prompt for 30 students gives 120 pages, every fourth one blank; a 2-page prompt gives 60.
@@ -392,6 +411,10 @@ widening it (spike-tab-export.md § Decision).
   both by approving this work order).
 - On the Print screen: the export runs when the tab is chosen, says it takes a few seconds, and shows the
   page count.
+- **Check whether a real export's pages share one `/Resources` dictionary**, and say so in the result.
+  *(Added 2026-12-15, from WO-3.3's verdict.)* If they do, pdf-lib adds the stamp's fonts to page 2's font
+  list as well: page 2 still prints the same, but WO-3.3's "a later page copied out alone gives the same
+  bytes" no longer holds. If they share, WO-4.1's field test confirms page 2 prints unchanged.
 
 **Out of scope**
 - Removing `docs.google.com` from `connect-src` now that nothing fetches it: a separate, recorded change.

@@ -9,6 +9,26 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Stamp page 1 — 2026-12-15
+
+WO-3.3.
+
+- `app/core/pdf/stamp.js`: `stampCopy()` stamps one student's copy of a prompt: the name (Noto Sans Bold
+  14 pt, shrunk to 11 pt then cut with "…" inside 5.0 in), class label and student id in qr-spec.md § 4's
+  name block, and the version-3 code as vector squares at x 7.30–8.10 in, y 0.30–1.10 in. Page 1 only;
+  later pages are the prompt's, byte for byte. Refuses by name: `id_not_encodable`, `name_not_drawable`
+  (naming the character), `not_letter`. The same input gives the same bytes every time.
+- Also, beyond the work order and tested: a rotated page is refused as `not_letter`, control characters
+  in a name are refused, names are NFC-normalized, the class label is checked and cut to fit, and the
+  student id is drawn in pdf-lib's built-in Courier (no monospace font is vendored).
+- The name fonts are embedded whole, not subset: fontkit 1.1.1's subsetter corrupts Noto Sans, so names
+  printed with letters missing. About 480 KB per copy. docs/libraries.md and the Phase 3 work orders
+  corrected; WO-3.5 now measures the class PDF's size and shares the fonts if it can, and WO-3.9 checks
+  whether a real export's pages share their resources.
+- `tools/tests/stamp.test.mjs` reads it all back from the PDF's own operators, including every drawn
+  glyph against Noto Sans's outline; `/spike/pdf-check/` renders a stamped sample at 300 dpi.
+- Service worker cache v19.
+
 ### The libraries handed in, and a PDF check page — 2026-12-15
 
 WO-3.2.
