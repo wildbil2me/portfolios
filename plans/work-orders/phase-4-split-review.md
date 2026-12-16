@@ -61,7 +61,7 @@ unresolved range by hand cannot: without it, an absent-then-late student's sheet
 
 ## WO-4.1 — Field test on real paper
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: the owner's copier sitting (lines 2–3), then revising WO-4.2 and WO-4.10 · **Size** M · 🚩 · **Depends on** WO-3.5
+**Ship** 1 · **Status** ✅ DONE — 2026-12-16 *(revising WO-4.2 and WO-4.10 is carried forward: the notes for it are in `docs/field-test-2026-12-16.md` § For WO-4.2 and WO-4.10, and both still say "provisional")* · **Size** M · 🚩 · **Depends on** WO-3.5
 **Closes roadmap** Phase 4 → "🚩 **Field test on real paper before building the full pipeline**: print,
 mark, scan at 300 dpi on the school copier, decode in the browser. Measure hit rate, time and memory per
 page."
@@ -98,10 +98,14 @@ class is printed, the reader must read those sheets forever (qr-spec.md § 8).
 
 **Acceptance**
 - [x] The check page reads a scanned PDF and reports hit rate, time and memory, with no name shown.
-- [ ] 🙋 The owner's sitting is done on the school copier at 300 dpi, and `docs/field-test-<date>.md`
-      records it, including every miss and its cause.
-- [ ] The hit rate on the fast path is recorded against rubricPrint's 5 of 5, and qr-spec.md § 8 states the
-      verdict: the symbol stands, or the owner-approved change.
+- [x] 🙋 The owner's sitting is done on the school copier at 300 dpi, and `docs/field-test-<date>.md`
+      records it, including every miss and its cause. *(2026-12-16, `docs/field-test-2026-12-16.md`: no
+      misses. Printed at "Fit to printable area", the copier's hidden default, not Actual size; no sticky
+      note, the owner's choice; scan B is a second pass, because the copier's defaults are scan A's
+      settings.)*
+- [x] The hit rate on the fast path is recorded against rubricPrint's 5 of 5, and qr-spec.md § 8 states the
+      verdict: the symbol stands, or the owner-approved change. *(30 of 30 on both passes; the symbol
+      stands, the owner, 2026-12-16.)*
 - [x] No scan or sheet image is in the repo (`git status` and a search for `.pdf` and image files outside
       `app/` and `tools/tests/fixtures/`).
 - [x] `node tools/test.mjs` passes.

@@ -1963,13 +1963,23 @@ are enabled only once that build's preflight has passed.
       `measureUserAgentSpecificMemory()` is refused to this page (it is not cross-origin isolated), so the
       report says why and takes the Task Manager figure typed in; `performance.memory` is shown per run as
       a hint (headless Chromium gave 65 MB on every page). Not yet seen on a real scan: that is the sitting.*
-- [ ] 🙋 The owner's sitting is done on the school copier at 300 dpi, and `docs/field-test-<date>.md`
+- [x] 🙋 The owner's sitting is done on the school copier at 300 dpi, and `docs/field-test-<date>.md`
       records it, including every miss and its cause.
-      *Not done: needs the owner at the copier (below). `docs/field-test-TEMPLATE.md` is the file to fill,
-      every measured cell marked ⏳.*
-- [ ] The hit rate on the fast path is recorded against rubricPrint's 5 of 5, and qr-spec.md § 8 states the
+      *Evidence: the owner, 2026-12-16, recorded in `docs/field-test-2026-12-16.md`. The 2-page build for
+      30 fictional students, printed two-sided on regular white paper; pen on most sheets, J4R8TW folded in
+      quarters, C5D9EF crumpled and flattened, D6E2FG followed by a lined sheet, E7F3GH with lines drawn
+      around its code, F8G4HJ with a pen cross over its code. Scanned face-up, 300 dpi, colour, two-sided,
+      one PDF (the copier's defaults bar two-sided), twice. Each scan: 62 pages, 30 of 30 covers read,
+      missed: none. Departures from the steps below: printed at "Fit to printable area" (the copier's
+      hidden default), which moved the codes to x 7.07–7.92, y 0.51–1.39 in and shrank them to
+      0.74–0.79 in; no sticky note (the owner's choice: not used in class, feeder risk); scan B is a
+      second pass at the same settings, because those are the defaults; the copier's model was not
+      recorded. Task Manager memory footprint about 228 MB (scan B).*
+- [x] The hit rate on the fast path is recorded against rubricPrint's 5 of 5, and qr-spec.md § 8 states the
       verdict: the symbol stands, or the owner-approved change.
-      *Not done: needs the sitting's numbers. qr-spec.md § 8 says only "Verdict: pending WO-4.1's sitting".*
+      *Evidence: `docs/field-test-2026-12-16.md` § Against rubricPrint's 5 of 5: 30 of 30 on both passes,
+      against rubricPrint's 5 of 5 on clean sheets. qr-spec.md § 8: "Verdict (the owner, 2026-12-16): the
+      symbol stands."*
 - [x] No scan or sheet image is in the repo (`git status` and a search for `.pdf` and image files outside
       `app/` and `tools/tests/fixtures/`).
       *Evidence (before the sitting): `git status --short` lists only text files (the two pdf-check files,
@@ -1984,6 +1994,10 @@ are enabled only once that build's preflight has passed.
       old `mockups/interface.html:96 [SHAPE-01]`), `PASS`.*
 
 *2026-12-15, the implementer, on the laptop: Node 24.16.0 and headless Chromium. No 👤 line ticked.*
+*2026-12-16, the owner, at the school copier and on the laptop's Chrome: lines 2 and 3 ticked. Line 4
+re-run after the sitting: the only `.pdf` or image outside `.git/`, `app/` and `tools/tests/fixtures/`
+tracked by git is `mockups/cover-sheets-mockup.pdf`; the two scans are in `data/`, ignored.
+`node tools/test.mjs`: all passed.*
 
 **The sitting (👤), in one go.** Devices: the school copier, and the laptop running Chrome at
 http://localhost:5178/spike/pdf-check/. Fictional names only: the build's class is made up.
@@ -1995,7 +2009,8 @@ http://localhost:5178/spike/pdf-check/. Fictional names only: the build's class 
 2. "Field-test builds", first row, **2-page prompt, 30 students · the field-test build**: "60 pages ·
    padded: no · preflight passed · 1.36 MB". Press **Download**: `field-test-2-page-30-students.pdf`. Put it
    where the copier can print it (a USB stick, or the copier's print queue). It holds fictional names only.
-3. Open `docs/field-test-TEMPLATE.md` and keep it open; rename it to `docs/field-test-<date>.md` after the sitting.
+3. Open the field-test record and keep it open (it was `docs/field-test-TEMPLATE.md`; the 2026-12-16
+   sitting renamed it `docs/field-test-2026-12-16.md`).
 
 *At the copier:*
 

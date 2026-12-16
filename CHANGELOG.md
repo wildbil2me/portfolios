@@ -9,6 +9,18 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Field test on real paper: the symbol stands — 2026-12-16
+
+WO-4.1 (the owner's copier sitting).
+
+- `docs/field-test-2026-12-16.md` (was `docs/field-test-TEMPLATE.md`): 30 fictional students printed,
+  marked (a pen cross over one code, lines round another, one folded, one crumpled, one with a lined sheet
+  behind), scanned at 300 dpi twice. The fast path read 30 of 30 both times, against rubricPrint's 5 of 5
+  on clean sheets.
+- The copier prints at "Fit to printable area" by a hidden default, so every code landed up to 0.3 in off
+  and up to 8% small; the crop window still read them all. WO-4.2 is to treat that as normal.
+- `docs/qr-spec.md` § 8: the owner's verdict, the symbol stands (version 3, 0.80 in).
+
 ### Google sign-in — 2026-12-16
 
 WO-2.1 (two briefs: the second made an offline Sign in say Google could not be reached even with Google's

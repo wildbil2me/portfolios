@@ -15,9 +15,9 @@ work orders and [ROADMAP.md](ROADMAP.md) stay the record.
 - **WO-2.3** (the Picker) is next in the run order. Its dependency, WO-2.1, is done, and the Picker key is
   in `app/shell/google-config.js` (commit "Picker API key for WO-2.3"). Start it from a fresh chat with
   `/wo WO-2.3`.
-- **WO-4.1** is waiting on the copier sitting, which has to happen by **Fri 2026-12-18**, the last day of
-  school copier access before the break. Afterwards: fill in `docs/field-test-<date>.md`, write the
-  verdict in `docs/qr-spec.md` § 8, then tick WO-4.1 lines 2–3.
+- **WO-4.1** is done (2026-12-16): 30 of 30 on both scans, the symbol stands
+  (`docs/field-test-2026-12-16.md`). Still owed from it: revising WO-4.2 and WO-4.10 from the
+  measurements, before either runs.
 - If the Picker key isn't usable yet, WO-4.3, WO-5.1 and WO-2.7 also have their dependencies met.
 
 ## Before anything else on the new machine

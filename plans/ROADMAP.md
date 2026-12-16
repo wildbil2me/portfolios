@@ -65,12 +65,12 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 1/7 `[█░░░░░░░░░] 14%` |
 | 3 | Print cover sheets | 🔨 IN PROGRESS | 3/10 `[███░░░░░░░] 30%` |
-| 4 | Split & review a scan | ⬜ NOT STARTED | 0/11 `[░░░░░░░░░░] 0%` |
+| 4 | Split & review a scan | 🔨 IN PROGRESS | 1/11 `[█░░░░░░░░░] 9%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **35/92 `[████░░░░░░] 38%`** |
+| | | **Overall** | **36/92 `[████░░░░░░] 39%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -326,8 +326,11 @@ spent.
 
 **Goal:** a scan becomes per-student sections the teacher has checked, with every page accounted for.
 
-- [ ] 🚩 **Field test on real paper before building the full pipeline**: print, mark, scan at 300 dpi on the
+- [x] 🚩 **Field test on real paper before building the full pipeline**: print, mark, scan at 300 dpi on the
       school copier, decode in the browser. Measure hit rate, time and memory per page.
+      *(WO-4.1, 2026-12-16: 30 of 30 on two passes, the symbol stands. Not as planned: the copier prints at
+      "Fit to printable area" by a hidden default, so every code landed up to 0.3 in off and 8% small, and
+      the crop still read them all. WO-4.2 treats that as normal. See `docs/field-test-2026-12-16.md`.)*
 - [ ] Decode the fixed rectangle first, Otsu-threshold the crop, then decode; a deep full-page pass only for
       pages that fail (rubricPrint §12).
 - [ ] 🚩 The boundary rule: a code starts a section; every page after it belongs to that student until the

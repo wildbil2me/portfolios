@@ -159,9 +159,15 @@ This spec takes rubricPrint's measured numbers and moves the symbol. Before the 
   position here **before any real class is printed**. After the first real print, only additions are
   allowed.
 
-**Verdict: pending WO-4.1's sitting** on the school copier (by 2026-12-18). The check that measures it is
-`/spike/pdf-check/`'s "Read a scan" panel; the numbers go in `docs/field-test-<date>.md`, from
-`docs/field-test-TEMPLATE.md`. Until the sitting, this section states no verdict.
+**Verdict (the owner, 2026-12-16): the symbol stands.** On the school copier at 300 dpi, colour,
+two-sided, the fast path read 30 of 30 covers in each of two passes. That included a sheet with a pen cross
+over the code, one with lines drawn around it, one folded in quarters, one crumpled and flattened, and one
+followed by a lined sheet. rubricPrint's field test read 5 of 5 on clean sheets. The sheets were printed at
+"Fit to printable area", the copier's default, buried in a hidden setting. That shrank every code by up to
+8% and moved it up to 0.3 in from where it was placed. The reader's search window took up the difference.
+Version 3 at 0.80 in is kept. WO-4.2 must treat a Fit-shrunk page as normal and keep the search window's
+margin at least as large as it is now. A full stack used about 228 MB in Chrome and took about 6 s.
+The measurements: [field-test-2026-12-16.md](field-test-2026-12-16.md).
 
 ---
 
