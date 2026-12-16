@@ -62,6 +62,15 @@ fontkit and jsQR need neither. pdf.js ships only as ES modules, and its own buil
   and `embedFont(bytes, { subset: true, customName: 'PFName' })` (otherwise pdf-lib adds a random suffix
   to the font name). **The QR is drawn as vector squares, not an image**, because pdf-lib also names
   embedded images randomly. Phase 3's Node tests must assert this, because a library upgrade can break it.
+  *Corrected in WO-3.3: `subset: true` is not usable. fontkit 1.1.1's subsetter copies glyphs without
+  padding them, and Noto Sans 2.015 uses the short `loca` format, which needs every glyph's length to be
+  even, so the subset font it writes is corrupt: rendered by pdf.js, `Joy Adeyemi` lost letters and
+  `Nguyễn Thị Hương` came out as "Ng h g". The 2026-12-13 test compared bytes and never rendered a name.
+  `core/pdf/stamp.js` embeds both faces whole (`subset: false`, about 480 KB a copy), which is just as
+  deterministic: what fixes the font's name is `customName`, and pdf-lib's other generated names come
+  from a generator seeded with 1. `tools/tests/stamp.test.mjs` reads every drawn glyph back out of the
+  embedded font and fails if one is not the font's own outline, so subsetting cannot quietly return.
+  It can return with a fontkit that pads glyphs, or a font converted to the long `loca` format.*
 - **The whole path, in a browser, from `/vendor/`**: a payload encoded by rubricPrint's writer, stamped
   with pdf-lib at qr-spec.md § 4's position, rendered by pdf.js through the splitter's crop window at
   300 dpi, and decoded by jsQR. All three payload shapes decoded exactly: the longest allowed (41 bytes,

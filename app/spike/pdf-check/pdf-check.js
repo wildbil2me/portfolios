@@ -7,6 +7,7 @@
    resolves to, { ok, detail }. A check that throws is a failed check, with the error as its detail.
    Keep `id` stable: a script reads results by it. Use fictional names only. */
 import { loadPdfLibs, PARTS } from '../../shell/libs.js';
+import { stampCopy, SYMBOL, NAME_BLOCK } from '../../core/pdf/stamp.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,6 +43,84 @@ const CHECKS = [
       detail: Object.keys(libs).join(', '),
     }) },
 ];
+
+/* ── WO-3.3: a stamped sample, rendered ───────────────────────────────────────────────────────
+
+   A fictional two-page US Letter prompt, made here with pdf-lib, its body starting 1.75 in down, so
+   the top 1.5 in of page 1 holds nothing but the stamp. It is stamped for a fictional student by the
+   core's stampCopy(), and page 1 is rendered by pdf.js at 300 dpi into the canvas #stampRender, which
+   stays on the page so a person, or the verifier's script, can measure it themselves.
+
+   The check measures the rendered pixels, not the stamper's numbers: the bounding box of the dark
+   pixels right of 6.9 in (the code) and of every non-white pixel left of it (the name block), both
+   in the top 1.5 in, in inches from the top-left. It passes when the code's box is qr-spec.md § 4's
+   x 7.30–8.10, y 0.30–1.10 in to within 2 px (0.007 in), and the name's ink lies inside the name block
+   x 0.50–5.50, y 0.30–1.21 in. Reading the code back is WO-3.4's, not this check's. */
+
+const DPI = 300;
+const SAMPLE = { student: { id: 'K7M3QX', first: 'Nguyễn Thị', last: 'Hương' }, label: 'Block B', assignmentId: 'a_k3j9x0q2mz' };
+
+async function samplePrompt(PDFLib) {
+  const doc = await PDFLib.PDFDocument.create({ updateMetadata: false });
+  const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  for (let i = 0; i < 2; i++) {
+    const page = doc.addPage([612, 792]);
+    page.drawText(`Crucible essay, page ${i + 1}`, { x: 72, y: 792 - 1.75 * 72 - 16, size: 16, font });
+    page.drawText('Answer in full sentences. Use evidence from Act II.', { x: 72, y: 792 - 2.25 * 72 - 11, size: 11, font });
+  }
+  return doc.save();
+}
+
+/* The bounding box, in inches, of the pixels in [x0, x1) × [y0, y1) (inches) that pass `ink`. */
+function inkBox(img, x0, x1, y0, y1, ink) {
+  const px = (v) => Math.round(v * DPI);
+  let l = Infinity, r = -1, t = Infinity, b = -1;
+  for (let y = px(y0); y < px(y1); y++) {
+    for (let x = px(x0); x < px(x1); x++) {
+      const k = (y * img.width + x) * 4;
+      if (ink(img.data[k], img.data[k + 1], img.data[k + 2])) {
+        if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
+      }
+    }
+  }
+  if (r < 0) return null;
+  const inch = (v) => +(v / DPI).toFixed(3);
+  return { left: inch(l), right: inch(r + 1), top: inch(t), bottom: inch(b + 1) };
+}
+
+async function stampAndRender(libs) {
+  const r = await stampCopy(libs, await samplePrompt(libs.PDFLib), SAMPLE);
+  if (!r.ok) return { ok: false, detail: `refused: ${JSON.stringify(r)}` };
+  const task = libs.pdfjs.getDocument({ data: r.bytes.slice() });
+  const pdf = await task.promise;
+  try {
+    const page = await pdf.getPage(1);
+    const viewport = page.getViewport({ scale: DPI / 72 });
+    const canvas = $('stampRender');
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    canvas.dataset.dpi = String(DPI);
+    canvas.classList.remove('hidden');
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+    const code = inkBox(img, 6.9, 8.5, 0, 1.5, (R, G, B) => R + G + B < 3 * 128);
+    const name = inkBox(img, 0, 6.9, 0, 1.5, (R, G, B) => Math.min(R, G, B) < 245);
+    const want = { left: SYMBOL.x / 72, right: (SYMBOL.x + SYMBOL.size) / 72, top: SYMBOL.y / 72, bottom: (SYMBOL.y + SYMBOL.size) / 72 };
+    const block = { left: NAME_BLOCK.x / 72, right: (NAME_BLOCK.x + NAME_BLOCK.width) / 72, top: NAME_BLOCK.y / 72, bottom: (NAME_BLOCK.y + NAME_BLOCK.height) / 72 };
+    const tol = 2 / DPI;
+    const codeOk = !!code && ['left', 'right', 'top', 'bottom'].every((k) => Math.abs(code[k] - want[k]) <= tol);
+    const nameOk = !!name && name.left >= block.left - tol && name.right <= block.right + tol && name.top >= block.top - tol && name.bottom <= block.bottom + tol;
+    const fmt = (b) => (b ? `x ${b.left}–${b.right}, y ${b.top}–${b.bottom} in` : 'nothing found');
+    return { ok: codeOk && nameOk,
+      detail: `code ${fmt(code)} (want x 7.30–8.10, y 0.30–1.10); name block ink ${fmt(name)} (inside x 0.50–5.50, y 0.30–1.21); ${canvas.width} × ${canvas.height} px at ${DPI} dpi` };
+  } finally {
+    await task.destroy();
+  }
+}
+
+CHECKS.push({ id: 'stamp-page-1', label: 'A stamped sample: page 1 rendered, the code and the name block where qr-spec.md § 4 puts them', run: stampAndRender });
 
 /* ── running them ──────────────────────────────────────────────────────────────────────────── */
 

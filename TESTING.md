@@ -1554,3 +1554,62 @@ http://localhost:5178/spike/pdf-check/ and wait for every row to show ✓ pass; 
 `data-state` to be `pass` or `fail` and reads its JSON. For Roster and Assignments: open
 http://localhost:5178/ with DevTools' network panel filtered to `vendor`, open both screens, and see no
 request from the page (a gear-marked request is the service worker's precache, not the screen).
+
+### WO-3.3 — Stamp page 1
+
+- [x] The byte-identical test passes for all three names.
+      *Evidence: `node tools/tests/stamp.test.mjs`: "byte-identical: two runs for "Joy Adeyemi" / "Nguyễn Thị
+      Hương" / "Łukasz Żółć" give the same bytes, whatever Math.random says", each `ok`. Each stamps the
+      same fictional prompt twice with another student's copy in between and `Math.random` returning a
+      different value for each run. "byte-identical needs its settings" asserts by name what keeps the
+      bytes still: no producer, creation or modification date; the fonts named `/PFName` and `/PFLabel`;
+      no XObject (image) on page 1.*
+- [x] A name with a character Noto Sans lacks is refused by name, and nothing is drawn.
+      *Evidence: `stamp.test.mjs`: `Wei 中` returns exactly `{ ok: false, reason: 'name_not_drawable',
+      studentId: 'K7M3QX', field: 'name', character: '中', codePoint: 0x4e2d }`, with no `bytes`; a label
+      with `中` is refused the same way with `field: 'label'`; a newline in a name is refused (code point 10).
+      The check runs before the prompt is loaded, so nothing is drawn. Also: every glyph of the three
+      names is read back out of the font file embedded in the PDF and matches Noto Sans's own outline
+      ("every glyph drawn is whole in the embedded font"), which is how the subsetting bug below was
+      caught in Node.*
+- [x] A 40-character name stays inside the name block (the test reads its drawn width).
+      *Evidence: `stamp.test.mjs` decodes page 1's content stream and sums each glyph's width from the
+      font's `/W` array at its `Tf` size. `WWWWWWWWWWWWWWWWWWW MMMMMMMMMMMMMMMMMMMM` (40) is drawn as
+      "WWWWWWWWWWWWWWWWWWW MMMMMMMMMMMMMM…" at 11 pt, 0.500–5.494 in; `Maximiliana-Wilhelmina
+      Throckmorton-Ayer` (40) is drawn whole at 14 pt, 0.500–4.810 in. Both inside 0.50–5.50 in across and,
+      with Noto Sans's ascent and descent, 0.30–1.21 in down. A long class label is cut with "…" at 10 pt
+      inside the block too.*
+- [x] Pages after page 1 are unchanged.
+      *Evidence: `stamp.test.mjs`, a three-page fictional prompt: for pages 2 and 3 every decoded content
+      stream is byte-equal to the prompt's, the MediaBox is equal, and the page copied alone into an
+      empty file gives the same bytes from the prompt as from the copy (resources and fonts included).
+      Page 1's own text and content streams are also still there, untouched, under the stamp.*
+- [x] On `/spike/pdf-check/`, a stamped sample prompt opens with the name block and the code where
+      qr-spec.md § 4 puts them (the verifier measures them in the rendered page).
+      *Evidence: headless Chrome on http://localhost:5178/spike/pdf-check/ (`node tools/serve.mjs`), driven
+      over its DevTools protocol from a scratch script outside the repo: `state: pass`, and the new row
+      `stamp-page-1`: "code x 7.3–8.1, y 0.3–1.1 in (want x 7.30–8.10, y 0.30–1.10); name block ink x
+      0.503–2.323, y 0.333–0.923 in (inside x 0.50–5.50, y 0.30–1.21); 2550 × 3300 px at 300 dpi". Those are
+      measured from the rendered pixels. The top of the canvas, saved as a PNG and looked at: "Nguyễn Thị
+      Hương" whole, "Block B" in gray, `K7M3QX` in Courier, and the code at the top right. The only console
+      line was Chrome's existing `apple-mobile-web-app-capable` notice. The verifier measures it
+      independently: the canvas `#stampRender` is page 1 at 300 dpi (`data-dpi="300"`), one pixel 1/300 in
+      from the page's top-left.*
+- [x] `node tools/test.mjs` passes, and the seam check passes.
+      *Evidence: `node tools/test.mjs` → every file `ok`, `tools/tests/stamp.test.mjs` among them,
+      `all passed`; `node tools/check-core.mjs` → "check-core: ok, 4 file(s) under app/core/, nothing
+      reaches outside the core". Conformance: `0 violations · 1 warning` (the old
+      `mockups/interface.html:96 [SHAPE-01]`), `PASS`.*
+
+*2026-12-15, the implementer, on the laptop: Node 24.18.0 and headless Chrome. No 👤 line.*
+
+**Found here: the fonts are embedded whole, not subset.** With `subset: true`, as the work order and
+libraries.md said, fontkit 1.1.1 wrote a corrupt font (Noto Sans uses the short `loca` format, and the
+subsetter does not pad glyphs to even lengths): on this page "Nguyễn Thị Hương" rendered as "Ng h g", and
+the label not at all, while the old position-only check still passed. `stamp.js` uses `subset: false`
+(about 480 KB a copy, both faces) and stays byte-identical; the glyph test fails if subsetting comes back
+on. See libraries.md § Proven before vendoring, corrected.
+
+**To re-run.** `node tools/tests/stamp.test.mjs` to see the checks by name. In a browser: `node tools/serve.mjs`,
+open http://localhost:5178/spike/pdf-check/, wait for every row to show ✓ pass, and look at "Stamped
+sample, page 1": the name, label and id at the top left, the code at the top right.

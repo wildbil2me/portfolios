@@ -47,6 +47,8 @@ button, input { font-family: inherit; }
 }
 .field-spaced { margin-top: 12px; }
 .actions-spaced { margin-bottom: 12px; }
+/* A rendered PDF page (pdf-check, WO-3.3): drawn at 300 dpi, shown at the panel's width. */
+.page-render { display: block; width: 100%; max-width: 612px; height: auto; border: 1px solid #e0e4ea; }
 
 /* RESPONSIVE — last, in order (ARCH-03). */
 @media (pointer: coarse) {

@@ -15,6 +15,9 @@
   sample, preflight, the stamp-area check, the reader. It loads the libraries the way the Print and
   File screens will, through app/shell/libs.js, and runs every check in pdf-check.js's CHECKS when it
   opens. WO-3.2's checks only prove each library arrived, and that a second load loads nothing.
+  WO-3.3's (stamp-page-1) stamps a fictional sample with core/pdf/stamp.js and renders its page 1 into
+  canvas#stampRender at 300 dpi (data-dpi says so): one canvas pixel is 1/300 in, from the page's
+  top-left, so a script can measure the name block and the code in it directly.
 
   FOR A SCRIPT (the verifier drives this with Playwright): wait until #result's data-state is "pass" or
   "fail"; its text is JSON, { state, checks: [{ id, ok, detail }] }. Nothing on the page is a student.
@@ -40,6 +43,12 @@
       <span class="status" id="runStatus">Loading the libraries…</span>
     </div>
     <div id="checks"><span class="status">No checks run yet.</span></div>
+  </section>
+
+  <section class="panel">
+    <h2>Stamped sample, page 1</h2>
+    <p>A fictional prompt stamped for a fictional student (WO-3.3), page 1 rendered by pdf.js at 300 dpi. The name block belongs at 0.50–5.50 in across and 0.30–1.21 in down, the code at 7.30–8.10 in across and 0.30–1.10 in down.</p>
+    <canvas class="page-render hidden" id="stampRender" aria-label="Page 1 of the stamped sample, rendered"></canvas>
   </section>
 
   <section class="panel">

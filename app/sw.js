@@ -54,8 +54,9 @@
    (WO-3.1): the payload and the QR writer, core/logic/payload.js and core/logic/qr-encode.js, on the
    list before any screen imports them. v18 (WO-3.2): shell/libs.js, the loader the Print and File screens
    will call for the vendored libraries; it loads nothing when imported, and the libraries themselves were
-   already on the list. */
-const CACHE = 'portfolios-shell-v18';
+   already on the list. v19 (WO-3.3): the stamper, core/pdf/stamp.js, on the list before any screen
+   imports it. */
+const CACHE = 'portfolios-shell-v19';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -116,6 +117,7 @@ const SHELL = [
   './core/logic/ids.js',
   './core/logic/payload.js',
   './core/logic/qr-encode.js',
+  './core/pdf/stamp.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',
