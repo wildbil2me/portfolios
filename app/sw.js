@@ -71,8 +71,11 @@
    shell/picker.js, the Roster screen's Set up folders… and its dialog (index.html, shell/roster.js,
    shell/class-fill.js, shell/shell.js), and google-config.js's reworded comment. Google's Picker loader
    (apis.google.com/js/api.js) is NOT on the list, for sign-in's reason: another origin, fetched by the
-   page on a tap of Set up folders, never by this worker. */
-const CACHE = 'portfolios-shell-v26';
+   page on a tap of Set up folders, never by this worker. v27 (WO-2.4): folders matched to students and
+   confirmed, core/logic/folder-match.js and shell/roster-folders.js, the confirmation dialog
+   (index.html, shell/roster.js, shell.css), and Set up folders… made a writing control (shell/shell.js,
+   shell/edit-strip.js). */
+const CACHE = 'portfolios-shell-v28';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -133,10 +136,12 @@ const SHELL = [
   './shell/auth.js',
   './shell/google-config.js',
   './shell/picker.js',
+  './shell/roster-folders.js',
   './core/logic/ids.js',
   './core/logic/payload.js',
   './core/logic/qr-encode.js',
   './core/logic/otsu.js',
+  './core/logic/folder-match.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',

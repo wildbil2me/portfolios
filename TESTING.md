@@ -1778,6 +1778,9 @@ https://portfolios.hwgteach.com; DevTools open on Network, "Preserve log" on, an
    `const r = await import('/shell/roster.js'); const p = await import('/shell/picker.js'); r.showFolderSetup(await p.pickFolders({ apiKey: '' }), 'test', document.getElementById('rosterFoldersBtn'))`
    The dialog reads "The folder picker is not set up yet", and Network shows nothing sent to any Google
    host. Close it.
+   *(2026-12-16, WO-2.4: `showFolderSetup()` now takes the store and the class id before the opener, so
+   the line is `r.showFolderSetup(await p.pickFolders({ apiKey: '' }), (await import('/shell/shell.js')).store, '', document.getElementById('rosterFoldersBtn'))`.
+   The dialog and its words for the empty slot are unchanged.)*
 3. In the Console, note the year's `rev`: `(await import('/shell/shell.js')).store.getDoc().rev`
 4. Tap **Set up folders…**. Not signed in, Google's sign-in window opens first (on the first tap of a
    page it may be blocked: the dialog then says to tap again, and the second tap opens it). Signed in,
@@ -1792,6 +1795,115 @@ https://portfolios.hwgteach.com; DevTools open on Network, "Preserve log" on, an
 7. Run step 3's line again: `rev` is the number it was.
 8. If the student folders live in a **shared drive** rather than My Drive, say so here: the view then
    needs `setEnableDrives(true)`, in a correction brief.
+
+### WO-2.4 — The app proposes, the teacher confirms
+
+- [x] `matchFolders()` proposes only one-to-one matches; every ambiguous case in the tests lands in
+      `ambiguous`, never `matched`.
+      *Evidence (2026-12-16, the implementer): `node tools/tests/folder-match.test.mjs`, 30 `ok`, "all
+      passed". The ambiguous cases, each asserted to have nothing in `matched`: two students of one name
+      with a folder of it, and with two folders of it (never paired off in order); two students of one
+      name and no folder (`same_name`, with no folder); two folders for one student (`several_folders`);
+      one folder for two students who do not share a name (`several_students`); a knot of both
+      (`several_each`); Lee Kim and Kim Lee (one name read in either order); and two Maria Garcias in
+      different classes. A further case runs four of them and checks that each lands in `ambiguous` and in
+      no other list. Every rule in the work order is a case too: case, accents (`José` = `Jose`, a
+      decomposed accent too), punctuation, runs of spaces, either order, the separators `-` `–` `—` `|` `:`,
+      trailing `Portfolio`/`Folder`, `O'Brien` (straight and curly), `Smith-Jones`. No partial or nearest
+      match: a first name alone, a surname alone, siblings who share a surname, a typo, `Jo`, `J.`. The
+      dropped are not matched, and a range of 30 folders against a 30-student roster gives 30 proposals and
+      nothing else.*
+- [x] `folder-match.js` imports nothing, and the seam check passes.
+      *Evidence: `node tools/test.mjs` prints `ok    check-core.mjs: 9 file(s) under app/core/`;
+      `folder-match.test.mjs`'s last case reads the file with its comments stripped: no `import`, no
+      `require`, no DOM, storage, network or store name, no assignment to a `folderId`, and the header
+      cites core-contract.md § 4 ("THE CORE NEVER WRITES `folderId`").*
+- [x] After a pick, the dialog shows every folder returned, each as matched, ambiguous or unmatched; the
+      counts add up to the number picked.
+      *Evidence, not ticked (a pick from Google's real Picker is the owner's line below): the dialog is
+      drawn by `showFolderSetup()`, the function Set up folders… calls with the Picker's answer.
+      `folder-setup.test.mjs` hands it 7 fictional folders against a fictional year: 3 proposal rows, 1
+      folder in the unsure card, 3 rows of folders with no student (7 rows in all, each name on screen), and
+      the tiles Matched 3, Unsure 1, No student 3. In headless Chrome at http://localhost:5178 (service
+      worker `portfolios-shell-v27`), with a fictional year set through the page's own store and 6 fictional
+      folders: heading "6 folders chosen", tiles 3 / 1 / 2, 3 proposal rows, 1 unsure folder, 2 folders with
+      no student.*
+- [x] A student who already has a different folder is shown old → new and unticked; saving without ticking
+      it leaves their folder unchanged.
+      *Evidence: `folder-setup.test.mjs`: the change's toggle starts `aria-pressed="false"`, its row is not
+      `.selected`, its line reads "Liam (old) → O’Brien, Liam – Portfolio" under the caution callout "1
+      student already has a different folder. Each is shown old → new and is not ticked"; saving the default
+      ticks on the real store leaves its `folderId` and `folderName` as they were. Ticked, it saves old → new.
+      In headless Chrome the same row showed "Confirm", unpressed, with the ⚠ Changes badge.
+      Correction 2 (2026-12-16, the implementer): a proposal whose folder ANOTHER student holds in the
+      store starts unticked too, whatever its kind. `folder-setup.test.mjs` "held: a proposal whose folder a
+      DROPPED student holds starts unticked": Kai's `sets` row, its folder held by dropped Omar (outside the
+      matching pool, so the core's `heldBy` is empty), is not in `defaultTicks()`, its toggle is
+      `aria-pressed="false"`, the row reads "already the folder of Haddad, Omar" with the ⚠ "Another’s
+      folder" badge, and a caution callout names Kai's folder and Omar as its holder. Not checked in a
+      browser in this pass.*
+- [x] An unmatched student can be given an unmatched folder by hand, and it saves.
+      *Evidence: `folder-setup.test.mjs` on the real store: Sam (no folder in the pick) given "Okafor S –
+      Portfolio" from his menu is saved with that `folderId` and `folderName`; an unsure Maria given the
+      unsure folder too. One folder chosen for two students is refused by name and writes nothing. In
+      headless Chrome, through the page's own `change` listener: Sam and Kai each given a left-over folder,
+      Save, and both are on the Roster screen with them; choosing one folder for both first disabled Save
+      and named both.
+      Correction 2: a menu marks a folder another student holds ("Okafor S – Portfolio — already the folder
+      of Tanaka, Kai"), not on the holder's own menu. Choosing it disables Save and the error callout names
+      both ("… is already the folder of Tanaka, Kai, so it cannot be given to Okafor, Sam as well"); Save
+      writes nothing. Giving Kai another folder in the same save clears it, and it saves (one `put`, `rev`
+      + 1). A holder in an archived class (Nia) is refused the same way (`folder_held`, nothing written).*
+- [x] Saving writes `folderId` and `folderName` for exactly the ticked rows, in one save (`rev` up by one);
+      Cancel writes nothing.
+      *Evidence: `folder-setup.test.mjs` on the real store (in-memory backend): one `put`, `rev` + 1, and
+      every student but the ticked and chosen ones byte-for-byte as before (rosters too; `first` and `last`
+      never touched). Cancel, nothing ticked, a year changed under the dialog, a store that refuses (a
+      read-only window) and a folder chosen twice each leave the stored record and the number of writes as
+      they were. In headless Chrome, a real click on Save through `shell.js`: `rev` 2 → 3, exactly the four
+      chosen students changed, the dialog closed, focus back on Set up folders…, and the Roster screen read
+      "✓ Saved the folders of 4 students (2 new, 1 changed, 1 the same as before)." A dialog opened and
+      closed with its Cancel left `rev` and the document unchanged.
+      Correction 2: saving is refused if any folder would be held by two students AFTER the save, counted
+      over every student in the year document. Ticking the held proposal alone: Save disabled, both named,
+      and `commitFolderSetup()` and `saveFolderSetup()` (which re-checks at the press) each leave the
+      stored record, `rev` and the number of `put`s unchanged. Ticking it with the holder's own change in
+      the same save (Theo, Period 7, moved to his own folder): one `put`, `rev` + 1, one student per
+      folder. A student repeating their own folder is not a clash.*
+- [ ] 🙋 On the laptop, on the live site, with the owner's real folders for one class: the proposals are
+      checked against the folder names by eye, every ambiguous or unmatched entry is resolved, and the
+      class's Roster screen then shows no student with "No folder yet". 👤
+      *Counts (the owner, date, https://portfolios.hwgteach.com, commit):* ___ folders picked; ___ matched,
+      ___ unsure, ___ with no student; ___ given by hand; "No folder yet" on the Roster afterwards: ___.
+      (Never the names.)
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+      *Evidence: `node tools/test.mjs` exit 0, 39 `ok` lines, "all passed" (`folder-match.test.mjs` 30
+      `ok` and `folder-setup.test.mjs` 25 `ok` after correction 2 (19 before it), both new;
+      `picker.test.mjs` 27 `ok`, its dialog cases brought to WO-2.4's dialog). Service worker
+      `portfolios-shell-v28` after correction 2. `node c:/dev/edu-style-guide/tools/conformance.mjs
+      c:/dev/portfolios --skip design/`: "0 violations · 1 warning", the warning
+      `mockups/interface.html:96 [SHAPE-01]`, which this work order did not touch.*
+
+**At the desk** (laptop, Chrome; first http://localhost:5178 after `node tools/serve.mjs`, then
+https://portfolios.hwgteach.com; signed in to Google).
+
+1. Open the class's Roster screen and note the "No folder yet" tile. In the Console, note `rev`:
+   `(await import('/shell/shell.js')).store.getDoc().rev`
+2. Tap **Set up folders…**, go to the parent folder of the class's student folders, click the first,
+   Shift-click the last, **Select**.
+3. The heading counts the folders and the three tiles (Matched, Unsure, No student) add up to it.
+   Read every proposal against its folder name: each pairing is the right student. A student who already
+   had a different folder shows old → new with **Confirm** off.
+4. For each student under **Students with no folder from this pick**, choose their folder from the menu,
+   or leave it if they have none in Drive. Choosing one folder for two students names both and disables
+   Save. A folder another student already holds is marked "— already the folder of …" in the menu, and a
+   proposal of one starts with **Confirm** off under a caution; choosing or confirming it disables Save
+   unless the same save gives the holder a different folder.
+5. Press **Save**. The Roster screen says what was saved, and its table shows each student's folder. Run
+   step 1's line again: `rev` is one more.
+6. Tap **Set up folders…** again on the same range: every proposal now reads "Has this folder already"
+   (the ✓ Same folder badge); press **Cancel**, and `rev` is unchanged.
+7. Record the counts in the line above, never the names.
 
 ## Phase 3 — Print cover sheets
 

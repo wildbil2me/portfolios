@@ -270,7 +270,7 @@ teacher abandons.
 
 ## WO-2.4 — The app proposes, the teacher confirms
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** L · 🚩 · **Depends on** WO-2.3
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 7, the 👤 check (test roster and test folders on localhost, then the live site) · **Size** L · 🚩 · **Depends on** WO-2.3
 **Closes roadmap** Phase 2 → "🚩 **The app proposes, the teacher confirms**: folders matched to students by
 name, each match shown for confirmation; unmatched folders and unmatched students listed, nothing assigned
 silently."
@@ -318,20 +318,21 @@ confirmation dialog, which this should follow.
 - Pasting one link (WO-2.5).
 
 **Acceptance**
-- [ ] `matchFolders()` proposes only one-to-one matches; every ambiguous case in the tests lands in
+- [x] `matchFolders()` proposes only one-to-one matches; every ambiguous case in the tests lands in
       `ambiguous`, never `matched`.
-- [ ] `folder-match.js` imports nothing, and the seam check passes.
-- [ ] After a pick, the dialog shows every folder returned, each as matched, ambiguous or unmatched; the
+- [x] `folder-match.js` imports nothing, and the seam check passes.
+- [x] After a pick, the dialog shows every folder returned, each as matched, ambiguous or unmatched; the
       counts add up to the number picked.
-- [ ] A student who already has a different folder is shown old → new and unticked; saving without ticking
+- [x] A student who already has a different folder is shown old → new and unticked; saving without ticking
       it leaves their folder unchanged.
-- [ ] An unmatched student can be given an unmatched folder by hand, and it saves.
-- [ ] Saving writes `folderId` and `folderName` for exactly the ticked rows, in one save (`rev` up by one);
+- [x] An unmatched student can be given an unmatched folder by hand, and it saves.
+- [x] Saving writes `folderId` and `folderName` for exactly the ticked rows, in one save (`rev` up by one);
       Cancel writes nothing.
-- [ ] 🙋 On the laptop, on the live site, with the owner's real folders for one class: the proposals are
+- [ ] 🙋 On the laptop, on the live site, with one class's folders (the owner's test roster and test
+      folders, named by the app's convention, stand in for real ones): the proposals are
       checked against the folder names by eye, every ambiguous or unmatched entry is resolved, and the
       class's Roster screen then shows no student with "No folder yet".
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
 
 **Traps**
 - **Ticking a change by default** is the silent re-point rubricPrint §15 warns of. A change is always the

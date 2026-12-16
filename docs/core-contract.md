@@ -23,6 +23,7 @@ wrong side.
 | Review logic: flags, moves, merges, splits, assigning an unresolved range | Screens, the header, class tabs, `.screen-nav` |
 | File naming, `(2)`/`(3)` from the record | The Picker |
 | Building print, filing and run records, and reading them back (make-up list = printed − filed) | CSV parsing, Planbook backup reading |
+| Proposing folder-to-student matches by name: one-to-one or unsure, never a guess, and never a write (`core/logic/folder-match.js`, WO-2.4) | Showing the proposals, and writing the `folderId` and `folderName` the teacher confirms (§ 4) |
 
 The core has **two layers**, because only one of them can be tested in bare Node:
 

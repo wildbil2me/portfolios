@@ -1,10 +1,10 @@
 /*
   The frame's stylesheet: base layer, header, class tabs, the install banner, the `.screen-nav`
   switcher, panels, the modal, the save chip, backup and restore (WO-1.7), the roster and its CSV import
-  (WO-1.9), the id typed by hand (WO-1.10), a class list brought in again (WO-1.11), and a class made and
-  filled by hand (WO-1.13). Lifted from mockups/interface.html, which is built on the style book's
-  starter template, and from Planbook's src/shell.css where the mockup had less (the empty class
-  strip, the long class name). Every value is from design/tokens.json.
+  (WO-1.9), the id typed by hand (WO-1.10), a class list brought in again (WO-1.11), a class made and
+  filled by hand (WO-1.13), and folders matched to students (WO-2.4). Lifted from mockups/interface.html,
+  which is built on the style book's starter template, and from Planbook's src/shell.css where the
+  mockup had less (the empty class strip, the long class name). Every value is from design/tokens.json.
 
   Three things that look like oversights and are the suite's rules (ARCH-01, ARCH-02, ARCH-07):
   every colour is written out literally, with no custom properties; there is no dark mode, because
@@ -587,6 +587,14 @@ button, input, select, textarea { font-family: inherit; }
    list is boxed to read as one group, and a chosen class is .selected, wash and inset bar. */
 .pick-list { border: 1.5px solid #e0e4ea; border-radius: 10px; overflow: hidden; }
 .modal-body .pick-note { margin-top: 8px; font-size: 12px; color: #6b7a8d; }
+
+/* Folders matched to students (WO-2.4): the same boxed rows, one per proposal, per folder with no student
+   and per student to give a folder by hand. A row's second line carries a folder's name (old → new for a
+   change), so it is cut like a name (LIST-04), its whole text in its title; and the menu of left-over
+   folders is a `.field-select` (FORM-02; 44px and 16px in the coarse block) of a fixed width in
+   `.row-actions`, which LIST-02 keeps from shrinking. Below 640px the row wraps, as the Planbook view's. */
+.folder-plan .row-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-actions .folder-hand { width: 220px; }
 
 /* ══════════════════════════════════════════════════════════════════════════════
    RESPONSIVE — LAST, and in this order (ARCH-03): coarse → 1024 → 640.

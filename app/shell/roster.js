@@ -3,8 +3,9 @@
   What every screen says while the year or the class has no student is class-fill.js's (WO-1.13), with
   the + for a new class and a student added by hand. What a file means, every refusal and the
   one write are in roster-csv.js; this file draws them and routes the teacher's choices back. The id
-  dialog (WO-1.10: an id typed by hand, locked once printed) is at the bottom; its rules and its write
-  are roster-id-edit.js's.
+  dialog (WO-1.10: an id typed by hand, locked once printed) is near the bottom; its rules and its write
+  are roster-id-edit.js's. Set up folders (WO-2.3: Google's Picker; WO-2.4: the folders matched to
+  students and confirmed) is last; its plan and its write are roster-folders.js's.
 
   Shaped like backup.js and year-picker.js: a shell feature in its own file, driven by the data-* hooks
   shell.js routes to it, the store handed in on every call (shell.js makes the one instance, and an
@@ -80,6 +81,9 @@ import {
 } from './roster-planbook.js';
 import { planTarget } from './import-route.js';
 import { pickFolders } from './picker.js';
+import {
+  planFolderSetup, defaultTicks, checkChoices, saveFolderSetup, savedWords,
+} from './roster-folders.js';
 
 const MODAL_ID = 'rosterImportModal';
 const TITLE_ID = 'rosterImportTitle';
@@ -1132,6 +1136,8 @@ export function forgetImport() {
   lastStatus = null;
   editing = null;
   importInto = '';
+  /* Folders matched against the year that was open (WO-2.4): Save then says so and writes nothing. */
+  folderSetup = null;
 }
 
 /* What the Roster screen says was just done, shown on the Roster screen of `classIds` only: an import,
@@ -1275,44 +1281,65 @@ export function commitIdEdit(store) {
   return { studentId: out.to };
 }
 
-/* ── Set up folders: the Picker, and what came back (WO-2.3) ───────────────── */
+/* ── Set up folders: the Picker, and the teacher's confirmation (WO-2.3, WO-2.4) ── */
 
 /*
-  The Roster screen's "Set up folders…": Google's Picker on folders (shell/picker.js), and a dialog that
-  shows what came back. UNTIL WO-2.4 IT SAVES NOTHING: matching folders to students is that work order's,
-  under this phase's first rule (the app proposes, the teacher confirms). So nothing in this section
-  takes the store. It is handed the class's name for its words and nothing else, which is the whole
-  implementation of "the year document's rev is unchanged after a pick": there is no store here to write
-  to (tools/tests/picker.test.mjs reads this section for it).
+  The Roster screen's "Set up folders…": Google's Picker on folders (shell/picker.js), then a dialog that
+  shows what came back, matched to students by name, for the teacher to confirm. The matching is the
+  core's (core/logic/folder-match.js) and the plan and the one write are roster-folders.js's; this section
+  draws them and routes the teacher's choices back. THE PICK WRITES NOTHING: setUpFolders() hands the
+  store only to the plan, which reads it, and the one write is commitFolderSetup(), the dialog's Save,
+  through roster-folders.js saveFolderSetup(). Escape, ✕ and Cancel write nothing, because nothing
+  before Save does (phase 2's first rule: the app proposes, the teacher confirms).
 
   A folder name is shown as text, never as a link (this file's header): a link would put the folder id in
   an address.
 
   What the dialog says, by pickFolders()'s answer:
-    folders        the count in the heading, each name in a row (LIST-04: one line, the full name in its
-                   title), and that nothing was saved
+    folders        the count in the heading, and the confirmation: the proposals grouped by class, the
+                   class it was opened from first, each with a toggle (TOGGLE-01, the Planbook view's
+                   grammar: wash on-state, aria-pressed), on for a folder that SETS or REPEATS one and off
+                   for one that CHANGES one, shown old → new under a caution callout; then, by name and
+                   each with why, the unsure groups, the folders with no student and the students with no
+                   folder from the pick, each of whom can be given a left-over folder from a menu. The
+                   tiles count the folders as matched, unsure and with no student, and add up to the
+                   number picked. Save says how many it writes, and is disabled while nothing is ticked
+                   or one folder is chosen for two students (BTN-03).
     no folders     a Select whose every item was not a folder: said, with what to choose instead
     cancelled      nothing at all: the screen is left as it was, and focus goes back to the button, since
                    Google's frame, gone, cannot give it back itself (A11Y-07)
     no_key         the Picker is not set up yet; nothing was opened or loaded
     not_signed_in  not signed in to Google, and how to (Settings' status line says Google's side of it)
     network        Google could not be reached
+
+  ONE EDITING WINDOW (WO-1.16). Since WO-2.4 the dialog writes, so Set up folders… and Save are on
+  edit-strip.js's WRITE_CONTROLS and the dialog is one of its WRITING_DIALOGS: a read-only window cannot
+  open the Picker, a window that becomes read-only closes the dialog, and the store refuses the write as
+  the last guard.
 */
 
 const FOLDERS_MODAL_ID = 'folderSetupModal';
 const FOLDERS_TITLE_ID = 'folderSetupTitle';
 const FOLDERS_LEAD_ID = 'folderSetupLead';
-const FOLDERS_LIST_ID = 'folderSetupList';
+const FOLDERS_COUNTS_ID = 'folderSetupCounts';
+const FOLDERS_PLAN_ID = 'folderSetupPlan';
+const FOLDERS_ERROR_ID = 'folderSetupError';
+const FOLDERS_SAVE_ID = 'folderSetupSaveBtn';
+const FOLDERS_CANCEL_ID = 'folderSetupCancelBtn';
 
 /* True from the tap until the Picker answers: a second tap meanwhile opens nothing more. */
 let folderPicking = false;
+/* The plan on screen and the teacher's choices, { plan, ticked: Set of student ids, byHand: Map from
+   student id to folder id }, from the pick until Save or a year change (forgetImport()). */
+let folderSetup = null;
 
 /*
   The button's tap. CALLED STRAIGHT FROM shell.js's CLICK LISTENER, and pickFolders() is the first thing
   it calls, before any await: that is what lets a sign-in window ensureToken() opens open inside the tap
   (picker.js, step 2). Returns pickFolders()'s answer, or null for a tap while the Picker is already out.
+  `classId` is the class whose Roster screen it is on; the store is read, never written, by the plan.
 */
-export async function setUpFolders(opener, className) {
+export async function setUpFolders(opener, store, classId) {
   if (folderPicking) return null;
   folderPicking = true;
   let out;
@@ -1321,12 +1348,13 @@ export async function setUpFolders(opener, className) {
   } finally {
     folderPicking = false;
   }
-  showFolderSetup(out, className, opener);
+  showFolderSetup(out, store, classId, opener);
   return out;
 }
 
-/* The dialog's words for each answer but `cancelled`. Pure, so the tests can read them. */
-export function folderSetupWords(out, className) {
+/* The dialog's words for each answer but `cancelled`. `counts` is the plan's (roster-folders.js), for a
+   pick of folders matched against an open year. Pure, so the tests can read them. */
+export function folderSetupWords(out, className, counts) {
   const cls = className || 'this class';
   if (out && out.ok) {
     const n = out.folders.length;
@@ -1337,11 +1365,22 @@ export function folderSetupWords(out, className) {
           + 'in the list (click the first, Shift-click the last, then Select). Nothing has been saved.',
       };
     }
+    if (!counts) {
+      return {
+        title: plural(n, 'folder', 'folders') + ' chosen',
+        lead: 'No school year is open, so there are no students to match these folders to. Open one from the '
+          + 'year in the header, then set up folders again. Nothing has been saved.',
+      };
+    }
+    const said = [];
+    said.push(counts.matched + ' matched a student by name');
+    if (counts.unsure) said.push(counts.unsure + (counts.unsure === 1 ? ' is' : ' are') + ' unsure');
+    if (counts.noStudent) said.push(counts.noStudent + ' matched no student');
     return {
-      title: plural(n, 'folder', 'folders') + ' chosen',
-      lead: (n === 1 ? 'This is the folder' : 'These are the ' + plural(n, 'folder', 'folders')) + ' you chose for '
-        + cls + '. Portfolios does not match folders to students yet, so nothing has been saved: the roster is '
-        + 'as it was.',
+      title: plural(counts.picked, 'folder', 'folders') + ' chosen',
+      lead: 'You chose ' + plural(counts.picked, 'folder', 'folders') + ' from ' + cls + '’s Roster: '
+        + listWords(said) + '. Check each pairing: only what is ticked is saved, when you press Save. A folder '
+        + 'Portfolios is not sure of is listed below and never guessed. Nothing has been saved yet.',
     };
   }
   const reason = out && out.reason;
@@ -1376,34 +1415,344 @@ export function folderSetupWords(out, className) {
 
 /*
   Draw the dialog for pickFolders()'s answer and open it, or, for `cancelled` (and a null), give focus
-  back to the button and open nothing. Exported for the tests. Writes nothing but the dialog.
+  back to the button and open nothing. Exported for the tests. Reads the store for the plan; writes
+  nothing but the dialog.
 */
-export function showFolderSetup(out, className, opener) {
+export function showFolderSetup(out, store, classId, opener) {
   if (!out || (!out.ok && out.reason === 'cancelled')) {
     if (opener && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
     return false;
   }
-  const words = folderSetupWords(out, className);
+  folderSetup = null;
+  const doc = store && typeof store.getDoc === 'function' ? store.getDoc() : null;
+  if (out.ok && out.folders.length && doc) {
+    const plan = planFolderSetup(doc, out.folders, classId);
+    folderSetup = { plan, ticked: defaultTicks(plan), byHand: new Map() };
+  }
+  const cls = doc && Array.isArray(doc.classes) ? doc.classes.find((c) => c && c.id === classId) : null;
+  const words = folderSetupWords(out, cls ? cls.name : '', folderSetup ? folderSetup.plan.counts : null);
   const title = $(FOLDERS_TITLE_ID);
   if (title) title.textContent = words.title;
   const lead = $(FOLDERS_LEAD_ID);
   if (lead) lead.textContent = words.lead;
-  const list = $(FOLDERS_LIST_ID);
-  if (list) {
-    list.textContent = '';
-    const folders = out.ok ? out.folders : [];
-    for (const f of folders) {
-      const row = el('div', 'row');
-      row.setAttribute('role', 'listitem');
-      const main = el('div', 'row-main');
-      const name = el('div', 'row-name', f.name || 'A folder with no name');
-      name.title = f.name || '';
-      main.append(name);
-      row.append(main);
+  drawFolderPlan();
+  openModal(FOLDERS_MODAL_ID, opener);
+  if (folderSetup) announce(words.lead);
+  return true;
+}
+
+/* The words for an unsure group: what it is, and why it is not proposed. */
+function unsureWords(a) {
+  const nf = a.folders.length;
+  const ns = a.students.length;
+  const first = a.students[0] ? displayName(a.students[0].student) || 'No name' : '';
+  const folderName = nf ? a.folders[0].name || 'A folder with no name' : '';
+  if (a.reason === 'same_name') {
+    return {
+      title: ns + ' students named ' + first,
+      why: nf ? 'A folder of that name could belong to any of them, so it is not proposed. Give it to the right '
+        + 'one by hand below.' : 'No folder you chose has that name. Give each of them their folder by hand below.',
+    };
+  }
+  if (a.reason === 'several_folders') {
+    return { title: nf + ' folders match ' + first, why: 'Only one of them can be theirs, so none is proposed. '
+      + 'Give them the right one by hand below.' };
+  }
+  if (a.reason === 'several_students') {
+    return { title: '“' + folderName + '” matches ' + ns + ' students', why: 'Its name fits more than one '
+      + 'student, read in either order, so it is not proposed. Give it to the right one by hand below.' };
+  }
+  return { title: nf + ' folders and ' + ns + ' students that match one another', why: 'None of them is '
+    + 'proposed. Give each folder to the right student by hand below.' };
+}
+
+/* The students holding a folder, by name. */
+function holderWords(students) {
+  return listWords(students.map((s) => displayName(s) || 'a student with no name'));
+}
+
+/* What a student has now, in words. */
+function currentFolderWords(s) {
+  if (!s.folderId) return 'no folder yet';
+  return 'has ' + (s.folderName || s.folderId);
+}
+
+/* A section heading and a boxed list (the Planbook view's .pick-list), appended to `box`. */
+function section(box, heading, listClass) {
+  box.append(el('div', 'modal-section-label', heading));
+  const list = el('div', 'row-list pick-list' + (listClass ? ' ' + listClass : ''));
+  list.setAttribute('role', 'list');
+  box.append(list);
+  return list;
+}
+
+function listRow(name, sub, selected) {
+  const row = el('div', 'row' + (selected ? ' selected' : ''));
+  row.setAttribute('role', 'listitem');
+  const main = el('div', 'row-main');
+  const nameNode = el('div', 'row-name', name);
+  nameNode.title = name;
+  const subNode = el('div', 'row-sub', sub);
+  subNode.title = sub;
+  main.append(nameNode, subNode);
+  row.append(main);
+  return row;
+}
+
+/* A proposal's toggle: its words and state, kept in step with the tick (TOGGLE-02). */
+function setTick(button, on) {
+  button.textContent = on ? '✓ Confirm' : 'Confirm';
+  button.className = 'toggle-btn' + (on ? ' active' : '');
+  button.setAttribute('aria-pressed', on ? 'true' : 'false');
+}
+
+/* One proposal: the student, the folder (old → new for a change), a badge, and the toggle. */
+function proposalRow(r) {
+  const on = folderSetup.ticked.has(r.student.id);
+  const name = displayName(r.student) || 'No name';
+  const folder = r.folder.name || 'A folder with no name';
+  let sub;
+  if (r.kind === 'changes') sub = (r.student.folderName || r.student.folderId) + ' → ' + folder;
+  else if (r.kind === 'repeats') sub = 'Has this folder already: ' + folder;
+  else sub = 'No folder yet → ' + folder;
+  /* Every student in the year holding it now (roster-folders.js `holders`), not only the matched pool. */
+  if (r.holders.length) sub += ' · already the folder of ' + holderWords(r.holders);
+  const row = listRow(name, sub, on);
+  row.append(r.holders.length ? badge('badge-warn', 'Another’s folder', '⚠')
+    : r.kind === 'changes' ? badge('badge-warn', 'Changes', '⚠')
+    : r.kind === 'repeats' ? badge('badge-neutral', 'Same folder', '✓') : badge('badge-info', 'New'));
+  const actions = el('div', 'row-actions');
+  const toggle = el('button', '');
+  toggle.type = 'button';
+  toggle.setAttribute('data-folder-tick', r.student.id);
+  /* The visible word first, then what it confirms (WCAG 2.5.3). */
+  toggle.setAttribute('aria-label', 'Confirm ' + folder + ' for ' + name);
+  setTick(toggle, on);
+  actions.append(toggle);
+  row.append(actions);
+  return row;
+}
+
+/* Everything below the lead, from the plan on screen: the tiles, the proposals by class, the unsure
+   groups, the folders with no student, the students to give a folder by hand, and the footer. With no
+   plan (a refusal, or a pick with no folders), all of it is emptied and hidden and the footer is Close. */
+function drawFolderPlan() {
+  const counts = $(FOLDERS_COUNTS_ID);
+  const box = $(FOLDERS_PLAN_ID);
+  const overlay = $(FOLDERS_MODAL_ID);
+  const panel = overlay && typeof overlay.querySelector === 'function' ? overlay.querySelector('.modal-panel') : null;
+  if (panel) panel.classList.toggle('modal-wide', !!folderSetup);
+  if (counts) { counts.textContent = ''; counts.classList.toggle('hidden', !folderSetup); }
+  if (box) { box.textContent = ''; box.classList.toggle('hidden', !folderSetup); }
+  showFolderError('');
+  const save = $(FOLDERS_SAVE_ID);
+  if (save) save.classList.toggle('hidden', !folderSetup);
+  const cancel = $(FOLDERS_CANCEL_ID);
+  if (cancel) cancel.textContent = folderSetup ? 'Cancel' : 'Close';
+  if (!folderSetup || !counts || !box) return;
+  const plan = folderSetup.plan;
+
+  /* The folders, counted three ways that add up to the number picked. */
+  counts.append(stat(plan.counts.matched, 'Matched'), stat(plan.counts.unsure, 'Unsure'),
+    stat(plan.counts.noStudent, 'No student'));
+
+  /* A change is never ticked for her (rubricPrint §15): said once, before the first of them. */
+  const changes = plan.groups.reduce((n, g) => n + g.rows.filter((r) => r.kind === 'changes').length, 0);
+  if (changes) {
+    const note = startCallout(el('div', 'pf-callout pf-callout-caution'), '⚠');
+    note.append(el('p', '', plural(changes, 'student already has', 'students already have') + ' a different '
+      + 'folder. Each is shown old → new and is not ticked: confirm it only if the new folder is the right one. '
+      + 'Work already filed stays in the old folder.'));
+    box.append(note);
+  }
+
+  /* A folder another student holds is never ticked for her: two students on one folder is one student's
+     work in front of another. Each is named, holder and all. */
+  const held = [];
+  for (const g of plan.groups) for (const r of g.rows) if (r.holders.length) held.push(r);
+  if (held.length) {
+    const note = startCallout(el('div', 'pf-callout pf-callout-caution'), '⚠');
+    note.append(el('p', '', plural(held.length, 'folder matched by name is', 'folders matched by name are')
+      + ' already another student’s, so ' + (held.length === 1 ? 'it is not' : 'none of them is') + ' ticked: '
+      + held.map((r) => '“' + (r.folder.name || 'A folder with no name') + '”, matched to '
+        + (displayName(r.student) || 'a student with no name') + ', is the folder of ' + holderWords(r.holders))
+        .join('; ') + '. Confirm one only if this same save gives the student holding it a different folder.'));
+    box.append(note);
+  }
+
+  for (const g of plan.groups) {
+    const list = section(box, (g.className || 'A class with no name') + ' · ' + plural(g.rows.length, 'match', 'matches'), 'folder-plan');
+    g.rows.forEach((r) => list.append(proposalRow(r)));
+  }
+
+  if (plan.ambiguous.length) {
+    box.append(el('div', 'modal-section-label', 'Unsure, so not proposed (' + plan.ambiguous.length + ')'));
+    for (const a of plan.ambiguous) {
+      const words = unsureWords(a);
+      const card = el('div', 'card reconcile-card');
+      card.append(el('div', 'pf-doc-title', words.title), el('div', 'pf-doc-sub', words.why));
+      const items = el('ul', 'import-box-list');
+      a.folders.forEach((f) => items.append(el('li', '', 'Folder: ' + (f.name || 'A folder with no name'))));
+      a.students.forEach((s) => items.append(el('li', '', 'Student: ' + (displayName(s.student) || 'No name')
+        + (s.classNames.length ? ' · ' + listWords(s.classNames) : '') + ' · ' + currentFolderWords(s.student))));
+      card.append(items);
+      box.append(card);
+    }
+  }
+
+  if (plan.unmatchedFolders.length) {
+    const list = section(box, 'Folders with no student (' + plan.unmatchedFolders.length + ')', 'folder-plan');
+    for (const u of plan.unmatchedFolders) {
+      let sub = u.reason === 'no_name' ? 'The folder has no name to match on'
+        : 'No student on a roster this year has this name';
+      const holders = plan.holders.get(u.folder.id) || [];
+      if (holders.length) sub += ' · already the folder of ' + holderWords(holders);
+      const row = listRow(u.folder.name || 'A folder with no name', sub, false);
+      row.append(badge('badge-warn', 'No match', '⚠'));
       list.append(row);
     }
-    list.classList.toggle('hidden', !folders.length);
   }
-  openModal(FOLDERS_MODAL_ID, opener);
-  return true;
+
+  if (plan.handStudents.length) {
+    const list = section(box, 'Students with no folder from this pick (' + plan.handStudents.length + ')', 'folder-plan');
+    const offer = plan.handFolders;
+    plan.handStudents.forEach((h, i) => {
+      const name = displayName(h.student) || 'No name';
+      const sub = (h.classNames.length ? listWords(h.classNames) + ' · ' : '') + (h.unsure ? 'unsure · ' : '')
+        + currentFolderWords(h.student);
+      const chosen = folderSetup.byHand.get(h.student.id) || '';
+      const row = listRow(name, sub, !!chosen);
+      if (offer.length) {
+        const actions = el('div', 'row-actions');
+        /* FORM-05: a real label, for a screen reader; the row's name is what a sighted teacher reads. */
+        const label = el('label', 'sr-only', 'Folder for ' + name);
+        label.htmlFor = 'folderHand' + i;
+        const select = el('select', 'field-select folder-hand');
+        select.id = 'folderHand' + i;
+        select.setAttribute('data-folder-hand', h.student.id);
+        const none = el('option', '', h.student.folderId ? 'Keep the folder they have' : 'No folder for now');
+        none.value = '';
+        select.append(none);
+        for (const f of offer) {
+          /* A folder someone else holds now is marked; choosing it is refused unless that student is moved
+             off it in this save (checkChoices(), folder_held). Their own folder is not someone else's. */
+          const others = (plan.holders.get(f.id) || []).filter((s) => s.id !== h.student.id);
+          const opt = el('option', '', (f.name || 'A folder with no name (' + f.id + ')')
+            + (others.length ? ' — already the folder of ' + holderWords(others) : ''));
+          opt.value = f.id;
+          if (f.id === chosen) opt.selected = true;
+          select.append(opt);
+        }
+        actions.append(label, select);
+        row.append(actions);
+      }
+      list.append(row);
+    });
+    box.append(el('p', 'pick-note', offer.length
+      ? 'A student given a folder here is saved with it. The menus offer every folder you chose that is not matched above.'
+      : 'Every folder you chose is matched above, so none is left to give by hand. To give one of these students '
+        + 'a folder, choose theirs with Set up folders… again.'));
+  }
+  if (plan.othersUnlisted) {
+    box.append(el('p', 'pick-note', plural(plan.othersUnlisted, 'student', 'students') + ' in other classes '
+      + (plan.othersUnlisted === 1 ? 'is' : 'are') + ' not listed: no folder you chose matched '
+      + (plan.othersUnlisted === 1 ? 'them' : 'any of them') + ', and their class had no match.'));
+  }
+  refreshFolderSave();
+}
+
+/* The danger callout above the footer (FORM-04's ✕, as a callout's signpost), or hidden. */
+function showFolderError(message) {
+  const box = $(FOLDERS_ERROR_ID);
+  if (!box) return;
+  box.textContent = '';
+  box.classList.toggle('hidden', !message);
+  if (message) startCallout(box, '✕').append(el('p', '', message));
+}
+
+/* Save says what it will write (VOICE-07), and is disabled while there is nothing to write, a folder is
+   chosen for two students, or a folder would end up held by two (BTN-03), which the callout names. */
+function refreshFolderSave() {
+  if (!folderSetup) return null;
+  const check = checkChoices(folderSetup.plan, folderSetup);
+  showFolderError(check.ok ? '' : check.message);
+  const save = $(FOLDERS_SAVE_ID);
+  if (save) {
+    const n = check.ok ? check.writes.length : 0;
+    save.disabled = !check.ok || !n;
+    save.textContent = !check.ok ? 'Save' : n ? 'Save ' + plural(n, 'folder', 'folders') : 'Nothing ticked to save';
+  }
+  return check;
+}
+
+/* A proposal's toggle: ticked or not. The row and the button change in place, so focus stays on it. */
+export function toggleFolderTick(button) {
+  if (!folderSetup || !button) return;
+  const id = button.getAttribute('data-folder-tick');
+  if (!id) return;
+  const on = !folderSetup.ticked.has(id);
+  if (on) folderSetup.ticked.add(id);
+  else folderSetup.ticked.delete(id);
+  setTick(button, on);
+  const row = typeof button.closest === 'function' ? button.closest('.row') : null;
+  if (row) row.classList.toggle('selected', on);
+  const check = refreshFolderSave();
+  if (check && !check.ok) announce(check.message);
+}
+
+/* A student's menu: a left-over folder chosen by hand, or none. */
+export function chooseFolderByHand(select) {
+  if (!folderSetup || !select) return;
+  const id = select.getAttribute('data-folder-hand');
+  if (!id) return;
+  if (select.value) folderSetup.byHand.set(id, select.value);
+  else folderSetup.byHand.delete(id);
+  const row = typeof select.closest === 'function' ? select.closest('.row') : null;
+  if (row) row.classList.toggle('selected', !!select.value);
+  const check = refreshFolderSave();
+  if (check && !check.ok) announce(check.message);
+}
+
+/*
+  Save: the one write in the dialog, through roster-folders.js saveFolderSetup(), which plans again
+  against the year as it is now and calls store.update() once, only if that plan is the one on screen.
+  Returns { classIds } (every class holding a student whose folder was written, for the Roster screen's
+  line) or null when nothing was saved: the dialog then says why, and the live region says it (FORM-09).
+*/
+export function commitFolderSetup(store) {
+  if (!folderSetup) {
+    const message = 'The school year these folders were matched in is no longer open, so nothing has been '
+      + 'saved. Close this and set up folders again.';
+    showFolderError(message);
+    announce(message);
+    return null;
+  }
+  const out = saveFolderSetup(store, folderSetup.plan, folderSetup);
+  if (!out.ok) {
+    if (out.code === 'changed') {
+      folderSetup = { plan: out.plan, ticked: defaultTicks(out.plan), byHand: new Map() };
+      const doc = store.getDoc();
+      const cls = doc && Array.isArray(doc.classes) ? doc.classes.find((c) => c && c.id === out.plan.classId) : null;
+      const words = folderSetupWords({ ok: true, folders: out.plan.folders }, cls ? cls.name : '', out.plan.counts);
+      const title = $(FOLDERS_TITLE_ID);
+      if (title) title.textContent = words.title;
+      const lead = $(FOLDERS_LEAD_ID);
+      if (lead) lead.textContent = words.lead;
+      drawFolderPlan();
+    }
+    showFolderError(out.message);
+    announce(out.message);
+    return null;
+  }
+  const doc = store.getDoc();
+  const written = new Set(out.writes.map((w) => w.studentId));
+  const classIds = (doc && Array.isArray(doc.classes) ? doc.classes : [])
+    .filter((c) => c && !c.archived && Array.isArray(c.roster) && c.roster.some((id) => written.has(id))).map((c) => c.id);
+  if (!classIds.includes(folderSetup.plan.classId)) classIds.unshift(folderSetup.plan.classId);
+  const message = savedWords(out);
+  lastStatus = { classIds, message };
+  folderSetup = null;
+  closeModal(FOLDERS_MODAL_ID);
+  announce(message);
+  return { classIds };
 }

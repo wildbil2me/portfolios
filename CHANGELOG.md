@@ -9,6 +9,25 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Set up folders: the app proposes, the teacher confirms — 2026-12-16
+
+WO-2.4 (two briefs: the second stopped a folder another student already holds from being given away by
+default).
+
+- After a **Set up folders…** pick, the app matches each folder to a student by name (case, accents,
+  punctuation, either order, a trailing "Portfolio" ignored) and proposes only one-to-one pairings.
+  Anything unsure or unmatched is listed with why, never guessed. The matcher is core
+  (`core/logic/folder-match.js`, proposals only; core-contract.md § 1 gains its row).
+- Proposals are grouped by class. A new or repeated folder starts ticked; a change of folder is shown
+  old → new and starts unticked; a folder another student already holds is marked "Another's folder" and
+  starts unticked.
+- Save is refused, naming both students, if a folder would end up with two students, unless the same save
+  gives the holder a different folder. A student with no folder in the pick can be given a left-over
+  folder by hand, under the same rule.
+- Save writes `folderId` and `folderName` for exactly what is ticked, in one save; Cancel writes nothing.
+  Set up folders… is now disabled in a read-only window. The shell cache is now `portfolios-shell-v28`.
+- Owed: the owner's check of one class (line 7), with a test roster and test folders.
+
 ### Set up folders: the Picker, a range of folders in one selection — 2026-12-16
 
 WO-2.3.

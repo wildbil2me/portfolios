@@ -8,7 +8,8 @@
    pickFolders() awaits anything; each way of not getting a token is named; the loader is fetched on first
    use only, once, and again after a failure; the view is folders only, in list view, with folder
    selection and multi-select on; only folders come back from a pick; Cancel is `cancelled`; and the
-   dialog's words and rows. And that nothing on this path can reach the store, read from the code.
+   dialog's words and rows. And that the pick writes nothing: since WO-2.4 the dialog saves, but only its
+   Save does, read from the code (tools/tests/folder-setup.test.mjs holds the save itself).
 
    NO KEY IS USED HERE. The tests hand pickFolders() a stand-in key ('test-picker-key') through its
    options; the served file's key is never read, printed or compared.
@@ -69,11 +70,12 @@ class FakeElement {
   querySelectorAll() { return []; }
 }
 
-const IDS = ['folderSetupModal', 'folderSetupTitle', 'folderSetupLead', 'folderSetupList', 'srLive'];
+const IDS = ['folderSetupModal', 'folderSetupTitle', 'folderSetupLead', 'folderSetupCounts', 'folderSetupPlan',
+  'folderSetupError', 'folderSetupSaveBtn', 'folderSetupCancelBtn', 'srLive'];
 const els = {};
 for (const id of IDS) els[id] = new FakeElement('div', id);
 els.folderSetupModal.classList.add('hidden');
-els.folderSetupList.classList.add('hidden');
+els.folderSetupPlan.classList.add('hidden');
 
 /* What is appended to <head>, and what happens to it: 'error' fires onerror (no network), 'load' puts a
    stand-in gapi on window and fires onload, 'none' leaves it pending. */
@@ -340,44 +342,61 @@ await check('foldersFrom(): folders only, an id required, each id once, a missin
 await check('Cancel leaves the screen as it was: no dialog, focus back on the button', () => {
   const button = new FakeElement('button', 'rosterFoldersBtn');
   const before = { title: els.folderSetupTitle.textContent, lead: els.folderSetupLead.textContent };
-  assert.equal(roster.showFolderSetup({ ok: false, reason: 'cancelled' }, 'Period 3', button), false);
+  assert.equal(roster.showFolderSetup({ ok: false, reason: 'cancelled' }, readOnlyStore(), 'c_p3', button), false);
   assert.equal(els.folderSetupModal.classList.contains('hidden'), true, 'no dialog opened');
   assert.equal(els.folderSetupTitle.textContent, before.title);
   assert.equal(els.folderSetupLead.textContent, before.lead);
   assert.equal(document.activeElement, button);
 });
 
-await check('folders: the heading counts them, each name is a row, and the dialog says nothing was saved', () => {
+/* A year with one class, for the dialog to match against: a store with getDoc() and NO update(), so a
+   write on this path would throw. Fictional names. */
+function readOnlyStore() {
+  const doc = {
+    docId: 'test-doc', year: '2026-2027', rev: 4,
+    classes: [{ id: 'c_p3', name: 'Period 3', archived: false, roster: ['S1', 'S2'] }],
+    students: [{ id: 'S1', idFrom: 'random', first: 'Avery', last: 'Example' },
+      { id: 'S2', idFrom: 'random', first: 'Bo', last: 'Sample' }],
+  };
+  return { getDoc: () => doc };
+}
+/* Every text in a drawn tree, depth first. */
+const texts = (node) => [node.textContent].concat(...node.children.map(texts)).filter(Boolean);
+
+await check('folders: the heading counts them, every folder is shown, and the dialog says nothing is saved yet (WO-2.4\'s dialog)', () => {
   const button = new FakeElement('button', 'rosterFoldersBtn');
-  const folders = [{ id: 'a', name: 'Avery Example' }, { id: 'b', name: 'Bo <b>x</b>' }, { id: 'c', name: '' }];
-  assert.equal(roster.showFolderSetup({ ok: true, folders }, 'Period 3', button), true);
+  const store = readOnlyStore();
+  const before = JSON.stringify(store.getDoc());
+  const folders = [{ id: 'a', name: 'Example, Avery – Portfolio' }, { id: 'b', name: 'Bo <b>x</b>' }, { id: 'c', name: '' }];
+  assert.equal(roster.showFolderSetup({ ok: true, folders }, store, 'c_p3', button), true);
   assert.equal(els.folderSetupModal.classList.contains('hidden'), false, 'the dialog is open');
   assert.equal(els.folderSetupTitle.textContent, '3 folders chosen');
-  assert.match(els.folderSetupLead.textContent, /These are the 3 folders you chose for Period 3\./);
-  assert.match(els.folderSetupLead.textContent, /nothing has been saved/);
-  const list = els.folderSetupList;
-  assert.equal(list.classList.contains('hidden'), false);
-  assert.equal(list.children.length, 3, 'one row per folder');
-  const names = list.children.map((row) => row.children[0].children[0]);
-  assert.deepEqual(names.map((n) => n.textContent), ['Avery Example', 'Bo <b>x</b>', 'A folder with no name']);
-  assert.deepEqual(names.map((n) => n.title), ['Avery Example', 'Bo <b>x</b>', ''], 'the full name in a title (LIST-04)');
-  assert.ok(list.children.every((row) => row.className === 'row' && row.getAttribute('role') === 'listitem'));
+  assert.match(els.folderSetupLead.textContent, /You chose 3 folders from Period 3’s Roster: 1 matched a student by name and 2 matched no student\./);
+  assert.match(els.folderSetupLead.textContent, /Nothing has been saved yet\./);
+  const shown = texts(els.folderSetupPlan);
+  assert.ok(shown.includes('Example, Avery'), 'the match');
+  assert.ok(shown.includes('Bo <b>x</b>'), 'a name with <b> in it, as text');
+  assert.ok(shown.includes('A folder with no name'));
+  assert.equal(JSON.stringify(store.getDoc()), before, 'the year is as it was');
   /* modal.js's close, so the next case opens it again. */
   els.folderSetupModal.classList.add('hidden');
 });
 
 await check('one folder reads as one', () => {
-  const w = roster.folderSetupWords({ ok: true, folders: [{ id: 'a', name: 'A' }] }, 'Block C');
+  const w = roster.folderSetupWords({ ok: true, folders: [{ id: 'a', name: 'A' }] }, 'Block C',
+    { picked: 1, matched: 1, unsure: 0, noStudent: 0 });
   assert.equal(w.title, '1 folder chosen');
-  assert.match(w.lead, /^This is the folder you chose for Block C\./);
+  assert.match(w.lead, /^You chose 1 folder from Block C’s Roster: 1 matched a student by name\./);
 });
 
 await check('the empty key\'s words: the Picker is not set up yet, and nothing was opened', () => {
-  roster.showFolderSetup({ ok: false, reason: 'no_key' }, 'Period 3', null);
+  roster.showFolderSetup({ ok: false, reason: 'no_key' }, readOnlyStore(), 'c_p3', null);
   assert.equal(els.folderSetupTitle.textContent, 'The folder picker is not set up yet');
   assert.match(els.folderSetupLead.textContent, /Nothing was opened/);
-  assert.equal(els.folderSetupList.classList.contains('hidden'), true, 'no list');
-  assert.equal(els.folderSetupList.children.length, 0);
+  assert.equal(els.folderSetupPlan.classList.contains('hidden'), true, 'no list');
+  assert.equal(els.folderSetupPlan.children.length, 0);
+  assert.equal(els.folderSetupSaveBtn.classList.contains('hidden'), true, 'no Save');
+  assert.equal(els.folderSetupCancelBtn.textContent, 'Close');
   els.folderSetupModal.classList.add('hidden');
 });
 
@@ -400,12 +419,18 @@ await check('picker.js imports auth.js and google-config.js and nothing else, so
     assert.ok(!new RegExp(`\\b${api}\\b`).test(src), api);
 });
 
-await check('the Set up folders section of roster.js takes no store, and calls pickFolders() before any await', () => {
+await check('a pick writes nothing: roster.js\'s Set up folders section calls no update(), its one save is Save\'s, and pickFolders() comes before any await', () => {
   const all = read('shell/roster.js');
   const section = code(all.slice(all.indexOf('/* ── Set up folders')));
   assert.ok(section.length > 200, 'the section is found');
-  assert.ok(!/\bstore\b/.test(section), 'no store in the section');
-  assert.ok(!/\bupdate\s*\(/.test(section), 'no update()');
+  assert.ok(!/\bupdate\s*\(/.test(section), 'no update() in the section');
+  const saves = section.match(/\bsaveFolderSetup\s*\(/g) || [];
+  assert.equal(saves.length, 1, 'saveFolderSetup() is called once');
+  const commit = section.slice(section.indexOf('export function commitFolderSetup'));
+  assert.ok(commit.indexOf('saveFolderSetup(') > 0, 'and only from commitFolderSetup(), the dialog\'s Save');
+  const pick = section.slice(section.indexOf('export async function setUpFolders'), section.indexOf('export function folderSetupWords'));
+  assert.ok(!/saveFolderSetup|commitFolderSetup|\.update\b/.test(pick), 'setUpFolders() saves nothing');
+  assert.equal((code(read('shell/roster-folders.js')).match(/\bstore\.update\s*\(/g) || []).length, 1, 'roster-folders.js has one store.update()');
   const body = section.slice(section.indexOf('export async function setUpFolders'));
   assert.ok(body.indexOf('pickFolders()') > 0 && body.indexOf('pickFolders()') < body.indexOf('}\n'), 'pickFolders() in setUpFolders');
   assert.equal((body.slice(0, body.indexOf('pickFolders()')).match(/\bawait\b/g) || []).length, 1,
@@ -413,21 +438,23 @@ await check('the Set up folders section of roster.js takes no store, and calls p
   assert.match(body.slice(0, body.indexOf('pickFolders()') + 13), /await pickFolders\(\)$/);
 });
 
-await check('shell.js routes Set up folders straight from the click listener, with the class name and no store', () => {
+await check('shell.js routes Set up folders straight from the click listener: setUpFolders() is the first call, with the store and the class id', () => {
   const lines = code(read('shell/shell.js')).split('\n').filter((l) => /setUpFolders\s*\(/.test(l));
   assert.equal(lines.length, 1, lines.join(' | '));
-  assert.match(lines[0], /^\s*if \(folders\) \{ setUpFolders\(folders, tabName\(current\(\)\.classId\)\); return; \}$/);
+  assert.match(lines[0], /^\s*if \(folders\) \{ setUpFolders\(folders, store, current\(\)\.classId\)\.then\(\(\) => applyReadOnly\(readOnly\)\); return; \}$/);
 });
 
-await check('the button and the dialog are in index.html; the button is not a writing control (it writes nothing yet)', async () => {
+await check('the button and the dialog are in index.html; since WO-2.4 the button and Save are writing controls and the dialog a writing dialog', async () => {
   const html = read('index.html');
   assert.match(html, /<button class="class-action-btn hidden" type="button" id="rosterFoldersBtn" data-folders-setup aria-haspopup="dialog">Set up folders…<\/button>/);
-  for (const id of ['folderSetupModal', 'folderSetupTitle', 'folderSetupLead', 'folderSetupList'])
+  for (const id of ['folderSetupModal', 'folderSetupTitle', 'folderSetupLead', 'folderSetupCounts', 'folderSetupPlan',
+    'folderSetupError', 'folderSetupSaveBtn', 'folderSetupCancelBtn'])
     assert.ok(html.includes(`id="${id}"`), id);
   assert.ok(!code(html).includes('apis.google.com'), 'no <script> tag for Google\'s loader in the app');
   const { WRITE_CONTROLS, WRITING_DIALOGS } = await import('../../app/shell/edit-strip.js');
-  assert.ok(!WRITE_CONTROLS.includes('data-folders-setup'));
-  assert.ok(!WRITING_DIALOGS.includes('folderSetupModal'));
+  assert.ok(WRITE_CONTROLS.includes('[data-folders-setup]'));
+  assert.ok(WRITE_CONTROLS.includes('[data-folder-setup-save]'));
+  assert.ok(WRITING_DIALOGS.includes('folderSetupModal'));
 });
 
 await check('the loader\'s address is written once in the app outside the spikes: in picker.js', () => {

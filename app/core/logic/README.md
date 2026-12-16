@@ -2,7 +2,9 @@
 
 Pure functions over plain objects: the QR payload (encode, parse, validate ids against
 [qr-spec.md](../../../docs/qr-spec.md)), the boundary rule, quarantine, the split arithmetic, review
-moves, file naming and `(2)`, and building and reading back the print, filing and run records. It is
+moves, file naming and `(2)`, building and reading back the print, filing and run records, and proposing
+which picked folder is which student's by name (`folder-match.js`, WO-2.4: proposals only; the shell
+writes what the teacher confirms). It is
 copied into Planbook unchanged and never edited there ([core-contract.md](../../../docs/core-contract.md) § 5).
 
 **The test for every line:** could it run unchanged inside Planbook, handed Planbook's data, in bare Node?

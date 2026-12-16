@@ -248,8 +248,8 @@
                never printed for, Delete class…, hover-tinted red (BTN-02) and asking first; its import,
                fixed to it too, is in its empty state below.
                Set up folders… (WO-2.3), for a class with students, shown with Import by class-fill.js:
-               opens Google's Picker on folders (shell/picker.js) and, until WO-2.4 matches them to
-               students, shows what came back in #folderSetupModal and saves nothing. -->
+               opens Google's Picker on folders (shell/picker.js), then #folderSetupModal, where the
+               folders are matched to students by name and saved only as the teacher confirms (WO-2.4). -->
           <div class="row-actions">
             <button class="class-action-btn delete hidden" type="button" id="rosterDeleteBtn" data-class-delete aria-haspopup="dialog">Delete class…</button>
             <button class="class-action-btn hidden" type="button" id="rosterAddBtn" data-roster-add aria-haspopup="dialog">Add a student…</button>
@@ -708,12 +708,17 @@
   </div>
 </div>
 
-<!-- The folders the Picker returned (WO-2.3), opened by Set up folders… on a class's Roster screen. Until
-     WO-2.4 matches folders to students it shows what came back and nothing more: the count in the heading,
-     each folder's name in a row (LIST-01, LIST-02; the year dialog's grammar), and that nothing was saved.
-     The same dialog says why when the Picker could not open: not set up yet (its key's slot is empty),
-     not signed in, or Google out of reach. shell/roster.js fills it with textContent, never innerHTML. It
-     writes nothing, so it is not one of edit-strip.js's WRITING_DIALOGS. -->
+<!-- The folders the Picker returned (WO-2.3), matched to students for the teacher to confirm (WO-2.4),
+     opened by Set up folders… on a class's Roster screen. shell/roster.js fills it with textContent, never
+     innerHTML: the count in the heading; the lead; three tiles counting the folders as matched, unsure and
+     with no student, which add up to the number picked; then in #folderSetupPlan the proposals grouped by
+     class, each with a toggle (on for a folder that sets or repeats one, off for one that changes one,
+     shown old → new), the unsure groups, the folders with no student, and the students with no folder from
+     the pick, each with a menu of the left-over folders. Save (#folderSetupSaveBtn) is the one write
+     (shell/roster-folders.js, one store.update()); Cancel, ✕ and Escape write nothing. The same dialog,
+     narrow, with no tiles, plan or Save and its button reading Close, says why when the Picker could not
+     open: not set up yet, not signed in, or Google out of reach. It writes, so it is one of edit-strip.js's
+     WRITING_DIALOGS. -->
 <div class="modal-overlay hidden" id="folderSetupModal">
   <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="folderSetupTitle" aria-describedby="folderSetupLead">
     <div class="modal-header">
@@ -722,10 +727,13 @@
     </div>
     <div class="modal-body">
       <p id="folderSetupLead"></p>
+      <div class="pf-stats pf-group hidden" id="folderSetupCounts"></div>
+      <div class="hidden" id="folderSetupPlan"></div>
+      <div class="pf-callout pf-callout-danger hidden" id="folderSetupError"></div>
     </div>
-    <div class="row-list hidden" id="folderSetupList" role="list" aria-labelledby="folderSetupTitle"></div>
     <div class="modal-footer">
-      <button class="class-action-btn" type="button" data-modal-close>Close</button>
+      <button class="class-action-btn" type="button" id="folderSetupCancelBtn" data-modal-close>Close</button>
+      <button class="class-action-btn primary hidden" type="button" id="folderSetupSaveBtn" data-folder-setup-save>Save</button>
     </div>
   </div>
 </div>

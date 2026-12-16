@@ -36,8 +36,11 @@
     data-google-sign-out         Settings' Sign out of Google (auth.js signOut(), WO-2.2): forgets
                                  the token, revokes it at Google, and writes no record
     data-folders-setup           the Roster screen's Set up folders… (roster.js setUpFolders(),
-                                 WO-2.3): Google's Picker on folders, and a dialog of what came back.
-                                 Writes nothing until WO-2.4
+                                 WO-2.3): Google's Picker on folders, then the folders matched to
+                                 students for the teacher to confirm (WO-2.4). The pick writes nothing
+    data-folder-tick="<id>"      in that dialog: a proposal's toggle, ticked or not (roster.js,
+                                 WO-2.4). Not a write. The student id is in the page, never the URL
+    data-folder-setup-save       in that dialog: Save, the one write it makes (roster-folders.js)
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -71,7 +74,8 @@
   More hooks are not clicks, and have their own delegated listeners further down, for the same
   reason: `data-backup-file` and `data-roster-file` (a file input's `change`), `data-roster-map` (a
   column's menu, `change`), `data-roster-class-name` (the class name, `input`, and Enter to import),
-  `data-roster-id-input` (the id dialog's field, `input`, and Enter to save),
+  `data-roster-id-input` (the id dialog's field, `input`, and Enter to save), `data-folder-hand` (a
+  student's menu of left-over folders in the folder dialog, `change`, WO-2.4),
   `data-class-new-name` and `data-roster-add-input` (WO-1.13: the new class's name and the add-student
   dialog's fields, `input`, and Enter to save) and `data-backup-drop` (the drop target's drag events).
 
@@ -130,7 +134,7 @@ import {
 import {
   paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
   chooseAnotherFile, commitImport, forgetImport, openIdEdit, changeIdInput, commitIdEdit,
-  togglePlanbookClass, setUpFolders,
+  togglePlanbookClass, setUpFolders, toggleFolderTick, chooseFolderByHand, commitFolderSetup,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
@@ -390,10 +394,14 @@ document.addEventListener('click', (e) => {
   if (target.closest('[data-google-sign-out]')) { signOut(); return; }
   /* Set up folders… (WO-2.3): Google's Picker on folders. Called straight from this listener, with no
      await before it, for Sign in's reason: when the token has lapsed, ensureToken() opens Google's
-     sign-in window, and only inside the tap does a browser let it through (shell/picker.js). It writes
-     nothing until WO-2.4, so it is not on WRITE_CONTROLS and works in a read-only window too. */
+     sign-in window, and only inside the tap does a browser let it through (shell/picker.js). Since
+     WO-2.4 its dialog saves, so it is on WRITE_CONTROLS (refused above in a read-only window), and the
+     dialog it draws after the pick is held to the read-only state like any other. */
   const folders = target.closest('[data-folders-setup]');
-  if (folders) { setUpFolders(folders, tabName(current().classId)); return; }
+  if (folders) { setUpFolders(folders, store, current().classId).then(() => applyReadOnly(readOnly)); return; }
+  const folderTick = target.closest('[data-folder-tick]');
+  if (folderTick) { toggleFolderTick(folderTick); applyReadOnly(readOnly); return; }
+  if (target.closest('[data-folder-setup-save]')) { afterFolderSetup(commitFolderSetup(store)); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
@@ -453,7 +461,10 @@ document.addEventListener('change', (e) => {
   const csvInput = target.closest('[data-roster-file]');
   if (csvInput) { handleImportFile(store, csvInput); return; }
   const column = target.closest('[data-roster-map]');
-  if (column) changeMapping(store, column);
+  if (column) { changeMapping(store, column); return; }
+  /* A student's menu in the folder dialog (WO-2.4): a choice, not a write. */
+  const hand = target.closest('[data-folder-hand]');
+  if (hand) { chooseFolderByHand(hand); applyReadOnly(readOnly); }
 });
 
 /* The class name in the import and the id in the id dialog, as they are typed; and Enter in either
@@ -511,6 +522,15 @@ function afterIdEdit(result) {
   const again = Array.from(document.querySelectorAll('[data-roster-edit-id]'))
     .find((b) => b.getAttribute('data-roster-edit-id') === result.studentId);
   if (again) again.focus({ preventScroll: true });
+  refreshBackupNag(store);
+}
+
+/* Folders were saved (roster.js, commitFolderSetup(), WO-2.4): the Roster screen is redrawn with each
+   student's folder and its counts, and says what was saved. The dialog has given focus back to Set up
+   folders…, which the redraw keeps. A folder is something to lose, so the backup nag is asked again. */
+function afterFolderSetup(result) {
+  if (!result) return;
+  paint();
   refreshBackupNag(store);
 }
 
