@@ -159,6 +159,10 @@ This spec takes rubricPrint's measured numbers and moves the symbol. Before the 
   position here **before any real class is printed**. After the first real print, only additions are
   allowed.
 
+**Verdict: pending WO-4.1's sitting** on the school copier (by 2026-12-18). The check that measures it is
+`/spike/pdf-check/`'s "Read a scan" panel; the numbers go in `docs/field-test-<date>.md`, from
+`docs/field-test-TEMPLATE.md`. Until the sitting, this section states no verdict.
+
 ---
 
 ## Decisions — the owner, 2026-12-13

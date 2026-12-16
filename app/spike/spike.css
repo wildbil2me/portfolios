@@ -50,12 +50,36 @@ button, input { font-family: inherit; }
 /* A rendered PDF page (pdf-check, WO-3.3): drawn at 300 dpi, shown at the panel's width. */
 .page-render { display: block; width: 100%; max-width: 612px; height: auto; border: 1px solid #e0e4ea; }
 
+/* The field test's scan panel (pdf-check, WO-4.1). The drop target and its file input are the app's
+   (shell.css .backup-drop, .backup-file): dashed and always visible, indigo while a file is over it; the
+   input's own button an outline .class-action-btn. */
+.scan-drop {
+  padding: 14px; border-radius: 10px;
+  border: 1.5px dashed #d0d8e4; background: #f8f9fb; transition: all 0.15s;
+}
+.scan-drop.active { border-color: #5b6fcc; background: #eef2ff; }
+.scan-drop-hint { display: block; font-size: 12px; color: #6b7a8d; margin-bottom: 8px; }
+.scan-file { display: block; width: 100%; font-size: 12px; color: #6b7a8d; touch-action: manipulation; }
+.scan-file::file-selector-button {
+  border: 1.5px solid #e0e4ea; border-radius: 6px; background: #fff; color: #6b7a8d;
+  padding: 4px 12px; margin-right: 10px;
+  font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+}
+.scan-file::file-selector-button:hover { border-color: #5b6fcc; color: #4a5fbb; }
+.scan-file:disabled { opacity: 0.45; cursor: not-allowed; }
+.scan-file:disabled::file-selector-button { cursor: not-allowed; }
+/* The run's sentences, then one row per page. */
+.scan-line { font-size: 13px; line-height: 1.5; margin-top: 6px; }
+.scan-pages { margin-top: 12px; margin-bottom: 12px; }
+
 /* RESPONSIVE — last, in order (ARCH-03). */
 @media (pointer: coarse) {
   /* TOUCH-01 / FORM-03 */
   .class-action-btn { min-height: 44px; padding: 0 14px; }
   .field-input { font-size: 16px; min-height: 44px; }
   .header a { display: inline-flex; align-items: center; min-height: 44px; }   /* the header links (WO-1.5) */
+  .scan-file { min-height: 44px; font-size: 13px; }   /* the scan panel's file input (WO-4.1) */
+  .scan-file::file-selector-button { min-height: 44px; padding: 8px 14px; font-size: 12px; }
 }
 /* MOTION-04 */
 @media (prefers-reduced-motion: reduce) {

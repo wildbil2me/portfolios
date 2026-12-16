@@ -9,6 +9,17 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Read a scan, for the field test on real paper — 2026-12-15
+
+WO-4.1 (the build half; the copier sitting is still owed).
+
+- `/spike/pdf-check/` gains a "Read a scan" panel: it reads every page of a dropped scan with `readCode()`
+  alone and reports each page, then the run's hit rate against the build's 30 codes, the missed codes, the
+  time and the memory. It shows codes, never names. New: `app/spike/pdf-check/scan-report.js`,
+  `tools/tests/scan-report.test.mjs`.
+- `docs/field-test-TEMPLATE.md`: the record to fill in at the copier sitting.
+- `docs/qr-spec.md` § 8 records the symbol's verdict as pending WO-4.1's sitting.
+
 ### One PDF per class, padded for duplex — 2026-12-15
 
 WO-3.5.

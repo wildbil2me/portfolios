@@ -26,12 +26,19 @@
   class-pdf.js from a 2-, a 1- and a 3-page sample and run preflight over each. The "Field-test builds"
   panel offers each one for download once its preflight has passed: the 2-page build is the one WO-4.1's
   copier sitting prints. Building and preflighting the three takes about a minute on a laptop.
+  WO-4.1's "Read a scan" panel reads a scanned PDF, dropped on div#scanDrop or chosen in input#scanFile,
+  page by page through read-code.js alone (no deep pass), and shows per page whether a code was read and
+  how long it took, and for the run the hit rate against the field-test build's 30 codes, the time and
+  the memory (scan-report.js adds it up). It shows codes, never names. Its checks, scan-read-class-30
+  and scan-read-synthetic, run the same reader on the generated build and on a synthetic JPEG scan.
 
   FOR A SCRIPT (the verifier drives this with Playwright): wait until #result's data-state is "pass" or
   "fail"; its text is JSON, { state, checks: [{ id, ok, detail }] }. Nothing on the page is a student.
   The download buttons are button#download-2-page, #download-1-page and #download-3-page, disabled until
   that build's preflight passes; each sits in div#build-<n>-page, whose data-pages, data-padded,
   data-preflight ("pass" or "fail") and data-bytes say what was built.
+  The scan panel: pre#scanResult's data-state is "idle", "reading", "done" or "error"; when "done", its
+  text is scan-report.js's report as JSON. div#scanReport holds one div.row per page, data-page set.
 
   Its style is the spike pages' copy of the style book (../spike.css).
 -->
@@ -83,6 +90,23 @@
       <span class="badge badge-neutral" id="build-3-page-badge">waiting</span>
       <button class="class-action-btn" id="download-3-page" type="button" disabled>Download</button>
     </div>
+  </section>
+
+  <section class="panel" id="scanPanel">
+    <h2>Read a scan: the field test's fast path</h2>
+    <p>For WO-4.1's sitting: the copier's PDF of the marked field-test stack, all 30 sheets in one file. Every page is read once as the splitter's fast path reads it, the crop window in the top-right corner, thresholded, then decoded, and nothing else: there is no full-page second try here, so a cover this misses is a miss. The file is read in this tab only, never uploaded or kept; closing the tab forgets it. Codes are shown, never names: a code is the id printed on the third line of a sheet's name block, so a missed sheet can be found in the stack.</p>
+    <div class="scan-drop" id="scanDrop">
+      <label class="scan-drop-hint" for="scanFile">Drag the scanned PDF here, or choose it:</label>
+      <input class="scan-file" type="file" id="scanFile" accept=".pdf,application/pdf">
+    </div>
+    <div class="field field-spaced">
+      <label class="field-label" for="scanTaskManager">Memory from Chrome's Task Manager, in MB</label>
+      <input class="field-input" type="number" id="scanTaskManager" min="0" step="1" inputmode="numeric" autocomplete="off">
+      <span class="field-hint">Chrome will not measure this page's memory itself (the result says why). Open the Task Manager (Shift+Esc) before reading, watch this tab's "Memory footprint" while the pages are read, and type the highest figure it showed. The result below updates as you type.</span>
+    </div>
+    <p class="status" id="scanStatus">No scan read yet. It expects the field-test build's 30 codes, for assignment a_k3j9x0q2mz.</p>
+    <div id="scanReport"></div>
+    <pre class="log hidden" id="scanResult" data-state="idle"></pre>
   </section>
 
   <section class="panel">

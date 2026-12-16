@@ -1714,3 +1714,104 @@ face). Measured in the browser: 2-page build 1.36 MB (1,424,521 bytes), 1-page 1
 **To re-run.** `node tools/tests/class-pdf.test.mjs` (about 35 s: it stamps 30 copies four times) to see the
 checks by name. In a browser, as above; button#download-2-page, #download-1-page and #download-3-page
 are enabled only once that build's preflight has passed.
+
+## Phase 4 — Split & review a scan
+
+*Goal: a scan becomes per-student sections the teacher has checked, with every page accounted for.*
+
+### WO-4.1 — Field test on real paper
+
+- [x] The check page reads a scanned PDF and reports hit rate, time and memory, with no name shown.
+      *Evidence: headless Chromium (Playwright, from a scratch script outside the repo) on
+      http://localhost:5178/spike/pdf-check/: `state: pass`, no console error. Two checks run the panel's
+      own reader (`readScanPages()`, readCode() alone) and report (scan-report.js), and render the report
+      into a detached element to look for names: `scan-read-class-30` (the 2-page field-test build as
+      generated) "30 of 30 covers read (100 %), from 60 scanned pages … 60 pages in 4.1 s; 67 ms a page on
+      average … Names shown: none", every cover on its odd page; and `scan-read-synthetic` (the class of
+      three rasterised at 300 dpi as JPEG pages on grey paper, tilted 0.4°, a pen stroke on each, a ruled
+      page added, Łukasz's code inked over) "2 of 3 covers read (66.7 %), from 7 scanned pages. … Missed:
+      P2X9HD … Names shown: none". Then the panel itself: the downloaded build chosen in input#scanFile
+      read "✓ Read 60 pages: 30 of 30 covers on the fast path.", 60 page rows ("Page 1 · K7M3QX 93 ms ·
+      after Otsu · x 7.3–8.1, y 0.3–1.1 in ✓ code"); typing 812 into the Task Manager field changed the
+      memory line to "Task Manager 812 MB (typed in)" and the JSON's `taskManagerMB` to 812; the panel's
+      text held none of the names tried (Hương, Adeyemi, Żółć, Exampleton). A text file dropped on the
+      target: "✕ That file could not be read as a PDF (InvalidPDFException …). Nothing was kept."; two files:
+      "✕ 2 files were dropped. Drop the one scanned PDF." In Node, `node tools/tests/scan-report.test.mjs`,
+      16 checks `ok`, among them that a QR that is not ours keeps nothing it says, and that every string
+      in a report is a code, a kind, the assignment or a page size. **Memory, as measured here:** Chrome's
+      `measureUserAgentSpecificMemory()` is refused to this page (it is not cross-origin isolated), so the
+      report says why and takes the Task Manager figure typed in; `performance.memory` is shown per run as
+      a hint (headless Chromium gave 65 MB on every page). Not yet seen on a real scan: that is the sitting.*
+- [ ] 🙋 The owner's sitting is done on the school copier at 300 dpi, and `docs/field-test-<date>.md`
+      records it, including every miss and its cause.
+      *Not done: needs the owner at the copier (below). `docs/field-test-TEMPLATE.md` is the file to fill,
+      every measured cell marked ⏳.*
+- [ ] The hit rate on the fast path is recorded against rubricPrint's 5 of 5, and qr-spec.md § 8 states the
+      verdict: the symbol stands, or the owner-approved change.
+      *Not done: needs the sitting's numbers. qr-spec.md § 8 says only "Verdict: pending WO-4.1's sitting".*
+- [x] No scan or sheet image is in the repo (`git status` and a search for `.pdf` and image files outside
+      `app/` and `tools/tests/fixtures/`).
+      *Evidence (before the sitting): `git status --short` lists only text files (the two pdf-check files,
+      spike.css, qr-spec.md, the phase file, scan-report.js, its test, the template, the brief). Every
+      `.pdf`, `.png`, `.jpg`, `.jpeg` and `.tif*` in the working tree outside `.git/`, `app/` and
+      `tools/tests/fixtures/`, ignored or not: only `mockups/cover-sheets-mockup.pdf`, a generated stamping
+      mockup committed in the repo's first commit (fef5adb), not a scan. The synthetic scan exists only in
+      the page's memory. **Re-run this after the sitting**, before committing the filled field-test file.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → "check-core.mjs: 8 file(s) under app/core/", every test file `ok`,
+      `scan-report.test.mjs` among them, `all passed`, exit 0. Conformance: `0 violations · 1 warning` (the
+      old `mockups/interface.html:96 [SHAPE-01]`), `PASS`.*
+
+*2026-12-15, the implementer, on the laptop: Node 24.16.0 and headless Chromium. No 👤 line ticked.*
+
+**The sitting (👤), in one go.** Devices: the school copier, and the laptop running Chrome at
+http://localhost:5178/spike/pdf-check/. Fictional names only: the build's class is made up.
+
+*Before school (the laptop):*
+
+1. `node tools/serve.mjs`, open http://localhost:5178/spike/pdf-check/ in Chrome, wait for every row to
+   show ✓ pass (about a minute).
+2. "Field-test builds", first row, **2-page prompt, 30 students · the field-test build**: "60 pages ·
+   padded: no · preflight passed · 1.36 MB". Press **Download**: `field-test-2-page-30-students.pdf`. Put it
+   where the copier can print it (a USB stick, or the copier's print queue). It holds fictional names only.
+3. Open `docs/field-test-TEMPLATE.md` and keep it open; rename it to `docs/field-test-<date>.md` after the sitting.
+
+*At the copier:*
+
+4. Print the file at **actual size / 100 %** (never "Fit to page"), **two-sided, flip on long edge**, **US
+   Letter**. Check: 30 sheets, a name and a code at the top of each front, the prompt's page 2 on the back.
+   Write down the copier's make and model.
+5. **Mark them as students would** (the marks are the test; clean sheets measure the printer). Write each
+   marked sheet's **code** (third line of its name block) in the template's "What was done" table:
+   - pen across the page on every sheet, as written work would be;
+   - **one sheet folded** (say how, and whether the crease crosses the code);
+   - **one with a sticky note near the code** (left on through the feeder);
+   - **one crumpled and flattened**;
+   - **one with extra lined paper behind it** (one or two sheets of lined paper, after its own sheet).
+6. **Scan A:** the whole stack **face-up**, two-sided, **300 dpi**, into **one PDF**, as a teacher would.
+   Write down every setting the copier shows (resolution, colour / grey / black-and-white, file type,
+   "auto" anything).
+7. **Scan B:** the same stack again at the copier's **default settings**, untouched. Write down what those
+   defaults are.
+8. Keep both PDFs in `data/` on the laptop (ignored by git), never anywhere else in the repo.
+
+*Reading them (the laptop):*
+
+9. Open Chrome's Task Manager (**Shift+Esc**) and find this tab.
+10. Drag scan A onto **Read a scan** (or choose it). While the pages are read, watch the tab's **Memory
+    footprint** and note the highest figure. When it says "✓ Read N pages: X of 30 covers on the fast
+    path.", type that figure into **Memory from Chrome's Task Manager, in MB**.
+11. Copy the panel's sentences (hit rate, missed, other codes, time, memory, where the codes landed, page
+    sizes) into the template's scan A column. For each **missed** code, find the sheet in the stack by the
+    code on its third line, and fill a row of "Every miss": the mark on it, whether the code is readable by
+    eye, and the cause as far as can be seen.
+12. Reload the page, and do 9–11 for scan B.
+13. Fill "Where the code landed" and "Against rubricPrint's 5 of 5", then write the verdict in the owner's
+    words. The verdict goes into qr-spec.md § 8 only once the owner has decided it; a change to the symbol
+    is a separate, owner-approved edit to qr-spec.md and WO-3.3, before WO-3.12 prints a real class.
+14. Before committing: re-run the search in Acceptance line 4, so no scan, PDF or photo of a sheet is in
+    the repo.
+
+**To re-run.** `node tools/tests/scan-report.test.mjs` to see the report's checks by name. In a browser,
+as above: the rows `scan-read-class-30` and `scan-read-synthetic`, then any PDF dropped on "Read a scan";
+pre#scanResult holds the report as JSON once its data-state is "done".

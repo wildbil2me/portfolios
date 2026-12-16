@@ -13,6 +13,7 @@ import { preflight } from '../../core/pdf/preflight.js';
 import { buildClassPdf } from '../../core/pdf/class-pdf.js';
 import { buildPayload } from '../../core/logic/payload.js';
 import { encodeQr } from '../../core/logic/qr-encode.js';
+import { scanReport, summaryLines } from './scan-report.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -452,6 +453,295 @@ for (const n of FIELD_TEST_PAGES) {
     label: `A class of 30 from a ${n}-page sample: ${CLASS_30.length * (n + (n % 2))} pages${n % 2 ? ', a blank after each copy' : ''}, and preflight passes`,
     run: classCheck(n) });
 }
+
+/* ── WO-4.1: reading a scan, the field test's fast path ────────────────────────────────────────
+
+   The "Read a scan" panel takes the copier's PDF of the field-test stack, by drop or by the file input,
+   and reads every page once with the core's readCode() (the crop window, Otsu, jsQR): the splitter's
+   fast path and nothing else. No deep pass (WO-4.2, out of scope): a cover the crop misses is a miss,
+   which is the number the field test is for. scan-report.js adds the pages up; this file reads them and
+   shows the result.
+
+   The scan stays in this tab. It is read from the File into memory, handed to pdf.js (which moves the
+   buffer to its worker), and dropped when the run ends; nothing is uploaded, cached or stored, and no
+   address is made for it. The panel shows codes (the student id printed on the sheet's third line),
+   never a name: scan-report.js keeps nothing a name could reach.
+
+   Memory, as the page can get it, for each run:
+     - performance.measureUserAgentSpecificMemory(), the tab's whole figure, workers included. Chrome
+       gives it only to a cross-origin-isolated page, which this one is not (it would need COOP and COEP
+       headers that the live site does not send), so on localhost the report says why it has none;
+     - the figure the owner types in from Chrome's Task Manager (Shift+Esc, this tab's "Memory
+       footprint"), which counts canvases and pdf.js's worker as well;
+     - performance.memory's JavaScript heap after every page, Chrome only: the script's share alone,
+       but cheap enough to take per page, so it shows whether memory grows with the page count. Chrome
+       rounds it and refreshes it only now and then, unless started with --enable-precise-memory-info
+       (headless Chromium gave 65 MB on every page of every run here), so it is a hint, not a figure.
+
+   One OffscreenCanvas, made once, is reused for every page and every run; each page is released with
+   page.cleanup() as soon as it is read, and the document destroyed at the end (the phase preamble:
+   render the smallest thing, into one reused canvas, and release each page).
+
+   Two checks (CHECKS) run the same reader where a machine can:
+     scan-read-class-30   the 2-page field-test build (WO-3.5), as generated: 60 pages, 30 of 30, each
+                          cover on its odd page. Not a scan, but the reader end to end at full size
+     scan-read-synthetic  a made-up "scan": the class of three's six pages rasterised at 300 dpi onto
+                          grey paper, tilted 0.4°, a pen stroke across each, saved as JPEG pages the way
+                          a copier writes them; a ruled page slipped in after Joy's copy; and Łukasz's
+                          code scribbled over in black. Must read 7 pages, 2 of 3, missing P2X9HD, and
+                          the panel's text and the report's JSON must hold no name of the class
+   The synthetic scan is made in memory each run and never saved. */
+
+const FIELD_TEST_IDS = CLASS_30.map((s) => s.id);
+const MB = 1048576;
+let scanCanvas = null;                       // the one canvas every scan read reuses
+const heapNow = () => (performance.memory && typeof performance.memory.usedJSHeapSize === 'number' ? performance.memory.usedJSHeapSize : null);
+
+async function measureMemory() {
+  if (typeof performance.measureUserAgentSpecificMemory !== 'function') return { bytes: null, why: 'this browser has no performance.measureUserAgentSpecificMemory()' };
+  if (!self.crossOriginIsolated) return { bytes: null, why: 'Chrome measures it only for a cross-origin-isolated page, and this one is not' };
+  try {
+    return { bytes: (await performance.measureUserAgentSpecificMemory()).bytes, why: null };
+  } catch (e) {
+    return { bytes: null, why: `${e.name}: ${e.message}` };
+  }
+}
+
+/* Every page of `bytes` through readCode(), one at a time. `bytes` is handed to pdf.js, which moves its
+   buffer to the worker, so the caller's copy is empty afterwards. → { pages, totalMs, memory } */
+async function readScanPages(libs, bytes, onPage = () => {}) {
+  if (!scanCanvas) scanCanvas = new OffscreenCanvas(1, 1);
+  const t0 = performance.now();
+  const task = libs.pdfjs.getDocument({ data: bytes });
+  const pdf = await task.promise;
+  const pages = [];
+  let memory;
+  try {
+    for (let n = 1; n <= pdf.numPages; n++) {
+      onPage(n, pdf.numPages);
+      const t = performance.now();
+      const page = await pdf.getPage(n);
+      let read, width, height;
+      try {
+        const [x0, y0, x1, y1] = page.view;
+        width = x1 - x0; height = y1 - y0;
+        read = await readCode(libs, page, scanCanvas);
+      } finally {
+        page.cleanup();
+      }
+      pages.push({ page: n, text: read ? read.text : null, ms: performance.now() - t, otsu: read ? read.thresholded : null,
+        corners: read ? read.corners : null, width, height, heap: heapNow() });
+    }
+    const totalMs = performance.now() - t0;
+    memory = await measureMemory();      // with the document still open: the run's working set
+    return { pages, totalMs, memory };
+  } finally {
+    await task.destroy();
+  }
+}
+
+/* The panel's rows and sentences for a report, into `box`. textContent only. */
+function showScanReport(report, box) {
+  box.textContent = '';
+  const lines = document.createElement('div');
+  for (const text of summaryLines(report)) {
+    const p = document.createElement('p'); p.className = 'scan-line'; p.textContent = text;
+    lines.append(p);
+  }
+  box.append(lines);
+  const list = document.createElement('div'); list.className = 'scan-pages';
+  for (const p of report.perPage) {
+    const r = document.createElement('div'); r.className = 'row';
+    r.dataset.page = String(p.page);
+    const main = document.createElement('div'); main.className = 'row-main';
+    const n = document.createElement('div'); n.className = 'row-name';
+    n.textContent = `Page ${p.page}${p.code ? ` · ${p.code}` : p.kind ? ` · ${p.kind}` : ''}`;
+    const s = document.createElement('div'); s.className = 'row-sub';
+    s.textContent = `${p.ms} ms` + (p.otsu === null ? '' : p.otsu ? ' · after Otsu' : ' · raw greys only') +
+      (p.box ? ` · x ${p.box.left}–${p.box.right}, y ${p.box.top}–${p.box.bottom} in` : '');
+    main.append(n, s);
+    const b = document.createElement('span');
+    const good = p.kind === 'ours', none = p.kind === null;
+    b.className = `badge ${good ? 'badge-ok' : none ? 'badge-neutral' : 'badge-bad'}`;
+    b.textContent = good ? '✓ code' : none ? 'no code' : `✕ ${p.kind}`;
+    r.append(main, b);
+    list.append(r);
+  }
+  box.append(list);
+}
+
+/* ── the panel ── */
+
+let scanRun = null;          // the last run's { pages, totalMs, memory }, kept so a typed figure can redo the report
+let scanBusy = false;
+
+const typedMB = () => {
+  const v = Number($('scanTaskManager').value);
+  return Number.isFinite(v) && v > 0 ? v : null;
+};
+
+function reportFor(run) {
+  return scanReport({ pages: run.pages, expected: FIELD_TEST_IDS, assignmentId: ASSIGNMENT, totalMs: run.totalMs,
+    memory: { ...run.memory, taskManagerMB: typedMB() } });
+}
+
+function showScan() {
+  const report = reportFor(scanRun);
+  showScanReport(report, $('scanReport'));
+  const out = $('scanResult');
+  out.textContent = JSON.stringify(report, null, 2);
+  out.classList.remove('hidden');
+  out.dataset.state = 'done';
+  return report;
+}
+
+async function readScanFile(file) {
+  if (scanBusy) return;
+  const status = $('scanStatus');
+  if (!file) return;
+  scanBusy = true;
+  $('scanFile').disabled = true;
+  $('scanResult').dataset.state = 'reading';
+  $('scanReport').textContent = '';
+  scanRun = null;
+  try {
+    status.textContent = 'Loading the libraries…';
+    const libs = await loadPdfLibs();
+    status.textContent = `Opening the file (${mb(file.size)})…`;
+    let bytes = new Uint8Array(await file.arrayBuffer());
+    const run = await readScanPages(libs, bytes, (n, of) => { status.textContent = `Reading page ${n} of ${of}…`; });
+    bytes = null;
+    scanRun = run;
+    const report = showScan();
+    status.textContent = `✓ Read ${report.pages} pages: ${report.hitRate.text} covers on the fast path.`;
+  } catch (e) {
+    $('scanResult').dataset.state = 'error';
+    status.textContent = `✕ That file could not be read as a PDF (${e.name}: ${e.message}). Nothing was kept.`;
+  } finally {
+    scanBusy = false;
+    $('scanFile').disabled = false;
+    $('scanFile').value = '';
+  }
+}
+
+$('scanFile').addEventListener('change', (e) => readScanFile(e.target.files && e.target.files[0]));
+$('scanTaskManager').addEventListener('input', () => { if (scanRun) showScan(); });
+
+/* The drop target, as the Settings dialog's (shell.js): only file drags are handled, a drop anywhere
+   but the target is refused rather than letting the browser open the PDF in place of this page, and
+   more than one file is refused rather than guessed at. */
+const carriesFiles = (e) => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+const inDrop = (e) => (e.target instanceof Element ? e.target.closest('#scanDrop') : null);
+const setDropActive = (on) => $('scanDrop').classList.toggle('active', !!on);
+document.addEventListener('dragover', (e) => {
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  const zone = inDrop(e);
+  e.dataTransfer.dropEffect = zone && !scanBusy ? 'copy' : 'none';
+  setDropActive(!!zone && !scanBusy);
+});
+document.addEventListener('dragleave', (e) => {
+  const zone = inDrop(e);
+  if (zone && !(e.relatedTarget instanceof Node && zone.contains(e.relatedTarget))) setDropActive(false);
+});
+document.addEventListener('drop', (e) => {
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  setDropActive(false);
+  if (!inDrop(e) || scanBusy) return;
+  const files = Array.from(e.dataTransfer.files || []);
+  if (files.length !== 1) { $('scanStatus').textContent = `✕ ${files.length} files were dropped. Drop the one scanned PDF.`; return; }
+  readScanFile(files[0]);
+});
+
+/* ── the two checks ── */
+
+const allNames = CLASS_30.flatMap((s) => [s.first, s.last, `${s.first} ${s.last}`]);
+const namesIn = (text) => allNames.filter((n) => text.includes(n));
+
+/* A made-up scan of `src`: each entry of `plan` is a 0-based page of src, or 'ruled' for a sheet of
+   lined paper; `scribble` lists the src pages whose code is inked over. Rasterised at 300 dpi, as JPEG
+   pages of US Letter, as a copier saves them. */
+async function synthScan(libs, src, plan, scribble) {
+  const W = 8.5 * DPI, H = 11 * DPI;
+  const flat = new OffscreenCanvas(W, H), paper = new OffscreenCanvas(W, H);
+  const fctx = flat.getContext('2d'), pctx = paper.getContext('2d');
+  const task = libs.pdfjs.getDocument({ data: src.slice() });
+  const pdf = await task.promise;
+  const out = await libs.PDFLib.PDFDocument.create({ updateMetadata: false });
+  try {
+    for (const entry of plan) {
+      fctx.setTransform(1, 0, 0, 1, 0, 0);
+      fctx.fillStyle = '#ffffff'; fctx.fillRect(0, 0, W, H);
+      if (entry === 'ruled') {
+        fctx.strokeStyle = '#9db7d9'; fctx.lineWidth = 3;
+        for (let y = 1.5 * DPI; y < H - 0.5 * DPI; y += 0.28 * DPI) { fctx.beginPath(); fctx.moveTo(0, y); fctx.lineTo(W, y); fctx.stroke(); }
+      } else {
+        const page = await pdf.getPage(entry + 1);
+        try {
+          await page.render({ canvasContext: fctx, viewport: page.getViewport({ scale: DPI / 72 }) }).promise;
+        } finally {
+          page.cleanup();
+        }
+        if (scribble.includes(entry)) {           // a pen worked hard over the code
+          fctx.strokeStyle = '#111111'; fctx.lineWidth = 22;
+          for (let k = 0; k < 9; k++) {
+            fctx.beginPath(); fctx.moveTo(7.25 * DPI, (0.32 + k * 0.09) * DPI); fctx.lineTo(8.15 * DPI, (0.36 + k * 0.09) * DPI); fctx.stroke();
+          }
+        }
+      }
+      /* A pen stroke across the body, clear of the code. */
+      fctx.strokeStyle = '#1f3fa6'; fctx.lineWidth = 6;
+      fctx.beginPath(); fctx.moveTo(0.8 * DPI, 3 * DPI); fctx.bezierCurveTo(3 * DPI, 2 * DPI, 5 * DPI, 6 * DPI, 7.6 * DPI, 4.5 * DPI); fctx.stroke();
+
+      /* Onto grey paper, tilted 0.4° about the centre. */
+      pctx.setTransform(1, 0, 0, 1, 0, 0);
+      pctx.globalCompositeOperation = 'source-over';
+      pctx.fillStyle = '#efefea'; pctx.fillRect(0, 0, W, H);
+      pctx.translate(W / 2, H / 2); pctx.rotate((0.4 * Math.PI) / 180); pctx.translate(-W / 2, -H / 2);
+      pctx.globalCompositeOperation = 'multiply';
+      pctx.drawImage(flat, 0, 0);
+      const jpg = new Uint8Array(await (await paper.convertToBlob({ type: 'image/jpeg', quality: 0.8 })).arrayBuffer());
+      const img = await out.embedJpg(jpg);
+      out.addPage([612, 792]).drawImage(img, { x: 0, y: 0, width: 612, height: 792 });
+    }
+  } finally {
+    await task.destroy();
+  }
+  return out.save();
+}
+
+const reportDetail = (r) => `${summaryLines(r).join(' ')} Per page: ${r.perPage.map((p) => `${p.page}:${p.code || p.kind || '–'}`).join(' ')}`;
+
+CHECKS.push(
+  { id: 'scan-read-class-30', label: 'Read a scan: the 2-page field-test build, as generated, reads 30 of 30 on the fast path',
+    run: async (libs) => {
+      const built = await classBuild(libs, 2);
+      const run = await readScanPages(libs, built.bytes.slice());
+      const r = scanReport({ pages: run.pages, expected: FIELD_TEST_IDS, assignmentId: ASSIGNMENT, totalMs: run.totalMs, memory: run.memory });
+      const onOdd = r.perPage.every((p) => (p.page % 2 === 1 ? p.code === CLASS_30[(p.page - 1) / 2].id : p.kind === null));
+      const box = document.createElement('div');
+      showScanReport(r, box);
+      const leaked = namesIn(box.textContent + JSON.stringify(r));
+      return { ok: r.pages === 60 && r.found === 30 && r.missed.length === 0 && r.others.length === 0 && onOdd && leaked.length === 0,
+        detail: `${reportDetail(r)} Names shown: ${leaked.length ? leaked.join(', ') : 'none'}.` };
+    } },
+  { id: 'scan-read-synthetic', label: 'Read a scan: a synthetic JPEG scan with a ruled page and one code inked over reads 2 of 3, the miss named by its id, no name shown',
+    run: async (libs) => {
+      const src = (await classSamples(libs)).correct;
+      const scan = await synthScan(libs, src, [0, 1, 2, 3, 'ruled', 4, 5], [4]);
+      const run = await readScanPages(libs, scan);
+      const r = scanReport({ pages: run.pages, expected: CLASS.map((s) => s.id), assignmentId: ASSIGNMENT, totalMs: run.totalMs, memory: run.memory });
+      const box = document.createElement('div');
+      showScanReport(r, box);
+      const leaked = namesIn(box.textContent + JSON.stringify(r));
+      const codes = r.perPage.map((p) => p.code);
+      const ok = r.pages === 7 && r.hitRate.text === '2 of 3' && r.missed.join() === 'P2X9HD' && r.others.length === 0 &&
+        codes.join() === ['K7M3QX', null, 'J4R8TW', null, null, null, null].join() && leaked.length === 0 &&
+        r.sizes.join() === '8.50 × 11.00 in';
+      return { ok, detail: `${reportDetail(r)} Names shown: ${leaked.length ? leaked.join(', ') : 'none'}.` };
+    } },
+);
 
 /* ── running them ──────────────────────────────────────────────────────────────────────────── */
 
