@@ -85,6 +85,12 @@ class is printed, the reader must read those sheets forever (qr-spec.md § 8).
      the code, one crumpled and flattened, one with extra lined paper behind it.
   3. Scan the stack face-up at 300 dpi into one PDF, as a teacher would.
   4. Run the check, and repeat the scan once at the copier's default settings.
+  5. **If WO-3.9 found that a real export's pages share one `/Resources` dictionary**, also print one copy
+     stamped from a real exported prompt of two or more pages, beside the same prompt printed unstamped,
+     and check page 2 prints the same. *(Added 2026-12-15, from WO-3.3's verdict: with shared resources,
+     pdf-lib adds the stamp's fonts to page 2's font list too, so the "page 2 copied out alone gives the
+     same bytes" test no longer holds, and only paper shows that page 2 is still unchanged. If WO-3.9
+     has not run yet, or found no sharing, skip this step and say so in the field-test notes.)*
 - **`docs/field-test-<date>.md`**: the copier, settings, hit rate, time and memory per page, every miss with
   what was on the sheet, and the comparison with rubricPrint's 5 of 5. **No scan, no image of a sheet** in
   the repo (the names are fictional, but the rule is the rule).
@@ -99,7 +105,7 @@ class is printed, the reader must read those sheets forever (qr-spec.md § 8).
 **Acceptance**
 - [ ] The check page reads a scanned PDF and reports hit rate, time and memory, with no name shown.
 - [ ] 🙋 The owner's sitting is done on the school copier at 300 dpi, and `docs/field-test-<date>.md`
-      records it, including every miss and its cause.
+      records it, including every miss and its cause, and step 5's result (or why it was skipped).
 - [ ] The hit rate on the fast path is recorded against rubricPrint's 5 of 5, and qr-spec.md § 8 states the
       verdict: the symbol stands, or the owner-approved change.
 - [ ] No scan or sheet image is in the repo (`git status` and a search for `.pdf` and image files outside
