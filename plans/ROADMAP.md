@@ -64,13 +64,13 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
-| 3 | Print cover sheets | 🔨 IN PROGRESS | 4/10 `[████░░░░░░] 40%` |
+| 3 | Print cover sheets | 🔨 IN PROGRESS | 5/10 `[█████░░░░░] 50%` |
 | 4 | Split & review a scan | 🔨 IN PROGRESS | 3/11 `[███░░░░░░░] 27%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **44/94 `[█████░░░░░] 47%`** |
+| | | **Overall** | **45/94 `[█████░░░░░] 48%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -302,7 +302,7 @@ spent.
 
 - [x] 🚩 **Choose the prompt Doc in the Picker.** Under `drive.file` the app cannot read a teacher-made Doc by
       id (the spike's refused reads), so picking is what grants it.
-- [ ] List the Doc's tabs, nested included; a one-tab Doc skips the choice.
+- [x] List the Doc's tabs, nested included; a one-tab Doc skips the choice.
 - [ ] **The assignment**, through the contract: in the standalone, created at print time (named from the
       Doc, editable) and reused when the same Doc is printed for another class; the module will supply
       Planbook's instead.

@@ -2476,8 +2476,8 @@ first, so the tab runs the v35 shell.
 
 ### WO-3.7 — The Doc's tabs
 
-- [ ] A multi-tab Doc lists every tab, nested ones indented under their parents, in the Doc's order.
-      *Owner, 2026-12-17: passes at http://localhost:5178 with real Docs; owed: the live site.*
+- [x] A multi-tab Doc lists every tab, nested ones indented under their parents, in the Doc's order.
+      *Owner, 2026-12-17: passes with real Docs at http://localhost:5178 and on the live site.*
       *Evidence (2026-12-17, the implementer), against a hand-made Docs API answer, not a real Doc:
       `node tools/tests/print-tabs.test.mjs` flattens `data/samples/docs-tabs-nested.json` (7 tabs, three
       levels deep) to `t.0 0 · t.a1 1 · t.a1x 2 · t.a2 1 · t.b 0 · t.c 0 · t.c1 1` (id, depth), each tab
@@ -2498,8 +2498,8 @@ first, so the tab runs the v35 shell.
       badge, no button, the line "This Doc has one tab, so it is the one printed. There is nothing to
       choose.", and `chosenPromptTab()` is that tab. A one-tab Doc on A4 chooses nothing and says so. In the
       browser run, the same row and line.*
-- [ ] An A4 tab is refused with the reason, and cannot be chosen.
-      *Owner, 2026-12-17: passes at http://localhost:5178 with a real A4 tab; owed: the live site.*
+- [x] An A4 tab is refused with the reason, and cannot be chosen.
+      *Owner, 2026-12-17: passes with a real A4 tab at http://localhost:5178 and on the live site.*
       *Evidence: `print-tabs.test.mjs`: `tabRefusal()` uses the stamper's own `LETTER` (612 × 792 pt, 1 pt
       either way): 611.9999 × 792.0001 passes, A4 is `{ reason: 'not_letter', paper: 'A4' }`, and Letter
       turned sideways, Legal and 6 × 9 in are refused by name; a size Google does not give is not refused

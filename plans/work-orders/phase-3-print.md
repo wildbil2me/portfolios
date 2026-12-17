@@ -319,7 +319,7 @@ with the Picker, not a link box.
 
 ## WO-3.7 — The Doc's tabs
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: the owner's live-site run (lines 1 and 3; localhost passes) · **Size** S · **Depends on** WO-3.6
+**Ship** 1 · **Status** ✅ DONE — 2026-12-17 · **Size** S · **Depends on** WO-3.6
 **Closes roadmap** Phase 3 → "List the Doc's tabs, nested included; a one-tab Doc skips the choice."
 
 **Why it exists.** One Doc often holds several versions of a prompt as tabs, and exporting the whole Doc
@@ -339,10 +339,10 @@ logged by the spike page).
   hand, holding no student data).
 
 **Acceptance**
-- [ ] A multi-tab Doc lists every tab, nested ones indented under their parents, in the Doc's order.
-- [ ] A one-tab Doc skips the choice.
-- [ ] An A4 tab is refused with the reason, and cannot be chosen.
-- [ ] `node tools/test.mjs` passes, including the flattening test.
+- [x] A multi-tab Doc lists every tab, nested ones indented under their parents, in the Doc's order.
+- [x] A one-tab Doc skips the choice.
+- [x] An A4 tab is refused with the reason, and cannot be chosen.
+- [x] `node tools/test.mjs` passes, including the flattening test.
 
 ---
 

@@ -9,6 +9,14 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### The Doc's tabs — 2026-12-17
+
+- Print: once a prompt Doc is chosen, its tabs are read with the Docs API (WO-3.7;
+  app/google/list-tabs.js, the Google adapter's first file) and listed in the Doc's order, nested tabs
+  indented under their parents. A one-tab Doc's tab is chosen with nothing to choose; a tab not on US
+  Letter (A4, landscape, Legal) is shown refused, with why, and cannot be chosen. The choice is held for
+  the session, per class, and never saved. app/shell/print-tabs.js. Shell cache v36.
+
 ### Choose the prompt — 2026-12-17
 
 - The Print screen of a class starts with its first step (WO-3.6): Choose the prompt… opens Google's
