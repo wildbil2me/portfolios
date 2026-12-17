@@ -65,12 +65,12 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 3/7 `[████░░░░░░] 43%` |
 | 3 | Print cover sheets | 🔨 IN PROGRESS | 3/10 `[███░░░░░░░] 30%` |
-| 4 | Split & review a scan | 🔨 IN PROGRESS | 1/11 `[█░░░░░░░░░] 9%` |
+| 4 | Split & review a scan | 🔨 IN PROGRESS | 2/11 `[██░░░░░░░░] 18%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **38/94 `[████░░░░░░] 40%`** |
+| | | **Overall** | **39/94 `[████░░░░░░] 41%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -334,7 +334,7 @@ spent.
       the crop still read them all. WO-4.2 treats that as normal. See `docs/field-test-2026-12-16.md`.)*
 - [ ] Decode the fixed rectangle first, Otsu-threshold the crop, then decode; a deep full-page pass only for
       pages that fail (rubricPrint §12).
-- [ ] 🚩 The boundary rule: a code starts a section; every page after it belongs to that student until the
+- [x] 🚩 The boundary rule: a code starts a section; every page after it belongs to that student until the
       next code. Nothing else is inferred (rubricPrint §3).
 - [ ] 🚩 Every page kept, blanks labelled, never dropped (rubricPrint §5).
 - [ ] 🚩 **Quarantine, don't refuse**: unreadable code, unknown or other-year student, pages before the first

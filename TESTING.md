@@ -2291,3 +2291,47 @@ http://localhost:5178/spike/pdf-check/. Fictional names only: the build's class 
 **To re-run.** `node tools/tests/scan-report.test.mjs` to see the report's checks by name. In a browser,
 as above: the rows `scan-read-class-30` and `scan-read-synthetic`, then any PDF dropped on "Read a scan";
 pre#scanResult holds the report as JSON once its data-state is "done".
+
+### WO-4.3 — The boundary rule
+
+- [x] Every section starts at a page with a code, or is the leading section.
+      *Evidence: `node tools/tests/split.test.mjs` prints 18 `ok` lines and no `FAIL`, exit 0. Every case
+      goes through the test's `holds()`, which reads the page at each section's `from` with `readPayload()`
+      and asserts it is `ours` (and the section's `code` is its ids), `unknown_format` or
+      `unreadable_payload` (and the section's `issue` is that kind), unless the section is the leading one,
+      which must be first, start at page 1, and start at no code. It also asserts no later page inside a
+      section carries such a code. Cases: the plain rule, a 1-page and a 9-page section, a mixed-assignment
+      stack, no codes at all, an empty scan, leading pages, a code on every page, a code on the last page,
+      and 2,000 seeded random scans of 0–60 pages.*
+- [x] `not_ours` never starts a section; `unknown_format` and `unreadable_payload` always do, marked.
+      *Evidence: `split.test.mjs`: a pasted web-address QR mid-section and before the first cover starts
+      nothing, nor do `pf1|…`, a leading space, `''` and `hello`; `PF2|…`, `PF2`, `PF`, `PF10|…` and
+      `PF1:…` each start a section `{ code: null, issue: 'unknown_format' }` that keeps the following pages
+      from the previous student; a third `|`, an empty field, one `|`, a space, a 25-byte id and a trailing
+      newline each start one marked `unreadable_payload`; one before the first cover is its own section
+      after the leading one. Mutation check (run by hand, file restored after): making `not_ours` start a
+      section failed 4 checks; making the two quarantine kinds start nothing failed 6.*
+- [x] No page is in two sections, and no page is in none (the test sums them).
+      *Evidence: `holds()` counts each page's sections one by one (every page exactly 1), sums
+      `to - from + 1` over the sections against the scan's length, and checks the sections run from page 1
+      with each starting at the previous `to + 1`; on every case above, the 210-page scan (30 students on a
+      7-page assignment, lined paper added, pasted QRs, a `PF2` sheet, a broken code, two leading pages:
+      30 coded sections in roster order, issues `leading_pages`, `unknown_format`, `unreadable_payload`,
+      sum 210), and the 2,000 random scans.*
+- [x] `split.js` imports only inside `app/core/logic/`, and the seam check passes.
+      *Evidence: `split.js` imports only `./payload.js` (a check in `split.test.mjs`).
+      `node tools/check-core.mjs` → `check-core: ok, 10 file(s) under app/core/, nothing reaches outside the
+      core`, exit 0.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `check-core.mjs: 10 file(s) under app/core/`, every test file `ok`, `split.test.mjs` and
+      `sw.test.mjs` among them, `all passed`, exit 0. Conformance (`--skip design/`): `0 violations ·
+      1 warning`, `PASS`.*
+
+*2026-12-16, the implementer, on the laptop. Nothing here has a screen or reads a page, so every line is a
+Node check and there is no 👤 line. `results` is one entry per page, the decoded text or `null` (from
+WO-4.2's `readScan()`, `pages.map((p) => p.text)`); `from` and `to` are 1-based page numbers. Two codes for
+the same student in a row stay two sections with no issue of the split's own: `duplicate_code` is
+WO-4.5's to name.*
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/split.test.mjs` to
+see the checks by name. Pass: none prints `FAIL`.

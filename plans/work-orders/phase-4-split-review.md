@@ -196,7 +196,7 @@ second runs) and `tools/lib/pdf.mjs`; the field-test record above.
 
 ## WO-4.3 — The boundary rule
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-3.1
+**Ship** 1 · **Status** ✅ DONE — 2026-12-16 · **Size** S · 🚩 · **Depends on** WO-3.1
 **Closes roadmap** Phase 4 → "🚩 The boundary rule: a code starts a section; every page after it belongs to
 that student until the next code. Nothing else is inferred (rubricPrint §3)."
 
@@ -218,11 +218,11 @@ starts a section; `not_ours` is a picture; `unknown_format` and `unreadable_payl
   the same student in a row (`duplicate_code`, for WO-4.5), and a scan of 210 pages.
 
 **Acceptance**
-- [ ] Every section starts at a page with a code, or is the leading section.
-- [ ] `not_ours` never starts a section; `unknown_format` and `unreadable_payload` always do, marked.
-- [ ] No page is in two sections, and no page is in none (the test sums them).
-- [ ] `split.js` imports only inside `app/core/logic/`, and the seam check passes.
-- [ ] `node tools/test.mjs` passes.
+- [x] Every section starts at a page with a code, or is the leading section.
+- [x] `not_ours` never starts a section; `unknown_format` and `unreadable_payload` always do, marked.
+- [x] No page is in two sections, and no page is in none (the test sums them).
+- [x] `split.js` imports only inside `app/core/logic/`, and the seam check passes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

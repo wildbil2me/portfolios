@@ -9,6 +9,20 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### The boundary rule — 2026-12-16
+
+WO-4.3.
+
+- `core/logic/split.js`, `splitPages(results)`, cuts a scan's pages into sections. A code that is ours starts
+  a section, and every page after it belongs to that student until the next code; nothing else is inferred
+  (rubricPrint §3).
+- A student's QR pasted into their work (`not_ours`) starts nothing. An `unknown_format` or
+  `unreadable_payload` code starts a section marked with that issue, so the pages after it never go to the
+  previous student (a departure from rubricPrint, as qr-spec.md § 2 requires). Pages before the first code
+  are one `leading_pages` section.
+- Tested in `tools/tests/split.test.mjs`: every page in exactly one section, a 210-page scan among the cases.
+  The shell cache is now `portfolios-shell-v29`.
+
 ### Set up folders: the app proposes, the teacher confirms — 2026-12-16
 
 WO-2.4 (two briefs: the second stopped a folder another student already holds from being given away by
