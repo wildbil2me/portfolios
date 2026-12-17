@@ -1976,6 +1976,14 @@ https://portfolios.hwgteach.com; signed in to Google). Use the test roster and t
 4. A class where everyone has a folder shows no callout on Roster or Print.
 5. Record the counts, never the names.
 
+*Run 2026-12-17 (owner, laptop Chrome, localhost, real Picker): steps 1–4 pass: the callout showed on
+Roster and Print, All classes' count matched, and a student's Set folder… through Google's picker took
+them off both callouts, the tile and All classes without a reload. A class with every folder set showed no
+callout. On the way, after adding a student by hand (to make a gap), the owner reloaded before the
+callout showed. Not reproduced: in a fresh browser, Add a student… on the Roster screen drew the callout
+on Roster and Print at once (it goes through `paint()`, as every save does). Most likely the page was
+still on the v31 shell, which has no callout, and the reload brought v32 in.*
+
 ## Phase 3 — Print cover sheets
 
 *Goal: one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is

@@ -73,8 +73,13 @@ Report, in this order:
 
 1. **The verdict line**, as the verifier wrote it: `PASS`, `PASS WITH MANUAL CHECKS` or `FAIL`.
 2. **The Acceptance list with the verifier's marks**, in full. The marks are the point: never summarise them.
-3. **The 👤 checklist**: everything marked 🙋, as steps the owner can run in one sitting, naming the
-   device.
+3. **The 👤 checklist**: everything marked 🙋, and every hand-run step in the work order's `TESTING.md`
+   section ("At the desk", "On the iPad"), as steps the owner can run in one sitting, naming the device.
+   **Open it with one plain line saying whether the owner has anything to do**, before any detail:
+   `👤 You have N things to run by hand: <one phrase each>.` or `👤 Nothing for you to run.` Whether a
+   step gates the verdict comes after, as a note (`Not on the Acceptance list, so PASS stands without it,
+   but it is the only test of <what>.`), never as the heading: "none of it is required" reads as
+   "nothing to do". Write out each step to run, numbered, not "see TESTING.md".
 4. **What landed**: files changed (`git status --short`).
 5. **The maintenance proposal**, applied only on the owner's say-so: the boxes to tick in the work order
    and in `ROADMAP.md` (quote them), the dashboard counts, the `TESTING.md` lines, and a draft
