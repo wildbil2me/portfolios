@@ -368,8 +368,9 @@ await check('the markup: the two callouts and All classes\' panel are where the 
     return html.slice(at, html.indexOf('</section>', at));
   };
   const print = panel('print');
-  assert.ok(print.indexOf('id="printGaps"') > 0 && print.indexOf('id="printGaps"') < print.indexOf('Not built yet'),
-    'the Print callout is above the placeholder');
+  /* WO-3.6 replaced the placeholder with the first step, Choose the prompt; the callout stays above it. */
+  assert.ok(print.indexOf('id="printGaps"') > 0 && print.indexOf('id="printGaps"') < print.indexOf('id="printDocBtn"'),
+    'the Print callout is above the first step');
   assert.match(print, /<div class="pf-callout pf-callout-caution panel-callout hidden" id="printGaps"><\/div>/);
   const roster = panel('roster');
   assert.ok(roster.indexOf('id="rosterGaps"') > 0 && roster.indexOf('id="rosterGaps"') < roster.indexOf('id="rosterBody"'),

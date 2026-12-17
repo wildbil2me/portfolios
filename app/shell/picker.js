@@ -2,7 +2,9 @@
   Google's Picker, for folders (WO-2.3): pickFolders() opens it on the teacher's tap and answers with
   every folder chosen, or a named reason it could not. The reference is the folder spike's Picker
   (app/spike/folder-access.js, test E: one Shift-click range returned every folder in it); Planbook has no
-  Picker to lift from.
+  Picker to lift from. And for the prompt (WO-3.6): pickDoc() opens it on Google Docs only and answers
+  with the one Doc chosen. Both share the key, the token and the loader (steps 1 to 3 below, ready());
+  only the view and what is kept from Google's answer differ (show()'s `spec`).
 
   ── WHY THE PICKER AT ALL ──
 
@@ -45,6 +47,18 @@
   selectable. And whatever Google sends back is filtered again here, to the folder MIME type, so a
   document chosen by mistake (or a shortcut to a folder, whose id is not the folder's) never comes back.
 
+  ── PICKDOC(): GOOGLE DOCS ONLY, ONE OF THEM (WO-3.6) ──
+
+  Under `drive.file` a Doc the teacher made is invisible to the app until it is picked: picking is what
+  grants it, and a pasted link grants nothing (docs/spike-folder-access.md, test C's refused read; the
+  tab-export spike picked its Doc before every route). So the prompt is chosen here, never pasted.
+  DocsView(ViewId.DOCUMENTS) with the Google Docs MIME type as the only one shown, in LIST mode; folders
+  are shown so the teacher can open them and find the prompt, but folder selection is OFF, so a folder is
+  something to open, never to choose. On the builder, multi-select stays off, and the Docs MIME type is
+  the only one selectable. And Google's answer is filtered again here (docFrom()), so a folder, a PDF or a
+  shortcut to a Doc (whose id is the shortcut's, not the Doc's) never comes back as the prompt. Its
+  title is a constant, for the reason below.
+
   ── THE NAMED REASONS ──
 
     cancelled      the teacher closed the Picker (Cancel, ✕ or Escape). Not an error: the screen stays
@@ -55,6 +69,8 @@
                    blocked, sign-in off on this host. `signIn` carries ensureToken()'s own reason, so the
                    screen can say which.
     network        the browser is offline, or Google's scripts could not be fetched or loaded.
+    not_a_doc      pickDoc() only: a Select whose every item was filtered out (DOC_REASONS). Google's own
+                   filters make it unlikely; it is named so the screen can say it rather than keep silent.
 
   A Picker Google refuses shows Google's own error inside its frame. Seen 2026-12-16 in headless Chrome
   with a token Google never issued: a "403. That's an error." page in a correctly placed Picker (no
@@ -74,6 +90,8 @@ import { CLIENT_ID, PROJECT_NUMBER, PICKER_API_KEY } from './google-config.js';
 
 /* The four answers pickFolders() can give instead of folders. See the header. */
 export const PICKER_REASONS = Object.freeze(['cancelled', 'no_key', 'not_signed_in', 'network']);
+/* The five pickDoc() can give instead of a Doc: the four, and `not_a_doc`. */
+export const DOC_REASONS = Object.freeze([...PICKER_REASONS, 'not_a_doc']);
 
 /* Google's API loader, which loads the Picker from the same origin (app/_headers, script-src). A constant
    with no path, query or fragment added; nothing is ever put in it (tools/tests/addresses.test.mjs). It is
@@ -82,6 +100,8 @@ const LOADER_SRC = 'https://apis.google.com/js/api.js';
 
 /* What a Drive folder is, to the Picker and to Drive. */
 export const FOLDER_MIME = 'application/vnd.google-apps.folder';
+/* What a Google Doc is, to the Picker and to Drive (WO-3.6). */
+export const DOC_MIME = 'application/vnd.google-apps.document';
 
 /* How long gapi.load('picker') may take before it is called unreachable. */
 const LOAD_TIMEOUT_MS = 20 * 1000;
@@ -90,6 +110,7 @@ const LOAD_TIMEOUT_MS = 20 * 1000;
    address (tools/tests/addresses.test.mjs, the loader's entry). */
 const TITLE = 'Choose the student folders';
 const TITLE_ONE = 'Choose the student’s folder';
+const TITLE_DOC = 'Choose the prompt';
 
 /* The loader's promise, kept so two taps share one fetch, and cleared on failure so a later tap (on the
    wi-fi now) tries again rather than being held to the first answer. */
@@ -155,10 +176,25 @@ function loadPicker() {
   Exported so the tests can hand it what Google would.
 */
 export function foldersFrom(docs) {
+  return itemsOf(docs, FOLDER_MIME);
+}
+
+/*
+  What the Picker handed back for pickDoc() (WO-3.6): the first GOOGLE DOC chosen, as { id, name }, or
+  null when nothing chosen was one. foldersFrom()'s line for Docs: a folder, a PDF, a shortcut or any
+  other file is dropped here, whatever the view allowed. Exported so the tests can hand it what Google
+  would.
+*/
+export function docFrom(docs) {
+  return itemsOf(docs, DOC_MIME)[0] || null;
+}
+
+/* Every item of Google's answer of one MIME type, as { id, name }, in the order chosen, each id once. */
+function itemsOf(docs, mime) {
   const out = [];
   const seen = new Set();
   for (const d of Array.isArray(docs) ? docs : []) {
-    if (!d || d.mimeType !== FOLDER_MIME) continue;
+    if (!d || d.mimeType !== mime) continue;
     const id = typeof d.id === 'string' ? d.id : '';
     if (!id || seen.has(id)) continue;
     seen.add(id);
@@ -167,11 +203,46 @@ export function foldersFrom(docs) {
   return out;
 }
 
-/* Build the Picker as the spike did, with list view and the folder-only selection added, show it, and
-   settle on the teacher's answer. Google calls back with `loaded` first, then `picked` or `cancel`; only
-   those two settle. `single` (WO-2.5) leaves multi-select off and answers one folder at most;
-   `beforeShow` is called once, just before the Picker is made visible (a dialog makes way for it). */
-function show(token, apiKey, appId, single, beforeShow) {
+/* What each entry asks of show(): the view, multi-select, what is selectable, the title, and what is
+   kept of a pick. One per way the Picker is opened; everything else is shared. */
+function folderSpec(single) {
+  return {
+    view: (P) => new P.DocsView(P.ViewId.FOLDERS)
+      .setIncludeFolders(true)
+      .setSelectFolderEnabled(true)
+      .setMimeTypes(FOLDER_MIME)
+      .setMode(P.DocsViewMode.LIST),
+    multi: !single,
+    selectable: FOLDER_MIME,
+    title: single ? TITLE_ONE : TITLE,
+    answer: (docs) => {
+      const folders = foldersFrom(docs);
+      return { ok: true, folders: single ? folders.slice(0, 1) : folders };
+    },
+  };
+}
+
+/* The prompt (WO-3.6): Google Docs only, one of them. Folders are shown to be opened, not chosen. */
+const DOC_SPEC = {
+  view: (P) => new P.DocsView(P.ViewId.DOCUMENTS)
+    .setIncludeFolders(true)
+    .setSelectFolderEnabled(false)
+    .setMimeTypes(DOC_MIME)
+    .setMode(P.DocsViewMode.LIST),
+  multi: false,
+  selectable: DOC_MIME,
+  title: TITLE_DOC,
+  answer: (docs) => {
+    const doc = docFrom(docs);
+    return doc ? { ok: true, doc } : { ok: false, reason: 'not_a_doc' };
+  },
+};
+
+/* Build the Picker as the spike did, with the spec's view and selection, show it, and settle on the
+   teacher's answer. Google calls back with `loaded` first, then `picked` or `cancel`; only those two
+   settle. `beforeShow` is called once, just before the Picker is made visible (a dialog makes way for
+   it). */
+function show(token, apiKey, appId, spec, beforeShow) {
   const P = window.google.picker;
   return new Promise((resolve) => {
     let picker = null;
@@ -188,26 +259,20 @@ function show(token, apiKey, appId, single, beforeShow) {
     const onAnswer = (data) => {
       const action = data && data[P.Response.ACTION];
       if (action === P.Action.PICKED) {
-        const folders = foldersFrom(data[P.Response.DOCUMENTS]);
-        done({ ok: true, folders: single ? folders.slice(0, 1) : folders });
+        done(spec.answer(data[P.Response.DOCUMENTS]));
       } else if (action === P.Action.CANCEL) {
         done({ ok: false, reason: 'cancelled' });
       }
     };
     try {
-      const view = new P.DocsView(P.ViewId.FOLDERS)
-        .setIncludeFolders(true)
-        .setSelectFolderEnabled(true)
-        .setMimeTypes(FOLDER_MIME)
-        .setMode(P.DocsViewMode.LIST);
-      const builder = new P.PickerBuilder().addView(view);
-      if (!single) builder.enableFeature(P.Feature.MULTISELECT_ENABLED);
+      const builder = new P.PickerBuilder().addView(spec.view(P));
+      if (spec.multi) builder.enableFeature(P.Feature.MULTISELECT_ENABLED);
       picker = builder
-        .setSelectableMimeTypes(FOLDER_MIME)
+        .setSelectableMimeTypes(spec.selectable)
         .setOAuthToken(token)
         .setDeveloperKey(apiKey)
         .setAppId(appId)
-        .setTitle(single ? TITLE_ONE : TITLE)
+        .setTitle(spec.title)
         .setCallback(onAnswer)
         .build();
       if (typeof beforeShow === 'function') beforeShow();
@@ -221,20 +286,12 @@ function show(token, apiKey, appId, single, beforeShow) {
 }
 
 /*
-  THE ONE ENTRY. Answers { ok: true, folders: [{ id, name }] } or { ok: false, reason } (PICKER_REASONS),
-  and `signIn` beside a `not_signed_in` (ensureToken()'s reason). It never throws.
-
-  CALL IT STRAIGHT FROM THE TAP'S HANDLER, before any await of the caller's own: see step 2 in the header.
-
-  `options` is for the tests, and for the hand check of the empty slot without editing the served file:
-  `apiKey`, `appId` and `clientId` replace google-config.js's values when present (an empty string
-  included), and `ensureToken` replaces auth.js's. Set up folders… calls it with no options. Two are the
-  app's own (WO-2.5, Set folder…'s Pick one folder…): `single: true`, one folder, multi-select off; and
-  `beforeShow`, a function called just before the Picker is shown and never when it is not (no key, no
-  token, no network), so the dialog that asked stays up for every answer that opens no Picker.
+  Steps 1 to 3 of the header, shared by both entries: { ok: true, token, apiKey, appId }, or the answer
+  to give instead ({ ok: false, reason } and `signIn`). ask() is called before this function's first
+  await, and both entries call this before their own first await, so a sign-in window it opens opens
+  inside the caller's tap.
 */
-export async function pickFolders(options) {
-  const opts = options || {};
+async function ready(opts) {
   const apiKey = 'apiKey' in opts ? opts.apiKey : PICKER_API_KEY;
   const appId = 'appId' in opts ? opts.appId : PROJECT_NUMBER;
   const clientId = 'clientId' in opts ? opts.clientId : CLIENT_ID;
@@ -243,8 +300,7 @@ export async function pickFolders(options) {
   /* 1. Not set up: say so, and load nothing. */
   if (!filled(apiKey) || !filled(appId)) return { ok: false, reason: 'no_key' };
 
-  /* 2. The token. ask() is called here, before this function's first await, so a sign-in window it opens
-     opens inside the caller's tap. */
+  /* 2. The token. ask() is called here, before this function's first await. */
   let token;
   try {
     token = await ask(clientId);
@@ -265,7 +321,41 @@ export async function pickFolders(options) {
   } catch (e) {
     return { ok: false, reason: 'network' };
   }
+  return { ok: true, token: token.token, apiKey, appId };
+}
 
+/*
+  THE FOLDERS' ENTRY. Answers { ok: true, folders: [{ id, name }] } or { ok: false, reason }
+  (PICKER_REASONS), and `signIn` beside a `not_signed_in` (ensureToken()'s reason). It never throws.
+
+  CALL IT STRAIGHT FROM THE TAP'S HANDLER, before any await of the caller's own: see step 2 in the header.
+
+  `options` is for the tests, and for the hand check of the empty slot without editing the served file:
+  `apiKey`, `appId` and `clientId` replace google-config.js's values when present (an empty string
+  included), and `ensureToken` replaces auth.js's. Set up folders… calls it with no options. Two are the
+  app's own (WO-2.5, Set folder…'s Pick one folder…): `single: true`, one folder, multi-select off; and
+  `beforeShow`, a function called just before the Picker is shown and never when it is not (no key, no
+  token, no network), so the dialog that asked stays up for every answer that opens no Picker.
+*/
+export async function pickFolders(options) {
+  const opts = options || {};
+  const got = await ready(opts);
+  if (!got.ok) return got;
   /* 4. The Picker. */
-  return show(token.token, apiKey, appId, opts.single === true, opts.beforeShow);
+  return show(got.token, got.apiKey, got.appId, folderSpec(opts.single === true), opts.beforeShow);
+}
+
+/*
+  THE PROMPT'S ENTRY (WO-3.6). Answers { ok: true, doc: { id, name } }, the one Google Doc chosen, or
+  { ok: false, reason } (DOC_REASONS), and `signIn` beside a `not_signed_in`. It never throws, and it
+  reads nothing from the Doc: what is in it is WO-3.7's.
+
+  CALL IT STRAIGHT FROM THE TAP'S HANDLER, as pickFolders(). `options` are pickFolders()'s `apiKey`,
+  `appId`, `clientId`, `ensureToken` and `beforeShow`; there is no `single`, since a prompt is always one.
+*/
+export async function pickDoc(options) {
+  const opts = options || {};
+  const got = await ready(opts);
+  if (!got.ok) return got;
+  return show(got.token, got.apiKey, got.appId, DOC_SPEC, opts.beforeShow);
 }

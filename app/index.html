@@ -168,7 +168,26 @@
            folderGaps(), the same list as the Roster screen's; hidden while the class has none. Phase 3's print
            keeps it, and asks (never blocks) before printing for a student in it. -->
       <div class="pf-callout pf-callout-caution panel-callout hidden" id="printGaps"></div>
-      <p class="empty-state" data-with-roster>Not built yet. A Google Doc prompt will become one cover sheet per student here.</p>
+      <!-- WO-3.6: the first step, Choose the prompt. Google's Picker on Google Docs only (shell/picker.js
+           pickDoc()): under drive.file a Doc is readable only once it is picked, so there is no box to paste a
+           link into (docs/spike-folder-access.md, test C). Drawn by shell/print.js paintPrint(); the chosen
+           Doc's name is text, cut with an ellipsis and whole in its title (LIST-04). The choice is held in
+           the page for the session, never saved: the assignment that keeps a Doc is WO-3.8's. Below it,
+           what comes next, not built yet. -->
+      <div class="print-body" data-with-roster>
+        <div class="pf-section-label" id="printPromptLabel">Prompt</div>
+        <div class="card" role="group" aria-labelledby="printPromptLabel">
+          <div class="pf-doc-row">
+            <div class="pf-doc-main">
+              <div class="pf-doc-title pf-doc-name" id="printDocName">No prompt chosen yet</div>
+              <div class="pf-doc-sub" id="printDocSub">The Google Doc your students will get, on US Letter.</div>
+            </div>
+            <button class="class-action-btn primary" type="button" id="printDocBtn" data-print-doc aria-haspopup="dialog" aria-label="Choose the prompt">Choose the prompt…</button>
+          </div>
+        </div>
+        <div class="pf-callout pf-callout-caution hidden" id="printDocNote"></div>
+        <p class="pf-note">Next, not built yet: the Doc’s tab, the assignment, the students, then printing. Nothing is printed or saved from this screen yet.</p>
+      </div>
     </div>
   </section>
 

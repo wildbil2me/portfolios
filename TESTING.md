@@ -2421,6 +2421,59 @@ face). Measured in the browser: 2-page build 1.36 MB (1,424,521 bytes), 1-page 1
 checks by name. In a browser, as above; button#download-2-page, #download-1-page and #download-3-page
 are enabled only once that build's preflight has passed.
 
+### WO-3.6 — Choose the prompt Doc
+
+- [ ] Choose the prompt opens the Picker on Google Docs only; a folder or PDF cannot be chosen.
+      *Evidence (2026-12-17, the implementer), against a stand-in of Google's Picker API, not the real one:
+      `node tools/tests/print-prompt.test.mjs` records every builder call of `pickDoc()`: one view,
+      `DocsView(ViewId.DOCUMENTS)` with `setMimeTypes('application/vnd.google-apps.document')`, LIST mode,
+      folders shown (to be opened) with `setSelectFolderEnabled(false)`; on the builder no
+      MULTISELECT_ENABLED, `setSelectableMimeTypes` the Docs type only, the constant title "Choose the
+      prompt". Whatever Google sends back is filtered again (`docFrom()`): a pick of a folder, a PDF, a
+      shortcut and two Docs answers the first Doc only, `{ id, name }`; a pick of only a folder and a PDF
+      answers `not_a_doc`, never a folder. NOT TICKED because "opens on Google Docs only" is Google's own
+      rendering of those settings, which only the real Picker shows: At the desk, step 2.*
+- [x] After picking, the Print screen shows the Doc's name; Change picks another.
+      *Evidence: `print-prompt.test.mjs`, the Print screen's step (`app/shell/print.js`) handed the
+      Picker's answers: before, "No prompt chosen yet" and the solid **Choose the prompt…**; after a Doc,
+      its name (as text, whole in its title) and an outline **Change…** (aria-label "Change the prompt"),
+      focus on it; a second Doc replaces the first. The choice is the selected class's (Block B shows none
+      of its own; Block A's comes back with its tab) and another year's document does not see it. The year
+      is unchanged and `rev` the same (the test's store has no `update()`). In headless Chrome at
+      http://localhost:5178 (fresh profile, a fictional class): the Print screen showed the no-folder
+      callout, then PROMPT · "No prompt chosen yet" · Choose the prompt…; the answer of a Doc showed its
+      name and Change…, `rev` unchanged, focus on the button; Block B showed "No prompt chosen yet", and
+      Block A its Doc again; at 400px the long name was cut with an ellipsis and Change… wrapped under it.*
+- [x] Cancelling leaves the screen as it was.
+      *Evidence: `print-prompt.test.mjs`: `pickDoc()` answers `cancelled` on Google's `cancel` (and a later
+      `picked` changes nothing); the step handed `cancelled`, with no Doc chosen and again with one, draws
+      nothing: the name, its line, the button (words, class, aria-label) and the callout compare equal
+      before and after, and focus goes back to the button (Google's frame cannot give it back, A11Y-07).
+      Every other answer (no key, not signed in, a blocked sign-in window, Google out of reach, nothing
+      chosen was a Doc) is said in a caution callout under the step and the Doc chosen before stays.*
+- [ ] 🙋 On the live site, the owner picks a real prompt Doc and its name shows.
+- [x] `node tools/test.mjs` passes.
+      *Evidence: exit 0, "all passed", the new `print-prompt.test.mjs` (29 `ok`) among them;
+      `picker.test.mjs` unchanged and passing on the shared steps; `folder-gaps.test.mjs`'s markup check now
+      finds the callout above the step instead of the old placeholder; `sw.test.mjs` passes with
+      `portfolios-shell-v35`. Conformance: "0 violations · 1 warning", the old
+      `mockups/interface.html:96 [SHAPE-01]`.*
+
+**At the desk** (laptop, Chrome; http://localhost:5178 after `node tools/serve.mjs`, then
+https://portfolios.hwgteach.com; signed in to Google). Use a test roster and a test prompt Doc. Reload once
+first, so the tab runs the v35 shell.
+
+1. Open a class on **Print cover sheets**. Under the no-folder callout (if the class has one) is PROMPT,
+   "No prompt chosen yet" and **Choose the prompt…**. There is no box to paste a link into.
+2. **Choose the prompt…**: Google's picker opens titled "Choose the prompt", listing Google Docs only. A
+   folder can be opened but not selected; a PDF and a Sheet are not offered.
+3. Open the folder that holds the prompt, choose the Doc, **Select**: its name shows in the step, and the
+   button reads **Change…**.
+4. **Change…**, then close the picker (Cancel, ✕ or Escape): the same name, nothing else changed.
+5. **Change…**, choose a different Doc: its name replaces the first.
+6. Open another class's Print screen: "No prompt chosen yet". Back to the first: its Doc.
+7. Record what you saw, never a Doc's or a student's name.
+
 ## Phase 4 — Split & review a scan
 
 *Goal: a scan becomes per-student sections the teacher has checked, with every page accounted for.*

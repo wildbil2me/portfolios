@@ -289,7 +289,7 @@ after each odd-length copy keeps every cover on the front of its own sheet (qr-s
 
 ## WO-3.6 — Choose the prompt Doc
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-2.3
+**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-17 · **Size** S · 🚩 · **Depends on** WO-2.3
 **Closes roadmap** Phase 3 → "🚩 **Choose the prompt Doc in the Picker.** Under `drive.file` the app cannot
 read a teacher-made Doc by id (the spike's refused reads), so picking is what grants it."
 

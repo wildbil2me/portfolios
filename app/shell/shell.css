@@ -355,7 +355,7 @@ button, input, select, textarea { font-family: inherit; }
 .modal-footer { padding: 0 20px 20px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 /* The micro label that heads a group inside a dialog (Planbook's `.modal-section-label`, the style
    book's uppercase micro label). Spaced from what is above it by rule, not by an inline style. */
-.modal-section-label {
+.modal-section-label, .pf-section-label {
   font-size: 10px; font-weight: 700; color: #6b7a8d;
   letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 8px;
 }
@@ -626,6 +626,18 @@ button, input, select, textarea { font-family: inherit; }
    id in them breaks anywhere rather than pushing the card wider than the dialog: a Drive id is one long
    word. Every button here is a `.class-action-btn`, 44px in the coarse block. */
 .folder-compare .restore-side-year, .folder-compare .restore-side-line { overflow-wrap: anywhere; }
+/* The Print screen's steps (WO-3.6): the mockup's prompt card (mockups/interface.html § PRINT), on the
+   panel's 20px edges under the no-folder callout. The card is the subdued `.card`; in it the Doc's name and
+   its line, and the step's button, a `.class-action-btn` (44px in the coarse block) that LIST-02 keeps
+   from shrinking. The name is cut like a name (LIST-04), its whole text in its title. The micro label
+   above is `.modal-section-label`'s, value for value (TYPE-06). Below 640px the button wraps under the
+   name rather than crushing it (LAYOUT-05). */
+.print-body { padding: 0 20px 20px; }
+.pf-doc-row { display: flex; align-items: center; gap: 12px; }
+.pf-doc-main { flex: 1 1 auto; min-width: 0; }
+.pf-doc-row .class-action-btn { flex-shrink: 0; }
+.pf-doc-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-note { font-size: 12px; color: #6b7a8d; line-height: 1.5; margin-top: 12px; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -680,6 +692,9 @@ button, input, select, textarea { font-family: inherit; }
      folders… are .class-action-btn (44px above), and All classes' rows are .row (56px above). */
   /* WO-2.5: Set folder's dialog adds no new control: its field is .field-input and its Pick one folder…
      and Save folder are .class-action-btn, all 44px above. */
+  /* WO-3.6: the Print screen's Choose the prompt… / Change… is a .class-action-btn, 44px above; its
+     line under the step is read at 13px, as the panel subtitle is. */
+  .pf-note { font-size: 13px; }
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }
@@ -700,6 +715,9 @@ button, input, select, textarea { font-family: inherit; }
   /* A class in the Planbook view: the name and its line take the row's width, the badge and toggle wrap under. */
   .pick-list .row { flex-wrap: wrap; }
   .pick-list .row-main { flex-basis: 100%; }
+  /* WO-3.6: the Print screen's edges, and its step's button under the Doc's name. */
+  .print-body { padding: 0 14px 14px; }
+  .pf-doc-row { flex-wrap: wrap; }
 }
 /* MOTION-04 */
 @media (prefers-reduced-motion: reduce) {

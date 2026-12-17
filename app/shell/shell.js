@@ -57,6 +57,10 @@
     data-folder-one-back         in the confirmation: back to the field as it was. Not a write
     data-folder-one-confirm      in the confirmation: Change folder or Remove folder, the one write
                                  (folder-one.js saveFolderChange() or removeFolderOne())
+    data-print-doc               the Print screen's Choose the prompt… / Change… (print.js
+                                 choosePrompt(), WO-3.6): Google's Picker on Google Docs only, called
+                                 straight from the listener. Not a write: the choice is held in the
+                                 page, so it is not on WRITE_CONTROLS
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -156,6 +160,7 @@ import {
   openFolderChange, reviewFolderRemove, backToFolderField, confirmFolderOne,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
+import { paintPrint, choosePrompt } from './print.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
 import {
@@ -296,6 +301,8 @@ function paint() {
   paintScreenNavs(sel);
   paintClassFill(store, sel.classId, yearOpened);
   paintRoster(store, sel.classId);
+  /* The Print screen's first step (WO-3.6): the prompt chosen for this class, or the way to choose one. */
+  paintPrint(store, sel.classId);
   /* Who has no folder yet (WO-2.7): the Roster and Print screens' callouts and All classes' counts, from
      one list, redrawn on every paint, so a folder set by any route leaves all three without a reload.
      Before applyReadOnly(): each name's Set folder… is a writing control. */
@@ -444,6 +451,10 @@ document.addEventListener('click', (e) => {
   if (target.closest('[data-folder-one-remove]')) { reviewFolderRemove(store); applyReadOnly(readOnly); return; }
   if (target.closest('[data-folder-one-back]')) { backToFolderField(); return; }
   if (target.closest('[data-folder-one-confirm]')) { afterFolderChange(confirmFolderOne(store)); return; }
+  /* Choose the prompt… (WO-3.6): Google's Picker on Google Docs only, called straight from this listener
+     for Set up folders…'s reason (a sign-in window opens only inside the tap). Not a write. */
+  const promptBtn = target.closest('[data-print-doc]');
+  if (promptBtn) { choosePrompt(promptBtn, store, current().classId); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
