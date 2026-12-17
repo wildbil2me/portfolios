@@ -2148,7 +2148,9 @@ first, so the tab runs the v34 shell.
 only on rows that have a folder; picking the same folder for an id-only row showed id → name and saved the
 name; a different folder showed old → new, both named, Cancel left the row as it was, and Change folder
 saved the new one; Remove folder… then Cancel changed nothing, and the red Remove folder left the student
-"No folder yet" and back in the no-folder callout. The live site waits for the push.*
+"No folder yet" and back in the no-folder callout.*
+*Run 2026-12-17 (owner, live site https://portfolios.hwgteach.com after the push of `025e7dd`): works
+as on localhost.*
 
 ## Phase 3 — Print cover sheets
 
