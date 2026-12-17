@@ -67,10 +67,10 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 3 | Print cover sheets | 🔨 IN PROGRESS | 3/10 `[███░░░░░░░] 30%` |
 | 4 | Split & review a scan | 🔨 IN PROGRESS | 1/11 `[█░░░░░░░░░] 9%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| 6 | Assignments & make-up | ⬜ NOT STARTED | 0/7 `[░░░░░░░░░░] 0%` |
+| 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
-| 8 | Ready for other teachers | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **38/92 `[████░░░░░░] 41%`** |
+| 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
+| | | **Overall** | **38/94 `[████░░░░░░] 40%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -89,7 +89,7 @@ Dates set by the owner on 2026-12-13: a month apart from Jan 3. **Revisit on Dec
 halfway to Ship 1 — against this dashboard, and move a date or cut scope then rather than discovering it on
 Jan 2. *(Gate checklists, as Planbook's `work-orders/gates.md` keeps, are written when Phase 1 opens.)*
 
-**Ship 1 is the tight one.** Phases 0–5 are 68 of the 92 boxes, in three weeks that include the winter
+**Ship 1 is the tight one.** Phases 0–5 are 68 of the 94 boxes, in three weeks that include the winter
 break — and Phase 0 grew by six on 2026-12-13, two of them 🚩. If the Dec 23 review shows it slipping, the candidates to defer past Ship 1 are the ones without a 🚩:
 the Planbook-backup import (CSV alone is enough for one class), the class made by hand (WO-1.13, added
 2026-12-14), tab listing for one-tab Docs, mixed classes
@@ -392,6 +392,11 @@ spent.
 - [ ] **Add a student to a class already printed for** *(added 2026-12-14, the owner's call; Phase 1 covers
       a class before its first print)*: a student who joins a running class gets an id the same way, and the
       Assignments screen shows them as owing nothing printed before they arrived.
+- [ ] **Create the missing portfolio folders** *(added 2026-12-16, the owner's call;
+      [`proposal-create-folders.md`](proposal-create-folders.md))*: under one parent folder for the year,
+      a subfolder per class by default, each student's folder named by a pattern the teacher sets for the
+      year (likely name and graduation year); never two folders for one student, and every name matches
+      back to its student in Set up folders….
 
 ---
 
@@ -436,6 +441,11 @@ class's work. *(Added 2026-12-13: other teachers are the reason the standalone i
       unseen-folder write, one class one form.
 - [ ] **Accessibility pass** run, not asserted: keyboard-only, a screen reader, contrast (Planbook's note:
       the first headless run found 66 unlabelled buttons in an area already ticked done).
+- [ ] **Optional sharing of each student's folder with them** *(added 2026-12-16, the owner's call;
+      [`proposal-create-folders.md`](proposal-create-folders.md) decision 5)*: off by default, since some
+      teachers keep the folders as their own records and others use them as a digital passback. Sharing
+      stays the teacher's responsibility; the app makes it easier. It needs student emails: a Planbook
+      backup carries them, and a CSV could. That changes data-model.md's "no contacts" rule.
 - [ ] **A tester round**: two or three colleagues set it up from the README alone and file a homework
       assignment; every question they ask becomes a fix or a line in the guide.
 
