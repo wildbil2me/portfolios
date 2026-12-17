@@ -2068,6 +2068,8 @@ second student was refused (`folder_held`); Pick one folder… opened "Choose th
 Select then Save folder saved the folder with its name; Cancel in the Picker left the dialog as it was,
 nothing saved. On the way, Set folder… first opened the class-wide "Choose the student folders" picker:
 the open tab was still on the v32 shell, and a reload brought v33 in.*
+*Run 2026-12-17 (owner, live site https://portfolios.hwgteach.com after the push of `f958a73`): works
+as on localhost.*
 
 ## Phase 3 — Print cover sheets
 
