@@ -157,7 +157,7 @@ for each before changing it:
 
 ## WO-2.2 — Sign-out and an expired token
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 4's real revoke after WO-2.3 · **Size** S · **Depends on** WO-2.1
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 4's real revoke, run with WO-5.6's 🙋 line (the first Drive call that can answer 401) · **Size** S · **Depends on** WO-2.1
 **Closes roadmap** Phase 2 → "Sign-out and expired token handled as a foreground act: no background work
 assumed."
 

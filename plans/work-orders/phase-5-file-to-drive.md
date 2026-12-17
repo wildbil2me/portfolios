@@ -301,7 +301,9 @@ WO-2.5's single pick; WO-2.2 (`ensureToken()`, `refused()`).
       filed twice (a test with a fake adapter).
 - [ ] 🙋 On test folders: removing the app's access in Google account settings mid-run pauses the run with a
       sign-in request, and signing in again continues it. What Google returned is recorded in `TESTING.md`
-      and DESIGN.md's "still untested" line is replaced with the result.
+      and DESIGN.md's "still untested" line is replaced with the result. The same run closes WO-2.2's
+      owed line 4 (a Drive call answered 401 ends the session): tick it in `TESTING.md` and set WO-2.2 to
+      `✅ DONE`.
 - [ ] `node tools/test.mjs` passes.
 
 ---
