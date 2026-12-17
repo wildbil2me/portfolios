@@ -66,7 +66,7 @@ filing anything twice. WO-5.9's downloadable report can also follow Ship 1; the 
 
 ## WO-5.1 — A save the core can wait for, and the run's open uploads
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-1.18
+**Ship** 1 · **Status** ✅ DONE — 2026-12-17 · **Size** S · 🚩 · **Depends on** WO-1.18
 **Closes roadmap** (no box — the prerequisite the roadmap's note on "🚩 **Record each filing**" names: "an
 awaitable write and a core-contract amendment")
 
@@ -100,12 +100,14 @@ unsaved, and `core`); core-contract.md § 2c; data-model.md § Runs (the one rec
 - Any filing code (WO-5.4). Changing how the shell's own edits save.
 
 **Acceptance**
-- [ ] `store.core.update()` returns a promise that resolves only after the write holding its change has
+- [x] `store.core.update()` returns a promise that resolves only after the write holding its change has
       landed, and `false` on a failed write (tests with a held backend).
-- [ ] An edit made while a write is in flight resolves only when the following write lands.
-- [ ] core-contract.md § 2c and data-model.md § Runs and § In Planbook say what this changed, and why.
-- [ ] Every existing caller of `update()` behaves as before (the whole test suite passes unchanged).
-- [ ] `node tools/test.mjs` passes.
+- [x] An edit made while a write is in flight resolves only when the following write lands.
+- [x] core-contract.md § 2c and data-model.md § Runs and § In Planbook say what this changed, and why.
+- [x] Every existing caller of `update()` behaves as before: the shell's `store.update()` returns what it did,
+      and the whole test suite passes with one assertion changed, the one on `core.update`'s return value,
+      which is now the promise.
+- [x] `node tools/test.mjs` passes.
 
 ---
 
@@ -219,12 +221,18 @@ and `run.open`).
 - `tools/tests/file-job.test.mjs`, with a fake adapter and a held store: the order of writes; a crash between
   upload and record leaves the entry in `open`; a run that files nothing is recorded as `"done"` with its
   unresolved pages; `pagesFiled + pagesUnresolved === pagesScanned`.
+- `tools/tests/store.test.mjs` gains the case WO-5.1 left untested: **a lock stolen while a write is in
+  flight.** The held write's promise and those of edits made during it settle `false` within the debounce,
+  never hang; and in `file-job.test.mjs` a stolen lock mid-run stops the run before the next upload. (WO-5.1's
+  verifier judged this from reading `store.js` only; filing is the first code that relies on it.)
 
 **Acceptance**
 - [ ] Each filing record holds every field data-model.md § Filings names, and is written as its upload lands.
 - [ ] A run that files nothing is still recorded, with its unresolved ranges.
 - [ ] The run's page totals balance on every run (a test, and on the File screen).
 - [ ] A save that fails stops the run before the next upload (a test).
+- [ ] A lock stolen while a write is in flight settles that save's promises `false`, never a hang, and stops
+      the run before the next upload (tests in `store.test.mjs` and `file-job.test.mjs`).
 - [ ] An interrupted run shows on the next load with its filings.
 - [ ] `node tools/test.mjs` passes, and the seam check passes.
 

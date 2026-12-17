@@ -2382,3 +2382,63 @@ scan, from 3 of them; a padded copy's minimum is `pages`; the newest print is ch
 
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/quarantine.test.mjs`
 to see the checks by name. Pass: none prints `FAIL`.
+
+## Phase 5 — File to Drive
+
+### WO-5.1 — A save the core can wait for, and the run's open uploads
+
+- [x] `store.core.update()` returns a promise that resolves only after the write holding its change has
+      landed, and `false` on a failed write (tests with a held backend).
+      *Evidence: `tools/tests/store.test.mjs`, the `WO-5.1:` checks, over the in-memory backend whose
+      `put()` can be held open and, since this work order, let go with a failure (`releasePut(error)`).
+      "resolves true only once the write holding the change lands": nothing written and the promise
+      unsettled at `DEBOUNCE_MS - 1`, the write held at `DEBOUNCE_MS`, still unsettled while held, `true`
+      once let go. "false when the write holding the change fails": the held write let go with a failure
+      and the retry failing too; unsettled after the first failure (the retry is the same save), `false`
+      after the retry, the chip `saving, retry, error`. "a held write that fails and a retry that lands is
+      true". "false, never a hang, when no write is coming": a backstop conflict, and a lock stolen while
+      the change waited on its debounce.*
+- [x] An edit made while a write is in flight resolves only when the following write lands.
+      *Evidence: `store.test.mjs`, "an edit made during a held write is in the next write, and its promise
+      waits for that one": two writes held; the first edit's promise `true` when the first lands, the
+      second's still unsettled, and still unsettled while the following write is held, `true` once it
+      lands, with both edits stored. Also "an edit made during the retry wait is in the retried write"
+      (`true`, since the retry copies the document again), and "an edit made during a write that then
+      fails is false too" (the edit made after the retry's copy: `false`, since after a failure the
+      store does not write again by itself).*
+- [x] core-contract.md § 2c and data-model.md § Runs and § In Planbook say what this changed, and why.
+      *Evidence: `docs/core-contract.md` § 2c: the signature comment and "`update(fn)` returns a promise the
+      core can wait for", with the why and five rules, and "The module's store must give the same promise
+      through Planbook's `update()`". `docs/data-model.md`: `open` in the block's `runs` example, § Runs'
+      two new bullets (`open`'s shape, added and awaited before each upload, removed in the save that
+      writes its filing, and why; a run left `"filing"` with entries in `open` is interrupted, settled by
+      WO-5.7), and § In Planbook's new bullet (Planbook's `update(mutate)` returns the document, so the
+      module's store builds the promise).*
+- [x] Every existing caller of `update()` behaves as before: the shell's `store.update()` returns what it did,
+      and the whole test suite passes with one assertion changed, the one on `core.update`'s return value,
+      which is now the promise.
+      *Reworded and ticked by the owner, 2026-12-17: the line first read "the whole test suite passes
+      unchanged", which the deliverable made impossible. The suite passes, with one existing assertion was changed on purpose,
+      `store.test.mjs` "update(fn) hands over the existing block", which asserted
+      `store.core.update((b) => b.runs.length)` returned `1` ("returns what fn returned"). The deliverable
+      makes it return a promise instead, so the two cannot both hold; the line now asserts `fn` ran on the
+      live block, the return is a `Promise`, and it resolves `true`. Every other caller is unchanged and
+      passes as it was: the shell's `store.update()` still returns what `mutate` returned (asserted in
+      "a flush settles it at once"), and `roster-id-edit.test.mjs`'s two `store.core.update()` calls,
+      which ignore the return, pass untouched. No code in `app/` reads `core.update()`'s return.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → `check-core.mjs: 11 file(s) under app/core/`, every
+      `tools/tests/*.test.mjs` `ok` (`store.test.mjs` and `sw.test.mjs` among them, the cache bumped to
+      `portfolios-shell-v31`), `all passed`, exit 0. `node tools/tests/store.test.mjs`: 54 checks, no
+      `FAIL`. Conformance (`--skip design/`): `0 violations · 1 warning`, `PASS`.
+      Mutation checks, run by hand on `store.js` and the file restored after: settling every waiting
+      promise `true` on a landed write failed 1 check; not re-reading what the retry carries 1; settling
+      only the carried promises `false` on a failed write 1; no settle on a lost lock 1; no settle at all
+      on a failed write 4; not counting edits 1.*
+
+*2026-12-16, the implementer, on the laptop. No screen, so every line is a Node check and there is no 👤
+line. The rules `store.core.update()` keeps are in `app/shell/store.js`'s header (THE CORE'S STORE) and
+core-contract.md § 2c. Nothing adds to or removes from `run.open` yet: that is WO-5.4's.*
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/store.test.mjs`
+to see the checks by name. Pass: none prints `FAIL`.

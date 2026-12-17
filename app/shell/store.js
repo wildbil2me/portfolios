@@ -46,6 +46,29 @@
   update() refuses an fn that returns a promise: by then the part after its first await is running
   outside the update, which is the stale-copy write the contract forbids.
 
+  A SAVE THE CORE CAN WAIT FOR (WO-5.1). store.core.update(fn) returns a promise, so the core can make
+  a filing's intent durable before its upload starts, and the filing durable as it lands. The rules:
+
+    - It resolves true once a write that CARRIES the change has landed: the first write whose copy was
+      taken after the edit (a retry takes a fresh copy, so an edit made during the retry wait is in it).
+      A change made while a write is in the air is not in that write, and waits for the next one.
+    - It resolves false when that write fails (both attempts, or a conflict), and so does every promise
+      still waiting then, including one for an edit made while the failed write was in the air: after a
+      failure the store does not write again by itself (the chip is red), so there is nothing to wait
+      for. False means "not on disk now". The change stays in memory, and a later write may still carry
+      it, but this promise has already answered.
+    - A change that landed is never answered false by a later failure: each promise settles once, with
+      the first write that decides it.
+    - It also resolves false when no write is coming: a window that lost the lock or met a conflict,
+      and a document replaced under it (a reload). It never rejects, and never waits forever.
+    - IT DOES NOT HURRY THE WRITE. The change is scheduled like any other, and the promise settles when
+      the debounced write lands (DEBOUNCE_MS after the last edit, MAX_WAIT_MS at most) or sooner when
+      something flushes. So a core write nobody awaits (a print record) costs no extra write of the
+      whole year document, and a burst of edits is still one save. A caller that awaits waits up to
+      DEBOUNCE_MS for that; whether filing wants it sooner is WO-5.4's to decide, not this store's.
+
+  The shell's own update() is unchanged: it returns what `mutate` returned, and the screens ignore saves.
+
   ── ONE WINDOW EDITS (WO-1.16) ──
 
   Each window loads a year once and writes its whole copy back, so two windows editing at once would
@@ -188,6 +211,12 @@ export function createStore(deps) {
   let debounceTimer = null;
   let maxWaitTimer = null;
 
+  /* A save the core can wait for (WO-5.1; the rules are in the header, under THE CORE'S STORE).
+     `editSeq` counts update() calls; `waitingFor` holds { seq, resolve } for each store.core.update()
+     whose promise has not settled. */
+  let editSeq = 0;
+  let waitingFor = [];
+
   /* The backstop: the stored rev of the open year as this window last loaded or wrote it. null for a
      year this window made and has not yet stored. */
   let baseRev = null;
@@ -224,6 +253,7 @@ export function createStore(deps) {
         + 'it again once the year is open.');
     }
     if (!editing) throw readOnlyError();
+    editSeq++;
     let out;
     try {
       out = mutate(current);
@@ -258,7 +288,7 @@ export function createStore(deps) {
     if (!current || !dirty) return Promise.resolve(true);
     /* A window that lost the right to write has already said so on the chip, once. Trying again on
        every flush would only say it again. */
-    if (stopped) return Promise.resolve(false);
+    if (stopped) { settleWaiting(false); return Promise.resolve(false); }
     saving = true;
     dirty = false;
     inFlight = writeCurrent(current);
@@ -278,6 +308,10 @@ export function createStore(deps) {
     onSaveState('saving');
     let landed = false;
     let failure = null;
+    /* The last edit this write carries: read on the same turn as put(), which copies the document
+       synchronously, so every update() up to here is in the copy and none after it is. A retry copies
+       the document again, as it is then, so it reads this again. */
+    let carried = editSeq;
     try {
       await putChecked(doc, expect);
       landed = true;
@@ -289,6 +323,7 @@ export function createStore(deps) {
         onSaveState('retry');
         try {
           await new Promise((r) => setTimer(r, RETRY_AFTER_MS));
+          carried = editSeq;
           await putChecked(doc, expect);
           landed = true;
         } catch (second) {
@@ -301,7 +336,12 @@ export function createStore(deps) {
       baseRev = doc.rev;
       onSaveState('saved');
       post({ type: 'saved', year: doc.year, rev: doc.rev });
+      settleWaiting(true, carried);
     } else {
+      /* Every promise still waiting says false, the ones this write carried and the ones made while it
+         was in the air: after a failure the store does not write again by itself, so nothing is
+         coming that a caller could wait for. */
+      settleWaiting(false);
       doc.rev = prevRev;
       doc.updatedAt = prevUpdatedAt;
       /* Still unsaved, which is what `dirty` means. NOT rescheduled, and every timer cleared
@@ -351,6 +391,21 @@ export function createStore(deps) {
     return !dirty;
   }
 
+  /* A promise for the edit just made: resolved by settleWaiting(), never rejected. */
+  function whenWritten() {
+    const seq = editSeq;
+    return new Promise((resolve) => { waitingFor.push({ seq, resolve }); });
+  }
+
+  /* Settle the waiting promises with `ok`: those whose edit is at or before `upTo`, or all of them.
+     The rest keep waiting, for the next write. */
+  function settleWaiting(ok, upTo = Infinity) {
+    if (!waitingFor.length) return;
+    const due = waitingFor.filter((w) => w.seq <= upTo);
+    waitingFor = waitingFor.filter((w) => w.seq > upTo);
+    for (const w of due) w.resolve(ok);
+  }
+
   /* For the tests and the year picker: is there a change in memory that storage has not got? */
   function hasUnsaved() { return dirty || saving; }
 
@@ -395,6 +450,9 @@ export function createStore(deps) {
     const storedRev = stored.rev;
     const result = migrateDocument(stored);
     clearTimers();
+    /* The document any waiting edit changed is being replaced, so its write is not coming. A switch
+       flushes first, so this only ever finds a promise a lost lock or a reload left behind. */
+    settleWaiting(false);
     current = result.doc;
     baseRev = storedRev;
     dirty = false;
@@ -568,6 +626,8 @@ export function createStore(deps) {
     editing = false;
     stopped = true;
     notify();
+    /* No write will be made for what is waiting. A write already in the air settles its own. */
+    if (!saving) settleWaiting(false);
     if (hadEdits) {
       onSaveState('conflict');
       log.error('store: another window took over editing, and the last change here was not saved.');
@@ -757,6 +817,7 @@ export function createStore(deps) {
       await putChecked(doc, existing ? existing.rev : null);
 
       clearTimers();
+      settleWaiting(false);   /* as in load(): the document they changed has been replaced */
       current = doc;
       baseRev = doc.rev;
       dirty = false;
@@ -784,12 +845,19 @@ export function createStore(deps) {
       `runs`) is the core's shape (data-model.md § The block), and a shell that seeded it would be a
       second author of that shape: the module's shell in Planbook would have to seed it identically,
       forever. Created empty, the block's shape is decided in one place, the core, in both forms.
+
+      RETURNS A PROMISE (WO-5.1): true once a write holding this change has landed, false if that write
+      failed. The write is the ordinary debounced one; nothing here hurries it (see the header). What
+      fn returned is not passed on: the core reads what it needs inside fn. update() still throws, at
+      once and with no promise, for a closed year, a switch, a read-only window and an fn that
+      returned a promise.
     */
     update(fn) {
-      return update((doc) => {
+      update((doc) => {
         if (!doc.portfolios || typeof doc.portfolios !== 'object') doc.portfolios = {};
         return fn(doc.portfolios);
       });
+      return whenWritten();
     },
   };
 

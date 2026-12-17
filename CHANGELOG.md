@@ -9,6 +9,19 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### A save the core can wait for, and the run's open uploads — 2026-12-17
+
+WO-5.1.
+
+- Changed: the core's store, `store.core.update(fn)`, now returns a promise: `true` once a write holding the
+  change has landed, `false` if that write failed. It does not hurry the debounced save, and the shell's own
+  `store.update()` is unchanged. docs/core-contract.md § 2c gives the rules; Planbook's module store must
+  give the same promise (data-model.md § In Planbook).
+- Added: `run.open` in the record (docs/data-model.md § Runs): the run's uploads started and not yet
+  recorded, each added and saved before its upload starts and removed in the save that writes its filing,
+  so an interrupted run leaves a trace to check against Drive. Documented only; filing writes it from
+  WO-5.4.
+
 ### Quarantine, don't refuse — 2026-12-16
 
 WO-4.5.

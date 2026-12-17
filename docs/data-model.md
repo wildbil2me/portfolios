@@ -72,7 +72,9 @@ Two things are described here:
     "pagesUnresolved": 6,                 // pagesFiled + pagesUnresolved = pagesScanned, on every run
     "unresolved": [{ "pages": [1, 2], "reason": "leading_pages" },
                    { "pages": [41, 44], "reason": "unknown_student", "studentId": "2026-0099" }],
-    "refused": [{ "studentId": "…", "assignmentId": "…", "pages": [13, 16], "why": "upload_refused" }]
+    "refused": [{ "studentId": "…", "assignmentId": "…", "pages": [13, 16], "why": "upload_refused" }],
+    "open": [{ "studentId": "…", "assignmentId": "…", "pages": [17, 20],   // uploads started and not yet
+               "name": "Crucible essay - Adeyemi, Joy.pdf", "folderId": "…" }]  // recorded; see § Runs
   }]
 }
 ```
@@ -109,6 +111,19 @@ Two things are described here:
 - **Written at the start, as `"filing"`, and completed at the end** with `"done"`, the page totals and the
   refusals. Every filing names a run that exists, and a run left at `"filing"` on the next load is shown as
   interrupted, with its filings intact. This in-place completion is the one edit the block allows.
+- **`open`: the run's uploads started and not yet recorded** (WO-5.1). A list of
+  `{ studentId, assignmentId, pages, name, folderId }`, the same fields a filing will carry, less the
+  `fileId` Drive has not given yet. One entry is added, **and its save awaited** (core-contract.md § 2c),
+  **before** each upload starts, and removed **in the same save that writes that upload's filing**, so on
+  disk an upload that may have landed is always in `open` or in `filings`. *Why:* a crash between Drive
+  saying "uploaded" and the filing landing on disk would otherwise leave a file in a student's folder that
+  the record does not know, and the next run would file it again. The entry is the trace that the upload
+  may have happened.
+  (Not settled here: when the entry of an upload Drive refused is removed. WO-5.4 and WO-5.6 decide it,
+  most likely in the save that writes its `refused` entry.)
+- **A run left `"filing"` with entries in `open` is an interrupted run whose open uploads are unknown**:
+  each may or may not be in Drive. WO-5.7 settles them against Drive by their tags (`appProperties`).
+  `open` is part of the run, the one record already completed in place, so it adds no new kind of edit.
 - **Written on every run, including one that filed nothing** (rubricPrint §17: the refused run is the one
   somebody needs to reconstruct).
 - **The scan is not kept.** Its name, size and SHA-256 prove which bytes the run describes; keeping the
@@ -154,6 +169,12 @@ after Ship 1 (core-contract.md decision 2).
   it**, or a backup holding filings will not restore, or will not nag.
 - The block's `v` is migrated by the core, not by Planbook's `MIGRATIONS`, so a core change never needs a
   Planbook schema bump.
+- **The module's `store.update(fn)` must return the same promise the standalone's does** (core-contract.md
+  § 2c, WO-5.1): `true` once a write holding the change has landed, `false` if it failed. Planbook's own
+  `update(mutate)` returns the live document and starts a debounced write it gives no handle to, so the
+  module's store builds the promise over Planbook's save loop (`flush()` resolves only when nothing is left
+  to write, which is not the same answer). Without it the core cannot make a run's `open` entry durable
+  before an upload, and filing in Planbook loses the guarantee § Runs describes.
 
 ---
 

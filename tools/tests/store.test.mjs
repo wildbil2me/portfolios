@@ -104,13 +104,15 @@ function memoryBackend() {
       };
       if (b.holdPuts > 0) {
         b.holdPuts--;
-        return new Promise((resolve, reject) => b.heldPuts.push(() => {
+        return new Promise((resolve, reject) => b.heldPuts.push((failWith) => {
+          if (failWith) { reject(failWith); return; }
           try { land(); resolve(); } catch (e) { reject(e); }
         }));
       }
       try { land(); return Promise.resolve(); } catch (e) { return Promise.reject(e); }
     },
-    releasePut() { b.heldPuts.shift()(); },
+    /* Let the held write go: it lands, or, handed an error (WO-5.1), fails with it, writing nothing. */
+    releasePut(failWith) { b.heldPuts.shift()(failWith); },
     releaseGet() { b.heldGets.shift()(); },
   };
   return b;
@@ -535,7 +537,15 @@ await check('update(fn) hands over the existing block; read() is a copy, not the
   const copy = store.core.read();
   copy.runs.push({ id: 'rn_test2' });
   assert.equal(store.getDoc().portfolios.runs.length, 1);
-  assert.equal(store.core.update((b) => b.runs.length), 1, 'returns what fn returned');
+  /* Changed by WO-5.1, deliberately: this line asserted `returns what fn returned` (1). The contract's
+     update(fn) now returns a promise for the save instead (core-contract.md § 2c); the core reads what
+     it needs inside fn. */
+  let seen = null;
+  const out = store.core.update((b) => { seen = b.runs.length; return seen; });
+  assert.equal(seen, 1, 'fn ran, synchronously, on the live block');
+  assert.ok(out instanceof Promise, 'returns a promise, not what fn returned');
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(await out, true);
 });
 
 await check('update() refuses an fn that returns a promise (no read-modify-write across an await)', async () => {
@@ -1011,6 +1021,186 @@ await check('an asker that goes away: the old editor lets go after a while, and 
   await settleAll();
   assert.equal(env.locks.holderWindow(), 'A');
   assert.equal(a.store.editState().editing, true, 'nobody took it, so A edits again, reloaded');
+});
+
+/* ── a save the core can wait for (WO-5.1) ──────────────────────────────── */
+/* Each promise is watched with track(), which records what it settled to, or null while it has not. */
+
+const track = (p) => { const t = { value: null }; p.then((v) => { t.value = v; }); return t; };
+const heldFailure = () => new Error('simulated: the transaction was aborted');
+
+await check('WO-5.1: core.update() resolves true only once the write holding the change lands (held write)', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  backend.holdPuts = 1;
+  const saved = track(store.core.update((b) => { b.v = 1; }));
+  await clock.tick(DEBOUNCE_MS - 1);
+  assert.equal(backend.heldPuts.length, 0, 'nothing hurried: no write before the debounce');
+  assert.equal(saved.value, null);
+  await clock.tick(1);
+  assert.equal(backend.heldPuts.length, 1, 'the write is in the air');
+  await settleAll();
+  assert.equal(saved.value, null, 'not resolved while the write is held');
+  backend.releasePut();
+  await settleAll();
+  assert.equal(saved.value, true, 'resolved true once it landed');
+  assert.deepEqual(backend.records.get(YEAR).portfolios, { v: 1 });
+});
+
+await check('WO-5.1: false when the write holding the change fails, after its retry, and not before', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store, states } = makeStore(backend, clock);
+  await store.boot();
+  states.length = 0;
+  backend.holdPuts = 1;
+  const saved = track(store.core.update((b) => { b.v = 1; }));
+  await clock.tick(DEBOUNCE_MS);
+  backend.failing = 1;   // the retry fails too
+  backend.releasePut(heldFailure());
+  await settleAll();
+  assert.equal(saved.value, null, 'the retry is the same save: still waiting');
+  await clock.tick(RETRY_AFTER_MS);
+  assert.equal(saved.value, false);
+  assert.deepEqual(states, ['saving', 'retry', 'error'], 'the chip says why');
+  assert.equal(store.getDoc().portfolios.v, 1, 'the change is still in memory');
+});
+
+await check('WO-5.1: a held write that fails and a retry that lands is true', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  backend.holdPuts = 1;
+  const saved = track(store.core.update((b) => { b.v = 1; }));
+  await clock.tick(DEBOUNCE_MS);
+  backend.releasePut(heldFailure());
+  await settleAll();
+  await clock.tick(RETRY_AFTER_MS);
+  assert.equal(saved.value, true);
+  assert.equal(backend.records.get(YEAR).portfolios.v, 1);
+});
+
+await check('WO-5.1: an edit made during a held write is in the next write, and its promise waits for that one', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  backend.holdPuts = 2;
+  const first = track(store.core.update((b) => { b.open = ['first']; }));
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(backend.heldPuts.length, 1);
+  const second = track(store.core.update((b) => { b.open.push('second'); }));
+  backend.releasePut();
+  await settleAll();
+  assert.equal(first.value, true, 'the first change landed');
+  assert.equal(second.value, null, 'the second was not in that write: still waiting');
+  assert.deepEqual(backend.records.get(YEAR).portfolios.open, ['first']);
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(backend.heldPuts.length, 1, 'the next write is in the air');
+  await settleAll();
+  assert.equal(second.value, null, 'not resolved while the next write is held');
+  backend.releasePut();
+  await settleAll();
+  assert.equal(second.value, true, 'resolved once the following write landed');
+  assert.deepEqual(backend.records.get(YEAR).portfolios.open, ['first', 'second']);
+});
+
+await check('WO-5.1: an earlier change that landed is not made false by a later failure; the later one is false', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  const p1 = store.core.update((b) => { b.v = 1; });
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(await p1, true);
+  backend.failing = 2;
+  const p2 = track(store.core.update((b) => { b.v = 2; }));
+  await clock.tick(DEBOUNCE_MS + RETRY_AFTER_MS);
+  assert.equal(p2.value, false);
+  assert.equal(await p1, true, 'settled once, with the write that carried it');
+});
+
+await check('WO-5.1: an edit made during a write that then fails is false too, and the next edit\'s write is true', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  backend.holdPuts = 2;   // the write and its retry, both held
+  const first = track(store.core.update((b) => { b.v = 1; }));
+  await clock.tick(DEBOUNCE_MS);
+  backend.releasePut(heldFailure());
+  await settleAll();
+  await clock.tick(RETRY_AFTER_MS);
+  assert.equal(backend.heldPuts.length, 1, 'the retry is in the air, its copy taken');
+  const during = track(store.core.update((b) => { b.w = 1; }));   // not in the retry's copy
+  backend.releasePut(heldFailure());
+  await settleAll();
+  assert.equal(first.value, false);
+  assert.equal(during.value, false, 'the store will not write again by itself, so nothing is coming to wait for');
+  await clock.tick(MAX_WAIT_MS * 2);
+  const next = track(store.core.update((b) => { b.x = 1; }));
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(next.value, true);
+  assert.deepEqual(backend.records.get(YEAR).portfolios, { v: 1, w: 1, x: 1 }, 'the next write carried all three');
+});
+
+await check('WO-5.1: an edit made during the retry wait is in the retried write, and is true when it lands', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  backend.failing = 1;
+  const first = track(store.core.update((b) => { b.v = 1; }));
+  await clock.tick(DEBOUNCE_MS);
+  const during = track(store.core.update((b) => { b.w = 1; }));
+  await clock.tick(RETRY_AFTER_MS);
+  assert.equal(first.value, true);
+  assert.equal(during.value, true, 'the retry copied the document as it was then');
+  assert.equal(backend.records.get(YEAR).portfolios.w, 1);
+});
+
+await check('WO-5.1: a flush settles it at once; the shell\'s update() still returns what mutate returned', async () => {
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const { store } = makeStore(backend, clock);
+  await store.boot();
+  const saved = track(store.core.update((b) => { b.v = 1; }));
+  await store.flush();
+  await settle();
+  assert.equal(saved.value, true, 'no debounce to wait out after a flush');
+  assert.equal(store.update((d) => { d.testMarker = 'screen'; return 'mutate said'; }), 'mutate said');
+});
+
+await check('WO-5.1: false, never a hang, when no write is coming: a conflict, and a stolen lock', async () => {
+  /* A conflict: B's older copy is refused (the review's example, above). */
+  const backend = memoryBackend();
+  const clock = fakeClock();
+  const prefs = { year: '' };
+  const a = openWindow('A', { backend, clock, prefs });
+  await a.store.boot();
+  const b = openWindow('B', { backend, clock, prefs });
+  await b.store.boot();
+  a.store.update((d) => { d.testMarker = 'A'; });
+  await clock.tick(DEBOUNCE_MS);
+  const refused = track(b.store.core.update((blk) => { blk.v = 1; }));
+  await clock.tick(DEBOUNCE_MS);
+  assert.equal(refused.value, false);
+
+  /* A stolen lock with the change still in its debounce: nothing will write it. */
+  const env = windows();
+  const c = openWindow('C', env);
+  await c.store.boot();
+  const d = openWindow('D', env);
+  await d.store.boot();
+  const pending = track(c.store.core.update((blk) => { blk.v = 1; }));
+  c.channel.deaf = true;
+  await d.store.editAnyway();
+  await settleAll();
+  assert.equal(pending.value, false);
+  assert.equal(env.backend.records.get(YEAR).portfolios, undefined, 'and it was not written');
 });
 
 /* ── asking before the page closes (WO-1.16) ────────────────────────────── */

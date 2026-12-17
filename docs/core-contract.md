@@ -91,7 +91,9 @@ string or `null`. A scanned code naming an assignment the shell does not know is
 
 ```js
 store.read()          // → the core's block, or null if nothing has been written yet
-store.update(fn)      // fn(block) mutates it; the shell creates the block if absent, then persists
+store.update(fn)      // fn(block) mutates it; the shell creates the block if absent, then persists.
+                      // → Promise<boolean>: true once a write holding this change has landed,
+                      //   false if that write failed (WO-5.1)
 ```
 
 That is the whole interface. It is Planbook's `update(mutate)` pattern, scoped to one block:
@@ -104,6 +106,30 @@ That is the whole interface. It is Planbook's `update(mutate)` pattern, scoped t
 
 The core does every read-modify-write inside one `update(fn)`. It never keeps a copy of the block across
 an `await`, so a save that lands in between is never overwritten by a stale copy.
+
+**`update(fn)` returns a promise the core can wait for** (WO-5.1, amended 2026-12-16). Until then it
+returned before anything was on disk, and the core could not know when a record was durable. That is
+fine for a print record, and not for filing: a filing must be durable as its upload lands, and the run's
+open upload (data-model.md § Runs) must be durable before the upload starts, so a crash in between leaves
+a trace to check against Drive rather than nothing. The rules, which both shells keep:
+
+- **It resolves `true` once a write that carries the change has landed**: the first write whose copy of
+  the document was taken after `fn` ran. An `update` made while a write is in the air is not in that
+  write, and its promise waits for the next one.
+- **It resolves `false` when that write fails**, and the shell's save indicator already says why. So does
+  every promise still waiting then, and any whose write will never come (a window that lost the right to
+  edit, a document replaced under it), because the store does not write again by itself after a failure.
+  `false` means "not on disk now": the change stays in memory, and a later write may still carry it.
+- **It settles once, and never rejects.** A change that landed is not answered `false` by a later
+  failure. A thrown error from `update` itself (no year open, read-only, `fn` returned a promise) is
+  still thrown at once, with no promise.
+- **It does not hurry the write.** The change is saved by the shell's ordinary debounced write, so a core
+  write nobody awaits (a print record) costs nothing new, and an awaiting caller waits for the debounce
+  (800 ms in the standalone) unless something flushes first.
+- **What `fn` returned is not passed on.** The core reads what it needs inside `fn`.
+
+Callers that do not need the promise ignore it. **The module's store must give the same promise through
+Planbook's `update()`**, which today returns before the write too (data-model.md § In Planbook).
 
 ### 2d · The snapshot store: PDF bytes kept for reprints
 
