@@ -9,6 +9,14 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### One student's folder — 2026-12-17
+
+WO-2.5. Each name's Set folder… in the "no folder yet" callout (Roster and Print screens) opens that
+student's own dialog: paste a Drive folder link or id, or Pick one folder… in Google's picker. A pasted
+link stores the folder id only (the Roster shows the id); a picked folder stores its id and name. A Doc
+link, an /open?id= link, any other address, or a folder another student already has is refused by name,
+and nothing is saved. The link is read as text and never opened. Shell cache v33.
+
 ### Who has no folder yet — 2026-12-17
 
 WO-2.7. A class's Roster and Print screens show a caution callout naming every student on its roster

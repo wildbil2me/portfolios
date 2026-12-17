@@ -38,11 +38,17 @@
     data-folders-setup           the Roster screen's Set up folders… (roster.js setUpFolders(),
                                  WO-2.3): Google's Picker on folders, then the folders matched to
                                  students for the teacher to confirm (WO-2.4). The pick writes nothing.
-                                 Also on the no-folder callouts (WO-2.7): their Set up folders… and
-                                 each name's Set folder…, which opens the same picker until WO-2.5
+                                 Also on the no-folder callouts (WO-2.7): their Set up folders…
     data-folder-tick="<id>"      in that dialog: a proposal's toggle, ticked or not (roster.js,
                                  WO-2.4). Not a write. The student id is in the page, never the URL
     data-folder-setup-save       in that dialog: Save, the one write it makes (roster-folders.js)
+    data-folder-one="<id>"       a name's Set folder… in a no-folder callout (WO-2.5): opens that
+                                 student's own folder dialog (roster.js openFolderOne()). The
+                                 student id is in the page, never the URL
+    data-folder-one-pick         in that dialog: Pick one folder…, Google's Picker for one folder
+                                 (roster.js pickOneFolder()), called straight from the listener.
+                                 Not a write: it fills the field
+    data-folder-one-save         in that dialog: Save folder, the one write it makes (folder-one.js)
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -77,7 +83,8 @@
   reason: `data-backup-file` and `data-roster-file` (a file input's `change`), `data-roster-map` (a
   column's menu, `change`), `data-roster-class-name` (the class name, `input`, and Enter to import),
   `data-roster-id-input` (the id dialog's field, `input`, and Enter to save), `data-folder-hand` (a
-  student's menu of left-over folders in the folder dialog, `change`, WO-2.4),
+  student's menu of left-over folders in the folder dialog, `change`, WO-2.4), `data-folder-one-input`
+  (WO-2.5: Set folder's field, `input`, and Enter to save),
   `data-class-new-name` and `data-roster-add-input` (WO-1.13: the new class's name and the add-student
   dialog's fields, `input`, and Enter to save) and `data-backup-drop` (the drop target's drag events).
 
@@ -137,7 +144,7 @@ import {
   paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
   chooseAnotherFile, commitImport, forgetImport, openIdEdit, changeIdInput, commitIdEdit,
   togglePlanbookClass, setUpFolders, toggleFolderTick, chooseFolderByHand, commitFolderSetup,
-  paintFolderGaps,
+  paintFolderGaps, openFolderOne, changeFolderOneInput, pickOneFolder, commitFolderOne,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
@@ -409,6 +416,13 @@ document.addEventListener('click', (e) => {
   const folderTick = target.closest('[data-folder-tick]');
   if (folderTick) { toggleFolderTick(folderTick); applyReadOnly(readOnly); return; }
   if (target.closest('[data-folder-setup-save]')) { afterFolderSetup(commitFolderSetup(store)); return; }
+  /* One student's folder (WO-2.5): Set folder… opens the dialog; Pick one folder… calls pickFolders()
+     straight from this listener, for Set up folders…'s reason; Save folder is the one write. A dialog the
+     Picker answered into is held to the read-only state like any other. */
+  const one = target.closest('[data-folder-one]');
+  if (one) { openFolderOne(store, one, one.getAttribute('data-folder-one')); applyReadOnly(readOnly); return; }
+  if (target.closest('[data-folder-one-pick]')) { pickOneFolder(store).then(() => applyReadOnly(readOnly)); return; }
+  if (target.closest('[data-folder-one-save]')) { afterFolderSetup(commitFolderOne(store)); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
@@ -486,7 +500,8 @@ document.addEventListener('input', (e) => {
   const newName = target.closest('[data-class-new-name]');
   if (newName) { changeNewClassName(store, newName); return; }
   const addField = target.closest('[data-roster-add-input]');
-  if (addField) changeAddInput(store, addField);
+  if (addField) { changeAddInput(store, addField); return; }
+  if (target.closest('[data-folder-one-input]')) changeFolderOneInput(store);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing) return;
@@ -495,7 +510,8 @@ document.addEventListener('keydown', (e) => {
   const buttonId = target.closest('[data-roster-class-name]') ? 'rosterCommitBtn'
     : target.closest('[data-roster-id-input]') ? 'rosterIdSaveBtn'
       : target.closest('[data-class-new-name]') ? 'classNewSaveBtn'
-        : target.closest('[data-roster-add-input]') ? 'rosterAddSaveBtn' : '';
+        : target.closest('[data-roster-add-input]') ? 'rosterAddSaveBtn'
+          : target.closest('[data-folder-one-input]') ? 'folderOneSaveBtn' : '';
   if (!buttonId) return;
   e.preventDefault();
   const button = document.getElementById(buttonId);
@@ -532,20 +548,21 @@ function afterIdEdit(result) {
   refreshBackupNag(store);
 }
 
-/* Folders were saved (roster.js, commitFolderSetup(), WO-2.4): the Roster screen is redrawn with each
-   student's folder and its counts, and says what was saved. The dialog has given focus back to the
-   button that opened it. The header's Set up folders… survives the redraw; a no-folder callout's button
-   (WO-2.7) does not, since the callout is drawn again without the student it named, so focus would fall to
-   <body> (A11Y-07): it goes to the first folder button still on the screen shown (on Roster, the header's
-   Set up folders…; on Print, the callout's first, while the class still has gaps), else to the switcher.
-   A folder is something to lose, so the backup nag is asked again. */
+/* Folders were saved (roster.js, commitFolderSetup(), WO-2.4; or one student's, commitFolderOne(),
+   WO-2.5): the Roster screen is redrawn with each student's folder and its counts, and says what was
+   saved. The dialog has given focus back to the button that opened it. The header's Set up folders…
+   survives the redraw; a no-folder callout's button (WO-2.7) does not, since the callout is drawn again
+   without the student it named, so focus would fall to <body> (A11Y-07): it goes to the first folder
+   button still on the screen shown (on Roster, the header's Set up folders…; on Print, the callout's
+   first Set folder…, while the class still has gaps), else to the switcher. A folder is something to
+   lose, so the backup nag is asked again. */
 function afterFolderSetup(result) {
   if (!result) return;
   paint();
   const focused = document.activeElement;
   if (!focused || focused === document.body || !document.body.contains(focused)) {
     const shown = document.querySelector('[data-screen-panel]:not(.hidden)');
-    const next = shown && (Array.from(shown.querySelectorAll('[data-folders-setup]'))
+    const next = shown && (Array.from(shown.querySelectorAll('[data-folder-one], [data-folders-setup]'))
       .find((b) => !b.closest('.hidden') && !b.disabled)
       || shown.querySelector('[data-screen-nav] [aria-current]'));
     if (next) next.focus({ preventScroll: true });

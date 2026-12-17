@@ -761,6 +761,43 @@
   </div>
 </div>
 
+<!-- One student's folder (WO-2.5), opened by a name's Set folder… in a no-folder callout (WO-2.7) on the
+     Roster or Print screen. shell/roster.js fills it with textContent: the student's name in the heading and
+     the lead. The field takes a Drive folder link or a folder id, read as text by folderFrom() and never
+     opened or fetched; Pick one folder… opens Google's Picker for a single folder and fills the field with its
+     id, the name shown in #folderOnePicked. #folderOneNote says why the Picker could not open, or why a save
+     was refused for a reason that is not the field's. Save folder (#folderOneSaveBtn) is the one write
+     (shell/folder-one.js, one store.update()); Cancel, ✕ and Escape write nothing. It writes, so it is one of
+     edit-strip.js's WRITING_DIALOGS. -->
+<div class="modal-overlay hidden" id="folderOneModal">
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="folderOneTitle" aria-describedby="folderOneLead">
+    <div class="modal-header">
+      <h2 id="folderOneTitle">Set a folder</h2>
+      <button class="modal-close" type="button" data-modal-close title="Close" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="folderOneLead"></p>
+      <div class="field add-field" id="folderOneField">
+        <label class="field-label" for="folderOneInput">Drive folder link or id</label>
+        <input class="field-input" type="text" id="folderOneInput" data-folder-one-input
+               autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+               aria-describedby="folderOneHint folderOnePicked folderOneError">
+        <div class="field-hint" id="folderOneHint">A link to the folder from Drive (it has /folders/ in it), or its folder id. Only the folder id is kept; the folder is not opened. A pasted link has no name, so the Roster shows its id.</div>
+        <div class="field-hint folder-one-picked hidden" id="folderOnePicked"></div>
+        <div class="field-error hidden" id="folderOneError"></div>
+      </div>
+      <div class="folder-one-actions">
+        <button class="class-action-btn" type="button" id="folderOnePickBtn" data-folder-one-pick>Pick one folder…</button>
+      </div>
+      <div class="pf-callout pf-callout-caution hidden" id="folderOneNote"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="class-action-btn" type="button" data-modal-close>Cancel</button>
+      <button class="class-action-btn primary" type="button" id="folderOneSaveBtn" data-folder-one-save>Save folder</button>
+    </div>
+  </div>
+</div>
+
 <!-- conformance-ignore ARCH-04 served app, ARCH-10 -->
 <script type="module" src="shell/shell.js"></script>
 </body>

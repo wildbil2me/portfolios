@@ -36,6 +36,9 @@
 
   ── THE VIEW: FOLDERS ONLY, IN LIST VIEW, FOLDER SELECTION AND MULTI-SELECT ON ──
 
+  (ONE FOLDER, WO-2.5: `{ single: true }` leaves MULTISELECT_ENABLED off and gives the Picker its own
+  constant title, so Google's Picker takes one folder for one student. Everything else is the same.)
+
   DocsView(ViewId.FOLDERS) with folders included, folder selection on, the folder MIME type as the only
   one shown, and LIST mode (names in rows, where a Shift-click range reads as a range; the grid of
   thumbnails does not). On the builder, MULTISELECT_ENABLED, and the folder MIME type as the only one
@@ -83,7 +86,10 @@ export const FOLDER_MIME = 'application/vnd.google-apps.folder';
 /* How long gapi.load('picker') may take before it is called unreachable. */
 const LOAD_TIMEOUT_MS = 20 * 1000;
 
+/* The Picker's titles. CONSTANTS, never a student's name: Google's library puts the title in its frame's
+   address (tools/tests/addresses.test.mjs, the loader's entry). */
 const TITLE = 'Choose the student folders';
+const TITLE_ONE = 'Choose the student’s folder';
 
 /* The loader's promise, kept so two taps share one fetch, and cleared on failure so a later tap (on the
    wi-fi now) tries again rather than being held to the first answer. */
@@ -163,8 +169,9 @@ export function foldersFrom(docs) {
 
 /* Build the Picker as the spike did, with list view and the folder-only selection added, show it, and
    settle on the teacher's answer. Google calls back with `loaded` first, then `picked` or `cancel`; only
-   those two settle. */
-function show(token, apiKey, appId) {
+   those two settle. `single` (WO-2.5) leaves multi-select off and answers one folder at most;
+   `beforeShow` is called once, just before the Picker is made visible (a dialog makes way for it). */
+function show(token, apiKey, appId, single, beforeShow) {
   const P = window.google.picker;
   return new Promise((resolve) => {
     let picker = null;
@@ -181,7 +188,8 @@ function show(token, apiKey, appId) {
     const onAnswer = (data) => {
       const action = data && data[P.Response.ACTION];
       if (action === P.Action.PICKED) {
-        done({ ok: true, folders: foldersFrom(data[P.Response.DOCUMENTS]) });
+        const folders = foldersFrom(data[P.Response.DOCUMENTS]);
+        done({ ok: true, folders: single ? folders.slice(0, 1) : folders });
       } else if (action === P.Action.CANCEL) {
         done({ ok: false, reason: 'cancelled' });
       }
@@ -192,16 +200,17 @@ function show(token, apiKey, appId) {
         .setSelectFolderEnabled(true)
         .setMimeTypes(FOLDER_MIME)
         .setMode(P.DocsViewMode.LIST);
-      picker = new P.PickerBuilder()
-        .addView(view)
-        .enableFeature(P.Feature.MULTISELECT_ENABLED)
+      const builder = new P.PickerBuilder().addView(view);
+      if (!single) builder.enableFeature(P.Feature.MULTISELECT_ENABLED);
+      picker = builder
         .setSelectableMimeTypes(FOLDER_MIME)
         .setOAuthToken(token)
         .setDeveloperKey(apiKey)
         .setAppId(appId)
-        .setTitle(TITLE)
+        .setTitle(single ? TITLE_ONE : TITLE)
         .setCallback(onAnswer)
         .build();
+      if (typeof beforeShow === 'function') beforeShow();
       picker.setVisible(true);
     } catch (e) {
       /* Google's script is on the page but is not the Picker it should be: as far as the teacher can
@@ -219,7 +228,10 @@ function show(token, apiKey, appId) {
 
   `options` is for the tests, and for the hand check of the empty slot without editing the served file:
   `apiKey`, `appId` and `clientId` replace google-config.js's values when present (an empty string
-  included), and `ensureToken` replaces auth.js's. The app calls it with no options.
+  included), and `ensureToken` replaces auth.js's. Set up folders… calls it with no options. Two are the
+  app's own (WO-2.5, Set folder…'s Pick one folder…): `single: true`, one folder, multi-select off; and
+  `beforeShow`, a function called just before the Picker is shown and never when it is not (no key, no
+  token, no network), so the dialog that asked stays up for every answer that opens no Picker.
 */
 export async function pickFolders(options) {
   const opts = options || {};
@@ -255,5 +267,5 @@ export async function pickFolders(options) {
   }
 
   /* 4. The Picker. */
-  return show(token.token, apiKey, appId);
+  return show(token.token, apiKey, appId, opts.single === true, opts.beforeShow);
 }

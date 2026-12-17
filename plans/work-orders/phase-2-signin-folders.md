@@ -346,7 +346,7 @@ confirmation dialog, which this should follow.
 
 ## WO-2.5 — One student's folder: a pasted link or one pick
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-2.3
+**Ship** 1 · **Status** ✅ DONE — 2026-12-17 · **Size** S · **Depends on** WO-2.3
 **Closes roadmap** Phase 2 → "Paste a folder link for one student (the mid-year arrival); a CSV's folder
 column fills the same field."
 
@@ -373,13 +373,13 @@ takes a link.
   (spike test C), so the screen shows the id until the teacher picks it.
 
 **Acceptance**
-- [ ] A Drive folder link pasted for a student with no folder saves its id, and the Roster screen shows it.
-- [ ] A link that is not a folder (a Doc, an `/open?id=` link, a random address) is refused by name, and
+- [x] A Drive folder link pasted for a student with no folder saves its id, and the Roster screen shows it.
+- [x] A link that is not a folder (a Doc, an `/open?id=` link, a random address) is refused by name, and
       nothing is saved.
-- [ ] Pick one folder saves the folder's id and name.
-- [ ] The same folder given by a CSV row and by a pasted link stores the same `folderId` (a test).
-- [ ] No address is opened or fetched from the pasted text (a grep, and `addresses.test.mjs` passes).
-- [ ] `node tools/test.mjs` passes.
+- [x] Pick one folder saves the folder's id and name.
+- [x] The same folder given by a CSV row and by a pasted link stores the same `folderId` (a test).
+- [x] No address is opened or fetched from the pasted text (a grep, and `addresses.test.mjs` passes).
+- [x] `node tools/test.mjs` passes.
 
 ---
 

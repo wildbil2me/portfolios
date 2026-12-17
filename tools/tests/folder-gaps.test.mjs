@@ -12,8 +12,8 @@
      - THE THREE PLACES: a class with three students missing a folder shows a callout naming the three on
        the Roster screen (#rosterGaps) and on the Print screen (#printGaps); a class with none shows
        neither; All classes (#allGapsPanel) shows each class's count beside its name, and it matches the
-       class's own list. Each name's Set folder… and the callout's Set up folders… are the
-       `data-folders-setup` writing control.
+       class's own list. Each name's Set folder… is the `data-folder-one` writing control, carrying that
+       student's id (WO-2.5's own dialog), and the callout's Set up folders… is `data-folders-setup`.
      - WITHOUT A RELOAD: a folder set by Set up folders…'s Save (roster-folders.js saveFolderSetup()), by a
        re-import with a folder column (roster-csv.js importRoster()), or by a write to the store from
        anywhere (a restore, another window's save, store.update()) takes the student off both callouts and
@@ -239,17 +239,25 @@ await check('a class with three students missing a folder: a callout naming the 
     assert.deepEqual(calloutNames(id), ['Adeyemi, Joy', 'Okafor, Sam', 'Park, Ivy'], id + ' names the three, in roster order');
     assert.ok(els[id].textContent.includes(gapHeading(3, 'Block A')), id + ' says how many: ' + gapHeading(3, 'Block A'));
     assert.match(gapHeading(3, 'Block A'), /^3 students in Block A have no folder yet$/);
-    /* The ways to fix it: each name's Set folder…, and Set up folders…, both the writing control. */
+    /* The ways to fix it: each name's Set folder… (WO-2.5: that student's own dialog, by id), and Set up
+       folders…, each a writing control. */
     const buttons = els[id].all().filter((n) => n.tagName === 'button');
     assert.deepEqual(buttons.map((b) => b.textContent), ['Set folder…', 'Set folder…', 'Set folder…', 'Set up folders…']);
+    assert.deepEqual(buttons.slice(0, 3).map((b) => b.getAttribute('data-folder-one')), ['JOY01', 'SAM003', 'IVY005'],
+      'each Set folder… opens its own student\'s dialog');
+    assert.ok(buttons.slice(0, 3).every((b) => !b.hasAttribute('data-folders-setup')), 'not the whole-class picker any more');
+    assert.ok(buttons[3].hasAttribute('data-folders-setup'));
+    const { WRITE_CONTROLS } = await import('../../app/shell/edit-strip.js');
+    assert.ok(WRITE_CONTROLS.includes('[data-folder-one]') && WRITE_CONTROLS.includes('[data-folders-setup]'),
+      'both on WRITE_CONTROLS, so refused in a read-only window');
     for (const b of buttons) {
-      assert.ok(b.hasAttribute('data-folders-setup'), 'on WRITE_CONTROLS, so refused in a read-only window');
       assert.equal(b.type, 'button');
       assert.ok(b.classes.has('class-action-btn'), '44px in the coarse block');
     }
     assert.deepEqual(buttons.slice(0, 3).map((b) => b.getAttribute('aria-label')),
       ['Set folder for Adeyemi, Joy', 'Set folder for Okafor, Sam', 'Set folder for Park, Ivy']);
-    assert.ok(/coming in a later update/.test(els[id].textContent), 'it says a one-student link is still to come');
+    assert.ok(!/coming|later update/.test(els[id].textContent), 'nothing says the paste route is still to come');
+    assert.ok(/paste the link to their folder, or pick it/.test(els[id].textContent), 'the note says what Set folder… does');
   }
   assert.equal(gapHeading(1, 'Block A'), '1 student in Block A has no folder yet');
 });

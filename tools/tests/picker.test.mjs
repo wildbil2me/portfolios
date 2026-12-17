@@ -325,6 +325,40 @@ await check('a Picker that cannot be built answers network rather than throwing'
   } finally { builderThrows = false; }
 });
 
+await check('one folder (WO-2.5): multi-select off, its own constant title, beforeShow() just before the Picker is shown, and one folder back', async () => {
+  const order = [];
+  const p = picker.pickFolders(opts({ single: true, beforeShow: () => order.push(['beforeShow', lastBuilder().visible]) }));
+  for (let i = 0; i < 3; i++) await tick();
+  const b = lastBuilder();
+  assert.deepEqual(b.features, [], 'no MULTISELECT_ENABLED');
+  assert.equal(b.selectable, FOLDER);
+  assert.equal(b.views[0].viewId, 'folders');
+  assert.equal(b.title, 'Choose the student’s folder', 'a constant: Google puts the title in its frame\'s address');
+  assert.deepEqual(order, [['beforeShow', undefined]], 'called once, before setVisible(true)');
+  assert.equal(b.visible, true);
+  b.callback({ action: 'picked', docs: [{ id: 'f1', name: 'One', mimeType: FOLDER }, { id: 'f2', name: 'Two', mimeType: FOLDER }] });
+  assert.deepEqual(await p, { ok: true, folders: [{ id: 'f1', name: 'One' }] }, 'one folder at most');
+  /* The range pick is unchanged: multi-select on, its own title. */
+  const q = picker.pickFolders(opts());
+  for (let i = 0; i < 3; i++) await tick();
+  assert.deepEqual(lastBuilder().features, ['multiselectEnabled']);
+  assert.equal(lastBuilder().title, 'Choose the student folders');
+  lastBuilder().callback({ action: 'cancel' });
+  await q;
+});
+
+await check('beforeShow() is never called when no Picker is shown: no key, no token, offline', async () => {
+  let shown = 0;
+  const beforeShow = () => { shown++; };
+  assert.deepEqual(await picker.pickFolders(opts({ single: true, beforeShow, apiKey: '' })), { ok: false, reason: 'no_key' });
+  assert.equal((await picker.pickFolders(opts({ single: true, beforeShow, ensureToken: () => Promise.resolve({ ok: false, reason: 'popup_closed' }) }))).reason, 'not_signed_in');
+  navigator.onLine = false;
+  try {
+    assert.deepEqual(await picker.pickFolders(opts({ single: true, beforeShow })), { ok: false, reason: 'network' });
+  } finally { navigator.onLine = true; }
+  assert.equal(shown, 0);
+});
+
 await check('foldersFrom(): folders only, an id required, each id once, a missing name as empty', () => {
   assert.deepEqual(picker.foldersFrom(null), []);
   assert.deepEqual(picker.foldersFrom([

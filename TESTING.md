@@ -1984,6 +1984,91 @@ callout showed. Not reproduced: in a fresh browser, Add a student… on the Rost
 on Roster and Print at once (it goes through `paint()`, as every save does). Most likely the page was
 still on the v31 shell, which has no callout, and the reload brought v32 in.*
 
+### WO-2.5 — One student's folder: a pasted link or one pick
+
+*Since this work order, a name's **Set folder…** in the no-folder callout opens that student's own dialog
+(paste a link or id, or Pick one folder…), not Set up folders…. WO-2.7's step 3 above records the run as it
+was then; Set up folders… after the list is unchanged.*
+
+- [x] A Drive folder link pasted for a student with no folder saves its id, and the Roster screen shows it.
+      *Evidence (2026-12-17, the implementer): `node tools/tests/folder-one.test.mjs`, on the real store:
+      a link `https://drive.google.com/drive/folders/<fictional id>?usp=sharing` for Joy (no folder) saves
+      `folderId` and no `folderName`, in one `store.update()` (rev up by one after the flush), no other
+      student changed; `paintRoster()` then shows the id (`.pf-folder pf-mono`) in her row and the tiles
+      read 3 / 2 with a folder / 1 no folder yet; the dialog's own path (Set folder… → field → Save folder)
+      does the same and the Roster line says "Saved a folder for Adeyemi, Joy: the folder id …". In headless
+      Chrome at http://localhost:5178 (fresh profile, a fictional year set through the page's own store):
+      Set folder… on "Testcase, Joy" opened "Set a folder for Testcase, Joy" with focus in the field; a
+      Drive folder link and Enter closed it, saved `folderId` with no `folderName`, the row showed the id,
+      the callout went from 2 names to 1, and focus went to Set up folders…, not `<body>`.*
+- [x] A link that is not a folder (a Doc, an `/open?id=` link, a random address) is refused by name, and
+      nothing is saved.
+      *Evidence: `folder-one.test.mjs`: a Docs link, an `/open?id=` link, a Drive `/file/d/` link,
+      `https://example.com/folders/…`, a look-alike host, `javascript:…` and a plain word are each
+      `folder_not_a_folder`, the message opening with the value quoted, then why (e.g. "is an /open?id= link,
+      which can point to a file as easily as a folder"), ending "Nothing has been saved."; `store.update()`
+      is never called and the year deep-equals what it was. In the dialog the refusal is FORM-04's (field
+      `.invalid`, `aria-invalid`, "✕ …"), focus goes to the field, and it clears once the field would pass.
+      In headless Chrome: a Docs link, an `/open?id=` link and `https://example.com/whatever` each showed
+      its refusal under the field, and the student's `folderId` and the year's `rev` were unchanged.*
+- [x] Pick one folder saves the folder's id and name.
+      *Evidence: `folder-one.test.mjs`: a picked `{ id, name }` saves both `folderId` and
+      `folderName`; the Picker's answer handed to the dialog fills the field with the id, shows "Picked from
+      your Drive: <name>", focuses Save folder and writes nothing until it is pressed; a pick pasted over
+      with another folder keeps no name; each answer that is not a folder (none chosen, no key, not signed
+      in, a blocked window, no network) is said in the dialog with the field left alone; a picked folder
+      another student holds is refused naming them. `picker.test.mjs`: `pickFolders({ single: true })`
+      builds the Picker with no MULTISELECT_ENABLED, the constant title "Choose the student’s folder",
+      calls `beforeShow()` once just before `setVisible(true)` and never when no Picker opens, and answers
+      one folder at most; the range pick is unchanged. In headless Chrome, the dialog closed (as
+      `beforeShow()` closes it) and a fictional answer handed to `showFolderOnePick()` reopened it filled,
+      and Save folder saved `folderId` and `folderName`, the row showing the name. NOT TICKED: Google's real
+      Picker in one-folder mode needed a sign-in and the owner's Picker key: step 3 at the desk, passed
+      2026-12-17 (the run below).*
+- [x] The same folder given by a CSV row and by a pasted link stores the same `folderId` (a test).
+      *Evidence: `folder-one.test.mjs`, "the same folder given by a CSV row and by a pasted link": five
+      forms (`/drive/folders/<id>`, with `?usp=sharing`, `/drive/u/1/folders/<id>`, no scheme with a
+      trailing `/`, the bare id), each imported as a CSV folder cell through `importRoster()` and each pasted
+      through `saveFolderOne()`, all 25 pairs store the same `folderId`. A source check holds folder-one.js
+      to `folderFrom()` with no `/folders/` pattern or Drive id rule of its own.*
+- [x] No address is opened or fetched from the pasted text (a grep, and `addresses.test.mjs` passes).
+      *Evidence: `grep -nE "fetch\(|\bopen\(|location|history\.|\.href|\.src\b|innerHTML|import\(" 
+      app/shell/folder-one.js` and the same over roster.js's Set folder section: no match (exit 1). The
+      field's value goes only to `folderFrom()` (by way of `planFolderOne()` and `paintPicked()`).
+      `folder-one.test.mjs` runs addresses.test.mjs's kind of sink grep over both pieces and checks the one
+      call out of the section is `pickFolders({ single: true, beforeShow })`, handed no field text.
+      `node tools/tests/addresses.test.mjs`: all 5 `ok`, no new sink. In headless Chrome no request was
+      made between opening the dialog and saving (Resource Timing: none).*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: exit 0, "all passed", 41 test files including the new `folder-one.test.mjs` (19 `ok`);
+      `picker.test.mjs` 29 `ok` (2 new), `folder-gaps.test.mjs` passes with its interim-routing
+      expectations amended; `sw.test.mjs` passes with `portfolios-shell-v33` and `./shell/folder-one.js` on
+      SHELL. Conformance (`node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip
+      design/`): "0 violations · 1 warning", the untouched `mockups/interface.html:96 [SHAPE-01]`.*
+
+**At the desk** (laptop, Chrome; http://localhost:5178 after `node tools/serve.mjs`, then
+https://portfolios.hwgteach.com; signed in to Google). Use the test roster and test folders.
+
+1. Open a class with at least two students missing a folder. In the Roster callout, tap one name's
+   **Set folder…**: a dialog "Set a folder for <name>" opens with the cursor in the field.
+2. In Drive, copy one test folder's link (Share → Copy link, or the address bar inside the folder). Paste
+   it, **Save folder**. The student leaves the callout, and their row shows the folder's id (not its name).
+   Paste a Doc's link for another student: refused, naming the link; nothing saved.
+3. On the other student, **Set folder…** → **Pick one folder…**: the dialog steps aside and Google's
+   picker opens titled "Choose the student’s folder", allowing one folder only. Choose a test folder,
+   **Select**: the dialog comes back with the id in the field and "Picked from your Drive: <name>" under
+   it. **Save folder**: the row shows the folder's name.
+4. Pick one folder… again on a student, then **Cancel** in Google's picker: the dialog comes back as it
+   was, nothing saved.
+5. Record the counts, never the names.
+
+*Run 2026-12-17 (owner, laptop Chrome, localhost, real Picker): steps 1–4 pass. A pasted folder link
+saved and the row showed its id; a Doc's link was refused with nothing saved; the same folder pasted for a
+second student was refused (`folder_held`); Pick one folder… opened "Choose the student’s folder", and
+Select then Save folder saved the folder with its name; Cancel in the Picker left the dialog as it was,
+nothing saved. On the way, Set folder… first opened the class-wide "Choose the student folders" picker:
+the open tab was still on the v32 shell, and a reload brought v33 in.*
+
 ## Phase 3 — Print cover sheets
 
 *Goal: one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is

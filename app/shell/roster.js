@@ -7,7 +7,8 @@
   are roster-id-edit.js's. Set up folders (WO-2.3: Google's Picker; WO-2.4: the folders matched to
   students and confirmed) is last; its plan and its write are roster-folders.js's. Who has no folder yet
   (WO-2.7: a callout on the Roster and Print screens of a class, and a count per class on All classes)
-  follows the Roster screen; its list is folder-gaps.js's.
+  follows the Roster screen; its list is folder-gaps.js's. After it, Set folder (WO-2.5: one student's
+  folder, a pasted link or one pick), whose plan and write are folder-one.js's.
 
   Shaped like backup.js and year-picker.js: a shell feature in its own file, driven by the data-* hooks
   shell.js routes to it, the store handed in on every call (shell.js makes the one instance, and an
@@ -74,7 +75,7 @@
 import { openModal, closeModal } from './modal.js';
 import { announce } from './live-region.js';
 import {
-  readCsvFile, matchHeaders, planImport, importRoster, FIELDS, displayName, plural, MAX_FILE_BYTES,
+  readCsvFile, matchHeaders, planImport, importRoster, FIELDS, displayName, plural, MAX_FILE_BYTES, folderFrom,
 } from './roster-csv.js';
 import { idsOnPaper, describeIdEdit, planIdEdit, editStudentId } from './roster-id-edit.js';
 import {
@@ -87,6 +88,7 @@ import {
   planFolderSetup, defaultTicks, checkChoices, saveFolderSetup, savedWords,
 } from './roster-folders.js';
 import { folderGaps, classGapCounts, gapHeading, gapName, gapRowWords } from './folder-gaps.js';
+import { describeFolderOne, planFolderOne, saveFolderOne, folderOneSavedWords } from './folder-one.js';
 
 const MODAL_ID = 'rosterImportModal';
 const TITLE_ID = 'rosterImportTitle';
@@ -311,12 +313,11 @@ export function paintRoster(store, classId) {
   A callout is hidden while its class has nobody missing a folder; the All classes panel while no class on
   the tabs has a student.
 
-  SET FOLDER…, UNTIL WO-2.5. A single student's folder, pasted or picked, is WO-2.5's, and is not built. Each
-  name's Set folder… opens Set up folders… (the same `data-folders-setup` hook, so it is the same writing
-  control, refused in a read-only window), and the callout says so in words: choose that student's folder
-  in Google's picker, and the confirmation pairs it by name, or offers it by hand under "Students with no
-  folder from this pick". That fixes one student today, honestly labelled. WO-2.5 points these buttons at its
-  own dialog. No folder is written from here: the one write is still the folder dialog's Save.
+  SET FOLDER… (WO-2.5). Each name's Set folder… carries `data-folder-one="<student id>"` and opens that
+  student's own dialog (the "Set folder" section below): paste a link or id, or pick one folder. It is a
+  writing control (edit-strip.js WRITE_CONTROLS), refused in a read-only window. The student id is in the
+  page, never the URL. Set up folders… after the list is still the whole class in one pick. No folder is
+  written from here: the writes are each dialog's Save.
 
   Names are text (textContent), never markup: a student called `Bo <b>x</b>` is listed as that.
 */
@@ -345,7 +346,7 @@ function drawGapCallout(box, cls, gaps) {
     label.title = name;
     const set = el('button', 'class-action-btn', 'Set folder…');
     set.type = 'button';
-    set.setAttribute('data-folders-setup', '');
+    set.setAttribute('data-folder-one', s.id);
     set.setAttribute('aria-haspopup', 'dialog');
     /* The visible words first, so a voice-control user who says "Set folder" is understood (WCAG 2.5.3). */
     set.setAttribute('aria-label', 'Set folder for ' + name);
@@ -353,9 +354,8 @@ function drawGapCallout(box, cls, gaps) {
     list.append(item);
   }
   box.append(list);
-  box.append(el('p', 'gap-note', 'Set up folders… matches the whole class to its folders in one pick. Set '
-    + 'folder… opens the same picker for now: choose that student’s folder, then confirm it. Pasting one '
-    + 'student’s folder link is coming in a later update.'));
+  box.append(el('p', 'gap-note', 'Set folder… is one student: paste the link to their folder, or pick it '
+    + 'from your Drive. Set up folders… matches the whole class to its folders in one pick.'));
   const actions = el('div', 'gap-actions');
   const all = el('button', 'class-action-btn', 'Set up folders…');
   all.type = 'button';
@@ -396,6 +396,244 @@ export function paintFolderGaps(store, classId, known) {
     row.append(main, badge(words.tone, words.words, words.symbol));
     list.append(row);
   }
+}
+
+/* ── Set folder: one student's folder, a pasted link or one pick (WO-2.5) ──── */
+
+/*
+  Each name's Set folder… in a no-folder callout (above) opens this dialog for that one student: a field
+  for a Drive folder link or a folder id, and Pick one folder…, which opens Google's Picker for a single
+  folder and fills the field with its id, the name shown beneath. The rules, every refusal and the one
+  write are folder-one.js's; this draws them. Save folder is the one write, and nothing before it writes:
+  Escape, ✕ and Cancel leave the year as it was.
+
+  A PASTED LINK IS TEXT. It is read by folderFrom() (folder-one.js) and only its folder id is kept;
+  nothing here opens, fetches or navigates to it, and the field is never made into a link.
+
+  PICK ONE FOLDER… calls pickFolders() first, before any await, straight from shell.js's click listener,
+  for Set up folders…'s reason (picker.js, step 2: a sign-in window opens only inside the tap). The dialog
+  stays up while Google is asked for a token and the Picker is loaded, so an answer that opens no Picker
+  (no key, not signed in, no network) is said in the dialog. Only just before the Picker is shown does the
+  dialog close, so Google's frame is not under a modal's focus trap and no modal is stacked on another
+  (MODAL-06); when the Picker answers, the dialog opens again with the field as it was, or filled.
+
+  ONE EDITING WINDOW (WO-1.16). Set folder… and Save folder are on edit-strip.js's WRITE_CONTROLS and the
+  dialog is one of its WRITING_DIALOGS; becoming read-only forgets the student (forgetImport()), so a
+  Picker answer that arrives after it opens nothing.
+*/
+
+const ONE_MODAL_ID = 'folderOneModal';
+const ONE_TITLE_ID = 'folderOneTitle';
+const ONE_LEAD_ID = 'folderOneLead';
+const ONE_FIELD_ID = 'folderOneField';
+const ONE_INPUT_ID = 'folderOneInput';
+const ONE_PICKED_ID = 'folderOnePicked';
+const ONE_ERROR_ID = 'folderOneError';
+const ONE_NOTE_ID = 'folderOneNote';
+const ONE_PICK_ID = 'folderOnePickBtn';
+const ONE_SAVE_ID = 'folderOneSaveBtn';
+
+/* The student the dialog is for, from Set folder… until Save or a year change (forgetImport()):
+   { studentId, name, picked: { id, name } or null, opener }. */
+let folderOne = null;
+/* True from Pick one folder…'s tap until the Picker answers. */
+let folderOnePicking = false;
+
+function oneValues() {
+  const input = $(ONE_INPUT_ID);
+  return { text: input ? input.value : '', picked: folderOne ? folderOne.picked : null };
+}
+
+/* FORM-04 on the field: the .invalid border and wash, aria-invalid, and the ✕ line. */
+function oneFieldError(message) {
+  const field = $(ONE_FIELD_ID);
+  const input = $(ONE_INPUT_ID);
+  const error = $(ONE_ERROR_ID);
+  if (field) field.classList.toggle('invalid', !!message);
+  if (input) {
+    if (message) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+  if (error) {
+    error.textContent = message ? '✕ ' + message : '';
+    error.classList.toggle('hidden', !message);
+  }
+}
+
+/* The callout under the field, for what is not about the field: a Picker that could not open (caution,
+   ⚠) or a refusal of the save (danger, ✕). Hidden with no message. */
+function oneNote(message, tone) {
+  const box = $(ONE_NOTE_ID);
+  if (!box) return;
+  const danger = tone === 'danger';
+  box.className = 'pf-callout ' + (danger ? 'pf-callout-danger' : 'pf-callout-caution') + (message ? '' : ' hidden');
+  box.textContent = '';
+  if (message) startCallout(box, danger ? '✕' : '⚠').append(el('p', '', message));
+}
+
+/* The picked folder's name, under the field, while the field holds that folder's id; else hidden. A
+   folder chosen and then pasted over is no longer the picked one, and its name goes. */
+function paintPicked() {
+  const line = $(ONE_PICKED_ID);
+  if (!line) return;
+  const picked = folderOne && folderOne.picked;
+  const input = $(ONE_INPUT_ID);
+  const now = input ? folderFrom(input.value) : { kind: 'none' };
+  const holds = !!(picked && now.kind === 'id' && now.folderId === picked.id);
+  line.textContent = holds ? 'Picked from your Drive: ' + (picked.name || 'a folder with no name') : '';
+  line.title = holds ? line.textContent : '';
+  line.classList.toggle('hidden', !holds);
+}
+
+/*
+  Set folder…: the dialog for the student `studentId`, empty, focused on the field. Opens nothing for a
+  student who is not in the year or has a folder already (changing one is WO-2.6's); returns whether it
+  opened.
+*/
+export function openFolderOne(store, opener, studentId) {
+  const about = describeFolderOne(store.getDoc(), studentId);
+  if (!about.found || about.hasFolder) return false;
+  folderOne = { studentId, name: about.name, picked: null, opener };
+  const title = $(ONE_TITLE_ID);
+  if (title) title.textContent = 'Set a folder for ' + about.name;
+  const lead = $(ONE_LEAD_ID);
+  if (lead) {
+    lead.textContent = about.name + ' has no folder yet. Paste the link to their portfolio folder in Drive, or '
+      + 'pick it from your Drive. It is saved when you press Save folder, and not before.';
+  }
+  const input = $(ONE_INPUT_ID);
+  if (input) input.value = '';
+  oneFieldError('');
+  oneNote('');
+  paintPicked();
+  openModal(ONE_MODAL_ID, opener);
+  /* To the field, not the ✕ that modal.js would focus first: pasting is the first thing to do. */
+  if (input) input.focus({ preventScroll: true });
+  return true;
+}
+
+/* As the field is typed or pasted into: the picked name follows the field, and an error already shown
+   clears the moment the field would pass (FORM-08). */
+export function changeFolderOneInput(store) {
+  if (!folderOne) return;
+  paintPicked();
+  const field = $(ONE_FIELD_ID);
+  if (!field || !field.classList.contains('invalid')) return;
+  const plan = planFolderOne(store.getDoc(), folderOne.studentId, oneValues());
+  if (plan.ok || !plan.field) oneFieldError('');
+}
+
+/* What the dialog says for a Picker answer that is not a folder: { message } or null for a folder or a
+   cancel. Pure, so the tests can read it. Each one says the paste still works, since it needs no Google. */
+export function folderOnePickWords(out) {
+  if (!out) return null;
+  if (out.ok) {
+    return out.folders.length ? null : 'Nothing you chose was a folder, so nothing came back. Pick the student’s '
+      + 'folder itself, or paste its link. Nothing has been saved.';
+  }
+  if (out.reason === 'cancelled') return null;
+  if (out.reason === 'no_key') {
+    return 'Picking a folder uses Google’s file picker, and this copy of Portfolios does not have the Google key '
+      + 'it needs yet. Whoever runs this copy adds it once. Pasting the folder’s link works without it.';
+  }
+  if (out.reason === 'network') {
+    return 'Picking a folder needs Google, and it could not be reached. Check the network: some school networks '
+      + 'block Google. Pasting the folder’s link works without it.';
+  }
+  if (out.signIn === 'popup_blocked') {
+    return 'The browser blocked Google’s sign-in window. Tap Pick one folder… again: Google’s sign-in is ready '
+      + 'now, so it opens. If it is blocked again, allow pop-ups for Portfolios.';
+  }
+  return 'Picking a folder needs you signed in to Google, and the sign-in did not finish. Tap Pick one folder… '
+    + 'again to sign in, or sign in from Settings first. Pasting the folder’s link works without it.';
+}
+
+/*
+  Pick one folder…'s tap. CALLED STRAIGHT FROM shell.js's CLICK LISTENER, and pickFolders() is the first
+  thing it calls, before any await (see the section's header). Returns pickFolders()'s answer, or null
+  for a tap with no dialog open or while the Picker is already out.
+*/
+export async function pickOneFolder(store) {
+  if (!folderOne || folderOnePicking) return null;
+  folderOnePicking = true;
+  const asked = folderOne;
+  let closed = false;
+  let out;
+  try {
+    out = await pickFolders({ single: true, beforeShow: () => { closed = true; closeModal(ONE_MODAL_ID); } });
+  } finally {
+    folderOnePicking = false;
+  }
+  /* The year changed, or this window became read-only, while the Picker was out: nothing to go back to. */
+  if (folderOne !== asked) return out;
+  showFolderOnePick(out, store, closed);
+  return out;
+}
+
+/*
+  The Picker's answer, in the dialog (opened again first when it made way for the Picker). A folder fills
+  the field with its id and shows its name, and is checked at once against the year (a folder another
+  student holds is said now, not at Save); anything else is said in the callout, and the field is left as
+  it was. Exported for the tests. Writes nothing.
+*/
+export function showFolderOnePick(out, store, reopen) {
+  if (!folderOne) return false;
+  if (reopen) openModal(ONE_MODAL_ID, folderOne.opener);
+  const input = $(ONE_INPUT_ID);
+  if (out && out.ok && out.folders.length) {
+    const f = out.folders[0];
+    folderOne.picked = { id: f.id, name: f.name || '' };
+    if (input) input.value = f.id;
+    oneNote('');
+    paintPicked();
+    const plan = planFolderOne(store.getDoc(), folderOne.studentId, oneValues());
+    oneFieldError(plan.ok || !plan.field ? '' : plan.message);
+    if (!plan.ok && !plan.field) oneNote(plan.message, 'danger');
+    announce(plan.ok ? 'Picked ' + (f.name || 'a folder with no name') + ' for ' + folderOne.name + '. Press Save '
+      + 'folder to save it.' : plan.message);
+    const next = plan.ok ? $(ONE_SAVE_ID) : input;
+    if (next) next.focus({ preventScroll: true });
+    return true;
+  }
+  const words = folderOnePickWords(out);
+  oneNote(words || '', 'caution');
+  if (words) announce(words);
+  const pick = $(ONE_PICK_ID);
+  if (pick) pick.focus({ preventScroll: true });
+  return false;
+}
+
+/*
+  Save folder: the one write the dialog makes, through folder-one.js saveFolderOne(), which checks the
+  field again against the year as it is now and calls store.update() once. Returns { classIds, studentId }
+  (every class on the tabs holding the student, for the Roster screen's line) or null when nothing was
+  saved: the field or the callout says why, and the live region says it (FORM-09).
+*/
+export function commitFolderOne(store) {
+  if (!folderOne) {
+    const message = 'The school year this was opened in is no longer open, so nothing has been saved. Close '
+      + 'this and choose the student again.';
+    oneNote(message, 'danger');
+    announce(message);
+    return null;
+  }
+  const out = saveFolderOne(store, folderOne.studentId, oneValues());
+  if (!out.ok) {
+    oneFieldError(out.field ? out.message : '');
+    oneNote(out.field ? '' : out.message, 'danger');
+    if (out.field) { const input = $(ONE_INPUT_ID); if (input) input.focus({ preventScroll: true }); }
+    announce(out.message);
+    return null;
+  }
+  const doc = store.getDoc();
+  const classIds = (doc && Array.isArray(doc.classes) ? doc.classes : [])
+    .filter((c) => c && !c.archived && Array.isArray(c.roster) && c.roster.includes(out.studentId)).map((c) => c.id);
+  const message = folderOneSavedWords(out);
+  lastStatus = { classIds, message };
+  folderOne = null;
+  closeModal(ONE_MODAL_ID);
+  announce(message);
+  return { classIds, studentId: out.studentId };
 }
 
 /* ── the import dialog ─────────────────────────────────────────────────────── */
@@ -1247,6 +1485,8 @@ export function forgetImport() {
   importInto = '';
   /* Folders matched against the year that was open (WO-2.4): Save then says so and writes nothing. */
   folderSetup = null;
+  /* One student's folder dialog (WO-2.5), for the same reason: the student may not be in the year now. */
+  folderOne = null;
 }
 
 /* What the Roster screen says was just done, shown on the Roster screen of `classIds` only: an import,

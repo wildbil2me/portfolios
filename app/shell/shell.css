@@ -615,6 +615,11 @@ button, input, select, textarea { font-family: inherit; }
 .gap-item .class-action-btn { flex-shrink: 0; }
 .pf-callout .gap-note { margin-top: 8px; }
 .gap-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+/* One student's folder (WO-2.5): Pick one folder… under the field, an outline `.class-action-btn` (44px in
+   the coarse block), spaced from the field as the field is from the lead. The picked folder's name is a
+   `.field-hint` under the field, cut like a name (LIST-04), its whole text in its title. */
+.modal-body .folder-one-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.folder-one-picked { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -666,6 +671,8 @@ button, input, select, textarea { font-family: inherit; }
   .roster-note { font-size: 13px; }
   /* WO-2.7: the no-folder callout on a panel is .pf-callout (13px above), its Set folder… and Set up
      folders… are .class-action-btn (44px above), and All classes' rows are .row (56px above). */
+  /* WO-2.5: Set folder's dialog adds no new control: its field is .field-input and its Pick one folder…
+     and Save folder are .class-action-btn, all 44px above. */
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }
