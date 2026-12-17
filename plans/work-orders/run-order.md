@@ -21,7 +21,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
    filing both stand on them.
 4. **Deferral candidates last in their block** (marked ✂), so trimming them at the Dec 23 review blocks
    nothing that follows.
-5. **WO-4.2 and WO-4.10 wait for the field test's numbers** and are revised from them before they run.
+5. **WO-4.2 and WO-4.10 waited for the field test's numbers**, and were revised from them on 2026-12-16.
 
 ## The order
 
@@ -33,7 +33,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 3 | WO-3.3 Stamp page 1 | M | 🚩 | WO-3.2 | |
 | 4 | WO-3.4 Read a code, and preflight | M | 🚩 | WO-3.3 | |
 | 5 | WO-3.5 One PDF per class, padded for duplex | S | | WO-3.4 | Book the copier sitting now |
-| 6 | WO-4.1 Field test on real paper | M | 🚩 | WO-3.5 | 🙋 the owner's sitting; rows 7–22 go on meanwhile |
+| 6 | WO-4.1 Field test on real paper | M | 🚩 | WO-3.5 | 🙋 the owner's sitting, held 2026-12-16 |
 | | **B. Sign-in and folders** | | | | |
 | 7 | WO-2.1 Google sign-in | M | | WO-1.18 | |
 | 8 | WO-2.2 Sign-out and an expired token | S | | WO-2.1 | |
@@ -53,15 +53,15 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 20 | WO-3.9 Export the chosen tab, kept as the snapshot | M | | WO-3.7 | Corrects the route A text |
 | 21 | WO-3.10 Warn when the stamp areas hold something | S | | WO-3.4, WO-3.9 | |
 | 22 | WO-3.11 Choose the students | S | | WO-3.5, WO-2.7 | |
-| 23 | WO-3.12 Print, confirm, record | M | 🚩 | WO-3.8, 3.10, 3.11, WO-4.1 | Waits for the field test |
+| 23 | WO-3.12 Print, confirm, record | M | 🚩 | WO-3.8, 3.10, 3.11, WO-4.1 | |
 | | **E. Split and review** | | | | |
-| 24 | WO-4.2 Read every page: crop, then deep pass | M | | WO-4.1 | Revised from the field test first |
+| 24 | WO-4.2 Read every page: crop, then deep pass | M | | WO-4.1 | Revised from the field test, 2026-12-16 |
 | 25 | WO-4.4 Every page kept, blanks labelled | S | 🚩 | WO-4.2, WO-4.3 | |
 | 26 | WO-4.7 The review screen | M | | WO-4.2, WO-4.5 | |
 | 27 | WO-4.6 The arithmetic on screen | S | 🚩 | WO-4.5, WO-4.7 | |
 | 28 | WO-4.8 Move, merge, split, assign | L | | WO-4.7 | |
 | 29 | WO-4.11 Already filed, shown as `(2)` | S | | WO-4.7 | |
-| 30 | WO-4.10 Memory, measured and said | M | | WO-4.2, WO-4.7 | Revised from the field test first |
+| 30 | WO-4.10 Memory, measured and said | S | | WO-4.2, WO-4.7 | ✂ Revised from the field test, then cut down, 2026-12-16 |
 | 31 | WO-4.9 Mixed classes and assignments in one scan | S | | WO-4.7 | ✂ |
 | | **F. File to Drive** | | | | |
 | 32 | WO-5.2 Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.2 | Test folders only until row 34 |

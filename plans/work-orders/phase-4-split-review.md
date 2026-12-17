@@ -9,8 +9,8 @@ review screen), [`../../docs/core-contract.md`](../../docs/core-contract.md) § 
 nothing), and rubricPrint `docs/decisions.md` §3, §5, §12, §28 and § Known limits.
 
 *Written 2026-12-15, before the phase opened (the owner's call), so the Dec 23 review can size Ship 1 on
-work orders. **WO-4.2 and WO-4.10 are provisional**: they depend on what the field test (WO-4.1) measures,
-and are revised in its maintenance step before either runs. The rest depend only on the rules, which the
+work orders. **WO-4.2 and WO-4.10 were provisional** until the field test (WO-4.1) measured what they
+needed; both were revised from it on 2026-12-16. The rest depend only on the rules, which the
 field test does not move.*
 
 **What this phase rests on.** A split is a **proposal**, and the review is where a person accepts it
@@ -39,7 +39,7 @@ renders the smallest thing it can, into one reused canvas, and releases each pag
 | # | Work order | Size | 🚩 | Depends on |
 |---|---|---|---|---|
 | 1 | [WO-4.1](#wo-41--field-test-on-real-paper) Field test on real paper | M | 🚩 | WO-3.5 |
-| 2 | [WO-4.2](#wo-42--read-every-page-the-crop-first-then-the-deep-pass) Read every page: the crop first, then the deep pass *(provisional)* | M | | WO-4.1 |
+| 2 | [WO-4.2](#wo-42--read-every-page-the-crop-first-then-the-deep-pass) Read every page: the crop first, then the deep pass | M | | WO-4.1 |
 | 3 | [WO-4.3](#wo-43--the-boundary-rule) The boundary rule | S | 🚩 | WO-3.1 |
 | 4 | [WO-4.4](#wo-44--every-page-kept-blanks-labelled) Every page kept, blanks labelled | S | 🚩 | WO-4.2, WO-4.3 |
 | 5 | [WO-4.5](#wo-45--quarantine-dont-refuse) Quarantine, don't refuse | M | 🚩 | WO-4.3 |
@@ -47,7 +47,7 @@ renders the smallest thing it can, into one reused canvas, and releases each pag
 | 7 | [WO-4.7](#wo-47--the-review-screen) The review screen | M | | WO-4.2, WO-4.5 |
 | 8 | [WO-4.8](#wo-48--move-merge-split-assign) Move, merge, split, assign | L | | WO-4.7 |
 | 9 | [WO-4.9](#wo-49--mixed-classes-and-assignments-in-one-scan) Mixed classes and assignments in one scan | S | | WO-4.7 |
-| 10 | [WO-4.10](#wo-410--memory-measured-and-said) Memory, measured and said *(provisional)* | M | | WO-4.2, WO-4.7 |
+| 10 | [WO-4.10](#wo-410--memory-measured-and-said) Memory, measured and said | S | | WO-4.2, WO-4.7 |
 | 11 | [WO-4.11](#wo-411--already-filed-shown-as-2) Already filed, shown as `(2)` | S | | WO-4.7 |
 
 *WO-4.3 and WO-4.5 are pure logic and can be built as soon as WO-3.1 exists, in parallel with Phase 3's
@@ -61,7 +61,7 @@ unresolved range by hand cannot: without it, an absent-then-late student's sheet
 
 ## WO-4.1 — Field test on real paper
 
-**Ship** 1 · **Status** ✅ DONE — 2026-12-16 *(revising WO-4.2 and WO-4.10 is carried forward: the notes for it are in `docs/field-test-2026-12-16.md` § For WO-4.2 and WO-4.10, and both still say "provisional")* · **Size** M · 🚩 · **Depends on** WO-3.5
+**Ship** 1 · **Status** ✅ DONE — 2026-12-16 *(WO-4.2 and WO-4.10 revised from it, 2026-12-16)* · **Size** M · 🚩 · **Depends on** WO-3.5
 **Closes roadmap** Phase 4 → "🚩 **Field test on real paper before building the full pipeline**: print,
 mark, scan at 300 dpi on the school copier, decode in the browser. Measure hit rate, time and memory per
 page."
@@ -119,33 +119,77 @@ class is printed, the reader must read those sheets forever (qr-spec.md § 8).
 
 ## WO-4.2 — Read every page: the crop first, then the deep pass
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.1 · *provisional until WO-4.1's
-maintenance step*
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.1 · *revised 2026-12-16 from the
+field test ([`../../docs/field-test-2026-12-16.md`](../../docs/field-test-2026-12-16.md) § For WO-4.2 and
+WO-4.10)*
 **Closes roadmap** Phase 4 → "Decode the fixed rectangle first, Otsu-threshold the crop, then decode; a deep
 full-page pass only for pages that fail (rubricPrint §12)."
 
-**Why it exists.** The crop path is fast and cheap and should catch every sheet. A code that it misses (a
-crooked feed, a sheet scanned upside down) still has to be found, but the full-page pass roughly doubles
-time and memory, so it runs only on the pages that need it (rubricPrint § Known limits).
+**Why it exists.** The crop path is fast and cheap, and on the school copier it read 30 of 30 covers in each
+of two passes. That included a pen cross over the code, a crumpled sheet and a sheet folded in quarters. A
+code it misses (a crooked feed, a sheet fed upside down) still has to be found. But a full-page pass costs
+far more time and memory, so it runs only when the crop came up short (rubricPrint § Known limits).
 
-**Reference.** WO-3.4's `readCode()`; rubricPrint `tools/lib/pdf.mjs` (its deep pass) and § Known limits;
-WO-4.1's field-test numbers.
+**What the field test settled (2026-12-16).**
+- **A page printed at "Fit to printable area" is the normal input**, not an edge case. That's the copier's
+  default, buried in a hidden setting. It shrank every code by up to 8% and moved it up to 0.3 in: the codes
+  landed at x 7.07–7.92, y 0.51–1.39 in, against the placed 7.30–8.10, 0.30–1.10. The crop window
+  (qr-spec.md § 4: x 0.65–1.00, y 0.00–0.30 of the page) held them all, with at least 0.5 in to spare on
+  every side. **The window is not narrowed.**
+- **The copier saves each page sideways**, 11.00 × 8.50 in with a rotation in the file. pdf.js applied it,
+  and the reader handled it.
+- **No cover needed the deep pass**, so the field test sets no resolution for it. Use rubricPrint's
+  **200 dpi** (`tools/split.mjs`), and revisit it only if a real miss shows a reason.
+
+**When the deep pass runs.** As first written, this work order sent every page with no code in the crop to
+the deep pass. **That is almost every page**: only covers carry a code, so on a two-page assignment half
+the stack, and on a five-page one four fifths of it, would be read twice. rubricPrint's split rules this
+out in so many words (`tools/split.mjs`: "most pages are meant to have no code, so falling back on every
+miss would spend the expensive pass on the large majority of the stack"). So, as rubricPrint does:
+1. Every page is read through the crop.
+2. **Only if fewer covers were found than expected**, the deep pass runs on the pages that found none, and
+   the count is checked again. **Expected is the number of covers printed for this assignment and not yet
+   filed**, from the record (WO-3.12, WO-5.4); the caller passes it in.
+3. **A make-up scan** carries a few of those, so it always looks short, and its pages without a code are
+   all deep-read. That's intended: the scan is small, so it costs little.
+4. A cover still missed after that joins the previous student's section. The review shows it, and the
+   teacher fixes it by hand with WO-4.8's move, split and assign. **There is no "Look harder" button**
+   (decided 2026-12-16; easy to add if testers ask for it).
+
+**Reference.** WO-3.4's `readCode()` and `CROP`; rubricPrint `tools/split.mjs` (the two passes and when the
+second runs) and `tools/lib/pdf.mjs`; the field-test record above.
 
 **Deliverables**
-- `app/core/pdf/read-scan.js`: `readScan(libs, scanBytes, canvas, onProgress)` → one result per page:
-  `{ page, text | null, path: 'crop' | 'deep' | 'none' }`. Every page goes through `readCode()`; only a page
-  with no code there gets the deep pass (full page at a resolution WO-4.1 sets, Otsu, jsQR; also tried
-  rotated 180°). Progress is reported per page.
-- On `/spike/pdf-check/`: the field-test scan read end to end, with the count found on each path.
+- `app/core/pdf/read-scan.js`: `readScan(libs, scanBytes, canvas, { expected, onProgress })` → one result
+  per page, `{ page, text | null, path: 'crop' | 'deep' | 'none' }`. It follows the steps above. The
+  deep pass is the full page at 200 dpi, Otsu then the raw greys, as `readCode()` does, and tried rotated
+  180° too. Progress is reported per page and per pass.
+- **Memory, kept flat from the start** (moved here from WO-4.10, 2026-12-16): one canvas for the crop reads
+  and one for the deep pass, reused across pages, and `page.cleanup()` after each page. A tab that runs out
+  of memory reloads, and the review is lost.
+- On `/spike/pdf-check/`: a scan read end to end, with the count found on each path.
 
 **Out of scope**
-- What a result means (WO-4.3, WO-4.5). Memory work beyond releasing each page (WO-4.10).
+- What a result means (WO-4.3, WO-4.5). Measuring memory and stating it on screen (WO-4.10).
+- Changing the crop window or the symbol: qr-spec.md § 8, the field test's verdict, keeps both.
 
 **Acceptance**
-- [ ] On the field-test scan, every page whose code was readable by eye is found by one path or the other,
-      and the counts per path are recorded in `TESTING.md`.
-- [ ] A sheet scanned upside down is found by the deep pass.
-- [ ] Only pages the crop missed are given the deep pass (the per-page `path`).
+- [ ] A test page shrunk to 92% about its centre, as Fit to printable area does, is read on the crop path.
+      So is one shrunk to 90%, as margin.
+- [ ] A page saved sideways (11 × 8.5 in with a rotation in the file, as the copier writes it) is read on
+      the crop path.
+- [ ] With `expected` met by the crop, no page is deep-read (every `path` is `crop` or `none`). With one
+      cover short, only the pages the crop found nothing on are deep-read.
+- [ ] A cover fed upside down, and one whose code was moved outside the crop window, are found by the deep
+      pass and marked `deep`.
+- [ ] A make-up scan (fewer covers than expected) deep-reads only its pages with no code, and finds every
+      cover on them.
+- [ ] One crop canvas and one deep canvas are created per scan, whatever its length, and every page is
+      cleaned up after it's read (a test counts both).
+- [ ] `CROP` is unchanged (x 0.65–1.00, y 0.00–0.30): a test holds it to qr-spec.md § 4.
+- [ ] 🙋 On the laptop, a real scan of a class at the copier's defaults is read end to end. Every cover is
+      found, and the counts per path are recorded in `TESTING.md` (a re-read of a field-test scan kept in
+      `data/` will do).
 - [ ] `node tools/test.mjs` passes, and the seam check passes.
 
 ---
@@ -376,34 +420,59 @@ it; the screen has to make it readable.
 
 ## WO-4.10 — Memory, measured and said
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.2, WO-4.7 · *provisional until
-WO-4.1's maintenance step*
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · ✂ · **Depends on** WO-4.2, WO-4.7 · *revised 2026-12-16
+from the field test, and cut down the same day: the reused canvas and `page.cleanup()` moved into WO-4.2,
+leaving the measuring and the sentence. It is a trim candidate at the Dec 23 review* ([`../../docs/field-test-2026-12-16.md`](../../docs/field-test-2026-12-16.md) § For WO-4.2 and
+WO-4.10)*
 **Closes roadmap** Phase 4 → "Memory: one reused canvas, render the crop not the page where possible, release
 each page. State the limit found in the field test in the app's own words."
 
 **Why it exists.** rubricPrint's memory was native, in canvases and pdf.js's rendering, and capping the
 JavaScript heap made it worse (§ Known limits). A browser tab that runs out does not fail politely: it
 reloads, and the review is gone. So the reader keeps memory flat, and the app says plainly how big a scan
-this device can take.
+it has been seen to handle.
+
+**What the field test settled (2026-12-16).**
+- **The crop path is already light.** A 62-page scan (30 students, two pages each, plus one extra sheet)
+  peaked at about **228 MB** in Chrome's Task Manager, and the JS heap at 144–182 MB, settling at 87–105 MB.
+  It took about 6 s, under 0.17 s for any one page. rubricPrint's ~1.7 GB for 35 students was Node
+  rendering whole pages; WO-3.4's reader already renders only the crop.
+- **No limit was found.** 62 pages was the largest scan tried, not the most this laptop can take, so the
+  app can't yet state a limit "found in the field test". It states what was **tried**, and the larger runs
+  below supply the rest.
+- **The deep pass wasn't exercised** (no cover needed it), so its memory is unmeasured. Under WO-4.2's
+  revision it runs only on a short count, but a run where it does run is the worst case to measure.
+- **How to measure:** Chrome's Task Manager, "Memory footprint" for the tab, read by hand. This Chrome has no
+  `performance.measureUserAgentSpecificMemory()`, and the JS heap figure is a rounded hint that misses
+  canvas and image memory.
 
 **Reference.** rubricPrint § Known limits (the three untested fixes: render the crop, `page.cleanup()` per
-page, one reused canvas); WO-4.1's measurements.
+page, one reused canvas); the field-test record above.
 
 **Deliverables**
-- **One canvas** for the crop reads and one for the deep pass, reused across pages; `page.cleanup()` after
-  each page; thumbnails rendered small, once, and kept as compressed images, not canvases.
-- **Measured** on the laptop for a 35-student scan and the largest scan WO-4.1 allows, before and after, in
-  `TESTING.md`.
-- **Said in the app**: on the File screen, one sentence with the limit as measured ("A scan of one class, up
-  to about N pages, works on this laptop. Scan a larger stack in parts."), from the measurement, not a guess.
-- If the scan is over the stated limit, the File screen says so before reading starts, and lets the teacher
-  go ahead anyway.
+- **Measured** on the laptop, by Task Manager, in `TESTING.md`. Three scans:
+  - a class-sized scan (the field test's 62 pages will do);
+  - a stack of about 200 pages (several classes, or a five-page assignment);
+  - a class where several covers need the deep pass, fed upside down.
+- **Said in the app**: on the File screen, one plain sentence from those measurements, e.g. "Scans of up to
+  about N pages have been read on this laptop. Scan a larger stack in parts." N is the largest scan
+  measured, never a guess.
+- If the scan is over N pages, the File screen says so before reading starts, and lets the teacher go ahead
+  anyway.
+
+**If trimmed** (the Dec 23 review): the File screen still states the field test's size in a fixed sentence,
+"Scans of up to about 60 pages have been read on this laptop.", added by the File screen's own work order,
+and there's no over-size warning.
+
+**Out of scope**
+- Making the field test's numbers smaller for their own sake: 228 MB for a class is not a problem on the
+  laptop. The work is keeping memory flat as the stack grows, and saying the size honestly.
 
 **Acceptance**
-- [ ] Peak memory for the 35-student scan is recorded before and after, and it does not grow with page count
-      on the crop path (the per-page figures).
-- [ ] The File screen states the limit in plain words, matching `TESTING.md`.
-- [ ] An over-limit scan is warned about, not refused.
+- [ ] Peak memory for each of the three scans is recorded in `TESTING.md`. On the crop path it does not grow
+      with page count: the 200-page scan's peak is within reach of the class scan's, not three times it.
+- [ ] The File screen states the size in plain words, matching `TESTING.md`.
+- [ ] An over-size scan is warned about, not refused.
 - [ ] `node tools/test.mjs` passes.
 
 ---

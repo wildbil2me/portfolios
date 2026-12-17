@@ -49,7 +49,12 @@ print record), names, and dates.
 
 The reader must keep reading every sheet ever printed, so these rules never narrow:
 
-1. **Decode** the crop window (§ 4). If nothing decodes, run the full-page deep pass (rubricPrint §12).
+1. **Decode** the crop window (§ 4). If fewer covers were found than expected, run the full-page deep pass
+   on the pages where nothing decoded (rubricPrint §12 and `tools/split.mjs`). *(Changed 2026-12-16, with
+   WO-4.2's revision. This rule used to run the deep pass on every page where nothing decoded, which is
+   almost every page, since only covers carry a code. The change is about when the deep pass runs. It
+   doesn't narrow what can be read: every code the old rule would find, a short count still sends to the
+   deep pass.)*
 2. **Not starting with `PF`** → not ours. **Ignored**: it does not start a section. A QR a student
    pasted into their work, or one in the prompt, is just a picture.
 3. **`PF` followed by anything other than `1|`** → a format this build does not know: `unknown_format`,

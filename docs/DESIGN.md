@@ -282,7 +282,11 @@ Rules carried over from hwg-rubricPrint (see "Lessons from hwg-rubricPrint" belo
 ### Splitting rules
 
 - **Decode the known rectangle first.** Crop page 1's code area, Otsu-threshold the crop, then decode
-  (rubricPrint §12: 2/5 → 5/5 on real paper). Only pages that fail get a full-page deep pass.
+  (rubricPrint §12: 2/5 → 5/5 on real paper). The full-page deep pass runs **only when fewer covers were
+  found than expected**, and then only on the pages the crop found nothing on (rubricPrint `tools/split.mjs`).
+  *(Changed 2026-12-16, when WO-4.2 was revised from the field test. This line used to say "Only pages that
+  fail get a full-page deep pass". Only covers carry a code, so nearly every page "fails" the crop, and that
+  rule would have deep-read most of the stack. rubricPrint never did that.)*
 - A page with a valid code **starts a new section**; that section runs until the next coded page. Nothing else
   is inferred (rubricPrint §3).
 - The **cover sheet stays in the saved file** (it is also the prompt, and students may write on it).
