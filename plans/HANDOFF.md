@@ -1,48 +1,58 @@
-# Handoff — 2026-12-16
+# Handoff — 2026-12-17
 
 A note for picking this up on another machine. Delete or rewrite it once it has been read; the
 work orders and [ROADMAP.md](ROADMAP.md) stay the record.
 
 ## Where things stand
 
-- **WO-2.2** (sign-out and an expired token): committed, `🔨 IN PROGRESS`. Lines 1, 2, 3, 5 and 6 are
-  ticked. **Line 4 is owed:** a real revoke mid-session (sign in, remove the app's access in the Google
-  account's security settings, then try a Drive action: it should ask to sign in again). That needs a
-  Drive call, which arrives with WO-2.3. When it passes: tick line 4 here and in `TESTING.md` § WO-2.2,
-  set `✅ DONE`, tick the roadmap box "Sign-out and expired token handled as a foreground act…" (Phase 2),
-  recount the dashboard, and add the changelog entry drafted in
-  `.claude/dispatch/WO-2.2-result-2.md`.
-- **WO-2.3** (the Picker) is next in the run order. Its dependency, WO-2.1, is done, and the Picker key is
-  in `app/shell/google-config.js` (commit "Picker API key for WO-2.3"). Start it from a fresh chat with
-  `/wo WO-2.3`.
-- **WO-4.1** is done (2026-12-16): 30 of 30 on both scans, the symbol stands
-  (`docs/field-test-2026-12-16.md`). Still owed from it: revising WO-4.2 and WO-4.10 from the
-  measurements, before either runs.
-- If the Picker key isn't usable yet, WO-4.3, WO-5.1 and WO-2.7 also have their dependencies met.
+- **WO-3.6** (choose the prompt Doc): committed as `b3a86f7`, verdict **PASS WITH MANUAL CHECKS**, Status
+  still `🔍 AWAITING VERDICT`. Lines 2, 3 and 5 were verified; nothing is ticked yet. **The owner's hand
+  run is owed**: the 👤 steps in `.claude/dispatch/WO-3.6-verdict.md` (and `TESTING.md` § WO-3.6), at
+  localhost:5178 and then on the live site. It covers lines 1 and 4 (Google's real Picker lists Docs
+  only; a real Doc's name shows).
+- **The maintenance step for WO-3.6 has not been applied.** After the hand run passes, apply it all at
+  once:
+  - tick all five Acceptance lines in `plans/work-orders/phase-3-print.md` and set `✅ DONE — <date>`;
+  - tick lines 1 and 4 in `TESTING.md` § WO-3.6 (2, 3 and 5 are already ticked there);
+  - tick the roadmap box "🚩 **Choose the prompt Doc in the Picker.**" and recount the dashboard
+    (Phase 3 to 4/10, Overall to 44/94);
+  - add this changelog entry under `## [Unreleased]`, drafted by the orchestrator:
+
+    ```
+    ### Choose the prompt — 2026-12-17
+
+    - The Print screen of a class starts with its first step (WO-3.6): Choose the prompt… opens Google's
+      picker on Google Docs only (folders can be opened, never chosen), and the chosen Doc's name shows with
+      Change… to pick another. Cancelling changes nothing. There is no box to paste a link: under
+      `drive.file` only a picked Doc can be read. The choice is held for the session, per class, and nothing
+      is saved; the rest of the screen says what comes next. The no-folder callout stays above it.
+      `pickDoc()` in app/shell/picker.js, app/shell/print.js. Shell cache v35.
+    ```
+- **Next after that:** WO-3.7 (the Doc's tabs) and WO-3.8 (the assignment), rows 18 and 19 of
+  `plans/work-orders/run-order.md`. Each depends only on WO-3.6, so neither can start until it is done.
+- **WO-2.2** stays `🔨 IN PROGRESS`; its owed line 4 (a real revoke) now runs with WO-5.6's 🙋 line, so
+  `/wo next` passes over it.
 
 ## Before anything else on the new machine
 
-1. **Check the Picker key's restrictions** in the Cloud console (APIs & Services → Credentials). The
-   repo is public, so the key is readable by anyone. It must allow only the websites
-   `https://portfolios.hwgteach.com/*` and `http://localhost:5178/*`, and only the Google Picker API.
-2. **Serve on port 5178** (`node tools/serve.mjs`). The OAuth origins and browser storage are keyed to it.
-3. **Browser storage does not travel.** The year (classes, students, folders) lives in that browser's
+1. **Pull**, and **serve on port 5178** (`node tools/serve.mjs`). The OAuth origins and browser storage
+   are keyed to it.
+2. **Browser storage does not travel.** The year (classes, students, folders) lives in that browser's
    IndexedDB. Restore it from a Settings backup, or start a fresh year from the fictional sample in
-   `c:\dev\hwg-rubricPrint\data\planbook-sample-backup.json`. Nothing real goes in the repo; real data
-   goes in `data/` (ignored).
-4. **A stale page means the service worker**, not the server. If a screen looks out of date, open
-   DevTools → Application → Service workers, tick Update on reload (or Unregister), and reload. Cache
-   storage should show the `CACHE` name in `app/sw.js` (now `portfolios-shell-v25`). A reload signs you
-   out of Google, so do this before signing in.
-5. **`node tools/test.mjs`** before every push.
+   `c:\dev\hwg-rubricPrint\data\planbook-sample-backup.json`. Nothing real goes in the repo.
+3. **A stale page means the service worker.** The cache should read `portfolios-shell-v35` (DevTools →
+   Application → Cache storage). If not: Service workers → Update on reload (or Unregister), and reload.
+   A reload signs you out of Google, so do this before signing in.
+4. **`node tools/test.mjs`** before every push.
 
 ## Working agreements that live outside the repo
 
-These were kept in Claude's memory on the old machine, which does not travel:
+Claude's memory does not travel between machines:
 
 - **Each `/wo` is started by the owner from a fresh chat.** Claude doesn't dispatch the next work order
   unasked.
+- **The 👤 checklist opens by saying whether there is work**: "You have N things to run" or "Nothing for
+  you to run".
 - Nothing is ticked, committed or pushed without the owner's say-so (also in `CLAUDE.md`).
-- `.claude/settings.local.json` is ignored, so permission settings start fresh on the new machine.
 - `c:\dev\hwg-rubricPrint` (its `docs/decisions.md`) is the field-tested source cited as "rubricPrint §n".
   Clone it beside this repo.
