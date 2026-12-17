@@ -9,6 +9,16 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Change a student's folder later — 2026-12-17
+
+- A student's folder can be changed or removed later (WO-2.6). The Roster row of a student with a folder has
+  Change folder…: paste a link or pick one folder, then a confirmation shows the folder now beside the folder
+  after (old → new) before anything is saved; Remove folder… shows old → No folder yet, with a red Remove
+  folder. Each is one save; Cancel, Back, ✕ and Escape save nothing. Filing reads the student's folder at
+  filing time, so the change applies to every sheet already printed; nothing in Drive is moved. Shell cache v34.
+- tools/tests/folder-change.test.mjs: proves no print record and no QR payload carries a folder, and nothing
+  in app/core/ writes `folderId`.
+
 ### One student's folder — 2026-12-17
 
 WO-2.5. Each name's Set folder… in the "no folder yet" callout (Roster and Print screens) opens that

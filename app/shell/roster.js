@@ -8,7 +8,8 @@
   students and confirmed) is last; its plan and its write are roster-folders.js's. Who has no folder yet
   (WO-2.7: a callout on the Roster and Print screens of a class, and a count per class on All classes)
   follows the Roster screen; its list is folder-gaps.js's. After it, Set folder (WO-2.5: one student's
-  folder, a pasted link or one pick), whose plan and write are folder-one.js's.
+  folder, a pasted link or one pick; WO-2.6: a folder changed or removed later, each confirmed old → new),
+  whose plans and writes are folder-one.js's.
 
   Shaped like backup.js and year-picker.js: a shell feature in its own file, driven by the data-* hooks
   shell.js routes to it, the store handed in on every call (shell.js makes the one instance, and an
@@ -88,7 +89,10 @@ import {
   planFolderSetup, defaultTicks, checkChoices, saveFolderSetup, savedWords,
 } from './roster-folders.js';
 import { folderGaps, classGapCounts, gapHeading, gapName, gapRowWords } from './folder-gaps.js';
-import { describeFolderOne, planFolderOne, saveFolderOne, folderOneSavedWords } from './folder-one.js';
+import {
+  describeFolderOne, planFolderOne, saveFolderOne, folderOneSavedWords, folderWords, planFolderChange, planFolderRemove,
+  saveFolderChange, removeFolderOne,
+} from './folder-one.js';
 
 const MODAL_ID = 'rosterImportModal';
 const TITLE_ID = 'rosterImportTitle';
@@ -247,11 +251,12 @@ export function paintRoster(store, classId) {
     th.scope = 'col';
     hr.append(th);
   });
-  /* The last column holds each row's "Edit id" (WO-1.10). Its heading is for a screen reader only: a
-     visible "Actions" over a column of buttons says nothing the buttons do not. */
+  /* The last column holds each row's "Edit id" (WO-1.10) and, for a student with a folder, "Change
+     folder…" (WO-2.6). Its heading is for a screen reader only: a visible "Actions" over a column of
+     buttons says nothing the buttons do not. */
   const actionsHead = el('th', 'pf-actions');
   actionsHead.scope = 'col';
-  actionsHead.append(el('span', 'sr-only', 'Change the id'));
+  actionsHead.append(el('span', 'sr-only', 'Change the id or the folder'));
   hr.append(actionsHead);
   head.append(hr);
   const tbody = el('tbody');
@@ -286,6 +291,17 @@ export function paintRoster(store, classId) {
       edit.setAttribute('aria-label', 'Edit id for ' + (name || id));
       edit.setAttribute('aria-haspopup', 'dialog');
       box.append(edit);
+      /* A student with a folder can have it changed or removed (WO-2.6): one button, whose dialog holds
+         both, each with its own confirmation. A student with none is given one from the no-folder
+         callout's Set folder… (WO-2.5, WO-2.7), so the row offers nothing for them. */
+      if (s.folderId) {
+        const change = el('button', 'class-action-btn', 'Change folder…');
+        change.type = 'button';
+        change.setAttribute('data-folder-change', id);
+        change.setAttribute('aria-label', 'Change folder for ' + (name || id));
+        change.setAttribute('aria-haspopup', 'dialog');
+        box.append(change);
+      }
       actions.append(box);
     }
     tr.append(actions);
@@ -407,6 +423,15 @@ export function paintFolderGaps(store, classId, known) {
   write are folder-one.js's; this draws them. Save folder is the one write, and nothing before it writes:
   Escape, ✕ and Cancel leave the year as it was.
 
+  CHANGE AND REMOVE (WO-2.6). A Roster row's Change folder… (a student WITH a folder) opens the same
+  dialog in its 'change' mode: the same field and Pick one folder…, a Remove folder… beside the pick, and
+  Review change in place of Save folder. Neither writes. Each replaces the dialog's contents (MODAL-06:
+  never a second modal) with a confirmation, #folderOneConfirmView: the folder now beside the folder after
+  (old → new, or old → No folder yet), what happens to work already filed, and Back, Cancel and the one
+  button that writes (Change folder, or the red Remove folder). That button hands folder-one.js the folder
+  the confirmation SHOWED, so a folder changed in between (another window) is refused, not overwritten.
+  Escape, ✕, Cancel and Back write nothing, in either view.
+
   A PASTED LINK IS TEXT. It is read by folderFrom() (folder-one.js) and only its folder id is kept;
   nothing here opens, fetches or navigates to it, and the field is never made into a link.
 
@@ -417,13 +442,16 @@ export function paintFolderGaps(store, classId, known) {
   dialog close, so Google's frame is not under a modal's focus trap and no modal is stacked on another
   (MODAL-06); when the Picker answers, the dialog opens again with the field as it was, or filled.
 
-  ONE EDITING WINDOW (WO-1.16). Set folder… and Save folder are on edit-strip.js's WRITE_CONTROLS and the
-  dialog is one of its WRITING_DIALOGS; becoming read-only forgets the student (forgetImport()), so a
-  Picker answer that arrives after it opens nothing.
+  ONE EDITING WINDOW (WO-1.16). Set folder…, Change folder…, Remove folder…, Save folder and the
+  confirmation's button are on edit-strip.js's WRITE_CONTROLS and the dialog is one of its
+  WRITING_DIALOGS; becoming read-only forgets the student (forgetImport()), so a Picker answer that
+  arrives after it opens nothing.
 */
 
 const ONE_MODAL_ID = 'folderOneModal';
+const ONE_PANEL_ID = 'folderOnePanel';
 const ONE_TITLE_ID = 'folderOneTitle';
+const ONE_EDIT_ID = 'folderOneEditView';
 const ONE_LEAD_ID = 'folderOneLead';
 const ONE_FIELD_ID = 'folderOneField';
 const ONE_INPUT_ID = 'folderOneInput';
@@ -431,10 +459,19 @@ const ONE_PICKED_ID = 'folderOnePicked';
 const ONE_ERROR_ID = 'folderOneError';
 const ONE_NOTE_ID = 'folderOneNote';
 const ONE_PICK_ID = 'folderOnePickBtn';
+const ONE_REMOVE_ID = 'folderOneRemoveBtn';
 const ONE_SAVE_ID = 'folderOneSaveBtn';
+const ONE_CONFIRM_VIEW_ID = 'folderOneConfirmView';
+const ONE_CONFIRM_LEAD_ID = 'folderOneConfirmLead';
+const ONE_COMPARE_ID = 'folderOneCompare';
+const ONE_CONFIRM_NOTE_ID = 'folderOneConfirmNote';
+const ONE_CONFIRM_ERROR_ID = 'folderOneConfirmError';
+const ONE_CANCEL_ID = 'folderOneConfirmCancelBtn';
+const ONE_CONFIRM_ID = 'folderOneConfirmBtn';
 
-/* The student the dialog is for, from Set folder… until Save or a year change (forgetImport()):
-   { studentId, name, picked: { id, name } or null, opener }. */
+/* The student the dialog is for, from Set folder… or Change folder… until a save or a year change
+   (forgetImport()): { mode: 'set' | 'change', studentId, name, picked: { id, name } or null, opener,
+   pending }. `pending` is the plan the confirmation shows (WO-2.6), or null while the field is shown. */
 let folderOne = null;
 /* True from Pick one folder…'s tap until the Picker answers. */
 let folderOnePicking = false;
@@ -442,6 +479,12 @@ let folderOnePicking = false;
 function oneValues() {
   const input = $(ONE_INPUT_ID);
   return { text: input ? input.value : '', picked: folderOne ? folderOne.picked : null };
+}
+
+/* The field checked against the year, by the dialog's mode: a set (WO-2.5) or a change (WO-2.6). */
+function onePlan(store) {
+  return folderOne.mode === 'change' ? planFolderChange(store.getDoc(), folderOne.studentId, oneValues())
+    : planFolderOne(store.getDoc(), folderOne.studentId, oneValues());
 }
 
 /* FORM-04 on the field: the .invalid border and wash, aria-invalid, and the ✕ line. */
@@ -460,10 +503,11 @@ function oneFieldError(message) {
   }
 }
 
-/* The callout under the field, for what is not about the field: a Picker that could not open (caution,
-   ⚠) or a refusal of the save (danger, ✕). Hidden with no message. */
-function oneNote(message, tone) {
-  const box = $(ONE_NOTE_ID);
+/* A callout for what is not about the field: a Picker that could not open (caution, ⚠) or a refusal of
+   the save (danger, ✕). Hidden with no message. The field view's is #folderOneNote, the confirmation's
+   #folderOneConfirmError. */
+function oneNote(message, tone, id) {
+  const box = $(id || ONE_NOTE_ID);
   if (!box) return;
   const danger = tone === 'danger';
   box.className = 'pf-callout ' + (danger ? 'pf-callout-danger' : 'pf-callout-caution') + (message ? '' : ' hidden');
@@ -485,30 +529,68 @@ function paintPicked() {
   line.classList.toggle('hidden', !holds);
 }
 
-/*
-  Set folder…: the dialog for the student `studentId`, empty, focused on the field. Opens nothing for a
-  student who is not in the year or has a folder already (changing one is WO-2.6's); returns whether it
-  opened.
-*/
-export function openFolderOne(store, opener, studentId) {
-  const about = describeFolderOne(store.getDoc(), studentId);
-  if (!about.found || about.hasFolder) return false;
-  folderOne = { studentId, name: about.name, picked: null, opener };
-  const title = $(ONE_TITLE_ID);
-  if (title) title.textContent = 'Set a folder for ' + about.name;
-  const lead = $(ONE_LEAD_ID);
-  if (lead) {
-    lead.textContent = about.name + ' has no folder yet. Paste the link to their portfolio folder in Drive, or '
-      + 'pick it from your Drive. It is saved when you press Save folder, and not before.';
-  }
+/* Which of the dialog's two views is shown (MODAL-06: one modal, its contents replaced), and what the
+   dialog is described by: the lead of the view shown. */
+function oneView(which) {
+  const edit = $(ONE_EDIT_ID);
+  const confirm = $(ONE_CONFIRM_VIEW_ID);
+  if (edit) edit.classList.toggle('hidden', which !== 'edit');
+  if (confirm) confirm.classList.toggle('hidden', which !== 'confirm');
+  const panel = $(ONE_PANEL_ID);
+  if (panel) panel.setAttribute('aria-describedby', which === 'confirm' ? ONE_CONFIRM_LEAD_ID : ONE_LEAD_ID);
+}
+
+/* The field view, empty, for the student in `folderOne`, with the title, the lead and the buttons of its
+   mode; then the dialog opened on it, focused on the field. */
+function openOne(title, lead, opener) {
+  const heading = $(ONE_TITLE_ID);
+  if (heading) heading.textContent = title;
+  const leadLine = $(ONE_LEAD_ID);
+  if (leadLine) leadLine.textContent = lead;
+  const change = folderOne.mode === 'change';
+  const remove = $(ONE_REMOVE_ID);
+  if (remove) remove.classList.toggle('hidden', !change);
+  const save = $(ONE_SAVE_ID);
+  if (save) save.textContent = change ? 'Review change' : 'Save folder';
   const input = $(ONE_INPUT_ID);
   if (input) input.value = '';
   oneFieldError('');
   oneNote('');
+  oneNote('', '', ONE_CONFIRM_ERROR_ID);
   paintPicked();
+  oneView('edit');
   openModal(ONE_MODAL_ID, opener);
   /* To the field, not the ✕ that modal.js would focus first: pasting is the first thing to do. */
   if (input) input.focus({ preventScroll: true });
+}
+
+/*
+  Set folder…: the dialog for the student `studentId`, empty, focused on the field. Opens nothing for a
+  student who is not in the year or has a folder already (Change folder… is for them, WO-2.6); returns
+  whether it opened.
+*/
+export function openFolderOne(store, opener, studentId) {
+  const about = describeFolderOne(store.getDoc(), studentId);
+  if (!about.found || about.hasFolder) return false;
+  folderOne = { mode: 'set', studentId, name: about.name, picked: null, opener, pending: null };
+  openOne('Set a folder for ' + about.name, about.name + ' has no folder yet. Paste the link to their portfolio '
+    + 'folder in Drive, or pick it from your Drive. It is saved when you press Save folder, and not before.', opener);
+  return true;
+}
+
+/*
+  Change folder… (WO-2.6): the dialog for the student `studentId`, who has a folder, in its 'change' mode:
+  the same field, empty, and Remove folder…. Opens nothing for a student who is not in the year or has no
+  folder (Set folder… is for them); returns whether it opened.
+*/
+export function openFolderChange(store, opener, studentId) {
+  const about = describeFolderOne(store.getDoc(), studentId);
+  if (!about.found || !about.hasFolder) return false;
+  folderOne = { mode: 'change', studentId, name: about.name, picked: null, opener, pending: null };
+  const now = { folderId: about.student.folderId, folderName: about.student.folderName || '' };
+  openOne('Change ' + about.name + '’s folder', about.name + '’s folder is ' + folderWords(now) + '. Paste the '
+    + 'link to the new folder, or pick it from your Drive, then review the change; or remove the folder. Nothing '
+    + 'changes until you confirm.', opener);
   return true;
 }
 
@@ -519,7 +601,7 @@ export function changeFolderOneInput(store) {
   paintPicked();
   const field = $(ONE_FIELD_ID);
   if (!field || !field.classList.contains('invalid')) return;
-  const plan = planFolderOne(store.getDoc(), folderOne.studentId, oneValues());
+  const plan = onePlan(store);
   if (plan.ok || !plan.field) oneFieldError('');
 }
 
@@ -586,11 +668,12 @@ export function showFolderOnePick(out, store, reopen) {
     if (input) input.value = f.id;
     oneNote('');
     paintPicked();
-    const plan = planFolderOne(store.getDoc(), folderOne.studentId, oneValues());
+    const plan = onePlan(store);
     oneFieldError(plan.ok || !plan.field ? '' : plan.message);
     if (!plan.ok && !plan.field) oneNote(plan.message, 'danger');
-    announce(plan.ok ? 'Picked ' + (f.name || 'a folder with no name') + ' for ' + folderOne.name + '. Press Save '
-      + 'folder to save it.' : plan.message);
+    const press = folderOne.mode === 'change' ? 'Review change to check it.' : 'Save folder to save it.';
+    announce(plan.ok ? 'Picked ' + (f.name || 'a folder with no name') + ' for ' + folderOne.name + '. Press '
+      + press : plan.message);
     const next = plan.ok ? $(ONE_SAVE_ID) : input;
     if (next) next.focus({ preventScroll: true });
     return true;
@@ -603,28 +686,20 @@ export function showFolderOnePick(out, store, reopen) {
   return false;
 }
 
-/*
-  Save folder: the one write the dialog makes, through folder-one.js saveFolderOne(), which checks the
-  field again against the year as it is now and calls store.update() once. Returns { classIds, studentId }
-  (every class on the tabs holding the student, for the Roster screen's line) or null when nothing was
-  saved: the field or the callout says why, and the live region says it (FORM-09).
-*/
-export function commitFolderOne(store) {
-  if (!folderOne) {
-    const message = 'The school year this was opened in is no longer open, so nothing has been saved. Close '
-      + 'this and choose the student again.';
-    oneNote(message, 'danger');
-    announce(message);
-    return null;
-  }
-  const out = saveFolderOne(store, folderOne.studentId, oneValues());
-  if (!out.ok) {
-    oneFieldError(out.field ? out.message : '');
-    oneNote(out.field ? '' : out.message, 'danger');
-    if (out.field) { const input = $(ONE_INPUT_ID); if (input) input.focus({ preventScroll: true }); }
-    announce(out.message);
-    return null;
-  }
+/* A refusal of the field view's button: on the field (FORM-04) or in the callout, and spoken (FORM-09). */
+function refuseInField(out) {
+  oneFieldError(out.field ? out.message : '');
+  oneNote(out.field ? '' : out.message, 'danger');
+  if (out.field) { const input = $(ONE_INPUT_ID); if (input) input.focus({ preventScroll: true }); }
+  announce(out.message);
+}
+
+const NO_DIALOG = 'The school year this was opened in is no longer open, so nothing has been saved. Close '
+  + 'this and choose the student again.';
+
+/* A save landed: the Roster screen's line, the dialog closed, and the words spoken. Returns { classIds,
+   studentId }, every class on the tabs holding the student. */
+function oneSaved(store, out) {
   const doc = store.getDoc();
   const classIds = (doc && Array.isArray(doc.classes) ? doc.classes : [])
     .filter((c) => c && !c.archived && Array.isArray(c.roster) && c.roster.includes(out.studentId)).map((c) => c.id);
@@ -634,6 +709,146 @@ export function commitFolderOne(store) {
   closeModal(ONE_MODAL_ID);
   announce(message);
   return { classIds, studentId: out.studentId };
+}
+
+/*
+  Save folder: the one write the dialog makes in its 'set' mode, through folder-one.js saveFolderOne(),
+  which checks the field again against the year as it is now and calls store.update() once. Returns
+  { classIds, studentId } (every class on the tabs holding the student, for the Roster screen's line) or
+  null when nothing was saved: the field or the callout says why, and the live region says it (FORM-09).
+  In the 'change' mode the same button is Review change (WO-2.6): it writes nothing and shows the
+  confirmation (reviewFolderChange()), and returns null.
+*/
+export function commitFolderOne(store) {
+  if (!folderOne) {
+    oneNote(NO_DIALOG, 'danger');
+    announce(NO_DIALOG);
+    return null;
+  }
+  if (folderOne.mode === 'change') { reviewFolderChange(store); return null; }
+  const out = saveFolderOne(store, folderOne.studentId, oneValues());
+  if (!out.ok) { refuseInField(out); return null; }
+  return oneSaved(store, out);
+}
+
+/* One side of the old → new: the folder's name (or its id, when it has none) and its id; or, for none,
+   "No folder yet". Text only, never a link (the section's header). */
+function folderSide(parent, label, folder, emptyWords) {
+  const box = el('div', 'restore-side');
+  box.append(el('div', 'restore-side-label', label));
+  if (!folder || !folder.folderId) {
+    box.append(el('div', 'restore-side-year', 'No folder yet'));
+    if (emptyWords) box.append(el('div', 'restore-side-empty', emptyWords));
+  } else if (folder.folderName) {
+    box.append(el('div', 'restore-side-year', folder.folderName));
+    box.append(el('div', 'restore-side-line pf-mono', folder.folderId));
+  } else {
+    box.append(el('div', 'restore-side-year pf-mono', folder.folderId));
+    box.append(el('div', 'restore-side-line', 'A folder id: its name shows once the folder is picked'));
+  }
+  parent.append(box);
+}
+
+/* The confirmation (WO-2.6), for a plan that passed: old → new, or old → none. Writes nothing. */
+function showConfirm(plan) {
+  folderOne.pending = plan;
+  const remove = !plan.folderId;
+  const heading = $(ONE_TITLE_ID);
+  if (heading) heading.textContent = (remove ? 'Remove ' : 'Change ') + plan.name + '’s folder?';
+  const lead = $(ONE_CONFIRM_LEAD_ID);
+  if (lead) {
+    lead.textContent = remove
+      ? plan.name + ' will have no folder. Nothing has changed yet.'
+      : plan.name + '’s folder will be ' + folderWords(plan) + ' in place of ' + folderWords(plan.from)
+        + '. Nothing has changed yet.';
+  }
+  const compare = $(ONE_COMPARE_ID);
+  if (compare) {
+    compare.textContent = '';
+    folderSide(compare, 'Now', plan.from);
+    folderSide(compare, 'After you confirm', remove ? null : plan,
+      'Listed under No folder yet until a folder is set again.');
+  }
+  const note = $(ONE_CONFIRM_NOTE_ID);
+  if (note) {
+    note.textContent = remove
+      ? 'Nothing in Drive is moved or deleted: work already filed stays in the folder. Until ' + plan.name + ' has '
+        + 'a folder again, none of their sheets can be filed.'
+      : 'Work already filed stays in the old folder: Portfolios does not move files in Drive. Sheets already '
+        + 'printed need nothing: a sheet’s code names the student, not the folder, so the next filing goes to '
+        + 'the new one.';
+  }
+  const button = $(ONE_CONFIRM_ID);
+  if (button) {
+    button.textContent = remove ? 'Remove folder' : 'Change folder';
+    button.className = 'class-action-btn ' + (remove ? 'danger' : 'primary');
+  }
+  oneNote('', '', ONE_CONFIRM_ERROR_ID);
+  oneView('confirm');
+  /* Cancel first, as every confirmation in the app (VOICE-07: the button that acts says what it does). */
+  const cancel = $(ONE_CANCEL_ID);
+  if (cancel) cancel.focus({ preventScroll: true });
+  announce(lead ? lead.textContent : '');
+}
+
+/*
+  Review change (WO-2.6): the field checked against the year by folder-one.js planFolderChange(); refused
+  on the field or in the callout as Save folder is, else the confirmation, old → new. Writes nothing.
+*/
+export function reviewFolderChange(store) {
+  if (!folderOne || folderOne.mode !== 'change') return false;
+  const plan = planFolderChange(store.getDoc(), folderOne.studentId, oneValues());
+  if (!plan.ok) { refuseInField(plan); return false; }
+  showConfirm(plan);
+  return true;
+}
+
+/*
+  Remove folder… (WO-2.6): folder-one.js planFolderRemove(), then the confirmation, old → No folder yet.
+  The field is not read: what it holds is kept for Back. Writes nothing.
+*/
+export function reviewFolderRemove(store) {
+  if (!folderOne || folderOne.mode !== 'change') return false;
+  const plan = planFolderRemove(store.getDoc(), folderOne.studentId);
+  if (!plan.ok) { oneNote(plan.message, 'danger'); announce(plan.message); return false; }
+  showConfirm(plan);
+  return true;
+}
+
+/* Back, from the confirmation to the field as it was (WO-2.6). Writes nothing. */
+export function backToFolderField() {
+  if (!folderOne) return false;
+  folderOne.pending = null;
+  const heading = $(ONE_TITLE_ID);
+  if (heading) heading.textContent = 'Change ' + folderOne.name + '’s folder';
+  oneView('edit');
+  const input = $(ONE_INPUT_ID);
+  if (input) input.focus({ preventScroll: true });
+  return true;
+}
+
+/*
+  The confirmation's Change folder or Remove folder (WO-2.6): the one write, through folder-one.js
+  saveFolderChange() or removeFolderOne(), handed the folder the confirmation showed. Returns
+  { classIds, studentId } or null when nothing was saved, said in the confirmation's callout and the live
+  region.
+*/
+export function confirmFolderOne(store) {
+  if (!folderOne || !folderOne.pending) {
+    oneNote(NO_DIALOG, 'danger', ONE_CONFIRM_ERROR_ID);
+    announce(NO_DIALOG);
+    return null;
+  }
+  const plan = folderOne.pending;
+  const out = plan.folderId
+    ? saveFolderChange(store, folderOne.studentId, oneValues(), plan.from)
+    : removeFolderOne(store, folderOne.studentId, plan.from);
+  if (!out.ok) {
+    oneNote(out.message, 'danger', ONE_CONFIRM_ERROR_ID);
+    announce(out.message);
+    return null;
+  }
+  return oneSaved(store, out);
 }
 
 /* ── the import dialog ─────────────────────────────────────────────────────── */

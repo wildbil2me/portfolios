@@ -63,14 +63,14 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 |---|---|---|---|
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
-| 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 5/7 `[███████░░░] 71%` |
+| 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
 | 3 | Print cover sheets | 🔨 IN PROGRESS | 3/10 `[███░░░░░░░] 30%` |
 | 4 | Split & review a scan | 🔨 IN PROGRESS | 3/11 `[███░░░░░░░] 27%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **42/94 `[████░░░░░░] 45%`** |
+| | | **Overall** | **43/94 `[█████░░░░░] 46%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -289,7 +289,7 @@ back.
       for confirmation; unmatched folders and unmatched students listed, nothing assigned silently.
 - [x] Paste a folder link for one student (the mid-year arrival); a CSV's folder column fills the same field.
 - [x] 🚩 "Who has no folder yet", per class — shown before printing, and on the Roster screen.
-- [ ] Change a student's folder later; filing always uses the current mapping, never the one at print time
+- [x] Change a student's folder later; filing always uses the current mapping, never the one at print time
       (rubricPrint §15).
 - [ ] Sign-out and expired token handled as a foreground act: no background work assumed.
 

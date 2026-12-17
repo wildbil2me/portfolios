@@ -2071,6 +2071,85 @@ the open tab was still on the v32 shell, and a reload brought v33 in.*
 *Run 2026-12-17 (owner, live site https://portfolios.hwgteach.com after the push of `f958a73`): works
 as on localhost.*
 
+### WO-2.6 — Change a student's folder later
+
+- [x] Change folder shows old → new before saving, and saves the new id (and name, if picked).
+      *Evidence (2026-12-17, the implementer): `node tools/tests/folder-change.test.mjs`, on the real store:
+      a Roster row of a student with a folder has **Change folder…** (`data-folder-change`, "Change folder
+      for <name>"), one with none has not. It opens the WO-2.5 dialog in a change mode (same field, Pick one
+      folder…, **Remove folder…**, **Review change**). Review change calls `store.update()` 0 times and the
+      year deep-equals what it was; the dialog's contents are replaced (MODAL-06) by a confirmation whose two
+      cards read "Now · Byrne, Liam · <old id>" and "After you confirm · <new id> · A folder id: its name
+      shows once the folder is picked", Cancel focused. Its **Change folder** makes ONE `store.update()`
+      (rev +1 after the flush): `folderId` the new id, the old folder's `folderName` gone, no other student
+      changed. By a pick, both the new `folderId` and its `folderName` are saved. The same folder picked for a
+      student who has only its id is a change (id → name); the same folder again is `same_folder`, refused.
+      In headless Chrome at http://localhost:5178 (fresh profile, a fictional class): Change folder… on
+      "Testcase, Liam" opened "Change Testcase, Liam’s folder" with focus in the field; a folder link and
+      Enter showed "Change Testcase, Liam’s folder?" with old → new, rev unchanged; Change folder saved the
+      new id (rev +1), the row showed it, and focus went back to Liam's Change folder….*
+- [x] Remove folder shows the student as "No folder yet" afterwards, and the backup nag still counts the
+      other students' folders.
+      *Evidence: `folder-change.test.mjs`: Remove folder… shows "Remove Byrne, Liam’s folder?", "Now ·
+      Byrne, Liam · <id>" beside "After you confirm · No folder yet", and a red `.danger` Remove folder; it
+      makes ONE update that DELETES `folderId` and `folderName` (absent = no folder yet, data-model.md), the
+      student kept. Then the Roster row shows the "No folder yet" badge and no Change folder…, the tiles read
+      3 / 1 with a folder / 2 no folder yet, `folderGaps()` lists him again, and `describe().folders` goes
+      3 → 2 (the other students' folders, a dropped student's included), with `hasSomethingToLose()` and
+      `nagDue()` still true. In headless Chrome: Remove on "Testcase, Maya" left her row "⚠ No folder yet",
+      put her in the no-folder callout with her own Set folder… (which took focus), the counts read 1 / 2,
+      and the backup nag was still shown.*
+- [x] Cancelling either writes nothing.
+      *Evidence: `folder-change.test.mjs`, five paths, each with `store.update()` called 0 times and the year
+      deep-equal to before: Cancel from the field with a folder in it; Cancel from the change confirmation;
+      Cancel from the remove confirmation; Back then Cancel from each (Back shows the field as it was, focus
+      in it). Cancel, ✕ and Escape are all modal.js `closeModal()`. A dialog opened again has no
+      confirmation pending, and its confirm button saves nothing. A folder changed elsewhere between the
+      confirmation and the press is refused by name (`folder_moved`), nothing written. In headless Chrome,
+      Escape from each confirmation and Back then Cancel each left `rev` unchanged (and, after the remove's
+      Escape, a copy of the student taken then still held its `folderId`).*
+- [x] The test proves no print record and no payload carries a folder id, and nothing in `app/core/` writes
+      `folderId`.
+      *Evidence: `folder-change.test.mjs` § 6: data-model.md's `prints` shape has no folder key (nor on a
+      copy), and any code in `app/` that pushes to or assigns `prints` / `copies` may not name a folder (none
+      exists before Phase 3); the quarantine reads the folder from `student.folderId`, never a print;
+      `buildPayload.length === 2`, a student with a folder builds `PF1|LIAM02|a_…` with no folder in it, and
+      `readPayload()` answers only `kind`, `studentId`, `assignmentId`; payload.js, qr-encode.js, ids.js and
+      every file in `app/core/pdf/` never say "folder" in code. A grep over every file in `app/core/` for
+      any write to `folderId` (assignment, `??=`, `delete`, bracket key, `Object.assign` /
+      `defineProperty` / `Reflect.set`, an object-literal key or shorthand) finds none; the grep is itself
+      tested on eleven writes and five reads. Outside the core, the files that write `folderId` are listed
+      with why, and each property write or delete is on `s` or `student`.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: exit 0, "all passed", the new `folder-change.test.mjs` (16 `ok`) among them;
+      `folder-one.test.mjs` 19 `ok` unchanged in substance; `sw.test.mjs` passes with `portfolios-shell-v34`.
+      Conformance (`node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/`):
+      "0 violations · 1 warning", the untouched `mockups/interface.html:96 [SHAPE-01]`.*
+
+**At the desk** (laptop, Chrome; http://localhost:5178 after `node tools/serve.mjs`, then
+https://portfolios.hwgteach.com; signed in to Google). Use the test roster and test folders. Reload once
+first, so the tab runs the v34 shell.
+
+1. Open a class on its Roster screen. A student with a folder has **Change folder…** beside Edit id; a
+   student with none has not.
+2. **Change folder…** on a student whose folder was pasted (the row shows an id) → **Pick one folder…**:
+   Google's picker opens titled "Choose the student’s folder", one folder only. Choose the SAME test
+   folder, **Select**, then **Review change**: the confirmation shows the id → the folder's name. **Change
+   folder**: the row now shows the name.
+3. **Change folder…** on a student → Pick one folder… → choose a DIFFERENT test folder → Review change:
+   old → new, both named. **Cancel**: the row is as it was. Do it again and press **Change folder**: the
+   row shows the new folder.
+4. **Change folder…** → **Remove folder…** → **Cancel**: nothing changed. Again, and press the red
+   **Remove folder**: the student shows "No folder yet" and is back in the no-folder callout, and the
+   backup nag, if it was showing, still shows.
+5. Record the counts, never the names.
+
+*Run 2026-12-17 (owner, laptop Chrome, localhost, real Picker): steps 1–4 pass. Change folder… shows
+only on rows that have a folder; picking the same folder for an id-only row showed id → name and saved the
+name; a different folder showed old → new, both named, Cancel left the row as it was, and Change folder
+saved the new one; Remove folder… then Cancel changed nothing, and the red Remove folder left the student
+"No folder yet" and back in the no-folder callout. The live site waits for the push.*
+
 ## Phase 3 — Print cover sheets
 
 *Goal: one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is

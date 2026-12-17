@@ -82,7 +82,7 @@
    one student's folder, a pasted link or one pick, shell/folder-one.js, its dialog (index.html,
    shell/roster.js, shell/shell.js, shell.css), the Picker's one-folder mode (shell/picker.js) and Set
    folder… made a writing control (shell/edit-strip.js). */
-const CACHE = 'portfolios-shell-v33';
+const CACHE = 'portfolios-shell-v34';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

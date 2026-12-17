@@ -385,7 +385,7 @@ takes a link.
 
 ## WO-2.6 — Change a student's folder later
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-2.4, WO-2.5
+**Ship** 1 · **Status** ✅ DONE — 2026-12-17 · **Size** S · **Depends on** WO-2.4, WO-2.5
 **Closes roadmap** Phase 2 → "Change a student's folder later; filing always uses the current mapping, never
 the one at print time (rubricPrint §15)."
 
@@ -411,13 +411,13 @@ as evidence, not a lookup).
   § Filings); moving files is not something the app does.
 
 **Acceptance**
-- [ ] Change folder shows old → new before saving, and saves the new id (and name, if picked).
-- [ ] Remove folder shows the student as "No folder yet" afterwards, and the backup nag still counts the
+- [x] Change folder shows old → new before saving, and saves the new id (and name, if picked).
+- [x] Remove folder shows the student as "No folder yet" afterwards, and the backup nag still counts the
       other students' folders.
-- [ ] Cancelling either writes nothing.
-- [ ] The test proves no print record and no payload carries a folder id, and nothing in `app/core/` writes
+- [x] Cancelling either writes nothing.
+- [x] The test proves no print record and no payload carries a folder id, and nothing in `app/core/` writes
       `folderId`.
-- [ ] `node tools/test.mjs` passes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

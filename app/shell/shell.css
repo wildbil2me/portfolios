@@ -620,6 +620,12 @@ button, input, select, textarea { font-family: inherit; }
    `.field-hint` under the field, cut like a name (LIST-04), its whole text in its title. */
 .modal-body .folder-one-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .folder-one-picked { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A folder changed or removed (WO-2.6): Remove folder… is the hover-tinted `.delete` (BTN-01, BTN-02) beside
+   Pick one folder…, and its confirmation's button the solid `.danger`. The confirmation's old → new is the
+   restore confirmation's two cards (`.restore-compare`, stacking below about 440px), and a folder's name or
+   id in them breaks anywhere rather than pushing the card wider than the dialog: a Drive id is one long
+   word. Every button here is a `.class-action-btn`, 44px in the coarse block. */
+.folder-compare .restore-side-year, .folder-compare .restore-side-line { overflow-wrap: anywhere; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -637,6 +643,7 @@ button, input, select, textarea { font-family: inherit; }
   /* WO-1.13: the + is a .cls-tab, so it is 44px tall above; this keeps a lone "+" 44px wide too. */
   .cls-tab-add { min-height: 44px; min-width: 44px; justify-content: center; }
   .screen-nav-btn { min-height: 44px; padding: 6px 10px; }
+  /* Every .class-action-btn, WO-2.6's Change folder…, Remove folder…, Back and confirmation among them. */
   .class-action-btn { min-height: 44px; font-size: 12px; padding: 0 14px; }
   .modal-close { width: 44px; height: 44px; }
   .install-banner { font-size: 13.5px; }

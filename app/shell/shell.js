@@ -48,7 +48,15 @@
     data-folder-one-pick         in that dialog: Pick one folder…, Google's Picker for one folder
                                  (roster.js pickOneFolder()), called straight from the listener.
                                  Not a write: it fills the field
-    data-folder-one-save         in that dialog: Save folder, the one write it makes (folder-one.js)
+    data-folder-one-save         in that dialog: Save folder, the one write it makes (folder-one.js);
+                                 for a change, Review change, which writes nothing and shows the
+                                 confirmation (WO-2.6)
+    data-folder-change="<id>"    a Roster row's Change folder… (WO-2.6), on a student with a folder:
+                                 the same dialog in its change mode (roster.js openFolderChange())
+    data-folder-one-remove       in that dialog: Remove folder…, the confirmation old → none. Not a write
+    data-folder-one-back         in the confirmation: back to the field as it was. Not a write
+    data-folder-one-confirm      in the confirmation: Change folder or Remove folder, the one write
+                                 (folder-one.js saveFolderChange() or removeFolderOne())
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -145,6 +153,7 @@ import {
   chooseAnotherFile, commitImport, forgetImport, openIdEdit, changeIdInput, commitIdEdit,
   togglePlanbookClass, setUpFolders, toggleFolderTick, chooseFolderByHand, commitFolderSetup,
   paintFolderGaps, openFolderOne, changeFolderOneInput, pickOneFolder, commitFolderOne,
+  openFolderChange, reviewFolderRemove, backToFolderField, confirmFolderOne,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
@@ -423,6 +432,18 @@ document.addEventListener('click', (e) => {
   if (one) { openFolderOne(store, one, one.getAttribute('data-folder-one')); applyReadOnly(readOnly); return; }
   if (target.closest('[data-folder-one-pick]')) { pickOneFolder(store).then(() => applyReadOnly(readOnly)); return; }
   if (target.closest('[data-folder-one-save]')) { afterFolderSetup(commitFolderOne(store)); return; }
+  /* A folder changed or removed later (WO-2.6): Change folder… opens the same dialog in its change mode;
+     Review change (the save hook above) and Remove folder… show the confirmation, Back returns to the
+     field, and the confirmation's button is the one write. */
+  const changeFolder = target.closest('[data-folder-change]');
+  if (changeFolder) {
+    openFolderChange(store, changeFolder, changeFolder.getAttribute('data-folder-change'));
+    applyReadOnly(readOnly);
+    return;
+  }
+  if (target.closest('[data-folder-one-remove]')) { reviewFolderRemove(store); applyReadOnly(readOnly); return; }
+  if (target.closest('[data-folder-one-back]')) { backToFolderField(); return; }
+  if (target.closest('[data-folder-one-confirm]')) { afterFolderChange(confirmFolderOne(store)); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
@@ -567,6 +588,26 @@ function afterFolderSetup(result) {
       || shown.querySelector('[data-screen-nav] [aria-current]'));
     if (next) next.focus({ preventScroll: true });
   }
+  refreshBackupNag(store);
+}
+
+/* A student's folder was changed or removed (roster.js, confirmFolderOne(), WO-2.6): the Roster screen is
+   redrawn with the new folder, or with the student back under No folder yet, and says what was done. The
+   redraw replaced the button that opened the dialog, so focus goes to the same student's folder button,
+   found by its attribute, not a selector built from the id (MODAL-04: the teacher's place in the roster
+   is kept): their Change folder… after a change, their Set folder… in the no-folder callout after a
+   remove. With neither on screen, it falls to afterFolderSetup()'s first folder button, else the
+   switcher. The backup nag is asked again. */
+function afterFolderChange(result) {
+  if (!result) return;
+  paint();
+  const shown = document.querySelector('[data-screen-panel]:not(.hidden)');
+  const again = shown && Array.from(shown.querySelectorAll('[data-folder-change], [data-folder-one]'))
+    .find((b) => (b.getAttribute('data-folder-change') || b.getAttribute('data-folder-one')) === result.studentId
+      && !b.closest('.hidden') && !b.disabled);
+  const next = again || (shown && (Array.from(shown.querySelectorAll('[data-folder-one], [data-folders-setup]'))
+    .find((b) => !b.closest('.hidden') && !b.disabled) || shown.querySelector('[data-screen-nav] [aria-current]')));
+  if (next) next.focus({ preventScroll: true });
   refreshBackupNag(store);
 }
 

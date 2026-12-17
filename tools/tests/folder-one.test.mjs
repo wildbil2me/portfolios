@@ -12,8 +12,9 @@
        `folderId`, because both go through roster-csv.js folderFrom().
      - NO ADDRESS FROM THE PASTED TEXT: folder-one.js and roster.js's Set folder section open, fetch and
        navigate to nothing (the sink grep of addresses.test.mjs, on these two pieces).
-     - THE REST: only a student with no folder (WO-2.6 is not here), a folder another student holds is
-       refused naming them, an empty field, a student gone from the year, a store that refuses.
+     - THE REST: only a student with no folder (changing one is WO-2.6's: tools/tests/folder-change.test.mjs),
+       a folder another student holds is refused naming them, an empty field, a student gone from the year,
+       a store that refuses.
 
    Every name and folder id here is made up (CLAUDE.md: no student data in the repo).
 
@@ -210,7 +211,7 @@ await check('the dialog\'s path: Set folder… opens it for the student, a paste
   assert.match(els.rosterStatus.textContent, /Saved a folder for Adeyemi, Joy: the folder id “fakeFolderIdOneJoy0001”/);
 });
 
-await check('a student with a folder is not offered the dialog, and a save for one is refused (changing a folder is WO-2.6\'s)', async () => {
+await check('a student with a folder is not offered Set folder, and a set for one is refused (Change folder… is WO-2.6\'s, folder-change.test.mjs)', async () => {
   const store = await aYear();
   els.folderOneModal.classList.add('hidden');
   assert.equal(roster.openFolderOne(store, null, 'LIAM02'), false);
