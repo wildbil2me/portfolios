@@ -101,3 +101,13 @@ Read by `tools/tests/roster-planbook.test.mjs`, and chosen by hand in [TESTING.m
 
 `planbook-shaped-backup.json` (above, WO-1.7) is a Planbook backup too: the restore refuses it and points
 at this import, and the import offers its one class.
+
+## A Doc's tabs (WO-3.7)
+
+Read by `tools/tests/print-tabs.test.mjs`. A Docs API `documents.get` answer with `includeTabsContent=true`,
+made by hand in the shape the API documents (and the tab-export spike logged), holding no student data and
+no real Doc id (`fakeDocId0001`).
+
+| File | What it is | What the tab step does with it |
+|---|---|---|
+| `docs-tabs-nested.json` | *Sample Essay Prompt (fictional)*: 7 tabs, 3 top-level. *Version A* (Letter) holds *extended time* (Letter), which holds *large print* (611.9999 × 792.0001 pt, within 1 pt), and an *A4 copy* (595.28 × 841.89 pt); *Version B* is Letter turned sideways (792 × 612); *Version C (pageless)* is Letter in pageless mode and holds a *Rubric* whose page size is not given | Lists all 7 in that order, indented 0 1 2 1 0 0 1; refuses the A4 copy and Version B (`not_letter`), with no Choose; the rest can be chosen |

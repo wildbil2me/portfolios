@@ -84,7 +84,7 @@
    folder… made a writing control (shell/edit-strip.js). v35 (WO-3.6): the Print screen's first step,
    Choose the prompt, shell/print.js, the Picker's pickDoc() (shell/picker.js), the step's markup
    (index.html, shell/shell.js, shell.css); the chosen Doc is held in the page, never in this cache. */
-const CACHE = 'portfolios-shell-v35';
+const CACHE = 'portfolios-shell-v36';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -146,6 +146,8 @@ const SHELL = [
   './shell/google-config.js',
   './shell/picker.js',
   './shell/print.js',
+  './shell/print-tabs.js',
+  './google/list-tabs.js',
   './shell/roster-folders.js',
   './shell/folder-gaps.js',
   './shell/folder-one.js',

@@ -1,7 +1,8 @@
 /*
   The Print screen of a class (WO-3.6 onwards). Its first step: Choose the prompt, the Google Doc the
-  class's cover sheets will be printed on. The steps after it (the Doc's tab, the assignment, the
-  students, printing: WO-3.7 to WO-3.12) are not built yet, and the screen says so under the step.
+  class's cover sheets will be printed on. Its second, the Doc's tab (WO-3.7), is print-tabs.js's: the
+  tabs are read as soon as a Doc is chosen, and drawn under this step. The steps after them (the
+  assignment, the students, printing: WO-3.8 to WO-3.12) are not built yet, and the screen says so.
 
   ── WHY THE PICKER AND NOT A LINK ──
 
@@ -28,12 +29,13 @@
                    nothing chosen was a Doc), in the folder screens' words; the Doc chosen before, if any,
                    stays chosen
 
-  Nothing is read from the Doc here: its tabs are WO-3.7's. The Doc's name is drawn as text
+  Nothing is read from the Doc in this file: its tabs are print-tabs.js's. The Doc's name is drawn as text
   (textContent), never markup, and cut with an ellipsis with the whole of it in the title (LIST-04).
 */
 
 import { pickDoc } from './picker.js';
 import { announce } from './live-region.js';
+import { readTabs, paintTabs, pickTab, chosenTab, focusChosenTab, tabsFor, tabReadAnnouncement } from './print-tabs.js';
 
 const NAME_ID = 'printDocName';
 const SUB_ID = 'printDocSub';
@@ -75,7 +77,7 @@ export function promptStepWords(doc) {
   }
   return {
     name: doc.name || 'A Google Doc with no name',
-    sub: 'Chosen from your Drive. Nothing has been read from it or printed yet.',
+    sub: 'Chosen from your Drive. Nothing has been printed from it yet.',
     button: 'Change…',
     label: 'Change the prompt',
     primary: false,
@@ -141,6 +143,49 @@ export function paintPrint(store, classId) {
     button.setAttribute('aria-label', words.label);
     button.classList.toggle('primary', words.primary);
   }
+  /* The second step, the Doc's tab (WO-3.7): hidden until a Doc is chosen. */
+  paintTabs(key, !!chosenPrompt(store, classId));
+}
+
+/* The tab chosen for this class in this year, { id, title, depth, pageSize }, or null. For the steps that
+   follow (WO-3.9 exports it). */
+export function chosenPromptTab(store, classId) {
+  return chosenTab(choiceKey(store, classId));
+}
+
+/*
+  Reads the chosen Doc's tabs for `classId` (print-tabs.js readTabs()), then, if that class is still the
+  one on screen, draws them and says what came back. `deps` is for the tests (print-tabs.js readTabs()).
+  Answers when the read has landed.
+*/
+export async function readPromptTabs(store, classId, doc, deps) {
+  const key = choiceKey(store, classId);
+  if (!key) return null;
+  const read = readTabs(key, doc, deps);
+  if (key === shownKey) paintPrint(store, classId);
+  const out = await read;
+  if (out && key === shownKey) {
+    paintPrint(store, classId);
+    const said = tabReadAnnouncement(tabsFor(key));
+    if (said) announce(said);
+  }
+  return out;
+}
+
+/*
+  A tab's Choose (`data-print-tab`), from shell.js's click listener. Not a write: the choice is held in
+  the page, as the Doc is. A refused tab has no button, and pickTab() refuses it again here.
+*/
+export function choosePromptTab(store, classId, tabId) {
+  const key = choiceKey(store, classId);
+  if (!pickTab(key, tabId)) return false;
+  if (key === shownKey) {
+    paintPrint(store, classId);
+    focusChosenTab();
+    const tab = chosenTab(key);
+    announce('Tab chosen: ' + (tab.title || 'Untitled tab') + '.');
+  }
+  return true;
 }
 
 /*
@@ -165,10 +210,11 @@ export async function choosePrompt(opener, store, classId) {
 /*
   The Picker's answer, on the screen. A Doc is kept for `classId` and drawn; a cancel changes nothing;
   anything else is said in the callout. Focus goes back to the step's button in every case (A11Y-07).
-  An answer for a class or year no longer on screen is kept for its class but draws nothing. Exported for
-  the tests. Writes nothing to the store.
+  An answer for a class or year no longer on screen is kept for its class but draws nothing. A Doc starts
+  the read of its tabs (readPromptTabs(), WO-3.7), which draws them when it lands. Exported for the tests,
+  which hand `deps` on to that read. Writes nothing to the store.
 */
-export function showPromptPick(out, store, classId, opener) {
+export function showPromptPick(out, store, classId, opener, deps) {
   const key = choiceKey(store, classId);
   const here = key && key === shownKey;
   const back = () => {
@@ -178,6 +224,7 @@ export function showPromptPick(out, store, classId, opener) {
   if (!out || (!out.ok && out.reason === 'cancelled')) { back(); return false; }
   if (out.ok && out.doc && key) {
     chosen.set(key, { id: out.doc.id, name: out.doc.name || '' });
+    readPromptTabs(store, classId, out.doc, deps);
     if (here) {
       note('');
       paintPrint(store, classId);

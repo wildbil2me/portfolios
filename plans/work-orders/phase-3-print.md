@@ -319,7 +319,7 @@ with the Picker, not a link box.
 
 ## WO-3.7 — The Doc's tabs
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-3.6
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: the owner's live-site run (lines 1 and 3; localhost passes) · **Size** S · **Depends on** WO-3.6
 **Closes roadmap** Phase 3 → "List the Doc's tabs, nested included; a one-tab Doc skips the choice."
 
 **Why it exists.** One Doc often holds several versions of a prompt as tabs, and exporting the whole Doc

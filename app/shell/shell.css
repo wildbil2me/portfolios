@@ -638,6 +638,20 @@ button, input, select, textarea { font-family: inherit; }
 .pf-doc-row .class-action-btn { flex-shrink: 0; }
 .pf-doc-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-note { font-size: 12px; color: #6b7a8d; line-height: 1.5; margin-top: 12px; }
+/* The Doc's tabs (WO-3.7), the Print screen's second step: its micro label, a line saying where the
+   choice stands, and the tabs as the style book's rows (LIST-01..03) boxed as one group, the Planbook
+   view's `.pick-list`, on white under the subdued prompt card. A nested tab's name and line step in by the
+   page gutter (20px) a level, up to three, so the indent never moves the row's own padding and the
+   selected row's inset bar stays on the edge. A tab's line is a sentence, not a name, so it wraps; its
+   name is cut like a name (LIST-04, `.row-name`). Choose is an outline `.class-action-btn` (44px in the
+   coarse block); a refused tab has a ✕ Not Letter badge (CHIP-02) and no button. */
+.print-tab-step { margin-top: 16px; }
+.pf-tab-status { font-size: 12px; color: #6b7a8d; line-height: 1.5; margin-bottom: 8px; }
+.print-tab-list { background: #fff; }
+.print-tab-list .row-sub { line-height: 1.5; }
+.tab-depth-1 .row-main { padding-left: 20px; }
+.tab-depth-2 .row-main { padding-left: 40px; }
+.tab-depth-3 .row-main { padding-left: 60px; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -695,6 +709,9 @@ button, input, select, textarea { font-family: inherit; }
   /* WO-3.6: the Print screen's Choose the prompt… / Change… is a .class-action-btn, 44px above; its
      line under the step is read at 13px, as the panel subtitle is. */
   .pf-note { font-size: 13px; }
+  /* WO-3.7: the tab step adds no new control: each tab's Choose is a .class-action-btn and each tab a
+     .row, 44px and 56px above. Its status line and each tab's line are read at 13px, as .pf-note is. */
+  .pf-tab-status, .print-tab-list .row-sub { font-size: 13px; }
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }
@@ -718,6 +735,11 @@ button, input, select, textarea { font-family: inherit; }
   /* WO-3.6: the Print screen's edges, and its step's button under the Doc's name. */
   .print-body { padding: 0 14px 14px; }
   .pf-doc-row { flex-wrap: wrap; }
+  /* WO-3.7: a nested tab steps in by the phone gutter's 14px a level, not 20px, so a third-level tab's
+     name still has room. */
+  .tab-depth-1 .row-main { padding-left: 14px; }
+  .tab-depth-2 .row-main { padding-left: 28px; }
+  .tab-depth-3 .row-main { padding-left: 42px; }
 }
 /* MOTION-04 */
 @media (prefers-reduced-motion: reduce) {

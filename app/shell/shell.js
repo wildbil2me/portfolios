@@ -61,6 +61,9 @@
                                  choosePrompt(), WO-3.6): Google's Picker on Google Docs only, called
                                  straight from the listener. Not a write: the choice is held in the
                                  page, so it is not on WRITE_CONTROLS
+    data-print-tab="<tabId>"     a Print screen tab row's Choose (print.js choosePromptTab(), WO-3.7):
+                                 the Doc's tab this class gets. A refused (not Letter) tab has no
+                                 button. Not a write, so it is not on WRITE_CONTROLS
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -160,7 +163,7 @@ import {
   openFolderChange, reviewFolderRemove, backToFolderField, confirmFolderOne,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
-import { paintPrint, choosePrompt } from './print.js';
+import { paintPrint, choosePrompt, choosePromptTab } from './print.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
 import {
@@ -455,6 +458,9 @@ document.addEventListener('click', (e) => {
      for Set up folders…'s reason (a sign-in window opens only inside the tap). Not a write. */
   const promptBtn = target.closest('[data-print-doc]');
   if (promptBtn) { choosePrompt(promptBtn, store, current().classId); return; }
+  /* A tab's Choose (WO-3.7): the tab this class gets, held in the page as the Doc is. Not a write. */
+  const tabBtn = target.closest('[data-print-tab]');
+  if (tabBtn) { choosePromptTab(store, current().classId, tabBtn.getAttribute('data-print-tab')); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }

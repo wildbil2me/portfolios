@@ -1,0 +1,84 @@
+{
+  "title": "Sample Essay Prompt (fictional)",
+  "documentId": "fakeDocId0001",
+  "revisionId": "fakeRevision0001",
+  "suggestionsViewMode": "SUGGESTIONS_INLINE",
+  "tabs": [
+    {
+      "tabProperties": { "tabId": "t.0", "title": "Version A", "index": 0 },
+      "documentTab": {
+        "body": { "content": [ { "endIndex": 1, "sectionBreak": { "sectionStyle": { "columnSeparatorStyle": "NONE", "contentDirection": "LEFT_TO_RIGHT", "sectionType": "CONTINUOUS" } } }, { "startIndex": 1, "endIndex": 40, "paragraph": { "elements": [ { "startIndex": 1, "endIndex": 40, "textRun": { "content": "Write an essay about a sample novel.\n", "textStyle": {} } } ], "paragraphStyle": { "namedStyleType": "NORMAL_TEXT" } } } ] },
+        "documentStyle": {
+          "background": { "color": {} },
+          "pageNumberStart": 1,
+          "marginTop": { "magnitude": 72, "unit": "PT" },
+          "marginBottom": { "magnitude": 72, "unit": "PT" },
+          "marginRight": { "magnitude": 72, "unit": "PT" },
+          "marginLeft": { "magnitude": 72, "unit": "PT" },
+          "pageSize": { "height": { "magnitude": 792, "unit": "PT" }, "width": { "magnitude": 612, "unit": "PT" } },
+          "documentFormat": { "documentMode": "PAGES" }
+        }
+      },
+      "childTabs": [
+        {
+          "tabProperties": { "tabId": "t.a1", "title": "Version A – extended time", "parentTabId": "t.0", "index": 0, "nestingLevel": 1 },
+          "documentTab": {
+            "body": { "content": [] },
+            "documentStyle": {
+              "pageSize": { "height": { "magnitude": 792, "unit": "PT" }, "width": { "magnitude": 612, "unit": "PT" } },
+              "documentFormat": { "documentMode": "PAGES" }
+            }
+          },
+          "childTabs": [
+            {
+              "tabProperties": { "tabId": "t.a1x", "title": "Version A – extended time, large print", "parentTabId": "t.a1", "index": 0, "nestingLevel": 2 },
+              "documentTab": {
+                "body": { "content": [] },
+                "documentStyle": {
+                  "pageSize": { "height": { "magnitude": 792.0001, "unit": "PT" }, "width": { "magnitude": 611.9999, "unit": "PT" } },
+                  "documentFormat": { "documentMode": "PAGES" }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "tabProperties": { "tabId": "t.a2", "title": "Version A – A4 copy", "parentTabId": "t.0", "index": 1, "nestingLevel": 1 },
+          "documentTab": {
+            "body": { "content": [] },
+            "documentStyle": {
+              "pageSize": { "height": { "magnitude": 841.8898, "unit": "PT" }, "width": { "magnitude": 595.2756, "unit": "PT" } },
+              "documentFormat": { "documentMode": "PAGES" }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "tabProperties": { "tabId": "t.b", "title": "Version B", "index": 1 },
+      "documentTab": {
+        "body": { "content": [] },
+        "documentStyle": {
+          "pageSize": { "height": { "magnitude": 612, "unit": "PT" }, "width": { "magnitude": 792, "unit": "PT" } },
+          "documentFormat": { "documentMode": "PAGES" }
+        }
+      }
+    },
+    {
+      "tabProperties": { "tabId": "t.c", "title": "Version C (pageless)", "index": 2 },
+      "documentTab": {
+        "body": { "content": [] },
+        "documentStyle": {
+          "pageSize": { "height": { "magnitude": 792, "unit": "PT" }, "width": { "magnitude": 612, "unit": "PT" } },
+          "documentFormat": { "documentMode": "PAGELESS" }
+        }
+      },
+      "childTabs": [
+        {
+          "tabProperties": { "tabId": "t.c1", "title": "Rubric", "parentTabId": "t.c", "index": 0, "nestingLevel": 1 },
+          "documentTab": { "body": { "content": [] }, "documentStyle": {} }
+        }
+      ]
+    }
+  ]
+}

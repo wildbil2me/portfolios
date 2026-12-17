@@ -186,7 +186,18 @@
           </div>
         </div>
         <div class="pf-callout pf-callout-caution hidden" id="printDocNote"></div>
-        <p class="pf-note">Next, not built yet: the Doc’s tab, the assignment, the students, then printing. Nothing is printed or saved from this screen yet.</p>
+        <!-- WO-3.7: the second step, the Doc's tab, hidden until a Doc is chosen. Read with the Docs API
+             (google/list-tabs.js listTabs()) and drawn by shell/print-tabs.js paintTabs(): every tab in the
+             Doc's order, a nested one indented under its parent and naming it; a one-tab Doc's tab shown
+             chosen with nothing to choose; a tab not on US Letter refused with why, with no Choose button
+             (not_letter). Held in the page for the session, as the Doc is, never saved. -->
+        <div class="print-tab-step hidden" id="printTabStep">
+          <div class="pf-section-label" id="printTabLabel">Tab</div>
+          <p class="pf-tab-status" id="printTabStatus" tabindex="-1"></p>
+          <div class="row-list pick-list print-tab-list hidden" id="printTabList" role="list" aria-labelledby="printTabLabel"></div>
+          <div class="pf-callout pf-callout-caution hidden" id="printTabNote"></div>
+        </div>
+        <p class="pf-note">Next, not built yet: the assignment, the students, then printing. Nothing is printed or saved from this screen yet.</p>
       </div>
     </div>
   </section>

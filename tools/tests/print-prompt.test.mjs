@@ -402,8 +402,8 @@ await check('nothing was written: the year is as it was, rev unchanged (the stor
 const imports = (s) => [...code(s).matchAll(/\bimport\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]/g)]
   .map((m) => m[1] || m[2]);
 
-await check('print.js imports picker.js and live-region.js only, and touches no store, storage or network', () => {
-  assert.deepEqual(imports(read('shell/print.js')), ['./picker.js', './live-region.js']);
+await check('print.js imports picker.js, live-region.js and (WO-3.7) print-tabs.js only, and touches no store, storage or network', () => {
+  assert.deepEqual(imports(read('shell/print.js')), ['./picker.js', './live-region.js', './print-tabs.js']);
   const src = code(read('shell/print.js'));
   for (const api of ['update', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'fetch', 'setPref', 'location', 'history'])
     assert.ok(!new RegExp(`\\b${api}\\b`).test(src), api);

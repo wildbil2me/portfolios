@@ -112,6 +112,9 @@ const SINKS = [
   // WO-2.3: Google's Picker loader, loaded on the first tap of Set up folders (shell/picker.js loadScript())
   ['shell/picker.js', 'el.src = LOADER_SRC;',
     "Google's API loader, which then loads the Picker: the constant LOADER_SRC, https://apis.google.com/js/api.js, with no path, query or fragment added; nothing is ever put in it, and it is loaded only after the key's slot is found filled and a token is in hand. THE PICKER'S FRAME IS GOOGLE'S ADDRESS, NOT OURS, AND IT DOES CARRY THE TOKEN AND THE KEY: observed 2026-12-16 in headless Chrome at localhost, Google's library opens https://docs.google.com/picker with oauth_token and developerKey (among protocol, origin, multiselectEnabled, selectableMimeTypes, title, hostId, appId and its own rpc parameters) in the frame's query string. That is Google's documented Picker, built by Google's code from the values handed to setOAuthToken() and setDeveloperKey(); our code writes no such address (the TOKEN_IN_URL check below still holds for every line in app/), it goes only to Google, never to our host's logs, and it carries no student data: the Picker is handed no name or id of ours, and its title is a constant. strict-origin sends Google only our origin"],
+  // WO-3.7: the Doc's tabs, read with the Docs API (google/list-tabs.js listTabs())
+  ['google/list-tabs.js', '(u, init) => fetch(u, init)',
+    "the page's fetch, wrapped so it keeps its `this`; listTabs() hands it one address only: the constant DOCS_API, https://docs.googleapis.com/v1/documents/, then the picked Doc's Drive id (encodeURIComponent) in Google's path, which the API requires and which goes only to Google, then the constant ?includeTabsContent=true. A Doc id is the teacher's prompt, never a student's name or id; the token goes only in the Authorization header"],
 ];
 
 /* A token or key in an address, which no listing excuses. */

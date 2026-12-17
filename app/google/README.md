@@ -1,7 +1,9 @@
 # `app/google/` — the Google adapter
 
 The code that talks to Google on the core's behalf: `exportTabPdf(docId, tabId)` and
-`uploadPdf({ folderId, name, bytes, appProperties })` ([core-contract.md](../../docs/core-contract.md) § 2e).
+`uploadPdf({ folderId, name, bytes, appProperties })` ([core-contract.md](../../docs/core-contract.md) § 2e),
+and for the shell's Print screen, `listTabs(docId, { token })` in `list-tabs.js` (WO-3.7): the Doc's tabs,
+nested included, as a flat list `{ id, title, depth, pageSize }` in document order, or a named refusal.
 Both shells use the same files: this folder is synced into Planbook beside the core and never edited there.
 It is shared, but it is **not core**, because it holds a token and talks to the network.
 

@@ -2474,6 +2474,64 @@ first, so the tab runs the v35 shell.
 6. Open another class's Print screen: "No prompt chosen yet". Back to the first: its Doc.
 7. Record what you saw, never a Doc's or a student's name.
 
+### WO-3.7 — The Doc's tabs
+
+- [ ] A multi-tab Doc lists every tab, nested ones indented under their parents, in the Doc's order.
+      *Owner, 2026-12-17: passes at http://localhost:5178 with real Docs; owed: the live site.*
+      *Evidence (2026-12-17, the implementer), against a hand-made Docs API answer, not a real Doc:
+      `node tools/tests/print-tabs.test.mjs` flattens `data/samples/docs-tabs-nested.json` (7 tabs, three
+      levels deep) to `t.0 0 · t.a1 1 · t.a1x 2 · t.a2 1 · t.b 0 · t.c 0 · t.c1 1` (id, depth), each tab
+      exactly `{ id, title, depth, pageSize }`; a tab with no id at any depth makes the answer null, not
+      shorter. `listTabs()` sends one GET to `https://docs.googleapis.com/v1/documents/<id>?includeTabsContent=true`,
+      the token only in `Authorization: Bearer …`; 401, 403, 404, 5xx, a network failure, a body that is
+      not a document and a Doc with no tabs each come back as a named value. On the screen the 7 rows come
+      in that order, classed `'' · tab-depth-1 · tab-depth-2 · tab-depth-1 · '' · '' · tab-depth-1`, each
+      nested one's line opening "Inside “<parent>”." In headless Chromium at http://localhost:5178 (fresh
+      profile, the fictional `roster-two-periods-with-ids.csv`, Google's Picker replaced by a stand-in, the
+      Docs API answered from the fixture by the test script, a fake token): the step read "This Doc has 7
+      tabs. Choose the one this class gets.", the names indented 0, 20, 40, 20, 0, 0, 20 px (14 px a level
+      below 640 px), the one request carried the Doc id in Google's path and the token in the header, the
+      page address stayed `http://localhost:5178/`, `localStorage` held only the three `portfolios_open…`
+      preferences, and the console was empty. Not seen yet: a real Doc's tabs from Google (At the desk).*
+- [x] A one-tab Doc skips the choice.
+      *Evidence: `print-tabs.test.mjs`, "a one-tab Doc skips the choice": one row, `.selected`, a ✓ Chosen
+      badge, no button, the line "This Doc has one tab, so it is the one printed. There is nothing to
+      choose.", and `chosenPromptTab()` is that tab. A one-tab Doc on A4 chooses nothing and says so. In the
+      browser run, the same row and line.*
+- [ ] An A4 tab is refused with the reason, and cannot be chosen.
+      *Owner, 2026-12-17: passes at http://localhost:5178 with a real A4 tab; owed: the live site.*
+      *Evidence: `print-tabs.test.mjs`: `tabRefusal()` uses the stamper's own `LETTER` (612 × 792 pt, 1 pt
+      either way): 611.9999 × 792.0001 passes, A4 is `{ reason: 'not_letter', paper: 'A4' }`, and Letter
+      turned sideways, Legal and 6 × 9 in are refused by name; a size Google does not give is not refused
+      here (the stamper's `not_letter` on the exported PDF stands behind it). The A4 and landscape rows have
+      a ✕ Not Letter badge, no Choose button, and the line "This tab is set to A4, and cover sheets print on
+      US Letter only, so it cannot be chosen. To use it, set it to Letter in the Doc (File → Page setup),
+      then tap Change… and choose the Doc again."; `choosePromptTab()` with their ids answers false and
+      chooses nothing. In the browser run, the same.*
+- [x] `node tools/test.mjs` passes, including the flattening test.
+      *Evidence: exit 0, "all passed", `tools/tests/print-tabs.test.mjs` (31 `ok`) among them;
+      `print-prompt.test.mjs` passes with print.js's third import; `addresses.test.mjs` with the adapter's
+      fetch listed; `sw.test.mjs` with `portfolios-shell-v36`. Conformance: "0 violations · 1 warning",
+      the old `mockups/interface.html:96 [SHAPE-01]`.*
+
+**At the desk** (laptop, Chrome; http://localhost:5178 after `node tools/serve.mjs`, then
+https://portfolios.hwgteach.com; signed in to Google). Use a test roster and three test prompt Docs of your
+own, with no student work in them: one with several tabs and at least one nested tab, one with a single tab,
+and one with a tab set to A4 (File → Page setup → A4, this tab only). Reload once first, so the page runs
+the v36 shell.
+
+1. On **Print cover sheets**, **Choose the prompt…** and choose the several-tab Doc. Under PROMPT, TAB
+   appears, "Reading the Doc's tabs…" and then the list: every tab, in the order Google Docs shows them
+   down its left side, a nested tab stepped in under its parent with "Inside “…”" on its line.
+2. **Choose** on a nested tab: its row is marked (blue wash and bar, ✓ Chosen), and the line above names it.
+   **Choose** another: the mark moves.
+3. **Change…** and choose the single-tab Doc: one row, already ✓ Chosen, no button, "This Doc has one tab …
+   There is nothing to choose."
+4. **Change…** and choose the A4 Doc: the A4 tab shows ✕ Not Letter, says it is set to A4, and has no
+   Choose button.
+5. On an iPad (or Chrome's touch emulation), each Choose is a full-size tap target.
+6. Record what you saw, never a Doc's or a student's name.
+
 ## Phase 4 — Split & review a scan
 
 *Goal: a scan becomes per-student sections the teacher has checked, with every page accounted for.*
