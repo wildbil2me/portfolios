@@ -9,6 +9,15 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Choose the prompt — 2026-12-17
+
+- The Print screen of a class starts with its first step (WO-3.6): Choose the prompt… opens Google's
+  picker on Google Docs only (folders can be opened, never chosen), and the chosen Doc's name shows with
+  Change… to pick another. Cancelling changes nothing. There is no box to paste a link: under
+  `drive.file` only a picked Doc can be read. The choice is held for the session, per class, and nothing
+  is saved; the rest of the screen says what comes next. The no-folder callout stays above it.
+  `pickDoc()` in app/shell/picker.js, app/shell/print.js. Shell cache v35.
+
 ### Change a student's folder later — 2026-12-17
 
 - A student's folder can be changed or removed later (WO-2.6). The Roster row of a student with a folder has

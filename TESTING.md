@@ -2423,7 +2423,7 @@ are enabled only once that build's preflight has passed.
 
 ### WO-3.6 — Choose the prompt Doc
 
-- [ ] Choose the prompt opens the Picker on Google Docs only; a folder or PDF cannot be chosen.
+- [x] Choose the prompt opens the Picker on Google Docs only; a folder or PDF cannot be chosen.
       *Evidence (2026-12-17, the implementer), against a stand-in of Google's Picker API, not the real one:
       `node tools/tests/print-prompt.test.mjs` records every builder call of `pickDoc()`: one view,
       `DocsView(ViewId.DOCUMENTS)` with `setMimeTypes('application/vnd.google-apps.document')`, LIST mode,
@@ -2451,7 +2451,7 @@ are enabled only once that build's preflight has passed.
       before and after, and focus goes back to the button (Google's frame cannot give it back, A11Y-07).
       Every other answer (no key, not signed in, a blocked sign-in window, Google out of reach, nothing
       chosen was a Doc) is said in a caution callout under the step and the Doc chosen before stays.*
-- [ ] 🙋 On the live site, the owner picks a real prompt Doc and its name shows.
+- [x] 🙋 On the live site, the owner picks a real prompt Doc and its name shows.
 - [x] `node tools/test.mjs` passes.
       *Evidence: exit 0, "all passed", the new `print-prompt.test.mjs` (29 `ok`) among them;
       `picker.test.mjs` unchanged and passing on the shared steps; `folder-gaps.test.mjs`'s markup check now

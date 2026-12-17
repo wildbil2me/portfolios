@@ -289,7 +289,7 @@ after each odd-length copy keeps every cover on the front of its own sheet (qr-s
 
 ## WO-3.6 — Choose the prompt Doc
 
-**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-17 · **Size** S · 🚩 · **Depends on** WO-2.3
+**Ship** 1 · **Status** ✅ DONE — 2026-12-17 · **Size** S · 🚩 · **Depends on** WO-2.3
 **Closes roadmap** Phase 3 → "🚩 **Choose the prompt Doc in the Picker.** Under `drive.file` the app cannot
 read a teacher-made Doc by id (the spike's refused reads), so picking is what grants it."
 
@@ -309,11 +309,11 @@ with the Picker, not a link box.
 - Reading the Doc (WO-3.7). A pasted link: it would be refused, so it is not offered.
 
 **Acceptance**
-- [ ] Choose the prompt opens the Picker on Google Docs only; a folder or PDF cannot be chosen.
-- [ ] After picking, the Print screen shows the Doc's name; Change picks another.
-- [ ] Cancelling leaves the screen as it was.
-- [ ] 🙋 On the live site, the owner picks a real prompt Doc and its name shows.
-- [ ] `node tools/test.mjs` passes.
+- [x] Choose the prompt opens the Picker on Google Docs only; a folder or PDF cannot be chosen.
+- [x] After picking, the Print screen shows the Doc's name; Change picks another.
+- [x] Cancelling leaves the screen as it was.
+- [x] 🙋 On the live site, the owner picks a real prompt Doc and its name shows.
+- [x] `node tools/test.mjs` passes.
 
 ---
 
