@@ -9,6 +9,15 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Who has no folder yet — 2026-12-17
+
+WO-2.7. A class's Roster and Print screens show a caution callout naming every student on its roster
+with no portfolio folder, each with Set folder… (for now Google's folder picker, as Set up folders…;
+pasting one student's link comes with WO-2.5) and Set up folders…. All classes lists each class's count
+beside its name. One list (shell/folder-gaps.js `folderGaps()`) feeds all three and the "No folder yet"
+tile, and a folder set by any route takes the student off them without a reload. Nothing blocks
+printing. Shell cache v32.
+
 ### A save the core can wait for, and the run's open uploads — 2026-12-17
 
 WO-5.1.

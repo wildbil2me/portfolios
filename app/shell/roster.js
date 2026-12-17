@@ -5,7 +5,9 @@
   one write are in roster-csv.js; this file draws them and routes the teacher's choices back. The id
   dialog (WO-1.10: an id typed by hand, locked once printed) is near the bottom; its rules and its write
   are roster-id-edit.js's. Set up folders (WO-2.3: Google's Picker; WO-2.4: the folders matched to
-  students and confirmed) is last; its plan and its write are roster-folders.js's.
+  students and confirmed) is last; its plan and its write are roster-folders.js's. Who has no folder yet
+  (WO-2.7: a callout on the Roster and Print screens of a class, and a count per class on All classes)
+  follows the Roster screen; its list is folder-gaps.js's.
 
   Shaped like backup.js and year-picker.js: a shell feature in its own file, driven by the data-* hooks
   shell.js routes to it, the store handed in on every call (shell.js makes the one instance, and an
@@ -84,6 +86,7 @@ import { pickFolders } from './picker.js';
 import {
   planFolderSetup, defaultTicks, checkChoices, saveFolderSetup, savedWords,
 } from './roster-folders.js';
+import { folderGaps, classGapCounts, gapHeading, gapName, gapRowWords } from './folder-gaps.js';
 
 const MODAL_ID = 'rosterImportModal';
 const TITLE_ID = 'rosterImportTitle';
@@ -222,8 +225,10 @@ export function paintRoster(store, classId) {
   const ids = Array.isArray(cls.roster) ? cls.roster : [];
   const students = ids.map((id) => ({ id, s: byId.get(id) || null }));
   const withFolder = students.filter((x) => x.s && x.s.folderId).length;
+  /* "No folder yet" is the length of folderGaps(), the list the callout above the table names (WO-2.7),
+     so the tile and the callout cannot disagree. */
   stats.append(stat(students.length, students.length === 1 ? 'Student' : 'Students'),
-    stat(withFolder, 'With a folder'), stat(students.length - withFolder, 'No folder yet'));
+    stat(withFolder, 'With a folder'), stat(folderGaps(doc, cls.id).length, 'No folder yet'));
 
   if (!students.length) {
     body.append(el('p', 'empty-state', 'No students on the ' + cls.name + ' roster.'));
@@ -287,6 +292,110 @@ export function paintRoster(store, classId) {
   table.append(head, tbody);
   wrap.append(table);
   body.append(wrap);
+}
+
+/* ── who has no folder yet (WO-2.7) ────────────────────────────────────────── */
+
+/*
+  Three places, one list (folder-gaps.js folderGaps()), redrawn on every paint() of shell.js, so a folder
+  set by any route (Set up folders…'s Save, a re-import with a folder column, a restore, another window's
+  save) takes its student off all three without a reload:
+
+    #rosterGaps    the Roster screen of a class: a caution callout naming how many and who, each name with
+                   its Set folder…, and Set up folders… after the list
+    #printGaps     the Print screen of the same class: the same callout, above where printing will be, so
+                   it is seen before paper is spent. Phase 3's print keeps it and asks, never blocks
+    #allGapsPanel  All classes (on Assignments, the screen it opens on): a row per class on the tabs, its
+                   name and, beside it, its count, which is the length of that class's own list
+
+  A callout is hidden while its class has nobody missing a folder; the All classes panel while no class on
+  the tabs has a student.
+
+  SET FOLDER…, UNTIL WO-2.5. A single student's folder, pasted or picked, is WO-2.5's, and is not built. Each
+  name's Set folder… opens Set up folders… (the same `data-folders-setup` hook, so it is the same writing
+  control, refused in a read-only window), and the callout says so in words: choose that student's folder
+  in Google's picker, and the confirmation pairs it by name, or offers it by hand under "Students with no
+  folder from this pick". That fixes one student today, honestly labelled. WO-2.5 points these buttons at its
+  own dialog. No folder is written from here: the one write is still the folder dialog's Save.
+
+  Names are text (textContent), never markup: a student called `Bo <b>x</b>` is listed as that.
+*/
+
+const GAP_ROSTER_ID = 'rosterGaps';
+const GAP_PRINT_ID = 'printGaps';
+const GAP_PANEL_ID = 'allGapsPanel';
+const GAP_LIST_ID = 'allGapsList';
+
+/* One callout, for the class `cls` (or none), from its list. */
+function drawGapCallout(box, cls, gaps) {
+  if (!box) return;
+  box.textContent = '';
+  const show = !!(cls && gaps.length);
+  box.classList.toggle('hidden', !show);
+  if (!show) return;
+  startCallout(box, '⚠');
+  box.append(el('p', 'pf-callout-head', gapHeading(gaps.length, cls.name)));
+  box.append(el('p', '', 'Their cover sheets can be printed and scanned, but their work cannot be filed in '
+    + 'Drive until they have a folder.'));
+  const list = el('ul', 'gap-list');
+  for (const s of gaps) {
+    const name = gapName(s);
+    const item = el('li', 'gap-item');
+    const label = el('span', 'gap-name', name);
+    label.title = name;
+    const set = el('button', 'class-action-btn', 'Set folder…');
+    set.type = 'button';
+    set.setAttribute('data-folders-setup', '');
+    set.setAttribute('aria-haspopup', 'dialog');
+    /* The visible words first, so a voice-control user who says "Set folder" is understood (WCAG 2.5.3). */
+    set.setAttribute('aria-label', 'Set folder for ' + name);
+    item.append(label, set);
+    list.append(item);
+  }
+  box.append(list);
+  box.append(el('p', 'gap-note', 'Set up folders… matches the whole class to its folders in one pick. Set '
+    + 'folder… opens the same picker for now: choose that student’s folder, then confirm it. Pasting one '
+    + 'student’s folder link is coming in a later update.'));
+  const actions = el('div', 'gap-actions');
+  const all = el('button', 'class-action-btn', 'Set up folders…');
+  all.type = 'button';
+  all.setAttribute('data-folders-setup', '');
+  all.setAttribute('aria-haspopup', 'dialog');
+  actions.append(all);
+  box.append(actions);
+}
+
+/*
+  All three, from the open year and the open class tab. `classId` is '' on All classes. `known` is false
+  until the store has opened a year (shell.js `yearOpened`): until then nothing is drawn.
+*/
+export function paintFolderGaps(store, classId, known) {
+  const doc = store.getDoc();
+  const cls = known && doc && classId && Array.isArray(doc.classes)
+    ? doc.classes.find((c) => c && c.id === classId && !c.archived) || null : null;
+  const gaps = cls ? folderGaps(doc, cls.id) : [];
+  drawGapCallout($(GAP_ROSTER_ID), cls, gaps);
+  drawGapCallout($(GAP_PRINT_ID), cls, gaps);
+
+  const panel = $(GAP_PANEL_ID);
+  const list = $(GAP_LIST_ID);
+  if (!panel || !list) return;
+  list.textContent = '';
+  const rows = known && doc && !classId ? classGapCounts(doc) : [];
+  const show = rows.some((r) => r.students > 0);
+  panel.classList.toggle('hidden', !show);
+  if (!show) return;
+  for (const r of rows) {
+    const words = gapRowWords(r);
+    const row = el('div', 'row');
+    row.setAttribute('role', 'listitem');
+    const main = el('div', 'row-main');
+    const name = el('div', 'row-name', r.name || 'A class with no name');
+    name.title = r.name;
+    main.append(name, el('div', 'row-sub', words.sub));
+    row.append(main, badge(words.tone, words.words, words.symbol));
+    list.append(row);
+  }
 }
 
 /* ── the import dialog ─────────────────────────────────────────────────────── */

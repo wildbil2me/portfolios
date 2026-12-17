@@ -423,7 +423,7 @@ as evidence, not a lookup).
 
 ## WO-2.7 — Who has no folder yet
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-1.18
+**Ship** 1 · **Status** ✅ DONE — 2026-12-17 · **Size** S · 🚩 · **Depends on** WO-1.18
 **Closes roadmap** Phase 2 → "🚩 "Who has no folder yet", per class — shown before printing, and on the
 Roster screen."
 
@@ -451,10 +451,10 @@ before paper is spent rather than after the scan.
 - Dropped students: a student off every roster is not asked to have a folder.
 
 **Acceptance**
-- [ ] A class with three students missing a folder shows a callout naming the three, on the Roster screen
+- [x] A class with three students missing a folder shows a callout naming the three, on the Roster screen
       and on the Print panel.
-- [ ] A class where everyone has a folder shows no callout in either place.
-- [ ] Setting a folder (by any route) removes that student from both lists without a reload.
-- [ ] All classes shows each class's count, and it matches the class's own list.
-- [ ] `folderGaps()` is tested in bare Node: roster order, dropped students left out, a class with none.
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+- [x] A class where everyone has a folder shows no callout in either place.
+- [x] Setting a folder (by any route) removes that student from both lists without a reload.
+- [x] All classes shows each class's count, and it matches the class's own list.
+- [x] `folderGaps()` is tested in bare Node: roster order, dropped students left out, a class with none.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.

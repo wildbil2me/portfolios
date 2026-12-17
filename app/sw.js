@@ -76,8 +76,10 @@
    (index.html, shell/roster.js, shell.css), and Set up folders… made a writing control (shell/shell.js,
    shell/edit-strip.js). v29 (WO-4.3): the boundary rule, core/logic/split.js, on the list before any
    screen imports it. v30 (WO-4.5): quarantine, core/logic/quarantine.js, on the list before any screen
-   imports it. v31 (WO-5.1): shell/store.js, whose store.core.update() returns a promise for its save. */
-const CACHE = 'portfolios-shell-v31';
+   imports it. v31 (WO-5.1): shell/store.js, whose store.core.update() returns a promise for its save.
+   v32 (WO-2.7): who has no folder yet, shell/folder-gaps.js, its callouts on the Roster and Print
+   screens and All classes' counts (index.html, shell/roster.js, shell/shell.js, shell.css). */
+const CACHE = 'portfolios-shell-v32';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -139,6 +141,7 @@ const SHELL = [
   './shell/google-config.js',
   './shell/picker.js',
   './shell/roster-folders.js',
+  './shell/folder-gaps.js',
   './core/logic/ids.js',
   './core/logic/payload.js',
   './core/logic/qr-encode.js',

@@ -163,6 +163,11 @@
           <button class="class-action-btn" type="button" data-roster-add aria-haspopup="dialog">Add a student…</button>
         </div>
       </div>
+      <!-- WO-2.7: who in this class has no folder yet, a caution callout above where printing will be, so it is
+           seen before paper is spent. Drawn by shell/roster.js paintFolderGaps() from shell/folder-gaps.js
+           folderGaps(), the same list as the Roster screen's; hidden while the class has none. Phase 3's print
+           keeps it, and asks (never blocks) before printing for a student in it. -->
+      <div class="pf-callout pf-callout-caution panel-callout hidden" id="printGaps"></div>
       <p class="empty-state" data-with-roster>Not built yet. A Google Doc prompt will become one cover sheet per student here.</p>
     </div>
   </section>
@@ -225,6 +230,21 @@
       </div>
       <p class="empty-state" data-with-roster>Not built yet. Every assignment printed this year will be listed here, with who has turned it in.</p>
     </div>
+    <!-- WO-2.7: All classes' count of students with no folder, beside each class's name: a row per class on
+         the tabs (LIST-01, LIST-02), its badge the length of that class's own list (shell/folder-gaps.js
+         classGapCounts(), which asks folderGaps()). A second panel on this screen (LAYOUT-03), shown by
+         shell/roster.js paintFolderGaps() on All classes only, once a class has students. -->
+    <div class="panel hidden" id="allGapsPanel">
+      <div class="panel-header">
+        <div class="panel-title-row">
+          <div class="panel-title">
+            <h2>Who has no folder yet</h2>
+            <p>Each class, with how many of its students have no portfolio folder. Work printed for them cannot be filed until they have one: open the class's Roster to set them up.</p>
+          </div>
+        </div>
+      </div>
+      <div class="row-list" id="allGapsList" role="list"></div>
+    </div>
   </section>
 
   <!-- The Roster screen of a class (WO-1.9; the mockup's § ROSTER): the class's students in a real table
@@ -261,6 +281,9 @@
       </div>
       <p class="roster-status hidden" id="rosterStatus"></p>
       <p class="roster-note hidden" id="rosterPrintedNote"></p>
+      <!-- WO-2.7: who in this class has no folder yet, named, with the ways to fix it: each name's Set folder…
+           and Set up folders…. Drawn by shell/roster.js paintFolderGaps(); hidden while the class has none. -->
+      <div class="pf-callout pf-callout-caution panel-callout hidden" id="rosterGaps"></div>
       <div class="empty-state hidden" data-no-roster>
         <p>No class list yet. Import one from a CSV file or a Planbook backup. Portfolios has no sample class.</p>
         <button class="class-action-btn primary" type="button" data-roster-import>Import a class list…</button>

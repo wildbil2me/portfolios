@@ -1907,6 +1907,75 @@ https://portfolios.hwgteach.com; signed in to Google).
    (the ✓ Same folder badge); press **Cancel**, and `rev` is unchanged.
 7. Record the counts in the line above, never the names.
 
+### WO-2.7 — Who has no folder yet
+
+- [x] A class with three students missing a folder shows a callout naming the three, on the Roster screen
+      and on the Print panel.
+      *Evidence (2026-12-17, the implementer): `node tools/tests/folder-gaps.test.mjs`, "a class with three
+      students missing a folder": `paintFolderGaps()` on a fictional Block A (5 students, 3 with no folder)
+      shows `#rosterGaps` and `#printGaps`, each a caution `.pf-callout` with its ⚠ signpost
+      (`aria-hidden`), the heading "3 students in Block A have no folder yet", and the names "Adeyemi, Joy",
+      "Okafor, Sam", "Park, Ivy" in roster order, each with a Set folder… (`data-folders-setup`,
+      `aria-label` "Set folder for …"), then Set up folders…. In headless Chrome at http://localhost:5178
+      (service worker `portfolios-shell-v32`), a fictional year set through the page's own store: the
+      Roster screen and the Print screen of "Test Block A" each showed the callout with the three names;
+      the Print one above the "Not built yet" placeholder, the Roster one between the tiles and the table.*
+- [x] A class where everyone has a folder shows no callout in either place.
+      *Evidence: `folder-gaps.test.mjs`, "a class where everyone has a folder": Block B leaves both
+      callouts hidden and emptied (and so do All classes and a year not yet known). In headless Chrome,
+      "Test Block B" (2 students, both with folders): neither callout shown on its Print or Roster screen.*
+- [x] Setting a folder (by any route) removes that student from both lists without a reload.
+      *Evidence: `folder-gaps.test.mjs`, on the real store: Set up folders…'s Save
+      (`saveFolderSetup()`), a re-import of the class with a folder column (`importRoster()`), and a plain
+      write to the store (what a restore and another window's save land as) each take the student off both
+      callouts and lower All classes' count at the next `paintFolderGaps()`; the last also hides both
+      callouts once nobody is left. A source check holds `shell.js` to it: `paint()` calls
+      `paintFolderGaps()` before `applyReadOnly()`, and `afterFolderSetup()`, `afterImport()`,
+      `afterIdEdit()` and `setClasses()` call `paint()`, with `onReload` (another window) and a restore going
+      through `afterYearChange()` → `setClasses()`. In headless Chrome, on Test Block A's Print screen, a
+      Picker answer of one fictional folder handed to `showFolderSetup()` and a real click on the dialog's
+      Save (through `shell.js`): with no reload, the Print callout read "2 students…" (Okafor, Park), the
+      Roster callout the same, the tile "2 No folder yet", All classes "⚠ 2 with no folder"; focus went to
+      the next Set folder… ("Set folder for Okafor, Sam"), not to `<body>`. Google's real Picker was not
+      used: that is the owner's run below.*
+- [x] All classes shows each class's count, and it matches the class's own list.
+      *Evidence: `folder-gaps.test.mjs`: `classGapCounts()` gives a row per class on the tabs (the archived
+      class left out), each `gaps` equal to `folderGaps(doc, classId).length`; on All classes the panel
+      `#allGapsPanel` reads Block A "⚠ 3 with no folder", Block B "✓ All have folders", Block C "⚠ 2 with no
+      folder", each checked against that class's own list; a class tab hides it. In headless Chrome, All
+      classes (Assignments) showed a second panel "Who has no folder yet": "Test Block A · 5 students · 3
+      with no folder yet ⚠ 3 with no folder" and "Test Block B · 2 students, each with a folder ✓ All have
+      folders", matching the 3 names on Block A's callout.*
+- [x] `folderGaps()` is tested in bare Node: roster order, dropped students left out, a class with none.
+      *Evidence: `folder-gaps.test.mjs`, the first five cases: roster order (and a reordered roster
+      reorders the list, so it is not `students`' order); a dropped student (on no roster) is in no class's
+      list, and a student taken off one class's roster leaves that list and stays on another class's; a
+      class with none, a class not in the year, `''` and no year give `[]`; an orphan roster id is left out
+      and an id listed twice is listed once; the document is unchanged after.*
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+      *Evidence: `node tools/test.mjs` exit 0, "all passed", 40 test files including the new
+      `folder-gaps.test.mjs` (16 `ok`); `sw.test.mjs` passes with `portfolios-shell-v32` and
+      `./shell/folder-gaps.js` on SHELL. `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios
+      --skip design/`: "0 violations · 1 warning", the warning `mockups/interface.html:96 [SHAPE-01]`, which
+      this work order did not touch.*
+- [ ] 👤 On the iPad: the callout's Set folder… and Set up folders… buttons, and All classes' rows, are
+      comfortable to tap (44px), and a class of thirty with no folders reads as a block of names, not a
+      column thirty long.
+
+**At the desk** (laptop, Chrome; http://localhost:5178 after `node tools/serve.mjs`, then
+https://portfolios.hwgteach.com; signed in to Google). Use the test roster and test folders.
+
+1. Open a class with some students missing a folder. Its **Roster** shows a gold callout naming them,
+   and the "No folder yet" tile equals the number of names. Its **Print cover sheets** shows the same
+   callout above "Not built yet".
+2. Open **All classes**: under Assignments, "Who has no folder yet" lists every class with its count; the
+   class from step 1 shows the same number.
+3. On the class's Print screen, tap one student's **Set folder…**: Google's picker opens. Choose that
+   student's folder alone, **Select**, confirm it, **Save**. Without reloading, the student is gone from
+   the Print callout, the Roster callout and the tile, and All classes' count is one lower.
+4. A class where everyone has a folder shows no callout on Roster or Print.
+5. Record the counts, never the names.
+
 ## Phase 3 — Print cover sheets
 
 *Goal: one print-ready PDF per class, each student's copy stamped, verified before a sheet of paper is

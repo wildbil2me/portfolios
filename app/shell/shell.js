@@ -37,7 +37,9 @@
                                  the token, revokes it at Google, and writes no record
     data-folders-setup           the Roster screen's Set up folders… (roster.js setUpFolders(),
                                  WO-2.3): Google's Picker on folders, then the folders matched to
-                                 students for the teacher to confirm (WO-2.4). The pick writes nothing
+                                 students for the teacher to confirm (WO-2.4). The pick writes nothing.
+                                 Also on the no-folder callouts (WO-2.7): their Set up folders… and
+                                 each name's Set folder…, which opens the same picker until WO-2.5
     data-folder-tick="<id>"      in that dialog: a proposal's toggle, ticked or not (roster.js,
                                  WO-2.4). Not a write. The student id is in the page, never the URL
     data-folder-setup-save       in that dialog: Save, the one write it makes (roster-folders.js)
@@ -135,6 +137,7 @@ import {
   paintRoster, openImport, handleImportFile, changeMapping, changeClassName,
   chooseAnotherFile, commitImport, forgetImport, openIdEdit, changeIdInput, commitIdEdit,
   togglePlanbookClass, setUpFolders, toggleFolderTick, chooseFolderByHand, commitFolderSetup,
+  paintFolderGaps,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
@@ -277,6 +280,10 @@ function paint() {
   paintScreenNavs(sel);
   paintClassFill(store, sel.classId, yearOpened);
   paintRoster(store, sel.classId);
+  /* Who has no folder yet (WO-2.7): the Roster and Print screens' callouts and All classes' counts, from
+     one list, redrawn on every paint, so a folder set by any route leaves all three without a reload.
+     Before applyReadOnly(): each name's Set folder… is a writing control. */
+  paintFolderGaps(store, sel.classId, yearOpened);
   applyReadOnly(readOnly);
   return sel;
 }
@@ -526,11 +533,23 @@ function afterIdEdit(result) {
 }
 
 /* Folders were saved (roster.js, commitFolderSetup(), WO-2.4): the Roster screen is redrawn with each
-   student's folder and its counts, and says what was saved. The dialog has given focus back to Set up
-   folders…, which the redraw keeps. A folder is something to lose, so the backup nag is asked again. */
+   student's folder and its counts, and says what was saved. The dialog has given focus back to the
+   button that opened it. The header's Set up folders… survives the redraw; a no-folder callout's button
+   (WO-2.7) does not, since the callout is drawn again without the student it named, so focus would fall to
+   <body> (A11Y-07): it goes to the first folder button still on the screen shown (on Roster, the header's
+   Set up folders…; on Print, the callout's first, while the class still has gaps), else to the switcher.
+   A folder is something to lose, so the backup nag is asked again. */
 function afterFolderSetup(result) {
   if (!result) return;
   paint();
+  const focused = document.activeElement;
+  if (!focused || focused === document.body || !document.body.contains(focused)) {
+    const shown = document.querySelector('[data-screen-panel]:not(.hidden)');
+    const next = shown && (Array.from(shown.querySelectorAll('[data-folders-setup]'))
+      .find((b) => !b.closest('.hidden') && !b.disabled)
+      || shown.querySelector('[data-screen-nav] [aria-current]'));
+    if (next) next.focus({ preventScroll: true });
+  }
   refreshBackupNag(store);
 }
 
