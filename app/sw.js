@@ -75,8 +75,9 @@
    confirmed, core/logic/folder-match.js and shell/roster-folders.js, the confirmation dialog
    (index.html, shell/roster.js, shell.css), and Set up folders… made a writing control (shell/shell.js,
    shell/edit-strip.js). v29 (WO-4.3): the boundary rule, core/logic/split.js, on the list before any
-   screen imports it. */
-const CACHE = 'portfolios-shell-v29';
+   screen imports it. v30 (WO-4.5): quarantine, core/logic/quarantine.js, on the list before any screen
+   imports it. */
+const CACHE = 'portfolios-shell-v30';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -144,6 +145,7 @@ const SHELL = [
   './core/logic/otsu.js',
   './core/logic/folder-match.js',
   './core/logic/split.js',
+  './core/logic/quarantine.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',

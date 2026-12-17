@@ -2335,3 +2335,50 @@ WO-4.5's to name.*
 
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/split.test.mjs` to
 see the checks by name. Pass: none prints `FAIL`.
+
+### WO-4.5 — Quarantine, don't refuse
+
+- [x] Each reason has a test, and the tests pass. *(Revised and re-verified 2026-12-16.)*
+      *Evidence: `node tools/tests/quarantine.test.mjs` prints 22 `ok` lines and no `FAIL`, exit 0. One
+      check per reason: `leading_pages`, `unknown_format` and `unreadable_payload` (hand-made sections, and
+      a scan put through `splitPages()`), `unknown_student`, `unknown_assignment`, `duplicate_code` (both
+      held; the same student on two assignments is not one), `suspicious_length` short (firm), padded,
+      newest print, `may_hold_missing` (soft, ready, naming the missing student), an absent student next
+      to a long writer (nothing held), and `no_folder` (`null`, absent and
+      `''`). Several reasons on one section: all kept in `REASONS` order, the first is `reason`.
+      Mutation checks, run by hand and the file restored after: reading "unknown" off the class rosters
+      failed 5 checks; holding the soft flag 4; counting a padded copy as `pages + 1` 2; holding a long
+      section with no missing neighbour 3; choosing the oldest print 1; never marking a duplicate 2.*
+- [x] A dropped student's sheet is `ready`, not `unknown_student`.
+      *Evidence: `quarantine.test.mjs`, "a dropped student's late work is ready": `D6E2FG` is in
+      `students` and on no class's `roster`; their section is `ready` with no reasons.*
+- [x] An absent student (no code in the scan) holds nothing back: every other section is ready.
+      *Evidence: `quarantine.test.mjs`, "a class of 30 with one absent student": 30 printed a 7-page padded
+      assignment, `ST0012` has no cover in the scan, nine added a page of lined paper and one added three;
+      put through `splitPages()` and `classify()`: 29 sections, 29 `ready`, 0 `unresolved`, the ten long
+      ones flagged `longer_than_norm` and still ready, every page in a section.*
+- [x] A section short of its printed page count is unresolved; one longer than the class norm is ready with
+      a soft flag, and one long enough to hold a missing classmate is ready with `may_hold_missing` and
+      their name. *(Revised 2026-12-16 from "unless it swallowed a missing neighbour", which held it; re-verified
+      2026-12-16.)*
+      *Evidence: `quarantine.test.mjs`: 3 pages against a 4-page print is `suspicious_length`, 4 and 6 are
+      ready; 5 pages against a norm of 2 with every printed classmate present is `ready` with
+      `flags: ['longer_than_norm']`; 6 pages against a norm of 2 with a printed classmate missing is
+      `ready`, `flags: ['longer_than_norm', 'may_hold_missing']`, `swallowed: ['J4R8TW']`; a class of 30
+      with `ST0005` absent and `ST0004` at 9 pages against 4 holds nothing; a missing student of another
+      class, or a section under 2 x the norm, gets no `may_hold_missing`.*
+- [x] `quarantine.js` imports only inside `app/core/logic/`, and `node tools/test.mjs` passes.
+      *Evidence: `quarantine.js` imports nothing (a check in `quarantine.test.mjs`).
+      `node tools/check-core.mjs` → `check-core: ok, 11 file(s) under app/core/, nothing reaches outside
+      the core`. `node tools/test.mjs` → every file `ok`, `quarantine.test.mjs` and `sw.test.mjs` among
+      them, `all passed`, exit 0. Conformance (`--skip design/`): `0 violations · 1 warning`, `PASS`.*
+
+*2026-12-16, the implementer, on the laptop. Nothing here has a screen or reads a page, so every line is a
+Node check and there is no 👤 line. `classify(sections, roster, assignments, prints)` takes `splitPages()`'s
+sections, the roster snapshot, the shell's `[{ id, title }]` and the block's `prints`, and returns each
+section with `status`, `reasons`, `reason` (unresolved only), `flags`, `printed`, `norm` and, on a
+`may_hold_missing` section, `swallowed`. The norm is the upper median of the assignment's coded sections in the
+scan, from 3 of them; a padded copy's minimum is `pages`; the newest print is chosen by `at`.*
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/quarantine.test.mjs`
+to see the checks by name. Pass: none prints `FAIL`.

@@ -156,6 +156,15 @@ miss would spend the expensive pass on the large majority of the stack"). So, as
    teacher fixes it by hand with WO-4.8's move, split and assign. **There is no "Look harder" button**
    (decided 2026-12-16; easy to add if testers ask for it).
 
+**Open, to decide before this is built: a cover seen but not read** (added 2026-12-16). A cover whose code
+is never decoded joins the previous student's section. WO-4.5 can only guess at that from length
+(`may_hold_missing`, a soft flag, because an absent student next to a long writer looks the same). The
+direct signal is here: a page where the deep pass sees a QR code's finder squares, or the cover's stamped
+layout, but can't decode it. Reported as such (say `path: 'seen'`, no text), it could start a section that
+WO-4.3 marks `unreadable_payload`, which is held. That would replace the length guess with evidence. Not yet
+a deliverable: what counts as "seen", and its false positives on students' own pictures, need the
+field-test scan.
+
 **Reference.** WO-3.4's `readCode()` and `CROP`; rubricPrint `tools/split.mjs` (the two passes and when the
 second runs) and `tools/lib/pdf.mjs`; the field-test record above.
 
@@ -257,7 +266,7 @@ rest.
 
 ## WO-4.5 — Quarantine, don't refuse
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-4.3
+**Ship** 1 · **Status** ✅ DONE — 2026-12-16 · **Size** M · 🚩 · **Depends on** WO-4.3
 **Closes roadmap** Phase 4 → "🚩 **Quarantine, don't refuse**: unreadable code, unknown or other-year student,
 pages before the first code, suspicious length → unresolved, shown by page range, never filed until resolved
 (rubricPrint §28)."
@@ -278,9 +287,12 @@ names); DESIGN.md § Review screen (the flags); Phase 2's decisions (`no_folder`
     dropped student's late work is **not** unknown), `unknown_assignment`;
   - `duplicate_code` (the same student and assignment twice in one scan: both held);
   - `suspicious_length`: **fewer pages than printed** (the newest print record's `pages`) is firm; **more
-    than the class norm in this scan** is soft, shown as a flag on a ready section, not a quarantine,
-    unless it is long enough to have swallowed a neighbour whose code is missing from the scan, in which
-    case both are held (rubricPrint §28);
+    than the class norm in this scan** is soft, shown as a flag on a ready section, never a quarantine. A
+    section long enough to have swallowed a printed classmate who has no section of their own gets a
+    second soft flag, `may_hold_missing`, naming them (`swallowed`), and **is still ready** (revised
+    2026-12-16, owner's call: from length alone, a cover whose code was never found looks the same as an
+    absent student next to a long writer, and an absent student is the common case. The direct signal, a
+    cover recognised without its code, is WO-4.2's);
   - `no_folder`: the student has no folder now (Phase 2's decisions). Held, with "set their folder" as the
     fix, not left to fail at upload.
 - data-model.md § Runs gains `no_folder` and `unknown_format` in its list of reasons.
@@ -288,17 +300,19 @@ names); DESIGN.md § Review screen (the flags); Phase 2's decisions (`no_folder`
   length cases, and a class of 30 with one absent student giving 29 ready sections and no unresolved one.
 
 **Acceptance**
-- [ ] Each reason has a test, and the tests pass.
-- [ ] A dropped student's sheet is `ready`, not `unknown_student`.
-- [ ] An absent student (no code in the scan) holds nothing back: every other section is ready.
-- [ ] A section short of its printed page count is unresolved; one longer than the class norm is ready with
-      a soft flag, unless it swallowed a missing neighbour.
-- [ ] `quarantine.js` imports only inside `app/core/logic/`, and `node tools/test.mjs` passes.
+- [x] Each reason has a test, and the tests pass.
+- [x] A dropped student's sheet is `ready`, not `unknown_student`.
+- [x] An absent student (no code in the scan) holds nothing back: every other section is ready.
+- [x] A section short of its printed page count is unresolved; one longer than the class norm is ready with
+      a soft flag, and one long enough to hold a missing classmate is ready with `may_hold_missing` and
+      their name (revised 2026-12-16; was "unless it swallowed a missing neighbour", which held it).
+- [x] `quarantine.js` imports only inside `app/core/logic/`, and `node tools/test.mjs` passes.
 
 **Traps**
 - **"Other-year student" has no separate check.** A student from another year's document is simply not in
   this year's `students`, so it is `unknown_student`. Do not add a year field to the code.
 - **Quarantining a soft flag.** More pages than the norm is usually lined paper. Flag it; do not hold it.
+  That includes twice the norm with a classmate missing: it is a guess, and a guess never holds a section.
 
 ---
 

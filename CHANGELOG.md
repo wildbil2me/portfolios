@@ -9,6 +9,24 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Quarantine, don't refuse — 2026-12-16
+
+WO-4.5.
+
+- `core/logic/quarantine.js`, `classify(sections, roster, assignments, prints)`, marks each section of a
+  scan `ready` or `unresolved` with a reason, so a run always finishes: one absent student holds nothing
+  back (rubricPrint §28).
+- Held, never filed until a person resolves them: `leading_pages`, `unknown_format`, `unreadable_payload`,
+  `unknown_student` (a dropped student's late work is not unknown), `unknown_assignment`,
+  `duplicate_code` (both copies), `suspicious_length` (fewer pages than printed) and `no_folder`
+  (the student has no folder yet).
+- Soft flags on a ready section, never a hold: `longer_than_norm` (usually lined paper), and
+  `may_hold_missing` with the missing classmates' ids in `swallowed`, when a section is long enough to have
+  swallowed someone with no section of their own. From length alone that looks the same as an absent
+  student next to a long writer, so it is a guess, and a guess never holds a section.
+- `docs/data-model.md` § Runs lists `unknown_format` and `no_folder`. Tested in
+  `tools/tests/quarantine.test.mjs`. The shell cache is now `portfolios-shell-v30`.
+
 ### The boundary rule — 2026-12-16
 
 WO-4.3.
