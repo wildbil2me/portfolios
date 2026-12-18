@@ -504,7 +504,8 @@ and Phase 4's `suspicious_length` all read. It must record what went to the prin
 so it is written only when the teacher confirms (data-model.md § Prints). The core writes it, so the two
 shells cannot record a print differently (core-contract.md § 3).
 
-**Reference.** data-model.md § Prints; core-contract.md § 3 (Print row); WO-1.10 (the id lock reads `prints`).
+**Reference.** data-model.md § Prints; core-contract.md § 3 (Print row) and § 2d (the snapshot store);
+WO-1.10 (the id lock reads `prints`); DESIGN.md § Print ("kept as a snapshot at first print").
 
 **Deliverables**
 - **The Print screen, end to end**: prompt → tab → assignment → students → **Make the PDF**, which builds the
@@ -515,6 +516,15 @@ shells cannot record a print differently (core-contract.md § 3).
   every field) and, in the same `store.update()`, the shell writes a new assignment if WO-3.8 proposed one.
   A reprint of chosen students (Phase 6) will add `reprintOf`; nothing here writes it.
 - After recording, the ids of every student printed are locked (WO-1.10's lock now has real prints to read).
+- **The snapshot is kept at I printed it, not at export.** *(Owner's decision, 2026-12-17, WO-3.9's
+  finding 1.)* WO-3.9 uploads it when the export finishes, so every tab chosen and never printed leaves a
+  file no record points to. Here `shell/print-export.js` stops calling `snapshots.put` and holds the
+  exported bytes in the page only; I printed it calls `put` first, then saves the record in the one
+  `store.update()`. **If the upload fails, nothing is recorded**: the screen says so and offers Try again,
+  so a record never names a snapshot that is not there.
+- **The same bytes are kept once, across loads and devices.** Before uploading, `snapshots.js` searches the
+  folder for a snapshot tagged with the same `pfSha256` and reuses it. One prompt printed for five classes,
+  or on five days, keeps one file. This replaces WO-3.9's page-only `keptBySha` map.
 - `tools/tests/print-record.test.mjs`: the record's shape, one copy entry per sheet, the `padded` and `pages`
   fields, and nothing written before confirmation.
 
@@ -526,6 +536,10 @@ shells cannot record a print differently (core-contract.md § 3).
       Doc, one assignment, in one save.
 - [ ] The record holds the assignment, class, Doc, tab, pages, padded, snapshot, SHA-256 and one copy per
       sheet, as data-model.md § Prints says.
+- [ ] Choosing a tab, making the PDF and leaving the screen uploads nothing to Drive; I printed it uploads
+      the snapshot, or reuses one already in the folder with the same SHA-256 (a test with the stand-in
+      Drive: one file after two confirmed prints of the same bytes, in two separate loads).
+- [ ] A snapshot upload that fails at I printed it records nothing (`rev` unchanged) and offers Try again.
 - [ ] A failed preflight offers no way to print.
 - [ ] After printing, a printed student's id cannot be edited (WO-1.10's lock, on the Roster screen).
 - [ ] The `blob:` address carries no name or id (`addresses.test.mjs`).

@@ -312,7 +312,7 @@ spent.
       the URL (spike-tab-export.md § Decision: the per-tab `docs.google.com` URL needs a host the Content
       Security Policy refuses) — and check the body is a PDF, not a 200 sign-in page; **keep that PDF as the
       snapshot** so a reprint is byte-identical (rubricPrint §7, §13). *(Route corrected by WO-3.9. The snapshot
-      is uploaded at export, not at first print: whether it moves to WO-3.12's confirm is the owner's call.)*
+      is uploaded at export for now; WO-3.12 moves it to I printed it, as DESIGN.md says (owner, 2026-12-17).)*
 - [ ] Warn if the stamp corners of page 1 already hold text.
 - [x] 🚩 Stamp page 1 only: name and class label top left, QR top right in its fixed rectangle,
       `PF1|studentId|assignmentId`, byte mode, capped version (rubricPrint §2, §4).
