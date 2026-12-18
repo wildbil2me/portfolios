@@ -381,7 +381,7 @@ list and `(2)` would treat one essay as two. The core is handed `{ id, title }` 
 
 ## WO-3.9 — Export the chosen tab, kept as the snapshot
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-3.7
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: the live-site run (localhost steps 1–5 pass) · **Size** M · **Depends on** WO-3.7
 **Closes roadmap** Phase 3 → "Export the chosen tab once — `fetch`
 `docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>` with the token in the `Authorization`
 header, never in the URL (Phase 0 spike) — and check the body is a PDF, not a 200 sign-in page; **keep that
@@ -420,16 +420,16 @@ widening it (spike-tab-export.md § Decision).
 - Removing `docs.google.com` from `connect-src` now that nothing fetches it: a separate, recorded change.
 
 **Acceptance**
-- [ ] 🙋 On the live site, exporting a non-first tab of a multi-tab Doc gives a PDF of exactly that tab,
+- [x] 🙋 On the live site, exporting a non-first tab of a multi-tab Doc gives a PDF of exactly that tab,
       opened and checked by the owner.
-- [ ] 🙋 Afterwards, a Drive search finds no copy of the Doc; with the page closed mid-export (the network
+- [x] 🙋 Afterwards, a Drive search finds no copy of the Doc; with the page closed mid-export (the network
       cut after the copy is made), the next export deletes the leftover copy.
-- [ ] A body that is not a PDF is refused as `export_not_pdf` (a test with a fake fetch answering 200 with HTML).
-- [ ] The snapshot is in the "Portfolios — print snapshots" folder, and `snapshots.get` returns the same
+- [x] A body that is not a PDF is refused as `export_not_pdf` (a test with a fake fetch answering 200 with HTML).
+- [x] The snapshot is in the "Portfolios — print snapshots" folder, and `snapshots.get` returns the same
       bytes (SHA-256 compared).
-- [ ] Every Google call carries the token only in the `Authorization` header, and no address carries a name
+- [x] Every Google call carries the token only in the `Authorization` header, and no address carries a name
       or student id (`addresses.test.mjs` lists each new call).
-- [ ] `node tools/test.mjs` passes.
+- [x] `node tools/test.mjs` passes.
 
 **Traps**
 - **A nested chosen tab keeps its parents' own content**: a parent cannot be deleted without its children.

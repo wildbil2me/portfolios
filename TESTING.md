@@ -2604,6 +2604,117 @@ Doc of your own with no student work in it. Reload once first, so the page runs 
 
 *Owner, 2026-12-17: steps 1–5 pass at http://localhost:5178 and on the live site.*
 
+### WO-3.9 — Export the chosen tab, kept as the snapshot
+
+*What a test shows now, and what waits for the owner.* No test can sign in to Google, copy a real Doc or
+read Google's real PDF. The tests run route D against a stand-in Drive and Docs API
+(`tools/tests/export-tab.test.mjs`): it answers each call the way Google's documentation says it does, and
+its "PDF" is a real one made with the vendored pdf-lib, one page per tab left in the copy. The same
+stand-in, as Playwright route interception, ran the Print screen in headless Chromium against
+http://localhost:5178 (the implementer, 2026-12-17). The two 🙋 lines are a real Doc on Google, and only
+the owner can run them.
+
+- [x] 🙋 On the live site, exporting a non-first tab of a multi-tab Doc gives a PDF of exactly that tab,
+      opened and checked by the owner.
+      *Owner, 2026-12-17: at http://localhost:5178 with a real three-tab Doc, the two-page non-first tab gave
+      "PDF ready: 2 pages.", and its snapshot opened as exactly that tab, both pages (steps 1–2); owed: the live
+      site.*
+      *Evidence so far (the implementer, against the stand-in): `export-tab.test.mjs`, "a non-first tab:
+      copy (tagged), the copy's tabs, one batchUpdate, export, delete, in that order; the PDF is exactly
+      that tab": for the fixture's nested `t.a1x` the batchUpdate is `deleteTab` `t.a2`, `t.b`, `t.c`, and
+      the copy at export holds `t.0`, `t.a1`, `t.a1x` (the chosen tab and its parents, which Google cannot
+      delete without it). "a top-level tab …": `t.0` alone. In Chromium the same calls went out in that
+      order, and the PDF Drive stored is byte for byte the one exported. Not shown: Google's real copy, trim
+      and export, or the PDF opened (At the desk, steps 1–3).*
+- [x] 🙋 Afterwards, a Drive search finds no copy of the Doc; with the page closed mid-export (the network
+      cut after the copy is made), the next export deletes the leftover copy.
+      *Owner, 2026-12-17: at http://localhost:5178, a Drive search for "Portfolios export copy" gave no
+      results and the trash held none (step 4); with the page closed mid-export one leftover copy was there,
+      and the next export swept it (step 5); owed: the live site.*
+      *Evidence so far: `export-tab.test.mjs`, "the page closed mid-export (the network cut after the copy
+      is made) …": every call after the copy fails as the network does, the export answers `network` with
+      `copyDeleted: false`, and one tagged copy is left. The next export's first call is the sweep, and its
+      first DELETE is that copy, by its id, before a new copy is made. An untagged file and a file tagged
+      `pfRole: snapshot` stay. "a refusal after the copy …": a trim 500, an export 403 and a dropped
+      network each still delete the copy in the `finally`. "a copy another export in this page is still
+      working on is not swept". In Chromium, a tagged leftover seeded in the stand-in was deleted by the
+      first export, and no tagged file was left after three exports. Not shown: real Drive (At the desk,
+      steps 4 and 5).*
+- [x] A body that is not a PDF is refused as `export_not_pdf` (a test with a fake fetch answering 200 with HTML).
+      *Evidence: `export-tab.test.mjs`, "a body that is not a PDF (200 with a sign-in page) is refused as
+      export_not_pdf, and the copy is deleted": the export call answered `200 text/html` with a Google
+      sign-in page gives `{ ok: false, reason: 'export_not_pdf', step: 'export', copyDeleted: true }` and
+      no bytes. A body starting `%PDF-` that pdf-lib cannot read is `export_not_pdf` too (`detail:
+      'unreadable'`). On the screen (`print-export.test.mjs`, and Chromium with the export route answering
+      HTML) the callout reads "Google sent back something that is not a PDF, so nothing was kept. Tap Try
+      again.", nothing is uploaded, and Try again exports again.*
+- [x] The snapshot is in the "Portfolios — print snapshots" folder, and `snapshots.get` returns the same
+      bytes (SHA-256 compared).
+      *Owner, 2026-12-17: at http://localhost:5178, the snapshot was in "Portfolios — print snapshots" and
+      opened as the tab (step 2). `snapshots.get`'s SHA-256 was not compared by hand against real Drive; that
+      half rests on the Chromium run above. Owed: the live site.*
+      *Evidence so far, against the stand-in: `export-tab.test.mjs`, "put: the folder is made on first use,
+      tagged and named; …". The folder is named "Portfolios — print snapshots" and tagged `pfRole:
+      snapshots`. The snapshot's parent is that folder, and it is tagged with its `pfSha256`. `get(ref)`
+      returns the same bytes, and its `sha256` equals put's and node:crypto's. "the folder is found by its
+      tag, never its name …": a renamed folder is still used, and an untagged one of that name is not. In
+      Chromium (`crypto.subtle`, a multipart `Blob` body), the uploaded snapshot was in the folder, its
+      `pfSha256` matched its bytes and the export's, and `snapshots.get` in the page returned the same
+      SHA-256. Left open because real Drive was never touched (At the desk, steps 2 and 3).*
+- [x] Every Google call carries the token only in the `Authorization` header, and no address carries a name
+      or student id (`addresses.test.mjs` lists each new call).
+      *Evidence: `addresses.test.mjs` lists `google/request.js`'s one `fetch` and all eleven calls it
+      sends: sweep, delete, copy, tabs, trim, export, folder find and make, put and get, each with its
+      address shape. A new `fetch` anywhere still fails it. `export-tab.test.mjs`, "every call, export and
+      snapshot alike, …" runs every step against the stand-in and checks each request: `Authorization:
+      Bearer <token>`, the token nowhere in the address, no `access_token`/`key=`/`token=`, and no
+      name. Every address matches one of the listed shapes, which hold only constants and a Drive id in
+      Google's path. The sweep and folder queries name only a tag. In Chromium the 25 requests matched
+      these shapes, each with a Bearer header, and the page's address stayed `http://localhost:5178/`.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: exit 0, "all passed": the seam check, the manifest check and 47 test files, among them
+      the new `export-tab.test.mjs` (26 `ok`) and `print-export.test.mjs` (20 `ok`), and `libs.test.mjs`
+      with `shell/print-export.js` as an importer. Also `sw.test.mjs` at `portfolios-shell-v38`.
+      Conformance: "0 violations · 1 warning", the old `mockups/interface.html:96 [SHAPE-01]`.*
+
+**At the desk** (laptop, Chrome, signed in to Google; https://portfolios.hwgteach.com after the deploy, or
+http://localhost:5178 after `node tools/serve.mjs` first). You need a test Doc of your own with no student
+work in it, on US Letter. Give it at least three tabs, one nested inside another, and give each tab a line
+of text saying which tab it is. Make one of its top-level tabs (not the first) two pages long. Reload once
+first, so the page runs the v38 shell.
+
+1. On **Print cover sheets** for a class, **Choose the prompt…** and choose the Doc. Choose the two-page
+   tab, which is not the first. The line under the tabs says "Making a PDF of … This takes a few seconds."
+   About 5 seconds later it says "PDF ready: 2 pages. A copy is kept in “Portfolios — print snapshots” …".
+2. In Google Drive, open the **Portfolios — print snapshots** folder. It holds a PDF named "<Doc> —
+   <tab>.pdf". Open it: it is exactly that tab, both pages, with no other tab's text. *(🙋 line 1; line 4's
+   folder)*
+3. Back in Portfolios, open the console (F12) and run
+   `document.getElementById('printExport').dataset.resources`. Note the answer: `shared`, `separate` or
+   `one_page`. *(WO-3.3's question: whether a real export's pages share one /Resources dictionary.)*
+4. In Drive, search for **Portfolios export copy**, then for the Doc's name. Neither search shows a copy,
+   only your original. The copy is deleted outright, so it is not in the trash either. *(🙋 line 2, first
+   half)*
+5. The page closed mid-export:
+   - Open the console's **Network** tab and set throttling to **Slow 3G**.
+   - Choose another tab.
+   - When the request named `copy?fields=id` shows status 200, close the Portfolios tab at once.
+   - In Drive, search **Portfolios export copy**: one is there, left behind.
+   - Open Portfolios again, choose the Doc and a tab, and wait for "PDF ready".
+   - Search Drive again: the leftover is gone. *(🙋 line 2, second half)*
+6. Choose the nested tab. A caution callout says it is inside its parent, and that the PDF starts with the
+   parent's own text. Open its snapshot in the folder: the parent's text, then the tab's.
+7. In the console, run `(await import('/shell/auth.js')).expireNowForTesting()`, then choose a different
+   tab. The callout says the sign-in has run out, with **Try again**. Tap it: Google's sign-in opens, and
+   the export then finishes.
+8. On an iPad (Safari), or with Chrome's touch emulation, **Try again** is a full-size button.
+9. Write down what you saw, but never a Doc's or a student's name.
+
+*Owner, 2026-12-17, at http://localhost:5178: steps 1, 2, 4 and 5 pass. Step 3 answered `separate`, so a
+real export's pages do not share one /Resources and WO-3.12 needs no page-2 check for it. Picking the same
+Doc again and re-choosing the tab, without a reload, left one snapshot, not two: Google returned the same
+bytes and the page reused them. Steps 6–8 not run. Owed: the live site.*
+
 ## Phase 4 — Split & review a scan
 
 *Goal: a scan becomes per-student sections the teacher has checked, with every page accounted for.*

@@ -4,6 +4,18 @@ The code that talks to Google on the core's behalf: `exportTabPdf(docId, tabId)`
 `uploadPdf({ folderId, name, bytes, appProperties })` ([core-contract.md](../../docs/core-contract.md) § 2e),
 and for the shell's Print screen, `listTabs(docId, { token })` in `list-tabs.js` (WO-3.7): the Doc's tabs,
 nested included, as a flat list `{ id, title, depth, pageSize }` in document order, or a named refusal.
+
+WO-3.9 added three files:
+
+- `export-tab.js`: `exportTabPdf(docId, tabId, { token, PDFLib, tabs })` by route D (copy, `deleteTab` the
+  rest, Drive export, delete the copy). Every copy is tagged `pfTemp: 1` and swept by the next export.
+- `snapshots.js`: `createSnapshots({ token })` → `{ put(bytes, { name }), get(ref) }`. The snapshots
+  folder is found by its tag, never by its name.
+- `request.js`: the one `fetch` the two files share. It puts the token in the `Authorization` header and
+  turns each status into a named refusal.
+
+`export-tab.js` reads the stamper's `LETTER` from `core/pdf/stamp.js`, so there is one copy of the rule.
+The adapter may import the core, which is synced beside it. It never imports the shell.
 Both shells use the same files: this folder is synced into Planbook beside the core and never edited there.
 It is shared, but it is **not core**, because it holds a token and talks to the network.
 

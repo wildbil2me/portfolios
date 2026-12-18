@@ -196,6 +196,17 @@
           <p class="pf-tab-status" id="printTabStatus" tabindex="-1"></p>
           <div class="row-list pick-list print-tab-list hidden" id="printTabList" role="list" aria-labelledby="printTabLabel"></div>
           <div class="pf-callout pf-callout-caution hidden" id="printTabNote"></div>
+          <!-- WO-3.9: the chosen tab's export, hidden until a tab is chosen. Drawn by shell/print-export.js
+               paintExport(): the tab is made into a PDF by route D (google/export-tab.js) and kept in Drive
+               as the print's snapshot (google/snapshots.js) as soon as it is chosen. The line says it takes
+               a few seconds, then gives the page count; a nested tab's callout says the PDF holds its
+               parents' own text too; a failure's callout says why, with Try again. data-resources, once
+               ready, answers WO-3.3's question about the export's /Resources. -->
+          <div class="print-export hidden" id="printExport" aria-busy="false">
+            <p class="pf-tab-status" id="printExportStatus" tabindex="-1"></p>
+            <div class="pf-callout pf-callout-caution hidden" id="printExportNested"></div>
+            <div class="pf-callout pf-callout-caution hidden" id="printExportNote"></div>
+          </div>
         </div>
         <!-- WO-3.8: the third step, the assignment, hidden until a Doc is chosen. Drawn by
              shell/print-assignment.js paintAssignment(): the year's assignment for this Doc, reused (its

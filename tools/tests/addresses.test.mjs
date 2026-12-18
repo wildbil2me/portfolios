@@ -115,6 +115,25 @@ const SINKS = [
   // WO-3.7: the Doc's tabs, read with the Docs API (google/list-tabs.js listTabs())
   ['google/list-tabs.js', '(u, init) => fetch(u, init)',
     "the page's fetch, wrapped so it keeps its `this`; listTabs() hands it one address only: the constant DOCS_API, https://docs.googleapis.com/v1/documents/, then the picked Doc's Drive id (encodeURIComponent) in Google's path, which the API requires and which goes only to Google, then the constant ?includeTabsContent=true. A Doc id is the teacher's prompt, never a student's name or id; the token goes only in the Authorization header"],
+  // WO-3.9: the export by route D (google/export-tab.js) and the snapshot store (google/snapshots.js), every
+  // call through google/request.js request(). Each address, and nothing else, is built from the constants
+  // DRIVE_API (https://www.googleapis.com/drive/v3/files), UPLOAD_API (…/upload/drive/v3/files) and
+  // DOCS_API, a Drive id in Google's path, and a constant query:
+  //   sweep      GET  DRIVE_API?q=<SWEEP_QUERY, the pfTemp tag>&fields=files(id)&pageSize=100
+  //              DELETE DRIVE_API/<a tagged copy's id>
+  //   copy       POST DRIVE_API/<the picked Doc's id>/copy?fields=id      (name and tag in the BODY)
+  //   tabs       listTabs(<the copy's id>), the WO-3.7 call above; once more on the Doc's id only if the
+  //              copy's tab ids differ and the shell handed no list
+  //   trim       POST DOCS_API<the copy's id>:batchUpdate                 (deleteTab requests in the BODY)
+  //   export     GET  DRIVE_API/<the copy's id>/export?mimeType=application/pdf
+  //   delete     DELETE DRIVE_API/<the copy's id>
+  //   folder     GET  DRIVE_API?q=<FOLDER_QUERY, the pfRole tag and the folder type>&orderBy=createdTime&pageSize=10&fields=files(id)
+  //              POST DRIVE_API?fields=id                                 (the folder's name and tag in the BODY)
+  //   put        POST UPLOAD_API?uploadType=multipart&fields=id,size     (the snapshot's name, folder, tag and bytes in the BODY)
+  //   get        GET  DRIVE_API/<the snapshot's id>?alt=media
+  // tools/tests/export-tab.test.mjs runs every one against a stand-in Drive and holds each address to that list.
+  ['google/request.js', '(u, init) => fetch(u, init)',
+    "the page's fetch, wrapped so it keeps its `this`; request() is handed only the addresses listed in the comment above, each a constant Google API base, a Drive or Docs id of the teacher's Doc, its temporary copy, the snapshots folder or a snapshot in Google's own path (which the API requires, and which goes only to Google), and a constant query naming a tag. No student's name or id, and no name of the teacher's (a copy's, folder's or snapshot's name travels in the request body); the token goes only in the Authorization header"],
 ];
 
 /* A token or key in an address, which no listing excuses. */

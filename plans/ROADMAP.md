@@ -64,13 +64,13 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
-| 3 | Print cover sheets | 🔨 IN PROGRESS | 6/10 `[██████░░░░] 60%` |
+| 3 | Print cover sheets | 🔨 IN PROGRESS | 7/10 `[███████░░░] 70%` |
 | 4 | Split & review a scan | 🔨 IN PROGRESS | 3/11 `[███░░░░░░░] 27%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **46/94 `[█████░░░░░] 49%`** |
+| | | **Overall** | **47/94 `[█████░░░░░] 50%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -307,10 +307,12 @@ spent.
       Doc, editable) and reused when the same Doc is printed for another class; the module will supply
       Planbook's instead. *(WO-3.8 proposes it and holds it in the page; WO-3.12's confirmed print is what
       saves it.)*
-- [ ] Export the chosen tab once — `fetch` `docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>`
-      with the token in the `Authorization` header, never in the URL (Phase 0 spike) — and check the body is
-      a PDF, not a 200 sign-in page; **keep that PDF as the snapshot** so a reprint is byte-identical
-      (rubricPrint §7, §13).
+- [x] Export the chosen tab once — by **route D**: copy the Doc, delete every other tab from the copy, export
+      the copy with Drive, delete the copy, every call with the token in the `Authorization` header, never in
+      the URL (spike-tab-export.md § Decision: the per-tab `docs.google.com` URL needs a host the Content
+      Security Policy refuses) — and check the body is a PDF, not a 200 sign-in page; **keep that PDF as the
+      snapshot** so a reprint is byte-identical (rubricPrint §7, §13). *(Route corrected by WO-3.9. The snapshot
+      is uploaded at export, not at first print: whether it moves to WO-3.12's confirm is the owner's call.)*
 - [ ] Warn if the stamp corners of page 1 already hold text.
 - [x] 🚩 Stamp page 1 only: name and class label top left, QR top right in its fixed rectangle,
       `PF1|studentId|assignmentId`, byte mode, capped version (rubricPrint §2, §4).

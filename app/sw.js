@@ -85,8 +85,12 @@
    Choose the prompt, shell/print.js, the Picker's pickDoc() (shell/picker.js), the step's markup
    (index.html, shell/shell.js, shell.css); the chosen Doc is held in the page, never in this cache. v37
    (WO-3.8): the Print screen's assignment step, shell/assignments.js and shell/print-assignment.js, its
-   markup and Rename (index.html, shell/print.js, shell/shell.js, shell/edit-strip.js, shell.css). */
-const CACHE = 'portfolios-shell-v37';
+   markup and Rename (index.html, shell/print.js, shell/shell.js, shell/edit-strip.js, shell.css). v38
+   (WO-3.9): the chosen tab exported and kept as the snapshot, google/request.js, google/export-tab.js,
+   google/snapshots.js and shell/print-export.js, the export's markup in the tab step (index.html,
+   shell/print.js, shell/shell.js, shell.css). The PDF and the snapshot come from Google's API to the
+   page, never through this worker, which leaves every other origin to the network. */
+const CACHE = 'portfolios-shell-v38';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -150,8 +154,12 @@ const SHELL = [
   './shell/print.js',
   './shell/print-tabs.js',
   './shell/print-assignment.js',
+  './shell/print-export.js',
   './shell/assignments.js',
   './google/list-tabs.js',
+  './google/request.js',
+  './google/export-tab.js',
+  './google/snapshots.js',
   './shell/roster-folders.js',
   './shell/folder-gaps.js',
   './shell/folder-one.js',

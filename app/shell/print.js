@@ -3,8 +3,9 @@
   class's cover sheets will be printed on. Its second, the Doc's tab (WO-3.7), is print-tabs.js's: the
   tabs are read as soon as a Doc is chosen, and drawn under this step. Its third, the assignment
   (WO-3.8), is print-assignment.js's: the year's assignment for the Doc, reused, or a new one proposed,
-  drawn under the tab step. The steps after them (the students, printing: WO-3.11 and WO-3.12) are not
-  built yet, and the screen says so.
+  drawn under the tab step. Once a tab is chosen, it is exported as a PDF and kept in Drive as the
+  print's snapshot (WO-3.9): print-export.js's, drawn in the tab step under the list. The steps after
+  them (the students, printing: WO-3.11 and WO-3.12) are not built yet, and the screen says so.
 
   ── WHY THE PICKER AND NOT A LINK ──
 
@@ -38,6 +39,9 @@
 import { pickDoc } from './picker.js';
 import { announce } from './live-region.js';
 import { readTabs, paintTabs, pickTab, chosenTab, focusChosenTab, tabsFor, tabReadAnnouncement } from './print-tabs.js';
+import {
+  runExport, retryExport, forgetExport, paintExport, chosenSnapshot, announceExport, focusExportStatus,
+} from './print-export.js';
 import {
   paintAssignment, assignmentForPrint, typeAssignmentTitle, leaveAssignmentTitle, renameFromStep, afterRename,
 } from './print-assignment.js';
@@ -158,6 +162,8 @@ export function paintPrint(store, classId) {
   }
   /* The second step, the Doc's tab (WO-3.7): hidden until a Doc is chosen. */
   paintTabs(key, !!chosenPrompt(store, classId));
+  /* In it, under the list, the chosen tab's export and snapshot (WO-3.9): hidden until a tab is chosen. */
+  paintExport(key, !!chosenPrompt(store, classId) && !!chosenTab(key));
   /* The third, the assignment (WO-3.8): hidden until a Doc is chosen. */
   paintAssignment(yearKeyOf(store), key, yearDoc(store), chosenPrompt(store, classId));
 }
@@ -206,6 +212,57 @@ export function chosenPromptTab(store, classId) {
   return chosenTab(choiceKey(store, classId));
 }
 
+/* The chosen tab's PDF and its snapshot, { docId, tabId, bytes, pages, ref, sha256 }, or null until the
+   export is ready (print-export.js chosenSnapshot()). WO-3.10 checks its stamp areas; WO-3.12 stamps it
+   and records `ref` and `sha256` on the print. */
+export function chosenPromptSnapshot(store, classId) {
+  return chosenSnapshot(choiceKey(store, classId));
+}
+
+/*
+  Exports the class's chosen tab (print-export.js runExport()) unless it is already exported, then, if
+  that class is still on screen, draws and says what came back. Called when a tab is chosen, by Choose or
+  by itself (a one-tab Doc). `deps` is for the tests (runExport()'s). Answers when the export settles.
+*/
+export async function exportPromptTab(store, classId, deps) {
+  const key = choiceKey(store, classId);
+  const doc = chosenPrompt(store, classId);
+  const tab = chosenTab(key);
+  if (!key || !doc || !tab) return null;
+  const entry = tabsFor(key);
+  const run = runExport(key, doc, tab, entry ? entry.tabs : [], deps);
+  if (key === shownKey) paintPrint(store, classId);
+  const out = await run;
+  if (out && key === shownKey) {
+    paintPrint(store, classId);
+    announceExport(out);
+  }
+  return out;
+}
+
+/*
+  Try again (`data-print-export-retry`), from shell.js's click listener. CALLED STRAIGHT FROM THE
+  LISTENER: retryExport() asks auth.js ensureToken() before any await, so a sign-in window may open
+  inside the tap. Focus goes to the step's line once the export starts, since the button goes (A11Y-07).
+*/
+export async function retryPromptExport(store, classId, deps) {
+  const key = choiceKey(store, classId);
+  const doc = chosenPrompt(store, classId);
+  const tab = chosenTab(key);
+  if (!key || !doc || !tab) return null;
+  const entry = tabsFor(key);
+  const out = await retryExport(key, doc, tab, entry ? entry.tabs : [], deps, () => {
+    if (key !== shownKey) return;
+    paintPrint(store, classId);
+    focusExportStatus();
+  });
+  if (out && key === shownKey) {
+    paintPrint(store, classId);
+    announceExport(out);
+  }
+  return out;
+}
+
 /*
   Reads the chosen Doc's tabs for `classId` (print-tabs.js readTabs()), then, if that class is still the
   one on screen, draws them and says what came back. `deps` is for the tests (print-tabs.js readTabs()).
@@ -222,6 +279,9 @@ export async function readPromptTabs(store, classId, doc, deps) {
     const said = tabReadAnnouncement(tabsFor(key));
     if (said) announce(said);
   }
+  /* A one-tab Doc's tab, or the tab kept from the same Doc picked again, is chosen with no tap: export it.
+     A test that hands in its own tab read hands in its own export too (deps.export), or none runs. */
+  if (out && chosenTab(key) && (!deps || deps.export)) exportPromptTab(store, classId, deps ? deps.export : undefined);
   return out;
 }
 
@@ -229,7 +289,7 @@ export async function readPromptTabs(store, classId, doc, deps) {
   A tab's Choose (`data-print-tab`), from shell.js's click listener. Not a write: the choice is held in
   the page, as the Doc is. A refused tab has no button, and pickTab() refuses it again here.
 */
-export function choosePromptTab(store, classId, tabId) {
+export function choosePromptTab(store, classId, tabId, deps) {
   const key = choiceKey(store, classId);
   if (!pickTab(key, tabId)) return false;
   if (key === shownKey) {
@@ -238,6 +298,8 @@ export function choosePromptTab(store, classId, tabId) {
     const tab = chosenTab(key);
     announce('Tab chosen: ' + (tab.title || 'Untitled tab') + '.');
   }
+  /* The export starts on the choice (WO-3.9). */
+  exportPromptTab(store, classId, deps);
   return true;
 }
 
@@ -277,6 +339,8 @@ export function showPromptPick(out, store, classId, opener, deps) {
   if (!out || (!out.ok && out.reason === 'cancelled')) { back(); return false; }
   if (out.ok && out.doc && key) {
     chosen.set(key, { id: out.doc.id, name: out.doc.name || '' });
+    /* A Doc picked, even the same one again, is exported afresh: it may have been edited (WO-3.9). */
+    forgetExport(key);
     readPromptTabs(store, classId, out.doc, deps);
     if (here) {
       note('');

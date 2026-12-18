@@ -143,21 +143,47 @@ snapshots.get(ref)    // → Promise<bytes | null>
 They live in Drive, in an app-created "Portfolios — print snapshots" folder (decision 1). The `ref` is the
 Drive file id, and the block keeps the SHA-256 beside it.
 
+*As built (WO-3.9, `app/google/snapshots.js`), with § 4's errors-as-values:* `put(bytes, { name })` →
+`{ ok: true, ref, sha256, folder }` or `{ ok: false, reason, step }`, and `get(ref)` → `{ ok: true, bytes,
+sha256 }` or `{ ok: false, reason, step }` (`not_found` where the sketch above says `null`). The SHA-256 is
+computed in the page (`crypto.subtle`), on put and again on get, so a reprint can compare the two. The
+folder is found by its `appProperties` tag (`pfRole: snapshots`), never by its name, and made on first use;
+each snapshot is tagged `pfRole: snapshot` with its `pfSha256`.
+
 ### 2e · Google: handed in, never imported
 
 Exporting a tab and uploading a file are network calls, so the core asks for them through an adapter
 it is handed:
 
 ```js
-google.exportTabPdf(docId, tabId)                       // → Promise<bytes>, refuses a non-PDF body
+google.exportTabPdf(docId, tabId, { token, PDFLib, tabs }) // → Promise<{ ok, bytes, pages, parents, … }>
+                                                           //   or a named refusal; never a non-PDF body
 google.uploadPdf({ folderId, name, bytes, appProperties }) // → Promise<{ fileId }> or a named refusal
 ```
 
 Both shells use the **same** adapter code: one `google/` folder in this repo, synced into Planbook beside
 the core. It is shared, but it is not core, because it holds a token and talks to the network.
 
-- `exportTabPdf` is the route the tab-export spike chose: `docs.google.com/…/export?format=pdf&tab=`
-  with the token in the `Authorization` header ([spike-tab-export.md](spike-tab-export.md)).
+- `exportTabPdf` is **route D** ([spike-tab-export.md](spike-tab-export.md) § Decision; rewritten by
+  WO-3.9, `app/google/export-tab.js`). The per-tab `docs.google.com/…/export?format=pdf&tab=` URL the
+  spike first chose redirects to a `googleusercontent.com` host the Content Security Policy refuses, and
+  the owner chose not to widen it. Route D uses only documented calls, on origins the policy already
+  allows:
+  1. **sweep**: Drive `files.list` for every file tagged `pfTemp: 1`, and `files.delete` each one (a copy a
+     closed page left behind, on any device);
+  2. **copy**: Drive `files.copy` of the Doc, tagged `pfTemp: 1` (`appProperties`) as it is made;
+  3. **tabs**: Docs `documents.get` on the copy (the tab list's own call);
+  4. **trim**: Docs `batchUpdate`, one `deleteTab` for every tab but the chosen one and its parents
+     (a parent cannot be deleted without its children, so **a nested tab's PDF keeps its parents' own
+     text**, and the shell says so);
+  5. **export**: Drive `files.export` of the copy as `application/pdf`;
+  6. **delete**: Drive `files.delete` of the copy, in a `finally`. `files.delete` is permanent, so it is
+     called only on the copy the call made and on files carrying the tag.
+
+  Every call has the token in the `Authorization` header only, and every address is a Google API base, a
+  Drive id in Google's path and a constant query. **HTTP 200 is not success**: a body that does not start
+  `%PDF-` is refused as `export_not_pdf`. The PDF is read with the pdf-lib it is handed to count its pages
+  and refuse a page off US Letter (`not_letter`, against the stamper's `LETTER`). About 4.5 s an export.
 - `uploadPdf` writes into a folder by id under `drive.file` ([spike-folder-access.md](spike-folder-access.md)).
   A refusal comes back as a value naming the student, never as a thrown error that ends the run (Phase 5,
   "fails loudly for that student").

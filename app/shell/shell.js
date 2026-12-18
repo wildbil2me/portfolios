@@ -64,6 +64,11 @@
     data-print-tab="<tabId>"     a Print screen tab row's Choose (print.js choosePromptTab(), WO-3.7):
                                  the Doc's tab this class gets. A refused (not Letter) tab has no
                                  button. Not a write, so it is not on WRITE_CONTROLS
+    data-print-export-retry      the Print screen's Try again, in the export's failure callout
+                                 (print.js retryPromptExport(), WO-3.9): asks for a sign-in if one
+                                 is needed, straight from the listener, then exports the chosen tab
+                                 again. It writes to Drive (the snapshot), never to the year
+                                 document, so it is not on WRITE_CONTROLS
     data-print-assignment-rename the Print screen's Rename (print.js renamePromptAssignment(),
                                  WO-3.8), shown once the title of an assignment the year already
                                  has is changed: the step's one write, so it IS on WRITE_CONTROLS
@@ -170,7 +175,7 @@ import {
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
 import {
   paintPrint, choosePrompt, choosePromptTab, typePromptAssignmentTitle, leavePromptAssignmentTitle,
-  renamePromptAssignment,
+  renamePromptAssignment, retryPromptExport,
 } from './print.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -469,6 +474,9 @@ document.addEventListener('click', (e) => {
   /* A tab's Choose (WO-3.7): the tab this class gets, held in the page as the Doc is. Not a write. */
   const tabBtn = target.closest('[data-print-tab]');
   if (tabBtn) { choosePromptTab(store, current().classId, tabBtn.getAttribute('data-print-tab')); return; }
+  /* Try again (WO-3.9), straight from this listener for Choose the prompt…'s reason (a sign-in window
+     opens only inside the tap). It writes to Drive, never to the year document. */
+  if (target.closest('[data-print-export-retry]')) { retryPromptExport(store, current().classId); return; }
   /* Rename (WO-3.8): the assignment's new title, the step's one write (refused above while read-only). */
   if (target.closest('[data-print-assignment-rename]')) { renamePromptAssignment(store, current().classId); return; }
 

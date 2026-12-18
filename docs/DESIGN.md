@@ -199,12 +199,14 @@ new year means making a new sheet and pointing the app at it.
   pages to expect for each student.
 - Verified with a real 8-tab Doc: exporting the whole Doc gives every tab concatenated, so the app must export
   only the chosen tab. The per-tab export URL works and returns just that tab.
-- **Decided 2026-12-13 by spike** ([spike-tab-export.md](spike-tab-export.md)): the page fetches
-  `docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>` itself, with the teacher's `drive.file` token
-  in the `Authorization` header. It returned exactly the chosen tab from the live site. Never put the token
-  in the URL. Fallbacks if Google changes this, both of which also returned exactly the chosen tab: copy,
-  delete the other tabs, export, delete the copy; else the teacher downloads the tab. Drive's own
-  `files.export` ignores a tab and always gives every tab.
+- **Decided 2026-12-13 by spike, route D** ([spike-tab-export.md](spike-tab-export.md) § Decision): copy the
+  Doc, delete every other tab from the copy, export the copy with Drive, delete the copy, with the teacher's
+  `drive.file` token in the `Authorization` header and never in the URL. It returned exactly the chosen tab.
+  The per-tab `docs.google.com/…/export?format=pdf&tab=` URL also did, but it redirects to a
+  `googleusercontent.com` host the Content Security Policy refuses, and the policy is not widened for it.
+  A nested tab's PDF keeps its parents' own text (a parent tab cannot be deleted without its children).
+  Drive's own `files.export` ignores a tab and always gives every tab. Built in WO-3.9
+  ([core-contract.md](core-contract.md) § 2e).
 
 ### Doors left open (not built yet)
 
@@ -379,7 +381,8 @@ does not appear as owing.
 
 A page can fetch the per-tab export URL directly with the teacher's `drive.file` token (Bearer header); it
 returned exactly the chosen tab, no CORS block, no relay. See [spike-tab-export.md](spike-tab-export.md). The
-remaining risk is that the URL is not a documented API; the fallbacks are recorded there.
+Content Security Policy refuses the host it redirects to, so Print uses route D instead (copy, delete the
+other tabs, Drive export, delete the copy), whose every call is documented (§ Tabs and versions).
 
 ### Build order
 

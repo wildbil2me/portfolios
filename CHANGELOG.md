@@ -9,6 +9,19 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Export the chosen tab, kept as the snapshot — 2026-12-17
+
+- Print: the chosen tab is exported as a PDF and kept as the print's snapshot (WO-3.9). Choosing a tab
+  copies the Doc, deletes every other tab from the copy, exports it with Drive and deletes the copy (route
+  D, app/google/export-tab.js); the screen says it takes a few seconds, then shows the page count. A body
+  that is not a PDF is refused (`export_not_pdf`), and so is a page off US Letter. Temporary copies are
+  tagged, and any left behind are swept by the next export, on any device. The PDF is kept in an app-made
+  "Portfolios — print snapshots" Drive folder, found by its tag, with its SHA-256
+  (app/google/snapshots.js); the same bytes are not uploaded twice in one page load.
+  app/google/request.js, app/shell/print-export.js. Shell cache v38.
+- core-contract.md § 2d and § 2e, DESIGN.md and the roadmap box name route D for the tab export, not the
+  per-tab docs.google.com URL the Content Security Policy refuses.
+
 ### The assignment — 2026-12-17
 
 - Print: after the Doc's tab, the assignment (WO-3.8). If the year already has an assignment for the

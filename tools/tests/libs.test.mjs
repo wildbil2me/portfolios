@@ -198,7 +198,9 @@ check('importing libs.js in a place with no page touched nothing (no document he
 
 /* The files in app/ that may import shell/libs.js. The Print and File screens are added as they are
    written; Roster, Assignments, the header and shell.js never are. */
-const IMPORTERS = ['spike/pdf-check/pdf-check.js'];
+const IMPORTERS = ['spike/pdf-check/pdf-check.js',
+  /* WO-3.9: the Print screen's export, which hands pdf-lib to the adapter to count pages and check Letter. */
+  'shell/print-export.js'];
 
 function appFiles(dir = APP, acc = []) {
   for (const e of readdirSync(dir)) {
