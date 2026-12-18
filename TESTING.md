@@ -2532,6 +2532,76 @@ the v36 shell.
 5. On an iPad (or Chrome's touch emulation), each Choose is a full-size tap target.
 6. Record what you saw, never a Doc's or a student's name.
 
+### WO-3.8 — The assignment
+
+*What a test shows now, and what waits for WO-3.12.* WO-3.12 (Print, confirm, record) is not built, so
+nothing in the app writes a new assignment yet: the step proposes one and holds it in the page, and
+`addAssignment()` (app/shell/assignments.js) is the function WO-3.12's confirm is to call inside its one
+`store.update()`. In `tools/tests/assignments.test.mjs` that save is stood in for by one `store.update()`
+calling `addAssignment()` on the step's proposal. The lines below say which half each one rests on.
+
+- [x] Printing the same Doc for a second class reuses the first class's assignment id.
+      *Owner, 2026-12-17: at http://localhost:5178 with a real Doc, the second class held the first class's
+      title (step 4); owed: the live site.*
+      *Evidence (2026-12-17, the implementer), over a real store (store.js `createStore()` on an in-memory
+      backend, the fictional sample year): `assignments.test.mjs`, "printing the same Doc for a second
+      class reuses the first class's assignment id": a new Doc picked for Sample Block B is proposed an id;
+      the stand-in for WO-3.12's save writes it (one save, rev + 1); the same Doc picked for Sample Block A
+      then answers `chosenAssignment()` with that id, `isNew: false`, nothing to add. "After a reload": the
+      sample year's own Doc (`fakeDocId0001`) answers `a_sample01` in both classes, under its saved title,
+      not the Doc's name. Before either print is confirmed, two classes picking one new Doc in a session
+      share one proposal, one id and one title. Not shown yet: an actual print confirmed by WO-3.12, whose
+      save does not exist, and a real Doc picked on Google (At the desk, step 4).*
+- [x] A new assignment's title defaults to the Doc's name and can be edited before printing.
+      *Owner, 2026-12-17: passes at http://localhost:5178 with a real Doc (steps 1 and 2); owed: the live site.*
+      *Evidence: `assignments.test.mjs`, "a new Doc …" and "its title can be edited before printing": the
+      field holds the Doc's name trimmed (`'  Sample Persuasive Essay  '` → `Sample Persuasive Essay`), the
+      line reads "A new assignment for this Doc. It is saved when you confirm …", Rename is hidden; typing
+      changes the title `chosenAssignment()` hands the print, keeps the id, survives a repaint, and writes
+      nothing. An emptied title shows FORM-04's error on leaving the field ("✕ An assignment needs a title.
+      Type one before printing.", `aria-invalid`), clears once a title is typed, and `chosenAssignment()`
+      answers `empty_title` meanwhile. Not shown yet: a real Doc's name from Google's Picker, and the
+      edited title reaching a print record (WO-3.12).*
+- [x] Picking a Doc and leaving the screen writes nothing (`rev` unchanged).
+      *Owner, 2026-12-17: at http://localhost:5178, no save chip while picking the Doc and editing its title
+      (step 3); owed: the live site.*
+      *Evidence: `assignments.test.mjs`, "picking a Doc and leaving the screen writes nothing": a Doc picked,
+      its title typed, the class switched, All classes opened and another Doc picked: the open document,
+      `rev`, the stored record and the count of writes are all unchanged, and the abandoned Doc has no
+      assignment. Every step test in the file runs under the same no-write check. The one write the step
+      makes is Rename, of an assignment the year already has ("an existing title edited …": nothing until
+      Rename, then one save, rev + 1), and Rename is on `WRITE_CONTROLS`. Not seen yet in a browser.*
+- [x] Assignment ids are 12 bytes and pass `ids.js`'s assignment rule.
+      *Evidence: `assignments.test.mjs`, "assignment ids are 12 bytes …": 1,000 ids from
+      `createAssignment()`, each `a_` and 10 base-36 characters, 12 bytes, `checkAssignmentId()` → `{ ok:
+      true }`, none drawn twice; and an id the core would refuse (`a_waytoolong01`, `a b`) is a thrown
+      bug, never a record.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: exit 0, "all passed": the seam check, the manifest check and 45 test files, `assignments.test.mjs` (26 `ok`) among them;
+      `print-prompt.test.mjs` and `print-tabs.test.mjs` with their markup checks updated for the new step
+      (one input on the Print screen, the assignment's title, and still none for a link);
+      `edit-strip.test.mjs` with `[data-print-assignment-rename]` on `WRITE_CONTROLS`; `sw.test.mjs` with
+      `portfolios-shell-v37`. Conformance: "0 violations · 1 warning", the old
+      `mockups/interface.html:96 [SHAPE-01]`.*
+
+**At the desk** (laptop, Chrome; http://localhost:5178 after `node tools/serve.mjs`, then
+https://portfolios.hwgteach.com; signed in to Google). Use a test roster with two classes and a test prompt
+Doc of your own with no student work in it. Reload once first, so the page runs the v37 shell.
+
+1. On **Print cover sheets** for the first class, **Choose the prompt…** and choose the Doc. Under TAB,
+   ASSIGNMENT appears: "A new assignment for this Doc …", and the title field holds the Doc's name as
+   Drive shows it.
+2. Change the title in the field. Click elsewhere with it emptied: it turns red with "✕ An assignment needs
+   a title …"; type a title back and the red goes.
+3. No save chip appears in the header, beside the year button, while you pick the Doc or edit a new
+   assignment's title (nothing is saved). The chip is invisible at rest, so there is nothing to watch
+   change: it shows only when something saves, about a second after the edit, as "✓ Saved" for 2 s.
+4. Switch to the second class and choose the same Doc: the field holds the title you typed in step 2, not
+   the Doc's name (one assignment for one Doc). Reuse across a confirmed print waits for WO-3.12.
+5. On an iPad (or Chrome's touch emulation), the title field is full height and typing in it does not zoom
+   the page.
+6. Record what you saw, never a Doc's or a student's name.
+
 ## Phase 4 — Split & review a scan
 
 *Goal: a scan becomes per-student sections the teacher has checked, with every page accounted for.*

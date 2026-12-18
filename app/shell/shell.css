@@ -652,6 +652,17 @@ button, input, select, textarea { font-family: inherit; }
 .tab-depth-1 .row-main { padding-left: 20px; }
 .tab-depth-2 .row-main { padding-left: 40px; }
 .tab-depth-3 .row-main { padding-left: 60px; }
+/* The assignment (WO-3.8), the Print screen's third step: its micro label, its line (the tab step's
+   `.pf-tab-status`, the same job: where the step stands), and FORM-01's field stacked label → control →
+   hint or error. Rename sits on the field's right, an outline `.class-action-btn` (44px in the coarse
+   block) that LIST-02's rule keeps from shrinking, shown only once an existing assignment's title is
+   changed. The field is capped at a readable line's width rather than running the panel's full width.
+   Below 640px Rename wraps under the field (LAYOUT-05). */
+.print-assign-step { margin-top: 16px; }
+.print-assign-step .field { max-width: 560px; }
+.pf-assign-row { display: flex; align-items: center; gap: 8px; }
+.pf-assign-row .field-input { flex: 1 1 auto; min-width: 0; }
+.pf-assign-row .class-action-btn { flex-shrink: 0; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -712,6 +723,10 @@ button, input, select, textarea { font-family: inherit; }
   /* WO-3.7: the tab step adds no new control: each tab's Choose is a .class-action-btn and each tab a
      .row, 44px and 56px above. Its status line and each tab's line are read at 13px, as .pf-note is. */
   .pf-tab-status, .print-tab-list .row-sub { font-size: 13px; }
+  /* WO-3.8: the assignment step adds no new kind of control: its title is a .field-input (44px and 16px
+     above) and Rename a .class-action-btn (44px above). Its line is .pf-tab-status (13px above); its hint
+     is read at 13px too, as the lines around it are. */
+  .print-assign-step .field-hint, .print-assign-step .field-error { font-size: 13px; }
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }
@@ -740,6 +755,8 @@ button, input, select, textarea { font-family: inherit; }
   .tab-depth-1 .row-main { padding-left: 14px; }
   .tab-depth-2 .row-main { padding-left: 28px; }
   .tab-depth-3 .row-main { padding-left: 42px; }
+  /* WO-3.8: Rename under the assignment's title rather than squeezing it. */
+  .pf-assign-row { flex-wrap: wrap; }
 }
 /* MOTION-04 */
 @media (prefers-reduced-motion: reduce) {

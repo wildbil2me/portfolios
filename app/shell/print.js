@@ -1,8 +1,10 @@
 /*
   The Print screen of a class (WO-3.6 onwards). Its first step: Choose the prompt, the Google Doc the
   class's cover sheets will be printed on. Its second, the Doc's tab (WO-3.7), is print-tabs.js's: the
-  tabs are read as soon as a Doc is chosen, and drawn under this step. The steps after them (the
-  assignment, the students, printing: WO-3.8 to WO-3.12) are not built yet, and the screen says so.
+  tabs are read as soon as a Doc is chosen, and drawn under this step. Its third, the assignment
+  (WO-3.8), is print-assignment.js's: the year's assignment for the Doc, reused, or a new one proposed,
+  drawn under the tab step. The steps after them (the students, printing: WO-3.11 and WO-3.12) are not
+  built yet, and the screen says so.
 
   ── WHY THE PICKER AND NOT A LINK ──
 
@@ -36,6 +38,9 @@
 import { pickDoc } from './picker.js';
 import { announce } from './live-region.js';
 import { readTabs, paintTabs, pickTab, chosenTab, focusChosenTab, tabsFor, tabReadAnnouncement } from './print-tabs.js';
+import {
+  paintAssignment, assignmentForPrint, typeAssignmentTitle, leaveAssignmentTitle, renameFromStep, afterRename,
+} from './print-assignment.js';
 
 const NAME_ID = 'printDocName';
 const SUB_ID = 'printDocSub';
@@ -51,10 +56,18 @@ let picking = false;
 /* The class and year the screen was last painted for, so a Picker answer for another one draws nothing. */
 let shownKey = '';
 
+/* The open year document's key: its docId (its year label for one made before docIds). '' with none. */
+const yearDoc = (store) => (store && typeof store.getDoc === 'function' ? store.getDoc() : null);
+
+function yearKeyOf(store) {
+  const doc = yearDoc(store);
+  return doc ? String(doc.docId || doc.year || '') : '';
+}
+
 function choiceKey(store, classId) {
-  const doc = store && typeof store.getDoc === 'function' ? store.getDoc() : null;
-  if (!doc || !classId) return '';
-  return String(doc.docId || doc.year || '') + '\n' + classId;
+  const year = yearKeyOf(store);
+  if (!year || !classId) return '';
+  return year + '\n' + classId;
 }
 
 /* The Doc chosen for this class in this year, { id, name }, or null. For the steps that follow. */
@@ -145,6 +158,46 @@ export function paintPrint(store, classId) {
   }
   /* The second step, the Doc's tab (WO-3.7): hidden until a Doc is chosen. */
   paintTabs(key, !!chosenPrompt(store, classId));
+  /* The third, the assignment (WO-3.8): hidden until a Doc is chosen. */
+  paintAssignment(yearKeyOf(store), key, yearDoc(store), chosenPrompt(store, classId));
+}
+
+/*
+  The assignment this class's print uses (WO-3.12 reads it): print-assignment.js assignmentForPrint()'s
+  answer, { ok: true, assignment: { id, title }, isNew, record, unsavedRename } or { ok: false, reason }.
+  When `isNew`, WO-3.12's confirm writes `record` with assignments.js addAssignment(), inside the same
+  store.update() as the print record. Writes nothing itself.
+*/
+export function chosenAssignment(store, classId) {
+  if (!choiceKey(store, classId)) return { ok: false, reason: 'no_prompt' };
+  return assignmentForPrint(yearKeyOf(store), yearDoc(store), chosenPrompt(store, classId));
+}
+
+/* The assignment title typed (`data-print-assignment-title`'s input), from shell.js. Not a write. */
+export function typePromptAssignmentTitle(store, classId, input) {
+  const key = choiceKey(store, classId);
+  if (!key) return;
+  const prompt = chosenPrompt(store, classId);
+  typeAssignmentTitle(yearKeyOf(store), yearDoc(store), prompt, input ? input.value : '');
+  paintAssignment(yearKeyOf(store), key, yearDoc(store), prompt);
+}
+
+/* The title field left (focusout), from shell.js: an empty title is said (FORM-08). Not a write. */
+export function leavePromptAssignmentTitle(store, classId) {
+  if (!choiceKey(store, classId)) return;
+  leaveAssignmentTitle(yearKeyOf(store), yearDoc(store), chosenPrompt(store, classId));
+}
+
+/*
+  Rename (`data-print-assignment-rename`), from shell.js: the one write of the step, for an assignment the
+  year already has (print-assignment.js's header). Repaints the screen and says what happened.
+*/
+export function renamePromptAssignment(store, classId) {
+  if (!choiceKey(store, classId)) return null;
+  const out = renameFromStep(store, yearKeyOf(store), chosenPrompt(store, classId));
+  if (out && (out.ok || out.reason === 'unchanged')) paintPrint(store, classId);
+  afterRename(out);
+  return out;
 }
 
 /* The tab chosen for this class in this year, { id, title, depth, pageSize }, or null. For the steps that

@@ -402,8 +402,8 @@ await check('nothing was written: the year is as it was, rev unchanged (the stor
 const imports = (s) => [...code(s).matchAll(/\bimport\b[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]/g)]
   .map((m) => m[1] || m[2]);
 
-await check('print.js imports picker.js, live-region.js and (WO-3.7) print-tabs.js only, and touches no store, storage or network', () => {
-  assert.deepEqual(imports(read('shell/print.js')), ['./picker.js', './live-region.js', './print-tabs.js']);
+await check('print.js imports picker.js, live-region.js, (WO-3.7) print-tabs.js and (WO-3.8) print-assignment.js only, and touches no store, storage or network', () => {
+  assert.deepEqual(imports(read('shell/print.js')), ['./picker.js', './live-region.js', './print-tabs.js', './print-assignment.js']);
   const src = code(read('shell/print.js'));
   for (const api of ['update', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'fetch', 'setPref', 'location', 'history'])
     assert.ok(!new RegExp(`\\b${api}\\b`).test(src), api);
@@ -432,7 +432,14 @@ await check('the markup: the no-folder callout above the step, the button, and n
   assert.ok(panel.indexOf('id="printGaps"') > 0 && panel.indexOf('id="printGaps"') < panel.indexOf('id="printDocBtn"'),
     'WO-2.7\'s callout is above the step');
   assert.match(panel, /<button class="class-action-btn primary" type="button" id="printDocBtn" data-print-doc aria-haspopup="dialog" aria-label="Choose the prompt">Choose the prompt…<\/button>/);
-  assert.ok(!/<input\b|<textarea\b/.test(panel), 'no input of any kind on the Print screen: a pasted link is not offered');
+  /* WO-3.8 adds the one text field on the screen, the assignment's title, after the prompt step; there is
+     still none to paste a link into. */
+  const inputs = panel.match(/<input\b[^>]*>/g) || [];
+  assert.equal(inputs.length, 1, 'one input on the Print screen, the assignment title: a pasted link is not offered');
+  assert.match(inputs[0], /id="printAssignTitle"/);
+  assert.ok(panel.indexOf('id="printAssignTitle"') > panel.indexOf('id="printDocNote"'), 'after the prompt step');
+  assert.ok(!/<textarea\b/.test(panel), 'no textarea');
+  assert.ok(!/link|address|url/i.test(panel.slice(panel.indexOf('id="printAssignStep"'), panel.indexOf('class="pf-note"'))), 'the assignment step asks for no link'); 
   assert.ok(!/Not built yet\. A Google Doc/.test(panel), 'the old placeholder is gone');
   assert.match(panel, /Next, not built yet:/, 'the rest of the screen says what comes next');
   for (const id of ['printDocName', 'printDocSub', 'printDocNote']) assert.ok(panel.includes(`id="${id}"`), id);

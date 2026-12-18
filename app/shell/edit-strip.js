@@ -20,8 +20,8 @@
 
   WRITE_CONTROLS, the work order's list: import, the +, add a student, edit id, delete a class, start
   a year, restore, (WO-2.4) set up folders, (WO-2.5) one student's Set folder… and (WO-2.6) a
-  student's Change folder… and Remove folder…; and the button inside each of their dialogs that makes
-  the write. Disabled, not
+  student's Change folder… and Remove folder…, (WO-3.8) the Print screen's Rename of an assignment;
+  and the button inside each of their dialogs that makes the write. Disabled, not
   hidden (BTN-03: a control that vanishes is one the teacher hunts for). Only what this file disabled
   is enabled again, by its `data-read-only` mark, so a button a screen disabled for its own reason (an
   import with a refusal in it) stays disabled. Opening a year is NOT on the list: a read-only window
@@ -41,6 +41,7 @@ export const WRITE_CONTROLS = [
   '[data-class-new-save]', '[data-roster-add-save]', '[data-class-delete-confirm]',
   '[data-folders-setup]', '[data-folder-setup-save]', '[data-folder-one]', '[data-folder-one-save]',
   '[data-folder-change]', '[data-folder-one-remove]', '[data-folder-one-confirm]',
+  '[data-print-assignment-rename]',
 ].join(', ');
 
 /* The dialogs whose only purpose is a write. Settings is not one (its backup download is a read), and

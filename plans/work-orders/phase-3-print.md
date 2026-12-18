@@ -348,7 +348,7 @@ logged by the spike page).
 
 ## WO-3.8 — The assignment
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-3.6
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: at-desk step 5 (iPad) and the live-site run (localhost steps 1–4 pass) · **Size** S · **Depends on** WO-3.6
 **Closes roadmap** Phase 3 → "**The assignment**, through the contract: in the standalone, created at print
 time (named from the Doc, editable) and reused when the same Doc is printed for another class; the module
 will supply Planbook's instead."
@@ -371,11 +371,11 @@ list and `(2)` would treat one essay as two. The core is handed `{ id, title }` 
   Node-tested.
 
 **Acceptance**
-- [ ] Printing the same Doc for a second class reuses the first class's assignment id.
-- [ ] A new assignment's title defaults to the Doc's name and can be edited before printing.
-- [ ] Picking a Doc and leaving the screen writes nothing (`rev` unchanged).
-- [ ] Assignment ids are 12 bytes and pass `ids.js`'s assignment rule.
-- [ ] `node tools/test.mjs` passes.
+- [x] Printing the same Doc for a second class reuses the first class's assignment id.
+- [x] A new assignment's title defaults to the Doc's name and can be edited before printing.
+- [x] Picking a Doc and leaving the screen writes nothing (`rev` unchanged).
+- [x] Assignment ids are 12 bytes and pass `ids.js`'s assignment rule.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

@@ -64,6 +64,9 @@
     data-print-tab="<tabId>"     a Print screen tab row's Choose (print.js choosePromptTab(), WO-3.7):
                                  the Doc's tab this class gets. A refused (not Letter) tab has no
                                  button. Not a write, so it is not on WRITE_CONTROLS
+    data-print-assignment-rename the Print screen's Rename (print.js renamePromptAssignment(),
+                                 WO-3.8), shown once the title of an assignment the year already
+                                 has is changed: the step's one write, so it IS on WRITE_CONTROLS
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -101,7 +104,9 @@
   student's menu of left-over folders in the folder dialog, `change`, WO-2.4), `data-folder-one-input`
   (WO-2.5: Set folder's field, `input`, and Enter to save),
   `data-class-new-name` and `data-roster-add-input` (WO-1.13: the new class's name and the add-student
-  dialog's fields, `input`, and Enter to save) and `data-backup-drop` (the drop target's drag events).
+  dialog's fields, `input`, and Enter to save), `data-print-assignment-title` (WO-3.8: the Print
+  screen's assignment title, `input`, which writes nothing; `focusout`, which says an empty title; and
+  Enter, which is Rename when Rename is shown) and `data-backup-drop` (the drop target's drag events).
 
   EVERY SCREEN DRAWS ITS OWN COPY OF THE SWITCHER, in its own panel header (Planbook's
   src/screen-nav.js; the mockup's `<nav class="screen-nav" data-screen-nav>`). All copies are
@@ -163,7 +168,10 @@ import {
   openFolderChange, reviewFolderRemove, backToFolderField, confirmFolderOne,
 } from './roster.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
-import { paintPrint, choosePrompt, choosePromptTab } from './print.js';
+import {
+  paintPrint, choosePrompt, choosePromptTab, typePromptAssignmentTitle, leavePromptAssignmentTitle,
+  renamePromptAssignment,
+} from './print.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
 import {
@@ -461,6 +469,8 @@ document.addEventListener('click', (e) => {
   /* A tab's Choose (WO-3.7): the tab this class gets, held in the page as the Doc is. Not a write. */
   const tabBtn = target.closest('[data-print-tab]');
   if (tabBtn) { choosePromptTab(store, current().classId, tabBtn.getAttribute('data-print-tab')); return; }
+  /* Rename (WO-3.8): the assignment's new title, the step's one write (refused above while read-only). */
+  if (target.closest('[data-print-assignment-rename]')) { renamePromptAssignment(store, current().classId); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
@@ -539,7 +549,15 @@ document.addEventListener('input', (e) => {
   if (newName) { changeNewClassName(store, newName); return; }
   const addField = target.closest('[data-roster-add-input]');
   if (addField) { changeAddInput(store, addField); return; }
-  if (target.closest('[data-folder-one-input]')) changeFolderOneInput(store);
+  if (target.closest('[data-folder-one-input]')) { changeFolderOneInput(store); return; }
+  /* The assignment's title on the Print screen (WO-3.8): held in the page, never written here. */
+  const assignTitle = target.closest('[data-print-assignment-title]');
+  if (assignTitle) typePromptAssignmentTitle(store, current().classId, assignTitle);
+});
+/* Leaving the assignment title (WO-3.8): an empty one is said then, not on every keystroke (FORM-08). */
+document.addEventListener('focusout', (e) => {
+  const target = e.target instanceof Element ? e.target : null;
+  if (target && target.closest('[data-print-assignment-title]')) leavePromptAssignmentTitle(store, current().classId);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing) return;
@@ -549,11 +567,13 @@ document.addEventListener('keydown', (e) => {
     : target.closest('[data-roster-id-input]') ? 'rosterIdSaveBtn'
       : target.closest('[data-class-new-name]') ? 'classNewSaveBtn'
         : target.closest('[data-roster-add-input]') ? 'rosterAddSaveBtn'
-          : target.closest('[data-folder-one-input]') ? 'folderOneSaveBtn' : '';
+          : target.closest('[data-folder-one-input]') ? 'folderOneSaveBtn'
+            : target.closest('[data-print-assignment-title]') ? 'printAssignRenameBtn' : '';
   if (!buttonId) return;
   e.preventDefault();
   const button = document.getElementById(buttonId);
-  if (button && !button.disabled) button.click();
+  /* A hidden Rename (a new assignment, or a title not changed) has nothing to do. */
+  if (button && !button.disabled && !button.classList.contains('hidden')) button.click();
 });
 
 /* An import landed (roster.js, commitImport()): the new classes go to the strip, and the first of them

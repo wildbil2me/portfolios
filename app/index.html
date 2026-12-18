@@ -197,7 +197,27 @@
           <div class="row-list pick-list print-tab-list hidden" id="printTabList" role="list" aria-labelledby="printTabLabel"></div>
           <div class="pf-callout pf-callout-caution hidden" id="printTabNote"></div>
         </div>
-        <p class="pf-note">Next, not built yet: the assignment, the students, then printing. Nothing is printed or saved from this screen yet.</p>
+        <!-- WO-3.8: the third step, the assignment, hidden until a Doc is chosen. Drawn by
+             shell/print-assignment.js paintAssignment(): the year's assignment for this Doc, reused (its
+             title in the field; Rename, shown once it is changed, is the step's one write and a
+             WRITE_CONTROL), or a new one proposed with the Doc's name as its title, held in the page and
+             written only when printing is confirmed (WO-3.12). FORM-01's field: label, control, hint or
+             error. -->
+        <div class="print-assign-step hidden" id="printAssignStep">
+          <div class="pf-section-label" id="printAssignLabel">Assignment</div>
+          <p class="pf-tab-status" id="printAssignStatus" tabindex="-1"></p>
+          <div class="field" id="printAssignField">
+            <label class="field-label" for="printAssignTitle">Assignment title <span class="req" aria-hidden="true">*</span></label>
+            <div class="pf-assign-row">
+              <input class="field-input" type="text" id="printAssignTitle" data-print-assignment-title required autocomplete="off"
+                     aria-describedby="printAssignHint printAssignError">
+              <button class="class-action-btn hidden" type="button" id="printAssignRenameBtn" data-print-assignment-rename aria-label="Rename the assignment">Rename</button>
+            </div>
+            <div class="field-hint" id="printAssignHint"></div>
+            <div class="field-error hidden" id="printAssignError"></div>
+          </div>
+        </div>
+        <p class="pf-note">Next, not built yet: the students, then printing. Nothing is printed from this screen yet, and a new assignment is kept only once its sheets are printed.</p>
       </div>
     </div>
   </section>

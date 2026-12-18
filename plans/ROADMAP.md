@@ -64,13 +64,13 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
-| 3 | Print cover sheets | 🔨 IN PROGRESS | 5/10 `[█████░░░░░] 50%` |
+| 3 | Print cover sheets | 🔨 IN PROGRESS | 6/10 `[██████░░░░] 60%` |
 | 4 | Split & review a scan | 🔨 IN PROGRESS | 3/11 `[███░░░░░░░] 27%` |
 | 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **45/94 `[█████░░░░░] 48%`** |
+| | | **Overall** | **46/94 `[█████░░░░░] 49%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -303,9 +303,10 @@ spent.
 - [x] 🚩 **Choose the prompt Doc in the Picker.** Under `drive.file` the app cannot read a teacher-made Doc by
       id (the spike's refused reads), so picking is what grants it.
 - [x] List the Doc's tabs, nested included; a one-tab Doc skips the choice.
-- [ ] **The assignment**, through the contract: in the standalone, created at print time (named from the
+- [x] **The assignment**, through the contract: in the standalone, created at print time (named from the
       Doc, editable) and reused when the same Doc is printed for another class; the module will supply
-      Planbook's instead.
+      Planbook's instead. *(WO-3.8 proposes it and holds it in the page; WO-3.12's confirmed print is what
+      saves it.)*
 - [ ] Export the chosen tab once — `fetch` `docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>`
       with the token in the `Authorization` header, never in the URL (Phase 0 spike) — and check the body is
       a PDF, not a 200 sign-in page; **keep that PDF as the snapshot** so a reprint is byte-identical

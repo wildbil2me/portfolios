@@ -9,6 +9,17 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### The assignment — 2026-12-17
+
+- Print: after the Doc's tab, the assignment (WO-3.8). If the year already has an assignment for the
+  chosen Doc, it is reused, id and all, and the screen says which classes it was printed for; its title can
+  be changed with Rename, one save, which renames it everywhere (disabled in a read-only window).
+  Otherwise a new assignment is proposed, titled from the Doc's name and editable, and held in the page:
+  nothing is saved until printing is confirmed (WO-3.12), so a Doc picked and abandoned leaves nothing.
+  Two classes choosing the same new Doc share one assignment. Ids are `a_` and 10 characters, 12 bytes,
+  checked against the core's assignment rule. app/shell/assignments.js, app/shell/print-assignment.js.
+  Shell cache v37.
+
 ### The Doc's tabs — 2026-12-17
 
 - Print: once a prompt Doc is chosen, its tabs are read with the Docs API (WO-3.7;

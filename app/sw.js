@@ -83,8 +83,10 @@
    shell/roster.js, shell/shell.js, shell.css), the Picker's one-folder mode (shell/picker.js) and Set
    folder… made a writing control (shell/edit-strip.js). v35 (WO-3.6): the Print screen's first step,
    Choose the prompt, shell/print.js, the Picker's pickDoc() (shell/picker.js), the step's markup
-   (index.html, shell/shell.js, shell.css); the chosen Doc is held in the page, never in this cache. */
-const CACHE = 'portfolios-shell-v36';
+   (index.html, shell/shell.js, shell.css); the chosen Doc is held in the page, never in this cache. v37
+   (WO-3.8): the Print screen's assignment step, shell/assignments.js and shell/print-assignment.js, its
+   markup and Rename (index.html, shell/print.js, shell/shell.js, shell/edit-strip.js, shell.css). */
+const CACHE = 'portfolios-shell-v37';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -147,6 +149,8 @@ const SHELL = [
   './shell/picker.js',
   './shell/print.js',
   './shell/print-tabs.js',
+  './shell/print-assignment.js',
+  './shell/assignments.js',
   './google/list-tabs.js',
   './shell/roster-folders.js',
   './shell/folder-gaps.js',
