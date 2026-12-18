@@ -9,6 +9,17 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Page 1 is checked where the stamp goes — 2026-12-18
+
+- Print: as soon as a tab's PDF is made, its page 1 is rendered (top band only, 150 dpi) and checked for
+  anything in the name block or the code's corner (WO-3.10, `core/pdf/stamp-areas.js`, qr-spec.md § 4).
+  Something at the top left, such as a "Name: ____" line, shows a caution callout and printing stays
+  allowed; anything in the top-right corner, a hairline included, shows a danger callout that blocks
+  printing until the Doc's corner is emptied (enforced by WO-3.12's print button). If the check itself
+  fails, the screen says the corners could not be checked and printing stays allowed: preflight still
+  blocks any code that does not read. `/spike/pdf-check/` gains a clean, a "Name:" and a top-right-image
+  sample, and a page-1-only check. Service worker v39.
+
 ### Export the chosen tab, kept as the snapshot — 2026-12-17
 
 - Print: the chosen tab is exported as a PDF and kept as the print's snapshot (WO-3.9). Choosing a tab

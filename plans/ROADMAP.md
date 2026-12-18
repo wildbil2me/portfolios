@@ -64,13 +64,13 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
-| 3 | Print cover sheets | 🔨 IN PROGRESS | 7/10 `[███████░░░] 70%` |
+| 3 | Print cover sheets | 🔨 IN PROGRESS | 8/10 `[████████░░] 80%` |
 | 4 | Split & review a scan | 🔨 IN PROGRESS | 3/11 `[███░░░░░░░] 27%` |
-| 5 | File to Drive | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
+| 5 | File to Drive | 🔨 IN PROGRESS | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **47/94 `[█████░░░░░] 50%`** |
+| | | **Overall** | **48/94 `[█████░░░░░] 51%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -313,7 +313,11 @@ spent.
       Security Policy refuses) — and check the body is a PDF, not a 200 sign-in page; **keep that PDF as the
       snapshot** so a reprint is byte-identical (rubricPrint §7, §13). *(Route corrected by WO-3.9. The snapshot
       is uploaded at export for now; WO-3.12 moves it to I printed it, as DESIGN.md says (owner, 2026-12-17).)*
-- [ ] Warn if the stamp corners of page 1 already hold text.
+- [x] Warn if the stamp corners of page 1 already hold text.
+      *(WO-3.10, 2026-12-18. The name corner warns, the code corner blocks (qr-spec.md § 4). At the desk a
+      default Doc warned, its text starting 1 in down inside the name block, and a "Name: ____ Date: ____"
+      line run to the right margin blocked, its underline reaching into the symbol. So more prompts warn,
+      and some block, than planned. The block takes effect with WO-3.12's print button.)*
 - [x] 🚩 Stamp page 1 only: name and class label top left, QR top right in its fixed rectangle,
       `PF1|studentId|assignmentId`, byte mode, capped version (rubricPrint §2, §4).
       *(WO-3.3, 2026-12-15. The name fonts are embedded whole, not subset as planned: fontkit 1.1.1's

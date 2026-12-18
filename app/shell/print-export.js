@@ -14,6 +14,10 @@
     nested      whenever the chosen tab sits inside another, a caution callout saying the PDF also holds
                 its parents' own text: Google cannot delete a parent tab without its children, and this
                 file does not try to cut the text out (the work order's trap)
+    stamp areas once ready, whether page 1 is empty where the name and the code are stamped (WO-3.10):
+                core/pdf/stamp-areas.js checks the exported bytes as soon as they arrive, before the
+                snapshot is kept, and print-stamp-areas.js draws its danger or caution callout. A check
+                that throws leaves `areas` null, which is said and does not block
 
   ── WHAT IT KEEPS, AND WHERE ──
 
@@ -45,6 +49,8 @@ import { accessToken, ensureToken, refused } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
 import { tabRefusal } from './print-tabs.js';
 import { announce } from './live-region.js';
+import { checkStampAreas } from '../core/pdf/stamp-areas.js';
+import { paintStampAreas, stampAreasVerdict, stampAreasAnnouncement } from './print-stamp-areas.js';
 
 const BOX_ID = 'printExport';
 const STATUS_ID = 'printExportStatus';
@@ -140,12 +146,17 @@ export function exportFor(key) {
 }
 
 /* What the steps after this one need, for the class's exported tab, or null until it is ready:
-   { docId, tabId, bytes, pages, ref, sha256 }. */
+   { docId, tabId, bytes, pages, ref, sha256, stampAreas: { verdict, areas } }. `verdict` is
+   print-stamp-areas.js stampAreasVerdict()'s: printing is offered only while it is not 'block' (WO-3.10). */
 export function chosenSnapshot(key) {
   const e = exportFor(key);
   if (!e || e.status !== 'ready') return null;
   const r = e.result;
-  return { docId: e.docId, tabId: e.tabId, bytes: r.bytes, pages: r.pages, ref: r.ref, sha256: r.sha256 };
+  const areas = r.areas === undefined ? null : r.areas;
+  return {
+    docId: e.docId, tabId: e.tabId, bytes: r.bytes, pages: r.pages, ref: r.ref, sha256: r.sha256,
+    stampAreas: { verdict: stampAreasVerdict(areas), areas },
+  };
 }
 
 /* The chosen tab's parents' titles, outermost first, from the list the tab step drew. Pure. */
@@ -165,7 +176,7 @@ export function parentTitles(tabs, tabId) {
   Exports `tab` of `doc` for the class at `key`, unless that very tab of that Doc is already exported or
   exporting. `tabs` is the tab step's list. Answers the entry when it settles, or null when there was
   nothing to do or a newer export overtook this one. Never throws.
-  `deps` is for the tests: { token, exportTabPdf, snapshots, loadLibs, refused, force }.
+  `deps` is for the tests: { token, exportTabPdf, snapshots, loadLibs, refused, force, checkStampAreas }.
 */
 export async function runExport(key, doc, tab, tabs, deps = {}) {
   if (!key || !doc || !doc.id || !tab || !tab.id) return null;
@@ -211,6 +222,16 @@ export async function runExport(key, doc, tab, tabs, deps = {}) {
   }
   if (!current()) return null;
 
+  /* Page 1's stamp areas, on the bytes as exported, before anything is stamped (WO-3.10). A check that
+     fails is null: said, never a block, since the preflight reads every code back before printing. */
+  let areas;
+  try {
+    areas = await (typeof deps.checkStampAreas === 'function' ? deps.checkStampAreas : checkStampAreas)(libs, out.bytes);
+  } catch (e) {
+    areas = null;
+  }
+  if (!current()) return null;
+
   /* Keep it. The same bytes already kept this session are not uploaded again. */
   const snaps = deps.snapshots || (snapshotStore || (snapshotStore = createSnapshots({ token: () => accessToken() })));
   let kept;
@@ -230,7 +251,7 @@ export async function runExport(key, doc, tab, tabs, deps = {}) {
   }
   return settle('ready', {
     ok: true, bytes: out.bytes, pages: out.pages, resources: out.resources, copyDeleted: out.copyDeleted,
-    ref: kept.ref, sha256: kept.sha256,
+    ref: kept.ref, sha256: kept.sha256, areas: areas || null,
   });
 }
 
@@ -308,12 +329,17 @@ export function paintExport(key, tabChosen) {
   }
   callout(NESTED_ID, entry ? nestedWords(entry.title, entry.parents) : '', false);
   callout(NOTE_ID, entry && entry.status === 'refused' ? exportFailWords(entry.result) : '', true);
+  /* Page 1's stamp areas (WO-3.10), once ready. */
+  paintStampAreas(entry);
 }
 
 /* What is said aloud when an export settles. Pure. */
 export function exportAnnouncement(entry) {
   if (!entry) return '';
-  if (entry.status === 'ready') return 'PDF ready: ' + pagesText(entry.result.pages) + '.';
+  if (entry.status === 'ready') {
+    const areas = stampAreasAnnouncement(entry.result.areas === undefined ? null : entry.result.areas);
+    return 'PDF ready: ' + pagesText(entry.result.pages) + '.' + (areas ? ' ' + areas : '');
+  }
   if (entry.status === 'refused') return exportFailWords(entry.result) || '';
   return '';
 }

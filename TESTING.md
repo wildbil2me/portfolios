@@ -2715,6 +2715,85 @@ real export's pages do not share one /Resources and WO-3.12 needs no page-2 chec
 Doc again and re-choosing the tab, without a reload, left one snapshot, not two: Google returned the same
 bytes and the page reused them. Steps 6–8 not run. On the live site, steps 1, 2, 4 and 5 pass too.*
 
+### WO-3.10 — Warn when the stamp areas hold something
+
+*What a test shows now, and what waits for a person.* The check (`app/core/pdf/stamp-areas.js`) renders
+page 1's top 1.21 in at 150 dpi and looks for any non-white pixel in the name block and in the code
+footprint (qr-spec.md § 4). Its rendering was run in headless Chromium on `/spike/pdf-check/` against
+fictional prompts made with pdf-lib, and the Print screen with Google's API stood in by Playwright route
+interception (the implementer, 2026-12-17). No real Google Doc export has been checked yet: that is At the
+desk below. Printing itself is WO-3.12's, so "allows" and "blocks" are, for now, the verdict
+`chosenPromptSnapshot().stampAreas.verdict` hands it (`warn` / `block`) and the callout's words.
+
+- [x] The clean sample shows no warning; the "Name:" sample warns and allows printing; the top-right image
+      blocks, naming the corner.
+      *Evidence: `/spike/pdf-check/` in headless Chromium, `#result` state `pass`, 24 of 24 checks.
+      `stamp-areas-clean`: "name block clear; footprint clear; problems []; verdict clear (printing
+      allowed); danger callout: none; caution callout: none". `stamp-areas-name-line` (a "Name: ____ Date:
+      ____" line 0.55 in down at the top left): "name block NOT clear (1856 px, x 0.753–4.673, y
+      0.587–0.733 in); footprint clear; … verdict warn (printing allowed)", caution words "…The name will
+      print on top of it. You can still print…". `stamp-areas-corner-image` (a PNG at x 7.25–8.05, y
+      0.30–1.00 in): "footprint NOT clear (12600 px, x 7.247–8.047, y 0.3–1 in); … verdict block (printing
+      BLOCKED)", danger words "Page 1 of this tab has something in its top-right corner …". On the Print
+      screen (Chromium, Google stood in, a stand-in export drawing the same three page 1s): clean, neither
+      callout; "Name:" line, the caution callout (⚠) and "PDF ready: 1 page. Page 1 already has something
+      where the name is printed. You can still print." said aloud; a box in the top-right corner, the
+      danger callout (✕) naming the top-right corner. `print-export.test.mjs`, the six "WO-3.10:" checks:
+      the verdicts `clear`, `warn`, `block`, and `unchecked` (no block) when the check throws. Not shown:
+      a real Google export with a "Name:" header and one with a top-right image (At the desk, steps 1–3).*
+- [x] The check renders page 1 only.
+      *Evidence: `/spike/pdf-check/`'s `stamp-areas-page-1-only`, in Chromium: a three-page prompt whose
+      pages 2 and 3 hold the "Name:" line and the image, through a pdf.js that counts calls: "the PDF has 3
+      pages; getPage() asked for [1]; rendered [1]; name block clear; footprint clear". In Node,
+      `stamp-areas.test.mjs`, "page 1 only: one getPage(1) on a three-page PDF …": `getPage` asked for
+      `[1]`, one render of 1275 × 182 px, none of pages 2 and 3; and "stamp-areas.js imports only
+      core/pdf/ …": the file has one `getPage(` call, `getPage(1)`.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: exit 0, "all passed": the seam check, the manifest check and 48 test files, among them the
+      new `stamp-areas.test.mjs` (13 `ok`) and `print-export.test.mjs` (29 `ok`), and `sw.test.mjs` at
+      `portfolios-shell-v39`. Conformance: "0 violations · 1 warning", the old
+      `mockups/interface.html:96 [SHAPE-01]`.*
+
+**At the desk** (laptop, Chrome, signed in to Google; https://portfolios.hwgteach.com after the deploy, or
+http://localhost:5178 after `node tools/serve.mjs`). Reload once first, so the page runs the v39 shell. You
+need three test Docs of your own, on US Letter, with no student work in them:
+
+- **Clean**: a top margin of 1.25 in (File → Page setup) and a line of text.
+- **Name line**: a header (Insert → Headers & footers → Header) whose text, at the left, is
+  `Name: ____________   Date: ________`.
+- **Corner image**: any picture placed in the header, moved to the right-hand end, about an inch square.
+
+1. On **Print cover sheets** for a class, **Choose the prompt…** and choose the clean Doc. "PDF ready"
+   appears, and no callout under it.
+2. **Change…** and choose the name-line Doc. Under "PDF ready", a gold callout (⚠) says page 1 already has
+   something at the top left, where each name is printed, and that you can still print. *(Acceptance line
+   1, the warning)*
+3. **Change…** and choose the corner-image Doc. A red callout (✕) says page 1 has something in its top-right
+   corner, where each code is printed, so cover sheets cannot be printed from this tab, and to empty that
+   corner. *(Acceptance line 1, the block)*
+4. In that Doc, delete the picture. Back in Portfolios, **Change…** and choose the Doc again: the red
+   callout is gone.
+5. A default Doc (top margin 1 in) whose first line runs the full width: say which callout, if any, it
+   shows. Its text starts at 1 in, inside both boxes, so a callout is expected. Note whether the words
+   tell you what to change.
+6. Write down what you saw, but never a Doc's or a student's name.
+
+*The owner, 2026-12-18, http://localhost:5178, Chrome, signed in, the v39 shell. Each Doc's page 1 was
+also downloaded as a PDF and put through `checkStampAreas()` on `/spike/pdf-check/` to say where the ink
+was (the PDFs kept out of the repo).*
+- *Step 1: no callout. Passed.*
+- *Step 2: first run showed the gold **and** the red callout. The Doc's "Name: ____ Date: ____" line ran to
+  the right margin: its underline ended at x 7.5 in, y 0.65 in, inside the code footprint (x 7.19–7.5) and
+  the symbol itself, so the block was right. With the Date blank shortened (the line ending at 5.0 in) it
+  showed the gold callout only. Passed.*
+- *Step 3: the red callout. The picture lay at about x 6.6–7.45 in, from 0.65 in down; the footprint held
+  its right-hand part. Passed.*
+- *Step 4: with the picture deleted the red callout was gone; the gold one stayed, the Doc's text starting
+  at the default 1 in. Passed.*
+- *Step 5: the gold callout only. The text starts 1.03 in down, inside the name block; the first line
+  wrapped at 6.86 in, short of the footprint. A line wrapping past 7.19 in would block. The red callout's
+  words name the fix ("move a picture or header text out of it, or set the top margin to 1.25 in").*
+
 ## Phase 4 — Split & review a scan
 
 *Goal: a scan becomes per-student sections the teacher has checked, with every page accounted for.*

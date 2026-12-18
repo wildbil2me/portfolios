@@ -89,8 +89,10 @@
    (WO-3.9): the chosen tab exported and kept as the snapshot, google/request.js, google/export-tab.js,
    google/snapshots.js and shell/print-export.js, the export's markup in the tab step (index.html,
    shell/print.js, shell/shell.js, shell.css). The PDF and the snapshot come from Google's API to the
-   page, never through this worker, which leaves every other origin to the network. */
-const CACHE = 'portfolios-shell-v38';
+   page, never through this worker, which leaves every other origin to the network. v39 (WO-3.10): page
+   1's stamp areas checked after the export, core/pdf/stamp-areas.js and shell/print-stamp-areas.js, their
+   two callouts in the export's part (index.html, shell/print-export.js). */
+const CACHE = 'portfolios-shell-v39';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -155,6 +157,7 @@ const SHELL = [
   './shell/print-tabs.js',
   './shell/print-assignment.js',
   './shell/print-export.js',
+  './shell/print-stamp-areas.js',
   './shell/assignments.js',
   './google/list-tabs.js',
   './google/request.js',
@@ -174,6 +177,7 @@ const SHELL = [
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',
   './core/pdf/class-pdf.js',
+  './core/pdf/stamp-areas.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',

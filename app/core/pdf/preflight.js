@@ -50,8 +50,9 @@
 
   - The deep full-page pass for a code the crop misses (Phase 4, WO-4.2). This is a clean, generated
     PDF, where the crop is enough: a copy that would need the deep pass fails here.
-  - The stamp-area warning (stamp_area_not_empty, WO-3.10): it warns and never blocks, and it reads the
-    prompt before stamping, not the class PDF after.
+  - The stamp-area check (stamp_area_not_empty, WO-3.10): core/pdf/stamp-areas.js. It reads the prompt
+    before stamping, not the class PDF after; a name block that holds something warns, a code footprint
+    that holds something blocks (qr-spec.md § 4).
   - Recording anything. A passing preflight is only an answer; the print record is written when the
     teacher confirms printing (data-model.md § Prints).
 

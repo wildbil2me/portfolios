@@ -31,6 +31,11 @@
   how long it took, and for the run the hit rate against the field-test build's 30 codes, the time and
   the memory (scan-report.js adds it up). It shows codes, never names. Its checks, scan-read-class-30
   and scan-read-synthetic, run the same reader on the generated build and on a synthetic JPEG scan.
+  WO-3.10's (stamp-areas-clean, -name-line, -corner-image, -page-1-only) run core/pdf/stamp-areas.js on
+  three fictional prompts, before stamping: clean, with a "Name:" line at the top left, and with a
+  picture in the top-right corner; each detail gives what was found, the verdict the Print screen acts on
+  and its callouts' words. The corner image's band is rendered into canvas#areasRender at 150 dpi. The
+  fourth counts pdf.js's getPage() and render() calls on a three-page prompt: page 1, once.
 
   FOR A SCRIPT (the verifier drives this with Playwright): wait until #result's data-state is "pass" or
   "fail"; its text is JSON, { state, checks: [{ id, ok, detail }] }. Nothing on the page is a student.
@@ -119,6 +124,12 @@
     <h2>Crop window, page 1</h2>
     <p>The canvas readCode() rendered into for page 1 of the correct class (WO-3.4): only the crop window, 0.65–1.00 of the page across and 0–0.30 down, at 300 dpi, before it is thresholded.</p>
     <canvas class="page-render hidden" id="cropRender" aria-label="The crop window of page 1 of the correct class, rendered"></canvas>
+  </section>
+
+  <section class="panel">
+    <h2>Stamp areas, the top-right image sample</h2>
+    <p>What core/pdf/stamp-areas.js rendered for the sample with a picture in the top-right corner (WO-3.10): only the top 1.21 in of page 1, its full width, at 150 dpi, before anything is stamped. The name block is 0.50–5.50 in across and 0.30–1.21 in down; the code footprint 7.19–8.21 in across and 0.19–1.21 in down.</p>
+    <canvas class="page-render hidden" id="areasRender" aria-label="The top band of page 1 of the top-right image sample, rendered"></canvas>
   </section>
 
   <section class="panel">

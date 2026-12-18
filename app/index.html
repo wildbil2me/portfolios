@@ -201,11 +201,17 @@
                as the print's snapshot (google/snapshots.js) as soon as it is chosen. The line says it takes
                a few seconds, then gives the page count; a nested tab's callout says the PDF holds its
                parents' own text too; a failure's callout says why, with Try again. data-resources, once
-               ready, answers WO-3.3's question about the export's /Resources. -->
+               ready, answers WO-3.3's question about the export's /Resources.
+               WO-3.10: once ready, page 1's stamp areas (core/pdf/stamp-areas.js), drawn by
+               shell/print-stamp-areas.js: a danger callout that blocks printing when the top-right corner,
+               where the code goes, holds anything; a caution callout that warns, and still allows printing,
+               when the name block does. -->
           <div class="print-export hidden" id="printExport" aria-busy="false">
             <p class="pf-tab-status" id="printExportStatus" tabindex="-1"></p>
             <div class="pf-callout pf-callout-caution hidden" id="printExportNested"></div>
             <div class="pf-callout pf-callout-caution hidden" id="printExportNote"></div>
+            <div class="pf-callout pf-callout-danger hidden" id="printAreasFootprint"></div>
+            <div class="pf-callout pf-callout-caution hidden" id="printAreasName"></div>
           </div>
         </div>
         <!-- WO-3.8: the third step, the assignment, hidden until a Doc is chosen. Drawn by

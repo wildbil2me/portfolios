@@ -14,6 +14,8 @@ import { buildClassPdf } from '../../core/pdf/class-pdf.js';
 import { buildPayload } from '../../core/logic/payload.js';
 import { encodeQr } from '../../core/logic/qr-encode.js';
 import { scanReport, summaryLines } from './scan-report.js';
+import { checkStampAreas, stampAreaProblems } from '../../core/pdf/stamp-areas.js';
+import { stampAreasVerdict, footprintWords, nameBlockWords } from '../../shell/print-stamp-areas.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -740,6 +742,119 @@ CHECKS.push(
         codes.join() === ['K7M3QX', null, 'J4R8TW', null, null, null, null].join() && leaked.length === 0 &&
         r.sizes.join() === '8.50 × 11.00 in';
       return { ok, detail: `${reportDetail(r)} Names shown: ${leaked.length ? leaked.join(', ') : 'none'}.` };
+    } },
+);
+
+/* ── WO-3.10: the stamp areas of page 1, before stamping ───────────────────────────────────────
+
+   Three fictional prompts, made here with pdf-lib from WO-3.3's two-page sample (samplePrompt()):
+     clean         as it is: the body from 1.75 in down, nothing in the top 1.5 in
+     name line     plus a "Name: ________  Date: ______" line at the top left, 0.55 in down, as an older
+                   prompt has in its header
+     corner image  plus a picture (a grey square with a dark frame, drawn here) at x 7.25–8.05, y 0.30–
+                   1.00 in: a logo in the top-right corner
+   Each goes through core/pdf/stamp-areas.js checkStampAreas() as the Print screen's export does, and its
+   answer through shell/print-stamp-areas.js, so the detail gives the verdict the screen acts on and the
+   words its callout says: none for the clean one; warn, printing allowed, for the name line; block,
+   naming the top-right corner, for the image. The corner image's band is rendered into canvas#areasRender
+   for a person to see. A fourth check, stamp-areas-page-1-only, runs it on a three-page prompt whose page
+   1 is clean and whose pages 2 and 3 hold the name line and the image, through a pdf.js that counts
+   every getPage() and render(). */
+
+async function withNameLine(PDFLib, bytes, index = 0) {
+  const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+  const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  doc.getPage(index).drawText('Name: ______________________   Date: ____________', { x: 0.75 * 72, y: 792 - 0.55 * 72 - 11, size: 11, font });
+  return doc.save();
+}
+
+/* A fictional logo: a grey square, a dark frame, as PNG bytes. */
+async function logoPng() {
+  const c = new OffscreenCanvas(160, 140);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#9aa5b1'; ctx.fillRect(0, 0, 160, 140);
+  ctx.strokeStyle = '#2c3e50'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, 152, 132);
+  return new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
+}
+
+async function withCornerImage(PDFLib, bytes, index = 0) {
+  const doc = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+  const png = await doc.embedPng(await logoPng());
+  doc.getPage(index).drawImage(png, { x: 7.25 * 72, y: 792 - 1.00 * 72, width: 0.80 * 72, height: 0.70 * 72 });
+  return doc.save();
+}
+
+const fmtBox = (b) => (b ? `x ${b.left}–${b.right}, y ${b.top}–${b.bottom} in` : 'nothing');
+const areaDetail = (a) => `name block ${a.nameBlock.clear ? 'clear' : `NOT clear (${a.nameBlock.pixels} px, ${fmtBox(a.nameBlock.box)})`}; ` +
+  `footprint ${a.footprint.clear ? 'clear' : `NOT clear (${a.footprint.pixels} px, ${fmtBox(a.footprint.box)})`}`;
+const screenSays = (a) => {
+  const verdict = stampAreasVerdict(a);
+  const danger = footprintWords(a), caution = nameBlockWords(a);
+  return `verdict ${verdict} (printing ${verdict === 'block' ? 'BLOCKED' : 'allowed'}); ` +
+    `danger callout: ${danger ? `“${danger}”` : 'none'}; caution callout: ${caution ? `“${caution}”` : 'none'}`;
+};
+
+function areasCheck(make, want, canvasId) {
+  return async (libs) => {
+    const bytes = await make(libs.PDFLib, await samplePrompt(libs.PDFLib));
+    const t0 = performance.now();
+    const canvas = canvasId ? $(canvasId) : undefined;
+    const a = await checkStampAreas(libs, bytes, canvas);
+    const ms = Math.round(performance.now() - t0);
+    if (canvas) { canvas.classList.remove('hidden'); canvas.dataset.dpi = String(a.dpi); }
+    const verdict = stampAreasVerdict(a);
+    const ok = verdict === want.verdict && a.nameBlock.clear === want.nameClear && a.footprint.clear === want.footprintClear &&
+      (want.verdict !== 'block' || /top-right corner/.test(footprintWords(a)));
+    return { ok, detail: `${areaDetail(a)}; problems ${JSON.stringify(stampAreaProblems(a))}; ${screenSays(a)}; page ${a.page} at ${a.dpi} dpi in ${ms} ms` };
+  };
+}
+
+/* libs whose pdf.js counts every page asked for and every render, for the page-1-only check. */
+function countingLibs(libs, count) {
+  return {
+    ...libs,
+    pdfjs: {
+      getDocument: (args) => {
+        const task = libs.pdfjs.getDocument(args);
+        return {
+          promise: task.promise.then((pdf) => {
+            count.numPages = pdf.numPages;
+            return {
+              numPages: pdf.numPages,
+              getPage: async (n) => {
+                count.asked.push(n);
+                const page = await pdf.getPage(n);
+                return {
+                  getViewport: (o) => page.getViewport(o),
+                  render: (o) => { count.renders.push(n); return page.render(o); },
+                  cleanup: () => page.cleanup(),
+                };
+              },
+            };
+          }),
+          destroy: () => task.destroy(),
+        };
+      },
+    },
+  };
+}
+
+CHECKS.push(
+  { id: 'stamp-areas-clean', label: 'Stamp areas: the clean sample shows no warning',
+    run: areasCheck(async (PDFLib, b) => b, { verdict: 'clear', nameClear: true, footprintClear: true }) },
+  { id: 'stamp-areas-name-line', label: 'Stamp areas: the "Name:" sample warns, and printing is still allowed',
+    run: areasCheck(withNameLine, { verdict: 'warn', nameClear: false, footprintClear: true }) },
+  { id: 'stamp-areas-corner-image', label: 'Stamp areas: the top-right image blocks, naming the corner',
+    run: areasCheck(withCornerImage, { verdict: 'block', nameClear: true, footprintClear: false }, 'areasRender') },
+  { id: 'stamp-areas-page-1-only', label: 'Stamp areas: page 1 only, on a three-page prompt whose pages 2 and 3 hold a "Name:" line and the image',
+    run: async (libs) => {
+      let bytes = await samplePrompt(libs.PDFLib, 3);
+      bytes = await withNameLine(libs.PDFLib, bytes, 1);
+      bytes = await withCornerImage(libs.PDFLib, bytes, 2);
+      const count = { numPages: 0, asked: [], renders: [] };
+      const a = await checkStampAreas(countingLibs(libs, count), bytes);
+      const ok = count.numPages === 3 && count.asked.join() === '1' && count.renders.join() === '1' && a.nameBlock.clear && a.footprint.clear;
+      return { ok, detail: `the PDF has ${count.numPages} pages; getPage() asked for [${count.asked.join(', ')}]; rendered [${count.renders.join(', ')}]; ${areaDetail(a)}` };
     } },
 );
 

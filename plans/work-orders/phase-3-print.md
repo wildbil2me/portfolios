@@ -441,7 +441,7 @@ widening it (spike-tab-export.md § Decision).
 
 ## WO-3.10 — Warn when the stamp areas hold something
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-3.4, WO-3.9
+**Ship** 1 · **Status** ✅ DONE — 2026-12-18 · **Size** S · **Depends on** WO-3.4, WO-3.9
 **Closes roadmap** Phase 3 → "Warn if the stamp corners of page 1 already hold text."
 
 **Why it exists.** An older prompt with a "Name: ____ Date: ____" line in its header would get the student's
@@ -460,10 +460,19 @@ a non-white footprint blocks).
 - On `/spike/pdf-check/`: a clean sample, one with a "Name:" line, one with an image in the top-right corner.
 
 **Acceptance**
-- [ ] The clean sample shows no warning; the "Name:" sample warns and allows printing; the top-right image
+- [x] The clean sample shows no warning; the "Name:" sample warns and allows printing; the top-right image
       blocks, naming the corner.
-- [ ] The check renders page 1 only.
-- [ ] `node tools/test.mjs` passes.
+- [x] The check renders page 1 only.
+- [x] `node tools/test.mjs` passes.
+
+**Decisions at close** *(owner, 2026-12-18)*
+- **Anything in the code footprint blocks, a hairline included.** The desk run's first "Name: ____ Date:
+  ____" line ran to the right margin; its underline's last 0.3 in lay at y 0.65 in, inside the symbol itself
+  (x 7.30–8.10), not only its quiet zone. Preflight decodes a clean render, not a photocopied scan, so it
+  is no substitute. Revisit only with Phase 4 scan evidence, if real prompts block often.
+- **A check that fails is `unchecked`: a caution, printing allowed.** Preflight still blocks any code that
+  does not read after stamping, and a block here would stop all printing with nothing the teacher can fix.
+- **WO-3.12 enforces the block**: its Acceptance gained the line that says so.
 
 ---
 
@@ -541,6 +550,9 @@ WO-1.10 (the id lock reads `prints`); DESIGN.md § Print ("kept as a snapshot at
       Drive: one file after two confirmed prints of the same bytes, in two separate loads).
 - [ ] A snapshot upload that fails at I printed it records nothing (`rev` unchanged) and offers Try again.
 - [ ] A failed preflight offers no way to print.
+- [ ] With a `block` stamp-area verdict on the chosen tab (`chosenPromptSnapshot().stampAreas.verdict`,
+      WO-3.10), Make the PDF offers nothing to print and the red callout stays; `warn` and `unchecked`
+      allow printing. *(Added 2026-12-18, from WO-3.10's close: until here the block is only words.)*
 - [ ] After printing, a printed student's id cannot be edited (WO-1.10's lock, on the Roster screen).
 - [ ] The `blob:` address carries no name or id (`addresses.test.mjs`).
 - [ ] 🙋 On the laptop, on the live site: a real prompt for one real class prints on the school copier,

@@ -4,7 +4,8 @@
   tabs are read as soon as a Doc is chosen, and drawn under this step. Its third, the assignment
   (WO-3.8), is print-assignment.js's: the year's assignment for the Doc, reused, or a new one proposed,
   drawn under the tab step. Once a tab is chosen, it is exported as a PDF and kept in Drive as the
-  print's snapshot (WO-3.9): print-export.js's, drawn in the tab step under the list. The steps after
+  print's snapshot (WO-3.9): print-export.js's, drawn in the tab step under the list, with page 1's stamp
+  areas checked as soon as it is ready (WO-3.10, print-stamp-areas.js's callouts). The steps after
   them (the students, printing: WO-3.11 and WO-3.12) are not built yet, and the screen says so.
 
   ── WHY THE PICKER AND NOT A LINK ──
@@ -212,9 +213,10 @@ export function chosenPromptTab(store, classId) {
   return chosenTab(choiceKey(store, classId));
 }
 
-/* The chosen tab's PDF and its snapshot, { docId, tabId, bytes, pages, ref, sha256 }, or null until the
-   export is ready (print-export.js chosenSnapshot()). WO-3.10 checks its stamp areas; WO-3.12 stamps it
-   and records `ref` and `sha256` on the print. */
+/* The chosen tab's PDF and its snapshot, { docId, tabId, bytes, pages, ref, sha256, stampAreas }, or null
+   until the export is ready (print-export.js chosenSnapshot()). `stampAreas.verdict` is WO-3.10's check of
+   page 1: 'block' when the code's corner holds something, and then WO-3.12 offers nothing to print; 'warn'
+   or 'unchecked' allow it. WO-3.12 stamps it and records `ref` and `sha256` on the print. */
 export function chosenPromptSnapshot(store, classId) {
   return chosenSnapshot(choiceKey(store, classId));
 }

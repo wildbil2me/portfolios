@@ -60,10 +60,12 @@ class FakeElement {
 }
 
 const IDS = ['printDocName', 'printDocSub', 'printDocBtn', 'printDocNote', 'printTabStep', 'printTabStatus',
-  'printTabList', 'printTabNote', 'printExport', 'printExportStatus', 'printExportNested', 'printExportNote', 'srLive'];
+  'printTabList', 'printTabNote', 'printExport', 'printExportStatus', 'printExportNested', 'printExportNote',
+  'printAreasFootprint', 'printAreasName', 'srLive'];
 const els = {};
 for (const id of IDS) els[id] = new FakeElement(id === 'printExportStatus' ? 'p' : 'div', id);
-for (const id of ['printDocNote', 'printTabStep', 'printTabList', 'printTabNote', 'printExport', 'printExportNested', 'printExportNote'])
+for (const id of ['printDocNote', 'printTabStep', 'printTabList', 'printTabNote', 'printExport', 'printExportNested', 'printExportNote',
+  'printAreasFootprint', 'printAreasName'])
   els[id].classList.add('hidden');
 
 globalThis.location = { hostname: 'localhost' };
@@ -104,10 +106,13 @@ const PDF = new TextEncoder().encode('%PDF-1.7 stand-in');
 let made = 0;
 const pdfBytes = () => new TextEncoder().encode('%PDF-1.7 stand-in ' + (++made));
 
+/* checkStampAreas()'s answer for a page 1 with nothing in either box (WO-3.10). */
+const CLEAR_AREAS = { page: 1, dpi: 150, nameBlock: { clear: true, pixels: 0, box: null }, footprint: { clear: true, pixels: 0, box: null } };
+
 /* A stand-in export and store, counting their calls. `answer` is what the export answers; `gate`, when
    given, holds it until released. */
 function stand(more = {}) {
-  const calls = { export: [], put: [], libs: 0, refused: 0 };
+  const calls = { export: [], put: [], libs: 0, refused: 0, areas: [] };
   const deps = {
     token: TOKEN,
     loadLibs: async () => { calls.libs++; return { PDFLib: { PDFDocument: {} } }; },
@@ -121,6 +126,8 @@ function stand(more = {}) {
       get: async () => ({ ok: false, reason: 'not_found' }),
     },
     refused: () => { calls.refused++; },
+    /* WO-3.10: page 1's stamp areas, clear unless the test says otherwise. */
+    checkStampAreas: async (libs, bytes) => { calls.areas.push(bytes); if (more.areas instanceof Error) throw more.areas; return more.areas || CLEAR_AREAS; },
     ...(more.deps || {}),
   };
   return { calls, deps };
@@ -171,7 +178,8 @@ await check('choosing a tab starts the export at once: the line says it takes a 
   assert.equal(s.calls.put[0].meta.name, 'Sample Essay Prompt — Version C (pageless).pdf');
   const kept = print.chosenPromptSnapshot(store, 'c_a');
   assert.deepEqual({ ...kept, bytes: kept.bytes === PDF },
-    { docId: 'fakeDocMulti', tabId: 't.c', bytes: true, pages: 3, ref: 'fakeSnapshot1', sha256: 'ab'.repeat(32) });
+    { docId: 'fakeDocMulti', tabId: 't.c', bytes: true, pages: 3, ref: 'fakeSnapshot1', sha256: 'ab'.repeat(32),
+      stampAreas: { verdict: 'clear', areas: CLEAR_AREAS } });
 });
 
 await check('one page is "1 page"', () => {
@@ -310,7 +318,7 @@ const imports = (s) => [...code(s).matchAll(/\bimport\b[^'"`;]*?\bfrom\s*['"]([^
 
 await check('print-export.js reaches Google only through the adapter, and touches no store, storage or address', () => {
   assert.deepEqual(imports(read('shell/print-export.js')), ['../google/export-tab.js', '../google/snapshots.js', './libs.js',
-    './auth.js', './google-config.js', './print-tabs.js', './live-region.js']);
+    './auth.js', './google-config.js', './print-tabs.js', './live-region.js', '../core/pdf/stamp-areas.js', './print-stamp-areas.js']);
   const src = code(read('shell/print-export.js'));
   for (const api of ['update', 'localStorage', 'sessionStorage', 'indexedDB', 'caches', 'fetch', 'setPref', 'location', 'history'])
     assert.ok(!new RegExp(`\\b${api}\\b`).test(src), api);
@@ -355,6 +363,116 @@ await check('the service worker caches the four new files', () => {
   const shell = sw.slice(sw.indexOf('const SHELL = ['), sw.indexOf('];', sw.indexOf('const SHELL = [')));
   for (const f of ['./shell/print-export.js', './google/request.js', './google/export-tab.js', './google/snapshots.js'])
     assert.ok(shell.includes(`'${f}'`), f);
+});
+
+/* ── 4. WO-3.10: page 1's stamp areas, after the export ───────────────────────────────────── */
+
+const inked = (box) => ({ clear: false, pixels: 120, box });
+const NAME_LINE = { ...CLEAR_AREAS, nameBlock: inked({ left: 0.5, right: 2.4, top: 0.55, bottom: 0.7 }) };
+const CORNER_IMAGE = { ...CLEAR_AREAS, footprint: inked({ left: 7.3, right: 8.2, top: 0.2, bottom: 1.0 }) };
+const BOTH = { ...NAME_LINE, footprint: CORNER_IMAGE.footprint };
+
+/* A fresh export of the multi-tab Doc's tab t.c for class c_a, its stamp areas answered by `areas`. */
+let areasDocs = 0;
+async function exportWith(areas) {
+  const s = stand({ areas });
+  /* A Doc not picked before, so no tab is kept from it and nothing exports until t.c is chosen. */
+  await pick('c_a', { id: 'fakeDocAreas' + (++areasDocs), name: 'Sample Essay Prompt' }, FIXTURE, s.deps);
+  print.choosePromptTab(store, 'c_a', 't.c', s.deps);
+  await settle();
+  return s;
+}
+const hidden = (el) => el.classList.contains('hidden');
+const glyphOf = (el) => (el.children.find((k) => k.className === 'pf-callout-glyph') || {}).textContent;
+
+await check('WO-3.10: a clean page 1 shows neither callout; the check ran once, on the exported bytes, before the snapshot was kept', async () => {
+  const s = await exportWith(CLEAR_AREAS);
+  assert.equal(s.calls.areas.length, 1);
+  assert.equal(s.calls.areas[0], s.calls.put[0].bytes, 'the bytes checked are the bytes kept');
+  assert.ok(hidden(els.printAreasFootprint) && hidden(els.printAreasName));
+  assert.equal(print.chosenPromptSnapshot(store, 'c_a').stampAreas.verdict, 'clear');
+  assert.equal(await spoken(), 'PDF ready: 3 pages.');
+});
+
+await check('WO-3.10: a "Name:" line warns in a caution callout (⚠) and allows printing (verdict warn)', async () => {
+  await exportWith(NAME_LINE);
+  assert.ok(hidden(els.printAreasFootprint));
+  assert.ok(!hidden(els.printAreasName));
+  assert.equal(glyphOf(els.printAreasName), '⚠');
+  const said = calloutText(els.printAreasName);
+  assert.match(said, /top left/);
+  assert.match(said, /The name will print on top of it\. You can still print\./);
+  assert.equal(print.chosenPromptSnapshot(store, 'c_a').stampAreas.verdict, 'warn');
+  assert.equal(await spoken(), 'PDF ready: 3 pages. Page 1 already has something where the name is printed. You can still print.');
+});
+
+await check('WO-3.10: something in the top-right corner blocks in a danger callout (✕) naming the corner (verdict block)', async () => {
+  await exportWith(CORNER_IMAGE);
+  assert.ok(!hidden(els.printAreasFootprint));
+  assert.ok(hidden(els.printAreasName));
+  assert.equal(glyphOf(els.printAreasFootprint), '✕');
+  const said = calloutText(els.printAreasFootprint);
+  assert.match(said, /top-right corner/);
+  assert.match(said, /cover sheets cannot be printed from this tab/);
+  assert.match(said, /Empty that corner in the Doc/);
+  assert.match(said, /tap Change… and choose the Doc again\.$/);
+  assert.equal(print.chosenPromptSnapshot(store, 'c_a').stampAreas.verdict, 'block');
+  assert.match(await spoken(), /top-right corner is not empty, so cover sheets cannot be printed/);
+});
+
+await check('WO-3.10: both at once show both callouts, and the corner still blocks', async () => {
+  await exportWith(BOTH);
+  assert.ok(!hidden(els.printAreasFootprint) && !hidden(els.printAreasName));
+  assert.equal(print.chosenPromptSnapshot(store, 'c_a').stampAreas.verdict, 'block');
+});
+
+await check('WO-3.10: a check that throws is said in a caution callout and does not block (verdict unchecked); the PDF is still kept', async () => {
+  const s = await exportWith(new Error('render failed'));
+  assert.equal(s.calls.put.length, 1);
+  assert.ok(hidden(els.printAreasFootprint));
+  assert.match(calloutText(els.printAreasName), /could not check/);
+  const kept = print.chosenPromptSnapshot(store, 'c_a');
+  assert.deepEqual(kept.stampAreas, { verdict: 'unchecked', areas: null });
+});
+
+await check('WO-3.10: while the export runs, and after a refusal, neither callout shows', async () => {
+  let release;
+  const s = stand({ gate: new Promise((r) => { release = r; }), areas: CORNER_IMAGE });
+  await pick('c_a', { id: 'fakeDocAreasGate', name: 'Sample Essay Prompt' }, FIXTURE, s.deps);
+  print.choosePromptTab(store, 'c_a', 't.c', s.deps);
+  await settle();
+  assert.ok(hidden(els.printAreasFootprint) && hidden(els.printAreasName));
+  release();
+  await settle();
+  assert.ok(!hidden(els.printAreasFootprint));
+  const r = stand({ answer: { ok: false, reason: 'export_not_pdf', step: 'export' } });
+  await pick('c_a', { id: 'fakeDocAreasRefused', name: 'Sample Essay Prompt' }, FIXTURE, r.deps);
+  print.choosePromptTab(store, 'c_a', 't.c', r.deps);
+  await settle();
+  assert.equal(r.calls.areas.length, 0, 'nothing to check');
+  assert.ok(hidden(els.printAreasFootprint) && hidden(els.printAreasName));
+});
+
+await check('WO-3.10: the markup: the two callouts in the export\'s part, after its note, hidden; danger first', () => {
+  const html = read('index.html').replace(/<!--[\s\S]*?-->/g, '');
+  const box = html.slice(html.indexOf('id="printExport"'), html.indexOf('id="printAssignStep"'));
+  assert.match(box, /<div class="pf-callout pf-callout-danger hidden" id="printAreasFootprint"><\/div>/);
+  assert.match(box, /<div class="pf-callout pf-callout-caution hidden" id="printAreasName"><\/div>/);
+  assert.ok(box.indexOf('id="printExportNote"') < box.indexOf('id="printAreasFootprint"'));
+  assert.ok(box.indexOf('id="printAreasFootprint"') < box.indexOf('id="printAreasName"'));
+});
+
+await check('WO-3.10: print-stamp-areas.js runs nothing and keeps nothing: it imports only the core\'s verdict', () => {
+  assert.deepEqual(imports(read('shell/print-stamp-areas.js')), ['../core/pdf/stamp-areas.js']);
+  const src = code(read('shell/print-stamp-areas.js'));
+  for (const api of ['checkStampAreas', 'loadPdfLibs', 'localStorage', 'sessionStorage', 'indexedDB', 'fetch', 'location'])
+    assert.ok(!new RegExp(`\\b${api}\\b`).test(src), api);
+});
+
+await check('WO-3.10: the service worker caches the two new files', () => {
+  const sw = read('sw.js');
+  const shell = sw.slice(sw.indexOf('const SHELL = ['), sw.indexOf('];', sw.indexOf('const SHELL = [')));
+  for (const f of ['./shell/print-stamp-areas.js', './core/pdf/stamp-areas.js']) assert.ok(shell.includes(`'${f}'`), f);
 });
 
 console.log(failures ? `\n${failures} failed` : '\nall passed');
