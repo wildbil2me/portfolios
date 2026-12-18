@@ -381,7 +381,7 @@ list and `(2)` would treat one essay as two. The core is handed `{ id, title }` 
 
 ## WO-3.9 — Export the chosen tab, kept as the snapshot
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: the live-site run (localhost steps 1–5 pass) · **Size** M · **Depends on** WO-3.7
+**Ship** 1 · **Status** ✅ DONE — 2026-12-17 · **Size** M · **Depends on** WO-3.7
 **Closes roadmap** Phase 3 → "Export the chosen tab once — `fetch`
 `docs.google.com/document/d/<id>/export?format=pdf&tab=<tabId>` with the token in the `Authorization`
 header, never in the URL (Phase 0 spike) — and check the body is a PDF, not a 200 sign-in page; **keep that

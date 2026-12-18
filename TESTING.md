@@ -2617,8 +2617,8 @@ the owner can run them.
 - [x] 🙋 On the live site, exporting a non-first tab of a multi-tab Doc gives a PDF of exactly that tab,
       opened and checked by the owner.
       *Owner, 2026-12-17: at http://localhost:5178 with a real three-tab Doc, the two-page non-first tab gave
-      "PDF ready: 2 pages.", and its snapshot opened as exactly that tab, both pages (steps 1–2); owed: the live
-      site.*
+      "PDF ready: 2 pages.", and its snapshot opened as exactly that tab, both pages (steps 1–2); the same on the
+      live site.*
       *Evidence so far (the implementer, against the stand-in): `export-tab.test.mjs`, "a non-first tab:
       copy (tagged), the copy's tabs, one batchUpdate, export, delete, in that order; the PDF is exactly
       that tab": for the fixture's nested `t.a1x` the batchUpdate is `deleteTab` `t.a2`, `t.b`, `t.c`, and
@@ -2630,7 +2630,7 @@ the owner can run them.
       cut after the copy is made), the next export deletes the leftover copy.
       *Owner, 2026-12-17: at http://localhost:5178, a Drive search for "Portfolios export copy" gave no
       results and the trash held none (step 4); with the page closed mid-export one leftover copy was there,
-      and the next export swept it (step 5); owed: the live site.*
+      and the next export swept it (step 5); the same on the live site.*
       *Evidence so far: `export-tab.test.mjs`, "the page closed mid-export (the network cut after the copy
       is made) …": every call after the copy fails as the network does, the export answers `network` with
       `copyDeleted: false`, and one tagged copy is left. The next export's first call is the sweep, and its
@@ -2652,7 +2652,7 @@ the owner can run them.
       bytes (SHA-256 compared).
       *Owner, 2026-12-17: at http://localhost:5178, the snapshot was in "Portfolios — print snapshots" and
       opened as the tab (step 2). `snapshots.get`'s SHA-256 was not compared by hand against real Drive; that
-      half rests on the Chromium run above. Owed: the live site.*
+      half rests on the Chromium run above. The same on the live site.*
       *Evidence so far, against the stand-in: `export-tab.test.mjs`, "put: the folder is made on first use,
       tagged and named; …". The folder is named "Portfolios — print snapshots" and tagged `pfRole:
       snapshots`. The snapshot's parent is that folder, and it is tagged with its `pfSha256`. `get(ref)`
@@ -2713,7 +2713,7 @@ first, so the page runs the v38 shell.
 *Owner, 2026-12-17, at http://localhost:5178: steps 1, 2, 4 and 5 pass. Step 3 answered `separate`, so a
 real export's pages do not share one /Resources and WO-3.12 needs no page-2 check for it. Picking the same
 Doc again and re-choosing the tab, without a reload, left one snapshot, not two: Google returned the same
-bytes and the page reused them. Steps 6–8 not run. Owed: the live site.*
+bytes and the page reused them. Steps 6–8 not run. On the live site, steps 1, 2, 4 and 5 pass too.*
 
 ## Phase 4 — Split & review a scan
 
