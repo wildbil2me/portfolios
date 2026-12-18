@@ -2541,8 +2541,8 @@ nothing in the app writes a new assignment yet: the step proposes one and holds 
 calling `addAssignment()` on the step's proposal. The lines below say which half each one rests on.
 
 - [x] Printing the same Doc for a second class reuses the first class's assignment id.
-      *Owner, 2026-12-17: at http://localhost:5178 with a real Doc, the second class held the first class's
-      title (step 4); owed: the live site.*
+      *Owner, 2026-12-17: with a real Doc at http://localhost:5178 and on the live site, the second class held
+      the first class's title (step 4).*
       *Evidence (2026-12-17, the implementer), over a real store (store.js `createStore()` on an in-memory
       backend, the fictional sample year): `assignments.test.mjs`, "printing the same Doc for a second
       class reuses the first class's assignment id": a new Doc picked for Sample Block B is proposed an id;
@@ -2553,7 +2553,7 @@ calling `addAssignment()` on the step's proposal. The lines below say which half
       share one proposal, one id and one title. Not shown yet: an actual print confirmed by WO-3.12, whose
       save does not exist, and a real Doc picked on Google (At the desk, step 4).*
 - [x] A new assignment's title defaults to the Doc's name and can be edited before printing.
-      *Owner, 2026-12-17: passes at http://localhost:5178 with a real Doc (steps 1 and 2); owed: the live site.*
+      *Owner, 2026-12-17: passes with a real Doc at http://localhost:5178 and on the live site (steps 1 and 2).*
       *Evidence: `assignments.test.mjs`, "a new Doc …" and "its title can be edited before printing": the
       field holds the Doc's name trimmed (`'  Sample Persuasive Essay  '` → `Sample Persuasive Essay`), the
       line reads "A new assignment for this Doc. It is saved when you confirm …", Rename is hidden; typing
@@ -2563,8 +2563,8 @@ calling `addAssignment()` on the step's proposal. The lines below say which half
       answers `empty_title` meanwhile. Not shown yet: a real Doc's name from Google's Picker, and the
       edited title reaching a print record (WO-3.12).*
 - [x] Picking a Doc and leaving the screen writes nothing (`rev` unchanged).
-      *Owner, 2026-12-17: at http://localhost:5178, no save chip while picking the Doc and editing its title
-      (step 3); owed: the live site.*
+      *Owner, 2026-12-17: at http://localhost:5178 and on the live site, no save chip while picking the Doc and
+      editing its title (step 3).*
       *Evidence: `assignments.test.mjs`, "picking a Doc and leaving the screen writes nothing": a Doc picked,
       its title typed, the class switched, All classes opened and another Doc picked: the open document,
       `rev`, the stored record and the count of writes are all unchanged, and the abandoned Doc has no
@@ -2601,6 +2601,8 @@ Doc of your own with no student work in it. Reload once first, so the page runs 
 5. On an iPad (or Chrome's touch emulation), the title field is full height and typing in it does not zoom
    the page.
 6. Record what you saw, never a Doc's or a student's name.
+
+*Owner, 2026-12-17: steps 1–5 pass at http://localhost:5178 and on the live site.*
 
 ## Phase 4 — Split & review a scan
 

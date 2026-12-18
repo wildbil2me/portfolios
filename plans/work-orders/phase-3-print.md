@@ -348,7 +348,7 @@ logged by the spike page).
 
 ## WO-3.8 — The assignment
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: at-desk step 5 (iPad) and the live-site run (localhost steps 1–4 pass) · **Size** S · **Depends on** WO-3.6
+**Ship** 1 · **Status** ✅ DONE — 2026-12-17 · **Size** S · **Depends on** WO-3.6
 **Closes roadmap** Phase 3 → "**The assignment**, through the contract: in the standalone, created at print
 time (named from the Doc, editable) and reused when the same Doc is printed for another class; the module
 will supply Planbook's instead."
