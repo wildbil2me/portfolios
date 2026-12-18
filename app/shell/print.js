@@ -5,8 +5,11 @@
   (WO-3.8), is print-assignment.js's: the year's assignment for the Doc, reused, or a new one proposed,
   drawn under the tab step. Once a tab is chosen, it is exported as a PDF and kept in Drive as the
   print's snapshot (WO-3.9): print-export.js's, drawn in the tab step under the list, with page 1's stamp
-  areas checked as soon as it is ready (WO-3.10, print-stamp-areas.js's callouts). The steps after
-  them (the students, printing: WO-3.11 and WO-3.12) are not built yet, and the screen says so.
+  areas checked as soon as it is ready (WO-3.10, print-stamp-areas.js's callouts). Its fourth, the
+  students (WO-3.11), is print-students.js's: the class's current roster, all ticked, each with +1, the
+  count of sheets and pages, and the question about a ticked student with no folder. It is shown with
+  or without a Doc, since who gets a sheet does not depend on it; its page count waits for the export.
+  The step after them (printing: WO-3.12) is not built yet, and the screen says so.
 
   ── WHY THE PICKER AND NOT A LINK ──
 
@@ -46,6 +49,10 @@ import {
 import {
   paintAssignment, assignmentForPrint, typeAssignmentTitle, leaveAssignmentTitle, renameFromStep, afterRename,
 } from './print-assignment.js';
+import {
+  paintStudents, toggleStudent, toggleExtra, answerQuestion, studentsForPrint, studentsFor,
+  focusStudentControl, focusStudentsStatus,
+} from './print-students.js';
 
 const NAME_ID = 'printDocName';
 const SUB_ID = 'printDocSub';
@@ -167,6 +174,88 @@ export function paintPrint(store, classId) {
   paintExport(key, !!chosenPrompt(store, classId) && !!chosenTab(key));
   /* The third, the assignment (WO-3.8): hidden until a Doc is chosen. */
   paintAssignment(yearKeyOf(store), key, yearDoc(store), chosenPrompt(store, classId));
+  /* The fourth, the students (WO-3.11): shown for any class on the tabs; its pages once the export is ready. */
+  paintStudents(key, yearDoc(store), classId, classOnTabs(store, classId), pagesOf(key));
+}
+
+/* The class open on the tabs, not archived, or null. */
+function classOnTabs(store, classId) {
+  const doc = yearDoc(store);
+  const classes = doc && Array.isArray(doc.classes) ? doc.classes : [];
+  return classes.find((c) => c && c.id === classId && !c.archived) || null;
+}
+
+/* The exported tab's page count for a class's key, or null before the export (print-export.js). */
+function pagesOf(key) {
+  const snap = key ? chosenSnapshot(key) : null;
+  return snap && Number.isInteger(snap.pages) ? snap.pages : null;
+}
+
+/*
+  The students this class's print is for (WO-3.12 reads it): print-students.js studentsForPrint()'s
+  answer. `copies` is buildClassPdf()'s own `copies` ([{ id, first, last }] in print order, a +1 next to
+  the first), handed to it as it is; { ok: false, reason: 'folder_question' } while a ticked student with
+  no folder has not been answered for. Writes nothing.
+*/
+export function chosenStudents(store, classId) {
+  const key = choiceKey(store, classId);
+  if (!key) return { ok: false, reason: 'no_students' };
+  return studentsForPrint(key, yearDoc(store), classId, pagesOf(key));
+}
+
+/* What is said after a tick or a +1: the student, what changed, the count, and the question if it opened. */
+function tickAnnouncement(row, what, step) {
+  const sheets = step.sheets === 1 ? '1 cover sheet' : step.sheets + ' cover sheets';
+  let said = row.name + (what === 'extra'
+    ? (row.extra ? ': 2 copies.' : ': 1 copy.')
+    : (row.ticked ? ' gets a cover sheet.' : ' left out.'));
+  said += ' ' + sheets + ' in all.';
+  if (row.ticked && row.noFolder && !row.anyway) said += ' They have no folder yet: the question is under the list.';
+  return said;
+}
+
+/*
+  Print / ✓ Print (`data-print-student`), from shell.js's click listener: ticks or unticks a student. Not
+  a write: held in the page, as the Doc is. Repaints, puts focus back on the same toggle, and says what
+  changed (A11Y-05, A11Y-07).
+*/
+export function togglePrintStudent(store, classId, studentId) {
+  const key = choiceKey(store, classId);
+  const row = toggleStudent(key, yearDoc(store), classId, studentId);
+  if (!row) return null;
+  paintPrint(store, classId);
+  focusStudentControl('data-print-student', studentId);
+  announce(tickAnnouncement(row, 'tick', studentsFor(key, yearDoc(store), classId)));
+  return row;
+}
+
+/* +1 / ✓ +1 (`data-print-extra`), from shell.js: a second copy for a ticked student, or not. Not a write. */
+export function togglePrintExtra(store, classId, studentId) {
+  const key = choiceKey(store, classId);
+  const row = toggleExtra(key, yearDoc(store), classId, studentId);
+  if (!row) return null;
+  paintPrint(store, classId);
+  focusStudentControl('data-print-extra', studentId);
+  announce(tickAnnouncement(row, 'extra', studentsFor(key, yearDoc(store), classId)));
+  return row;
+}
+
+/*
+  Print anyway (`data-print-gaps-anyway`) or Leave them out (`data-print-gaps-leave`), from shell.js: the
+  question's answer for every student it named. Not a write. The callout goes with the button that was
+  tapped, so focus goes to the step's line, and the answer is said.
+*/
+export function answerPrintQuestion(store, classId, answer) {
+  const key = choiceKey(store, classId);
+  const rows = answerQuestion(key, yearDoc(store), classId, answer);
+  if (!rows.length) return rows;
+  paintPrint(store, classId);
+  focusStudentsStatus();
+  const who = rows.length === 1 ? rows[0].name : rows.length + ' students with no folder';
+  const step = studentsFor(key, yearDoc(store), classId);
+  announce((answer === 'anyway' ? 'Printing anyway for ' + who + '.' : 'Left out: ' + who + '.')
+    + ' ' + (step.sheets === 1 ? '1 cover sheet' : step.sheets + ' cover sheets') + ' in all.');
+  return rows;
 }
 
 /*

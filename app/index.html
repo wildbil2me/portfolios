@@ -173,7 +173,8 @@
            link into (docs/spike-folder-access.md, test C). Drawn by shell/print.js paintPrint(); the chosen
            Doc's name is text, cut with an ellipsis and whole in its title (LIST-04). The choice is held in
            the page for the session, never saved: the assignment that keeps a Doc is WO-3.8's. Below it,
-           what comes next, not built yet. -->
+           the tab, the assignment and the students (WO-3.7, 3.8, 3.11), then what comes next, not built
+           yet. -->
       <div class="print-body" data-with-roster>
         <div class="pf-section-label" id="printPromptLabel">Prompt</div>
         <div class="card" role="group" aria-labelledby="printPromptLabel">
@@ -234,7 +235,22 @@
             <div class="field-error hidden" id="printAssignError"></div>
           </div>
         </div>
-        <p class="pf-note">Next, not built yet: the students, then printing. Nothing is printed from this screen yet, and a new assignment is kept only once its sheets are printed.</p>
+        <!-- WO-3.11: the fourth step, the students, shown for any class with a roster. Drawn by
+             shell/print-students.js paintStudents(): every student on the class's current roster, in roster
+             order, ticked (Print / ✓ Print, a toggle) with +1 for a second copy next to the first; the
+             cover sheets and, once the tab is a PDF, the pages counted (a blank after each copy of an
+             odd-page prompt); and, when a ticked student has no folder, a caution callout asking: Print
+             anyway, Leave them out, or Set up their folder(s)…. It never blocks. Held in the page for the
+             session, never saved: who was printed for is the print record's, WO-3.12's. -->
+        <div class="print-students-step" id="printStudentsStep">
+          <div class="pf-section-label" id="printStudentsLabel">Students</div>
+          <p class="pf-tab-status" id="printStudentsStatus" tabindex="-1"></p>
+          <div class="pf-stats" id="printStudentsCounts"></div>
+          <p class="pf-tab-status print-students-pages" id="printStudentsPages"></p>
+          <div class="row-list pick-list print-students-list" id="printStudentsList" role="list" aria-labelledby="printStudentsLabel"></div>
+          <div class="pf-callout pf-callout-caution hidden" id="printStudentsAsk"></div>
+        </div>
+        <p class="pf-note">Next, not built yet: printing. Nothing is printed from this screen yet, and a new assignment is kept only once its sheets are printed.</p>
       </div>
     </div>
   </section>

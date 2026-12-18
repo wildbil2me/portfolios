@@ -91,8 +91,10 @@
    shell/print.js, shell/shell.js, shell.css). The PDF and the snapshot come from Google's API to the
    page, never through this worker, which leaves every other origin to the network. v39 (WO-3.10): page
    1's stamp areas checked after the export, core/pdf/stamp-areas.js and shell/print-stamp-areas.js, their
-   two callouts in the export's part (index.html, shell/print-export.js). */
-const CACHE = 'portfolios-shell-v39';
+   two callouts in the export's part (index.html, shell/print-export.js). v40 (WO-3.11): the students
+   step, shell/print-students.js, its markup on the Print screen (index.html, shell/print.js,
+   shell/shell.js, shell.css). Who is ticked is held in the page, never in this cache or IndexedDB. */
+const CACHE = 'portfolios-shell-v40';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -158,6 +160,7 @@ const SHELL = [
   './shell/print-assignment.js',
   './shell/print-export.js',
   './shell/print-stamp-areas.js',
+  './shell/print-students.js',
   './shell/assignments.js',
   './google/list-tabs.js',
   './google/request.js',

@@ -669,6 +669,19 @@ button, input, select, textarea { font-family: inherit; }
 .pf-assign-row { display: flex; align-items: center; gap: 8px; }
 .pf-assign-row .field-input { flex: 1 1 auto; min-width: 0; }
 .pf-assign-row .class-action-btn { flex-shrink: 0; }
+/* The students (WO-3.11), the Print screen's fourth step: its micro label and line (`.pf-tab-status`, as the
+   steps above), the stat tiles (CHIP-05: cover sheets, and pages once the tab is a PDF) and the line saying
+   what a copy is, then the roster as the style book's rows (LIST-01, LIST-02) boxed as one group on white,
+   the tab step's `.pick-list`. A ticked student's row is marked twice, wash and inset bar (LIST-03); each
+   row ends in its two toggles, +1 and Print (`.toggle-btn`, TOGGLE-01, 44px in the coarse block), and a
+   student with no folder has a ⚠ No folder badge (CHIP-02) before them. The question about them is the
+   caution `.pf-callout` after the list, its three answers `.class-action-btn`s (44px in the coarse block)
+   in the no-folder callout's `.gap-actions` row. */
+.print-students-step { margin-top: 16px; }
+.print-students-step .pf-stats { margin-bottom: 8px; }
+.print-students-list { background: #fff; }
+.print-students-list .row-sub { line-height: 1.5; }
+.print-students-step .pf-callout { margin-top: 12px; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -735,6 +748,10 @@ button, input, select, textarea { font-family: inherit; }
   .print-assign-step .field-hint, .print-assign-step .field-error { font-size: 13px; }
   /* WO-3.9: the export adds Try again, a .class-action-btn (44px above); its line is .pf-tab-status and
      its callouts .pf-callout, both 13px above. Nothing new to size here. */
+  /* WO-3.11: the students add no new kind of control: Print and +1 are .toggle-btn, the question's three
+     answers .class-action-btn, each 44px above, and each student a .row (56px above). Its lines are
+     .pf-tab-status (13px above); each student's line is read at 13px too, as a tab's is. */
+  .print-students-list .row-sub { font-size: 13px; }
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }

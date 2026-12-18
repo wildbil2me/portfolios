@@ -2794,6 +2794,76 @@ was (the PDFs kept out of the repo).*
   wrapped at 6.86 in, short of the footprint. A line wrapping past 7.19 in would block. The red callout's
   words name the fix ("move a picture or header text out of it, or set the top margin to 1.25 in").*
 
+### WO-3.11 — Choose the students
+
+*What a test shows now, and what waits for a person.* The step (`app/shell/print-students.js`, drawn by
+`app/shell/print.js`) was checked in Node (`tools/tests/print-students.test.mjs`, 23 `ok`) and on the
+Print screen in headless Chromium at http://localhost:5178, Google stood in by Playwright route
+interception, the fictional `data/samples/roster-two-periods-with-ids.csv` imported through the screen
+(the implementer, 2026-12-18). Printing itself is WO-3.12's, so "before going on" is, for now,
+`chosenStudents()` answering `{ ok: false, reason: 'folder_question' }` until the question is answered, and
+the copies list WO-3.12 hands to `buildClassPdf()` as it is.
+
+- [x] All current students are ticked by default, in roster order; unticking one removes their copy.
+      *Evidence: `print-students.test.mjs`, "every current student is listed, ticked, in roster order…": a
+      roster of Zed, Ana, Kofi, an id with no record, Ana again, Mia lists Zed, Ana, Kofi, Mia, all ticked;
+      a dropped student and another class's are not listed. "unticking a student removes their copy…":
+      copies `[ZED111, KOF333, MIA444]` with Ana unticked, back to four in roster order when ticked again.
+      In Chromium: Period 2 shows Nguyen, Priya then Fitzgerald, Eamon, the CSV's order, each "✓ Print"
+      `aria-pressed=true`, the row washed with the inset bar; Leave them out (below) took both to
+      "Print", `aria-pressed=false`, "Left out of this print.", and the tiles to "0 Cover sheets".*
+- [x] +1 adds a second identical copy for that student, next to the first.
+      *Evidence: `print-students.test.mjs`, "+1 adds a second, identical copy straight after the first…":
+      copies `[ZED111, ANA222, ANA222, KOF333, MIA444]`, the two Ana entries deep-equal and separate objects;
+      "the copies go to buildClassPdf() as they are…": the class PDF's `expected` is `[ANA222, KOF333,
+      KOF333, MIA444]`, its page count equals the step's (16: four copies of 3 pages and a blank), and
+      stamping the two Kofi entries gives byte-identical copies. In Chromium: +1 on Priya by keyboard
+      (focus, Space) showed "✓ +1" `aria-pressed=true`, "2 cover sheets, one after the other.", tiles 3
+      Cover sheets / 12 Pages, focus kept on the +1, and "Nguyen, Priya: 2 copies. 3 cover sheets in all.
+      …" said aloud.*
+- [x] With a student missing a folder, the question appears with its three choices, and each does what it
+      says.
+      *Evidence: `print-students.test.mjs`: "a ticked student with no folder opens the question…",
+      "Print anyway: they stay ticked, are printed…" (`printedAnyway` `[KOF333, MIA444]`), "Leave them out:
+      they are unticked…", "Set up their folders first: a folder saved closes the question…", and the
+      screen checks: two students give Set up their folders… as `data-folders-setup` (the Roster's whole-
+      class dialog), one gives Set up their folder… as `data-folder-one` with that student's id. In
+      Chromium: Period 2's callout named both students with Print anyway, Leave them out, Set up their
+      folders…; Leave them out unticked both; ticking Eamon again reopened it for him alone; Print anyway
+      closed it, kept him ticked ("No folder yet: printing anyway, filed once they have one."), and focus
+      went to the step's line. On Period 1, Set up their folder… opened Mason's own folder dialog; a
+      pasted folder id and Save folder closed the question with Mason still ticked. On Period 2, Set up
+      their folders… built Google's folder Picker (a stand-in, cancelled): the question stayed, focus back
+      on the button. Not checked: that Picker with a real sign-in, and a whole-class save; At the desk,
+      step 4.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: exit 0, "all passed", 51 `ok` lines: the seam check, the manifest check and 49 test files,
+      the new `print-students.test.mjs` among them, and `sw.test.mjs` at `portfolios-shell-v40`.
+      Conformance: "0 violations · 1 warning", the old `mockups/interface.html:96 [SHAPE-01]`.*
+
+**At the desk** (laptop, Chrome, signed in to Google; https://portfolios.hwgteach.com after the deploy, or
+http://localhost:5178 after `node tools/serve.mjs`). Reload once first, so the page runs the v40 shell. Use
+a class where at least two students have no folder yet, and one test Doc of your own on US Letter.
+
+1. Open **Print cover sheets** for the class. Under the assignment (or straight under Prompt, with no Doc
+   chosen) is **Students**: every student on the class's roster, in the Roster screen's order, each with
+   **✓ Print**. A student dropped from the class is not there.
+2. Tap **Print** on one student: it turns to **Print**, the row says "Left out of this print.", and the
+   Cover sheets tile drops by one. Tap again to put them back.
+3. Tap **+1** on a student: it shows **✓ +1**, the row says "2 cover sheets, one after the other.", and
+   the tile goes up by one. Choose the prompt and its tab, and once "PDF ready" shows, a Pages tile
+   appears: copies × pages, plus one blank a copy if the prompt's page count is odd.
+4. Under the list, a gold callout (⚠) names the ticked students with no folder, with **Print anyway**,
+   **Leave them out** and **Set up their folders…**. Tap **Set up their folders…**: Google's folder
+   picker opens, the Roster screen's. Cancel it; the callout stays.
+5. Tap **Leave them out**: those students are unticked and the callout goes. Tick one again: the callout
+   comes back naming only them, and its last button is **Set up their folder…**, which opens that
+   student's own folder dialog. Close it, then tap **Print anyway**: the callout goes and they stay ticked.
+6. Write down what you saw, but never a student's name.
+
+**On the iPad** (Safari, signed in to Google): steps 1, 2 and 4. Every **Print**, **+1** and callout
+button is a full-size target, and on a narrow screen each row's badge and buttons wrap under the name.
+
 ## Phase 4 — Split & review a scan
 
 *Goal: a scan becomes per-student sections the teacher has checked, with every page accounted for.*

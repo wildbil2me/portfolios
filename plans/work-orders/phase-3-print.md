@@ -478,7 +478,7 @@ a non-white footprint blocks).
 
 ## WO-3.11 — Choose the students
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-3.5, WO-2.7
+**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-18 · **Size** S · **Depends on** WO-3.5, WO-2.7
 **Closes roadmap** Phase 3 → "Choose students (leave someone out; one extra copy)."
 
 **Why it exists.** Every student gets a sheet by default, the absent included (their sheet goes in the make-up

@@ -421,7 +421,7 @@ await check('the markup: the tab step under the prompt step, hidden, a labelled 
   assert.match(panel, /<p class="pf-tab-status" id="printTabStatus" tabindex="-1"><\/p>/);
   assert.match(panel, /id="printTabList" role="list" aria-labelledby="printTabLabel"/);
   assert.match(panel, /id="printTabNote"/);
-  assert.match(panel, /Next, not built yet: the students, then printing\./, 'WO-3.8 built the assignment step');
+  assert.match(panel, /Next, not built yet: printing\./, 'WO-3.11 built the students step');
 });
 
 await check('choosing a tab is not a write: data-print-tab is not on WRITE_CONTROLS', async () => {

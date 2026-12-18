@@ -72,6 +72,16 @@
     data-print-assignment-rename the Print screen's Rename (print.js renamePromptAssignment(),
                                  WO-3.8), shown once the title of an assignment the year already
                                  has is changed: the step's one write, so it IS on WRITE_CONTROLS
+    data-print-student="<id>"    a Print screen student's Print / ✓ Print (print.js
+                                 togglePrintStudent(), WO-3.11): ticks or unticks them. Held in the
+                                 page, never saved, so it is not on WRITE_CONTROLS
+    data-print-extra="<id>"      a Print screen student's +1 / ✓ +1 (print.js togglePrintExtra(),
+                                 WO-3.11): a second copy of their sheet, next to the first. Not a write
+    data-print-gaps-anyway       the students step's question, Print anyway (print.js
+                                 answerPrintQuestion(), WO-3.11): the ticked students with no folder
+                                 stay ticked. Not a write. Its third answer, Set up their folder(s)…,
+                                 is data-folder-one or data-folders-setup above, the Roster's dialogs
+    data-print-gaps-leave        the same question's Leave them out: unticks them. Not a write
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -175,7 +185,7 @@ import {
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
 import {
   paintPrint, choosePrompt, choosePromptTab, typePromptAssignmentTitle, leavePromptAssignmentTitle,
-  renamePromptAssignment, retryPromptExport,
+  renamePromptAssignment, retryPromptExport, togglePrintStudent, togglePrintExtra, answerPrintQuestion,
 } from './print.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -479,6 +489,16 @@ document.addEventListener('click', (e) => {
   if (target.closest('[data-print-export-retry]')) { retryPromptExport(store, current().classId); return; }
   /* Rename (WO-3.8): the assignment's new title, the step's one write (refused above while read-only). */
   if (target.closest('[data-print-assignment-rename]')) { renamePromptAssignment(store, current().classId); return; }
+  /* The students (WO-3.11): a tick, a +1 and the no-folder question's first two answers, all held in the
+     page and never saved, so a read-only window may use them. The third answer is a folder dialog's
+     button (data-folder-one / data-folders-setup), handled above with the Roster screen's; the repaint
+     may draw it again, so the read-only state is applied after each. */
+  const studentBtn = target.closest('[data-print-student]');
+  if (studentBtn) { togglePrintStudent(store, current().classId, studentBtn.getAttribute('data-print-student')); applyReadOnly(readOnly); return; }
+  const extraBtn = target.closest('[data-print-extra]');
+  if (extraBtn) { togglePrintExtra(store, current().classId, extraBtn.getAttribute('data-print-extra')); applyReadOnly(readOnly); return; }
+  if (target.closest('[data-print-gaps-anyway]')) { answerPrintQuestion(store, current().classId, 'anyway'); applyReadOnly(readOnly); return; }
+  if (target.closest('[data-print-gaps-leave]')) { answerPrintQuestion(store, current().classId, 'leave'); applyReadOnly(readOnly); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
