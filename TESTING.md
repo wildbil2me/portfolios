@@ -2835,7 +2835,8 @@ the copies list WO-3.12 hands to `buildClassPdf()` as it is.
       pasted folder id and Save folder closed the question with Mason still ticked. On Period 2, Set up
       their folders… built Google's folder Picker (a stand-in, cancelled): the question stayed, focus back
       on the button. Not checked here: that Picker with a real sign-in, and a whole-class save; At the desk,
-      step 4. Met 2026-12-21, the owner, on the laptop (Chrome, signed in to Google): on a class with two or
+      step 4. Met 2026-12-21, the owner, on the laptop at https://portfolios.hwgteach.com (Chrome, signed in to
+      Google): on a class with two or
       more students with no folder, Set up their folders… opened Google's folder Picker; their folders were
       picked and saved, the question closed, and those students stayed ticked.*
 - [x] `node tools/test.mjs` passes.
