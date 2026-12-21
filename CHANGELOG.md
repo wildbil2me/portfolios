@@ -9,6 +9,17 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Print, confirm, record — 2026-12-21
+
+- Print: Make the PDF builds the class PDF and reads every code back (preflight); a failure names each
+  student and page and offers nothing to print, as does a blocked stamp-area verdict (WO-3.12,
+  app/shell/print-confirm.js). Once it passes, Open to print opens the PDF in a new tab from a blob:
+  address, and I printed it records the print through the core's recordPrint()
+  (app/core/logic/print-record.js), with a new assignment in the same save. Printed students' ids lock.
+- The prompt's snapshot is kept at I printed it, not at export, and one already in the folder with the
+  same SHA-256 is reused, so a prompt printed for several classes keeps one file. A failed upload records
+  nothing and offers Try again. Service worker v41.
+
 ### Choose the students — 2026-12-18
 
 - Print: a Students step lists the class's current roster in roster order, every student ticked (WO-3.11,

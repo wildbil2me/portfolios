@@ -505,7 +505,7 @@ twice. And a student with no folder yet is asked about here, not discovered at f
 
 ## WO-3.12 — Print, confirm, record
 
-**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-21 · **Size** M · 🚩 · **Depends on** WO-3.8, WO-3.10, WO-3.11, WO-4.1
+**Ship** 1 · **Status** ✅ DONE — 2026-12-21 · **Size** M · 🚩 · **Depends on** WO-3.8, WO-3.10, WO-3.11, WO-4.1
 **Closes roadmap** Phase 3 → "Record each print per student: assignment, tab, page count, date."
 
 **Why it exists.** The print record is what the make-up list, the expected page count, the id lock (WO-1.10)
@@ -541,25 +541,25 @@ WO-1.10 (the id lock reads `prints`); DESIGN.md § Print ("kept as a snapshot at
 - Reprints and "print their sheet" (Phase 6).
 
 **Acceptance**
-- [ ] Making the PDF writes nothing (`rev` unchanged); I printed it writes one print record and, for a new
+- [x] Making the PDF writes nothing (`rev` unchanged); I printed it writes one print record and, for a new
       Doc, one assignment, in one save.
-- [ ] The record holds the assignment, class, Doc, tab, pages, padded, snapshot, SHA-256 and one copy per
+- [x] The record holds the assignment, class, Doc, tab, pages, padded, snapshot, SHA-256 and one copy per
       sheet, as data-model.md § Prints says.
-- [ ] Choosing a tab, making the PDF and leaving the screen uploads nothing to Drive; I printed it uploads
+- [x] Choosing a tab, making the PDF and leaving the screen uploads nothing to Drive; I printed it uploads
       the snapshot, or reuses one already in the folder with the same SHA-256 (a test with the stand-in
       Drive: one file after two confirmed prints of the same bytes, in two separate loads).
-- [ ] A snapshot upload that fails at I printed it records nothing (`rev` unchanged) and offers Try again.
-- [ ] A failed preflight offers no way to print.
-- [ ] With a `block` stamp-area verdict on the chosen tab (`chosenPromptSnapshot().stampAreas.verdict`,
+- [x] A snapshot upload that fails at I printed it records nothing (`rev` unchanged) and offers Try again.
+- [x] A failed preflight offers no way to print.
+- [x] With a `block` stamp-area verdict on the chosen tab (`chosenPromptSnapshot().stampAreas.verdict`,
       WO-3.10), Make the PDF offers nothing to print and the red callout stays; `warn` and `unchecked`
       allow printing. *(Added 2026-12-18, from WO-3.10's close: until here the block is only words.)*
-- [ ] After printing, a printed student's id cannot be edited (WO-1.10's lock, on the Roster screen).
-- [ ] The `blob:` address carries no name or id (`addresses.test.mjs`).
-- [ ] 🙋 On the laptop, on the live site: a real prompt for one real class prints on the school copier,
+- [x] After printing, a printed student's id cannot be edited (WO-1.10's lock, on the Roster screen).
+- [x] The `blob:` address carries no name or id (`addresses.test.mjs`).
+- [x] 🙋 On the laptop, on the live site: a real prompt for one real class prints on the school copier,
       duplex; every cover is on the front of its own sheet; one sheet is checked by eye against its student.
       If WO-3.9 found that a real export's pages share one `/Resources` dictionary, use a prompt of two or
       more pages and check that student's page 2 against the Doc: it prints the same. *(Added 2026-12-15,
       from WO-3.3's verdict: with shared resources the stamp's fonts land in page 2's font list too, so only
       paper shows page 2 is unchanged. Moved here from WO-4.1, which runs before WO-3.9 and has no real
       export to stamp.)*
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.

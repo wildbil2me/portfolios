@@ -64,13 +64,13 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
-| 3 | Print cover sheets | 🔨 IN PROGRESS | 9/10 `[█████████░] 90%` |
+| 3 | Print cover sheets | ✅ DONE — 2026-12-21 | 10/10 `[██████████] 100%` |
 | 4 | Split & review a scan | 🔨 IN PROGRESS | 3/11 `[███░░░░░░░] 27%` |
 | 5 | File to Drive | 🔨 IN PROGRESS | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **49/94 `[█████░░░░░] 52%`** |
+| | | **Overall** | **50/94 `[█████░░░░░] 53%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -326,7 +326,7 @@ spent.
 - [x] Choose students (leave someone out; one extra copy).
 - [x] 🚩 **Preflight**: decode the generated PDF through the splitter's own crop; block printing if any code
       fails or sits outside its rectangle (rubricPrint's `verify-sheet`).
-- [ ] Record each print per student: assignment, tab, page count, date.
+- [x] Record each print per student: assignment, tab, page count, date.
 
 ---
 

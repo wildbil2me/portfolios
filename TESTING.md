@@ -2946,14 +2946,17 @@ printer was touched: the 🙋 line is the owner's.
       name or id and sent nowhere. `print-record.test.mjs`, "Open to print opens the PDF from its blob:
       address…": no student id, name, assignment id or class id in it. In Chrome the new tab's address was
       `blob:http://localhost:5178/<uuid>`, and the page's own address never changed.*
-- [ ] 🙋 On the laptop, on the live site: a real prompt for one real class prints on the school copier,
+- [x] 🙋 On the laptop, on the live site: a real prompt for one real class prints on the school copier,
       duplex; every cover is on the front of its own sheet; one sheet is checked by eye against its student.
       If WO-3.9 found that a real export's pages share one `/Resources` dictionary, use a prompt of two or
       more pages and check that student's page 2 against the Doc: it prints the same. *(Added 2026-12-15,
       from WO-3.3's verdict: with shared resources the stamp's fonts land in page 2's font list too, so only
       paper shows page 2 is unchanged. Moved here from WO-4.1, which runs before WO-3.9 and has no real
       export to stamp.)*
-      *Not run: it needs the owner, a real class and the copier ("At the copier" below). The page-2 half
+      *Met 2026-12-21, the owner, from http://localhost:5178 on the laptop rather than the live site
+      (WO-3.12 was not yet pushed; the owner accepted the localhost run): a real prompt for one real class
+      printed duplex on the school copier, every cover on the front of its own sheet, one sheet checked by
+      eye ("At the copier" below). The page-2 half
       does not apply: WO-3.9's step 3 answered `separate` (TESTING.md § WO-3.9, the owner, 2026-12-17), so a
       real export's pages do not share one `/Resources`.*
 - [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
@@ -3005,8 +3008,8 @@ also ran the case the screen-level test does not (`padded` false) on a real prom
    student's name.
 
 *Run by the owner, 2026-12-21, from http://localhost:5178 on the laptop, not the live site: WO-3.12 was not
-yet pushed. Steps 1–5 worked as expected on the school copier. The 🙋 line asks for the live site, so it
-stays open until the owner either runs it there after the deploy or accepts this localhost run.*
+yet pushed. Steps 1–5 worked as expected on the school copier. The 🙋 line asks for the live site; the owner
+accepted this localhost run in its place, 2026-12-21, and it is ticked.*
 
 ## Phase 4 — Split & review a scan
 
