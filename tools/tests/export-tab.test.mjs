@@ -1,6 +1,7 @@
 /* The chosen tab exported by route D, and kept as the snapshot (WO-3.9), without a browser or Google:
    app/google/export-tab.js exportTabPdf() and app/google/snapshots.js createSnapshots(), run against a
-   stand-in Drive and Docs API held in this file (fakeGoogle() below).
+   stand-in Drive and Docs API (fakeGoogle(), tools/tests/lib/fake-google.mjs; held in this file until
+   WO-3.12 shared it).
 
    WHAT A GREEN HERE DOES NOT MEAN. No test can sign in to Google, copy a real Doc or read Google's real
    PDF: that is TESTING.md § WO-3.9's hand-run lines. The stand-in answers each call the way Google's
@@ -16,15 +17,10 @@
 
    Run:  node tools/tests/export-tab.test.mjs */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { loadVendored } from './lib/vendored.mjs';
+import { fakeGoogle, reply, FIXTURE, TOKEN } from './lib/fake-google.mjs';
 
-const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const FIXTURE = JSON.parse(readFileSync(join(REPO, 'data', 'samples', 'docs-tabs-nested.json'), 'utf8'));
-const TOKEN = 'not-a-real-token';
 const { PDFLib } = loadVendored();
 
 const ex = await import('../../app/google/export-tab.js');
@@ -42,8 +38,8 @@ const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 /* ── the stand-in Google ────────────────────────────────────────────────────────────────────── */
 
-/* Every address a WO-3.9 call may have: tools/tests/addresses.test.mjs's list, as patterns. An id is
-   the stand-in's own (fake…, copy…, folder…, file…). */
+/* Every address a WO-3.9 (and WO-3.12) call may have: tools/tests/addresses.test.mjs's list, as patterns.
+   An id is the stand-in's own (fake…, copy…, folder…, file…); a SHA-256 is 64 lowercase hex characters. */
 const ID = '[A-Za-z0-9._%-]+';
 const lit = (s) => s.replace(/[()*.?+[\]{}$^|\\]/g, '\\$&');
 const ALLOWED = [
@@ -55,155 +51,11 @@ const ALLOWED = [
   new RegExp(`^https://www\\.googleapis\\.com/drive/v3/files/${ID}/export\\?mimeType=application/pdf$`),
   new RegExp('^' + lit(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(snap.FOLDER_QUERY)}&orderBy=createdTime&pageSize=10&fields=${encodeURIComponent('files(id)')}`) + '$'),
   /^https:\/\/www\.googleapis\.com\/drive\/v3\/files\?fields=id$/,
+  new RegExp('^' + lit(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(snap.sameBytesQuery('SHA'))}&orderBy=createdTime&pageSize=10&fields=${encodeURIComponent('files(id,parents,size)')}`).replace('SHA', '[0-9a-f]{64}') + '$'),
   /^https:\/\/www\.googleapis\.com\/upload\/drive\/v3\/files\?uploadType=multipart&fields=id%2Csize$/,
   new RegExp(`^https://www\\.googleapis\\.com/drive/v3/files/${ID}\\?alt=media$`),
 ];
 
-const reply = (status, body, type = 'application/json') => {
-  const bytes = body instanceof Uint8Array ? body : new TextEncoder().encode(typeof body === 'string' ? body : JSON.stringify(body ?? {}));
-  return {
-    ok: status >= 200 && status < 300, status,
-    headers: { get: (k) => (k.toLowerCase() === 'content-type' ? type : null) },
-    json: async () => JSON.parse(new TextDecoder().decode(bytes)),
-    arrayBuffer: async () => bytes.slice().buffer,
-  };
-};
-
-/* Removes a tab, and its children with it, from a Docs tab tree. True if found. */
-function removeTab(list, id) {
-  const i = list.findIndex((t) => t.tabProperties.tabId === id);
-  if (i !== -1) { list.splice(i, 1); return true; }
-  return list.some((t) => Array.isArray(t.childTabs) && removeTab(t.childTabs, id));
-}
-
-/* A PDF of the tabs left: one page per tab (or `pagesPerTab`), each on its tab's page size or Letter. */
-async function pdfOf(doc, pagesPerTab) {
-  const out = await PDFLib.PDFDocument.create({ updateMetadata: false });
-  const font = await out.embedFont(PDFLib.StandardFonts.Helvetica);
-  for (const t of flattenTabs(doc)) {
-    const size = t.pageSize || { width: 612, height: 792 };
-    for (let k = 0; k < pagesPerTab; k++) {
-      const page = out.addPage([size.width, size.height]);
-      page.drawText(`tab ${t.id}`, { x: 72, y: size.height - 144, size: 12, font });
-    }
-  }
-  return out.save();
-}
-
-/* Splits a multipart/related body into its JSON metadata and its bytes. */
-async function readMultipart(body, contentType) {
-  const b = /boundary=([^;]+)/.exec(contentType)[1];
-  const all = new Uint8Array(await body.arrayBuffer());
-  const text = new TextDecoder('latin1').decode(all);
-  const first = text.indexOf('\r\n\r\n') + 4;
-  const metaEnd = text.indexOf(`\r\n--${b}`, first);
-  const meta = JSON.parse(new TextDecoder().decode(all.slice(first, metaEnd)));
-  const second = text.indexOf('\r\n\r\n', metaEnd) + 4;
-  const end = text.lastIndexOf(`\r\n--${b}--`);
-  return { meta, bytes: all.slice(second, end) };
-}
-
-/*
-  A stand-in for Drive and Docs. `files` by id: { id, name, mimeType, appProperties, parents, trashed,
-  createdTime, doc (a Docs answer, for a Google Doc), bytes (for a PDF) }. `log` is every request.
-  `opts`: copyNewIds (the copy's tab ids differ from the original's), pagesPerTab, and `on`, a map from a
-  step ('sweep', 'copy', 'tabs', 'trim', 'export', 'delete', 'folder', 'upload', 'get') to a function
-  (req) => a reply, a thrown error, or undefined to answer normally.
-*/
-function fakeGoogle(opts = {}) {
-  const files = new Map();
-  const log = [];
-  let n = 0;
-  let clock = 0;
-  const add = (f) => { const id = f.id || `file${++n}`; files.set(id, { appProperties: {}, parents: [], trashed: false, createdTime: ++clock, ...f, id }); return id; };
-  add({ id: 'fakeDocId0001', name: 'Sample Essay Prompt (fictional)', mimeType: 'application/vnd.google-apps.document', doc: clone(FIXTURE) });
-
-  const tagOf = (q) => /appProperties has \{ key='(\w+)' and value='(\w+)' \}/.exec(q);
-
-  async function fetch(url, init = {}) {
-    const method = init.method || 'GET';
-    const req = { url, method, headers: init.headers || {}, body: init.body };
-    log.push(req);
-    const u = new URL(url);
-    const step = stepOf(u, method);
-    req.step = step;
-    if (opts.on && opts.on[step]) {
-      const forced = await opts.on[step](req);
-      if (forced) return forced;
-    }
-    if (req.headers.Authorization !== 'Bearer ' + TOKEN) return reply(401, { error: { code: 401 } });
-
-    const drive = u.pathname.match(/^\/drive\/v3\/files(?:\/([^/]+))?(?:\/(copy|export))?$/);
-    if (u.host === 'www.googleapis.com' && u.pathname === '/upload/drive/v3/files') {
-      const { meta, bytes } = await readMultipart(init.body, req.headers['Content-Type']);
-      req.upload = { meta, bytes };
-      const parent = files.get(meta.parents[0]);
-      if (!parent || parent.mimeType !== 'application/vnd.google-apps.folder') return reply(404, { error: { code: 404 } });
-      const id = add({ name: meta.name, mimeType: meta.mimeType, parents: meta.parents, appProperties: meta.appProperties, bytes });
-      return reply(200, { id, size: String(bytes.length) });
-    }
-    if (u.host === 'www.googleapis.com' && drive) {
-      const [, rawId, verb] = drive;
-      const id = rawId && decodeURIComponent(rawId);
-      if (!id && method === 'GET') {
-        const q = u.searchParams.get('q');
-        const tag = tagOf(q);
-        let hits = [...files.values()].filter((f) => f.appProperties[tag[1]] === tag[2]);
-        if (/mimeType='([^']+)'/.test(q)) hits = hits.filter((f) => f.mimeType === /mimeType='([^']+)'/.exec(q)[1]);
-        if (/trashed=false/.test(q)) hits = hits.filter((f) => !f.trashed);
-        hits.sort((a, b) => a.createdTime - b.createdTime);
-        return reply(200, { files: hits.map((f) => ({ id: f.id })) });
-      }
-      if (!id && method === 'POST') {
-        const meta = JSON.parse(init.body);
-        return reply(200, { id: add({ name: meta.name, mimeType: meta.mimeType, appProperties: meta.appProperties || {} }) });
-      }
-      const f = files.get(id);
-      if (!f) return reply(404, { error: { code: 404 } });
-      if (verb === 'copy') {
-        const meta = JSON.parse(init.body);
-        const doc = clone(f.doc);
-        if (opts.copyNewIds) (function re(list) { for (const t of list) { t.tabProperties.tabId = 'k' + t.tabProperties.tabId; re(t.childTabs || []); } })(doc.tabs);
-        return reply(200, { id: add({ id: `copy${++n}`, name: meta.name, mimeType: f.mimeType, appProperties: meta.appProperties || {}, doc }) });
-      }
-      if (verb === 'export') {
-        req.tabsLeft = flattenTabs(f.doc).map((t) => t.id);
-        return reply(200, await pdfOf(f.doc, opts.pagesPerTab || 1), 'application/pdf');
-      }
-      if (method === 'DELETE') { files.delete(id); return reply(204, ''); }
-      if (u.searchParams.get('alt') === 'media') return reply(200, f.bytes, 'application/pdf');
-    }
-    if (u.host === 'docs.googleapis.com') {
-      const m = u.pathname.match(/^\/v1\/documents\/([^/:]+)(:batchUpdate)?$/);
-      const f = m && files.get(decodeURIComponent(m[1]));
-      if (!f || !f.doc) return reply(404, { error: { code: 404 } });
-      if (m[2]) {
-        for (const r of JSON.parse(init.body).requests) {
-          if (!removeTab(f.doc.tabs, r.deleteTab.tabId)) return reply(400, { error: { code: 400 } });
-        }
-        if (!f.doc.tabs.length) return reply(400, { error: { code: 400 } });
-        return reply(200, { replies: [] });
-      }
-      return reply(200, f.doc);
-    }
-    return reply(404, { error: { code: 404 } });
-  }
-
-  function stepOf(u, method) {
-    if (u.pathname === '/upload/drive/v3/files') return 'upload';
-    if (u.host === 'docs.googleapis.com') return u.pathname.endsWith(':batchUpdate') ? 'trim' : 'tabs';
-    if (u.pathname.endsWith('/copy')) return 'copy';
-    if (u.pathname.endsWith('/export')) return 'export';
-    if (method === 'DELETE') return 'delete';
-    if (u.searchParams.get('alt') === 'media') return 'get';
-    const q = u.searchParams.get('q') || '';
-    if (q.includes('pfTemp')) return 'sweep';
-    return 'folder';
-  }
-
-  const tagged = () => [...files.values()].filter((f) => f.appProperties.pfTemp === '1');
-  return { fetch, files, log, add, tagged };
-}
 
 const run = (g, tabId, more = {}) => ex.exportTabPdf('fakeDocId0001', tabId, { token: TOKEN, PDFLib, fetch: g.fetch, ...more });
 const ORIGINAL = flattenTabs(FIXTURE);
@@ -486,7 +338,8 @@ await check('put: the folder is made on first use, tagged and named; the PDF goe
   g.log.length = 0;
   const put = await store.put(exported.bytes, { name: 'Sample Essay Prompt — Rubric.pdf' });
   assert.equal(put.ok, true, JSON.stringify(put));
-  assert.deepEqual(g.log.map((r) => r.step), ['folder', 'folder', 'upload']);
+  assert.deepEqual(g.log.map((r) => r.step), ['folder', 'folder', 'find', 'upload']);
+  assert.equal(put.reused, false);
   const folder = g.files.get(put.folder);
   assert.equal(folder.name, 'Portfolios — print snapshots');
   assert.equal(folder.mimeType, 'application/vnd.google-apps.folder');
@@ -510,9 +363,9 @@ await check('the folder is found by its tag, never its name: renamed, it is stil
   g.files.get(first.folder).name = 'Old prompts, renamed by the teacher';
   g.add({ name: 'Portfolios — print snapshots', mimeType: 'application/vnd.google-apps.folder' });
   g.log.length = 0;
-  const second = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(bytes);
+  const second = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(new TextEncoder().encode('%PDF-1.4 other'));
   assert.equal(second.folder, first.folder);
-  assert.deepEqual(g.log.map((r) => r.step), ['folder', 'upload'], 'found, not made');
+  assert.deepEqual(g.log.map((r) => r.step), ['folder', 'find', 'upload'], 'found, not made');
   const q = new URL(g.log[0].url).searchParams.get('q');
   assert.ok(q.includes("appProperties has { key='pfRole' and value='snapshots' }"));
   assert.ok(!/name/.test(q), 'the query never names the folder');
@@ -524,13 +377,14 @@ await check('one store finds the folder once; a folder in the trash is not used;
   const store = snap.createSnapshots({ token: () => TOKEN, fetch: g.fetch });
   const a = await store.put(bytes);
   g.log.length = 0;
-  await store.put(bytes);
-  assert.deepEqual(g.log.map((r) => r.step), ['upload']);
+  await store.put(new TextEncoder().encode('%PDF-1.4 fake, another'));
+  assert.deepEqual(g.log.map((r) => r.step), ['find', 'upload']);
   g.files.get(a.folder).trashed = true;
   const fresh = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(bytes);
   assert.notEqual(fresh.folder, a.folder, 'a new folder, not the trashed one');
+  assert.equal(fresh.reused, false, 'a snapshot in a folder no longer used is not reused');
   g.files.delete(fresh.folder);
-  const again = await store.put(bytes);
+  const again = await store.put(new TextEncoder().encode('%PDF-1.4 fake, a third'));
   assert.equal(again.ok, true, 'the store\'s remembered folder is gone: found or made again');
 });
 
@@ -546,6 +400,51 @@ await check('snapshot refusals are values: no token, an upload Drive reports sho
   assert.equal((await down.put(bytes)).reason, 'network');
 });
 
+/* WO-3.12: the same bytes are kept once, across loads and devices. */
+const pdfsIn = (g, folder) => [...g.files.values()].filter((f) => f.mimeType === 'application/pdf' && f.parents.includes(folder) && !f.trashed);
+
+await check('WO-3.12: the same bytes put in two separate loads (two stores, nothing shared but Drive) leave one file, the second reused by its SHA-256', async () => {
+  const g = fakeGoogle();
+  const bytes = new TextEncoder().encode('%PDF-1.4 the same prompt');
+  const first = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(bytes, { name: 'Prompt — Tab.pdf' });
+  g.log.length = 0;
+  const second = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(bytes, { name: 'Prompt — Tab.pdf' });
+  assert.equal(first.reused, false);
+  assert.equal(second.reused, true);
+  assert.equal(second.ref, first.ref, 'the same file');
+  assert.equal(second.sha256, first.sha256);
+  assert.deepEqual(g.log.map((r) => r.step), ['folder', 'find'], 'searched, and nothing uploaded');
+  assert.equal(pdfsIn(g, first.folder).length, 1, 'one file in the folder');
+  const q = new URL(g.log[1].url).searchParams.get('q');
+  assert.ok(q.includes("appProperties has { key='pfRole' and value='snapshot' }"));
+  assert.ok(q.includes("appProperties has { key='pfSha256' and value='" + first.sha256 + "' }"));
+  assert.ok(q.includes('trashed=false'));
+  assert.ok(!/name|parents|Prompt/.test(q), 'never a name, and the folder\'s id is not in the query');
+  const other = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(new TextEncoder().encode('%PDF-1.4 another prompt'));
+  assert.equal(other.reused, false, 'other bytes are uploaded');
+  assert.equal(pdfsIn(g, first.folder).length, 2);
+});
+
+await check('WO-3.12: a match is used only when it is in the folder, not in the trash, and of the same size; a refused search uploads nothing', async () => {
+  const g = fakeGoogle();
+  const bytes = new TextEncoder().encode('%PDF-1.4 the same prompt');
+  const first = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(bytes);
+  g.files.get(first.ref).trashed = true;
+  const afterTrash = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(bytes);
+  assert.equal(afterTrash.reused, false, 'a snapshot in the trash is not reused');
+  assert.notEqual(afterTrash.ref, first.ref);
+  g.files.get(afterTrash.ref).parents = ['someOtherFolder'];
+  const elsewhere = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(bytes);
+  assert.equal(elsewhere.reused, false, 'a tagged file outside the folder is not reused');
+  g.files.get(elsewhere.ref).bytes = new TextEncoder().encode('short');
+  const shorter = await snap.createSnapshots({ token: TOKEN, fetch: g.fetch }).put(bytes);
+  assert.equal(shorter.reused, false, 'a tagged file of another size is not reused');
+  const down = fakeGoogle({ on: { find: () => reply(500, {}) } });
+  const refused = await snap.createSnapshots({ token: TOKEN, fetch: down.fetch }).put(bytes);
+  assert.deepEqual(refused, { ok: false, reason: 'google_error', status: 500, step: 'find' });
+  assert.ok(!down.log.some((r) => r.step === 'upload'), 'nothing uploaded on a guess');
+});
+
 /* ── 8. the addresses and the token ────────────────────────────────────────────────────────── */
 
 await check('every call, export and snapshot alike, carries the token in the Authorization header only, and every address is on addresses.test.mjs\'s list', async () => {
@@ -556,7 +455,7 @@ await check('every call, export and snapshot alike, carries the token in the Aut
   const put = await store.put(out.bytes, { name: 'A name with spaces — and a dash.pdf' });
   await store.get(put.ref);
   const steps = new Set(g.log.map((r) => r.step));
-  for (const s of ['sweep', 'delete', 'copy', 'tabs', 'trim', 'export', 'folder', 'upload', 'get']) assert.ok(steps.has(s), s);
+  for (const s of ['sweep', 'delete', 'copy', 'tabs', 'trim', 'export', 'folder', 'find', 'upload', 'get']) assert.ok(steps.has(s), s);
   for (const r of g.log) {
     assert.equal(r.headers.Authorization, 'Bearer ' + TOKEN, r.url);
     assert.ok(!r.url.includes(TOKEN), 'no token in ' + r.url);

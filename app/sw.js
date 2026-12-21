@@ -93,8 +93,12 @@
    1's stamp areas checked after the export, core/pdf/stamp-areas.js and shell/print-stamp-areas.js, their
    two callouts in the export's part (index.html, shell/print-export.js). v40 (WO-3.11): the students
    step, shell/print-students.js, its markup on the Print screen (index.html, shell/print.js,
-   shell/shell.js, shell.css). Who is ticked is held in the page, never in this cache or IndexedDB. */
-const CACHE = 'portfolios-shell-v40';
+   shell/shell.js, shell.css). Who is ticked is held in the page, never in this cache or IndexedDB. v41
+   (WO-3.12): Print, confirm, record: shell/print-confirm.js and core/logic/print-record.js, the Print
+   step's markup (index.html, shell/print.js, shell/shell.js, shell/edit-strip.js, shell.css), the snapshot
+   kept on I printed it and found again by its SHA-256 (shell/print-export.js, google/snapshots.js). The
+   class PDF lives in the page as a blob: address, never in this cache. */
+const CACHE = 'portfolios-shell-v41';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -161,6 +165,7 @@ const SHELL = [
   './shell/print-export.js',
   './shell/print-stamp-areas.js',
   './shell/print-students.js',
+  './shell/print-confirm.js',
   './shell/assignments.js',
   './google/list-tabs.js',
   './google/request.js',
@@ -176,6 +181,7 @@ const SHELL = [
   './core/logic/folder-match.js',
   './core/logic/split.js',
   './core/logic/quarantine.js',
+  './core/logic/print-record.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',

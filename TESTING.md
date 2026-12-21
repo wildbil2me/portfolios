@@ -2867,6 +2867,147 @@ a class where at least two students have no folder yet, and one test Doc of your
 **On the iPad** (Safari, signed in to Google): steps 1, 2 and 4. Every **Print**, **+1** and callout
 button is a full-size target, and on a narrow screen each row's badge and buttons wrap under the name.
 
+### WO-3.12 — Print, confirm, record
+
+*What a test shows now, and what waits for the owner.* The core's record
+(`app/core/logic/print-record.js`) and the Print screen's last step (`app/shell/print-confirm.js`, drawn by
+`app/shell/print.js`) were checked in Node (`tools/tests/print-record.test.mjs`, 30 `ok`) over a real store
+on an in-memory backend, a real snapshot store over the stand-in Drive (`tools/tests/lib/fake-google.mjs`,
+moved out of `export-tab.test.mjs`), and the real `buildClassPdf()` with the vendored pdf-lib; the
+preflight is stood in there, since it renders. Then end to end in headless Chrome at
+http://localhost:5178 (Playwright, the implementer, 2026-12-21): the fictional sample backup restored
+through Settings, Google's Picker, Drive and Docs stood in, the real class PDF and the **real preflight**
+(pdf.js, jsQR) in the page, at 1280 px and at 390 px with touch, 43 of 43 checks. No real Doc, Drive or
+printer was touched: the 🙋 line is the owner's.
+
+- [x] Making the PDF writes nothing (`rev` unchanged); I printed it writes one print record and, for a new
+      Doc, one assignment, in one save.
+      *Evidence: `print-record.test.mjs`, "Make the PDF builds the class PDF with the real core and writes
+      nothing: rev unchanged, no save, no Drive call" (the open document, the stored record and the
+      backend's write count all as they were after a flush) and "I printed it (Try again): uploads the
+      snapshot, then writes one print record and the new assignment in ONE save" (backend writes +1, `rev`
+      +1, the stored record holds the new print and the new assignment, `filings` and `runs` untouched). The
+      assignment goes in through `assignments.js addAssignment()` inside the core's own `store.update()`
+      (print-confirm.js `storeWithAssignment()`). In Chrome: Make the PDF left IndexedDB's `rev` at 8; Try
+      again took it to 9 with one more print and one more assignment.*
+- [x] The record holds the assignment, class, Doc, tab, pages, padded, snapshot, SHA-256 and one copy per
+      sheet, as data-model.md § Prints says.
+      *Evidence: `print-record.test.mjs`, "the record: every data-model.md § Prints field, in its order…",
+      "one copy entry per sheet, in print order (a +1 is a second entry), and only the id…", "`padded` is
+      written only when true…", and on the screen's own record "the record holds the assignment, class, Doc,
+      tab, pages, padded, snapshot, SHA-256 and one copy per sheet": keys `id, at, assignmentId, classId,
+      docId, tabs, pages, padded, snapshot, sha256, copies`; `pages` 3 (one copy, before padding) and
+      `padded: true` from the real `buildClassPdf()`; the snapshot is the stand-in Drive file holding the
+      exported tab's bytes, tagged with the record's `sha256`; copies `H2N5ZC, H2N5ZC, D9F6GJ` for Lena with
+      a +1 and Theo. No `reprintOf`. The same keys and values in Chrome.*
+- [x] Choosing a tab, making the PDF and leaving the screen uploads nothing to Drive; I printed it uploads
+      the snapshot, or reuses one already in the folder with the same SHA-256 (a test with the stand-in
+      Drive: one file after two confirmed prints of the same bytes, in two separate loads).
+      *Evidence: `print-export.test.mjs`, "WO-3.12: choosing a tab and letting the export finish uploads
+      nothing…" (no snapshot store left in print-export.js at all); `print-record.test.mjs`, "Make the PDF
+      … no Drive call", "leaving the screen with the PDF made … uploads nothing and writes nothing", and
+      "two confirmed prints of the same bytes, in two separate loads (a fresh print-confirm.js and a fresh
+      snapshot store), keep ONE file in Drive" (the second record names the first's snapshot, and the second
+      load sent a search and no upload); `export-tab.test.mjs`, "WO-3.12: the same bytes put in two separate
+      loads … leave one file" and "a match is used only when it is in the folder, not in the trash, and of
+      the same size; a refused search uploads nothing". In Chrome: 0 uploads and 0 searches after the export
+      and after Make the PDF; one upload at I printed it.*
+- [x] A snapshot upload that fails at I printed it records nothing (`rev` unchanged) and offers Try again.
+      *Evidence: `print-record.test.mjs`, "a snapshot upload that fails at I printed it records nothing (rev
+      unchanged) and offers Try again": an upload answered 500 leaves the document, the stored record and the
+      write count as they were; the danger callout says nothing was recorded, with a `Try again`
+      (`data-print-record-retry`, a `.class-action-btn`, on WRITE_CONTROLS); a sign-in that did not finish
+      and a refused search record nothing either. In Chrome: the upload refused, `rev` stayed 8, Try again
+      shown; tapping it recorded the print.*
+- [x] A failed preflight offers no way to print.
+      *Evidence: `print-record.test.mjs`, "a failed preflight names the student and page, offers no way to
+      print, and I printed it records nothing": "Example, Omar, page 5: the code did not read back." and
+      "Sample, Ivy, page 3: a page after the cover holds a code…" in a ✕ danger callout; Open to print and I
+      printed it hidden, `openPdf()` has nothing to open, `confirmClassPrinted()` answers null and writes
+      nothing. "a stamping refusal names the student, and offers nothing to print". Not seen in Chrome: a
+      real preflight failure needs a PDF whose code will not read, and every one built there passed.*
+- [x] With a `block` stamp-area verdict on the chosen tab (`chosenPromptSnapshot().stampAreas.verdict`,
+      WO-3.10), Make the PDF offers nothing to print and the red callout stays; `warn` and `unchecked`
+      allow printing. *(Added 2026-12-18, from WO-3.10's close: until here the block is only words.)*
+      *Evidence: `print-record.test.mjs`, "a `block` stamp-area verdict: Make the PDF offers nothing to
+      print and the red callout stays; `warn` and `unchecked` allow printing": Make the PDF disabled with
+      the line naming the corner, `makeClassPdf()` refuses (the second lock), the ✕ footprint callout still
+      shown; with `warn` and `unchecked` the PDF is made and offered. In Chrome: a prompt with a filled
+      square in page 1's top-right corner, checked by the real stamp-area check, showed the red callout,
+      Make the PDF disabled and no Open to print.*
+- [x] After printing, a printed student's id cannot be edited (WO-1.10's lock, on the Roster screen).
+      *Evidence: `print-record.test.mjs`, "after printing, a printed student's id cannot be edited…": Theo,
+      never printed before, is in `idsOnPaper()`, `describeIdEdit()` says locked, and `editStudentId()`
+      refuses `on_paper` with nothing written. In Chrome, on the Roster screen after the print: Theo's row
+      shows On paper, and his Edit id dialog opens with the id field disabled.*
+- [x] The `blob:` address carries no name or id (`addresses.test.mjs`).
+      *Evidence: `addresses.test.mjs` lists `shell/print-confirm.js`'s `window.open(url, '_blank')` with
+      why: a `blob:` address from `URL.createObjectURL()`, the page's origin and a random id, built from no
+      name or id and sent nowhere. `print-record.test.mjs`, "Open to print opens the PDF from its blob:
+      address…": no student id, name, assignment id or class id in it. In Chrome the new tab's address was
+      `blob:http://localhost:5178/<uuid>`, and the page's own address never changed.*
+- [ ] 🙋 On the laptop, on the live site: a real prompt for one real class prints on the school copier,
+      duplex; every cover is on the front of its own sheet; one sheet is checked by eye against its student.
+      If WO-3.9 found that a real export's pages share one `/Resources` dictionary, use a prompt of two or
+      more pages and check that student's page 2 against the Doc: it prints the same. *(Added 2026-12-15,
+      from WO-3.3's verdict: with shared resources the stamp's fonts land in page 2's font list too, so only
+      paper shows page 2 is unchanged. Moved here from WO-4.1, which runs before WO-3.9 and has no real
+      export to stamp.)*
+      *Not run: it needs the owner, a real class and the copier ("At the copier" below). The page-2 half
+      does not apply: WO-3.9's step 3 answered `separate` (TESTING.md § WO-3.9, the owner, 2026-12-17), so a
+      real export's pages do not share one `/Resources`.*
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+      *Evidence: exit 0, "all passed", 52 `ok` lines: the seam check (13 files under app/core/), the
+      manifest check and 50 test files, the new `print-record.test.mjs` (30 `ok`) among them, and
+      `sw.test.mjs` at `portfolios-shell-v41`. Conformance: "0 violations · 1 warning", the old
+      `mockups/interface.html:96 [SHAPE-01]`.*
+
+**At the desk** (laptop, Chrome, signed in to Google; https://portfolios.hwgteach.com after the deploy, or
+http://localhost:5178 after `node tools/serve.mjs`). Reload once first, so the page runs the v41 shell. Use
+a test Doc of your own on US Letter, two or three pages, nothing in the top 1.25 in of page 1, and a class.
+
+1. On **Print cover sheets**, choose the Doc and its tab, and wait for "PDF ready". The line now says a copy
+   is kept **when you confirm the sheets were printed**. In Google Drive, the **Portfolios — print
+   snapshots** folder holds no new file.
+2. Under **Students**, answer the no-folder question if it shows. Under **Print**, tap **Make the PDF**. The
+   line says it is reading every code back; a few seconds later, "PDF ready and checked: every code reads
+   back", with **Open to print** and **I printed it**.
+3. Tap **Open to print**. The PDF opens in a new tab, every page there, each student's name and code on
+   their first page. Its address starts `blob:`. Close it without printing. Drive's snapshots folder still
+   holds no new file.
+4. Tap **I printed it** (don't print this time; this is the desk check). The green callout says "Recorded:
+   …". The snapshots folder now holds one PDF, the tab. On the **Roster** screen, a student who had never
+   been printed shows **On paper**, and Edit id opens locked.
+5. Do steps 1–4 for a second class with the same Doc and tab, without changing the Doc. The snapshots folder
+   still holds one PDF for it, not two.
+6. Write down what you saw, but never a student's name.
+
+*Run by the owner, 2026-12-21, at http://localhost:5178 (service worker v41), Chrome, signed in. A two-page
+test Doc and two test classes, of 30 and 24 students. Steps 1–5 all as written. Nothing reached the
+snapshots folder until I printed it. The PDF opened in Chrome's PDF viewer from a `blob:` address, with no
+`object-src` refusal and every page there. Each student's pages were exactly as expected: the name in the
+upper left and the code in the upper right of page 1, with nothing overlapping the page content. I printed
+it showed "Recorded: …" and saved one PDF. A newly printed student showed On paper, with Edit id locked. The
+second class, with the same Doc and tab, still left one PDF in the folder. With an even page count, this
+also ran the case the screen-level test does not (`padded` false) on a real prompt.*
+
+**At the copier** (laptop, Chrome, on the live site, signed in; the school copier). *(🙋 line)*
+
+1. Choose a real prompt (one page or more) and one real class, answer the no-folder question, and tap
+   **Make the PDF**. Wait for "PDF ready and checked".
+2. Tap **Open to print**, and print from the new tab: **two-sided (duplex)**, US Letter. The copier's
+   default "Fit to printable area" is fine (WO-4.1: the reader copes).
+3. At the copier: every cover sheet is on the **front** of its own sheet of paper (with an odd page count, a
+   blank back follows each student). Pick one sheet and check by eye that the name and class on it are that
+   student's.
+4. Back in Portfolios, tap **I printed it**. The green callout says how many cover sheets were recorded.
+5. Keep the stack: it is the scan Phase 4 splits and Phase 5 files. Write down what you saw, but never a
+   student's name.
+
+*Run by the owner, 2026-12-21, from http://localhost:5178 on the laptop, not the live site: WO-3.12 was not
+yet pushed. Steps 1–5 worked as expected on the school copier. The 🙋 line asks for the live site, so it
+stays open until the owner either runs it there after the deploy or accepts this localhost run.*
+
 ## Phase 4 — Split & review a scan
 
 *Goal: a scan becomes per-student sections the teacher has checked, with every page accounted for.*

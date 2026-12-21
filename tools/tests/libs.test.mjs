@@ -200,7 +200,9 @@ check('importing libs.js in a place with no page touched nothing (no document he
    written; Roster, Assignments, the header and shell.js never are. */
 const IMPORTERS = ['spike/pdf-check/pdf-check.js',
   /* WO-3.9: the Print screen's export, which hands pdf-lib to the adapter to count pages and check Letter. */
-  'shell/print-export.js'];
+  'shell/print-export.js',
+  /* WO-3.12: the Print step, which builds the class PDF (pdf-lib, fontkit, the fonts) and reads it back (pdf.js, jsQR). */
+  'shell/print-confirm.js'];
 
 function appFiles(dir = APP, acc = []) {
   for (const e of readdirSync(dir)) {

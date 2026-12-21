@@ -129,11 +129,18 @@ const SINKS = [
   //   delete     DELETE DRIVE_API/<the copy's id>
   //   folder     GET  DRIVE_API?q=<FOLDER_QUERY, the pfRole tag and the folder type>&orderBy=createdTime&pageSize=10&fields=files(id)
   //              POST DRIVE_API?fields=id                                 (the folder's name and tag in the BODY)
+  //   find       GET  DRIVE_API?q=<sameBytesQuery(sha256): the pfRole tag and the pfSha256 tag>&orderBy=createdTime&pageSize=10&fields=files(id,parents,size)
+  //              (WO-3.12: the one query that is not constant. Its only variable is the SHA-256 of the exported
+  //              prompt PDF, 64 hex characters checked before use: a digest of the teacher's own Doc, no
+  //              student's name or id. The folder's id is not in it; matches are filtered by parents in the page)
   //   put        POST UPLOAD_API?uploadType=multipart&fields=id,size     (the snapshot's name, folder, tag and bytes in the BODY)
   //   get        GET  DRIVE_API/<the snapshot's id>?alt=media
   // tools/tests/export-tab.test.mjs runs every one against a stand-in Drive and holds each address to that list.
   ['google/request.js', '(u, init) => fetch(u, init)',
-    "the page's fetch, wrapped so it keeps its `this`; request() is handed only the addresses listed in the comment above, each a constant Google API base, a Drive or Docs id of the teacher's Doc, its temporary copy, the snapshots folder or a snapshot in Google's own path (which the API requires, and which goes only to Google), and a constant query naming a tag. No student's name or id, and no name of the teacher's (a copy's, folder's or snapshot's name travels in the request body); the token goes only in the Authorization header"],
+    "the page's fetch, wrapped so it keeps its `this`; request() is handed only the addresses listed in the comment above, each a constant Google API base, a Drive or Docs id of the teacher's Doc, its temporary copy, the snapshots folder or a snapshot in Google's own path (which the API requires, and which goes only to Google), and a query naming a tag (and, for find, the SHA-256 of the teacher's exported prompt). No student's name or id, and no name of the teacher's (a copy's, folder's or snapshot's name travels in the request body); the token goes only in the Authorization header"],
+  // WO-3.12: Open to print (shell/print-confirm.js openPdf())
+  ['shell/print-confirm.js', "window.open(url, '_blank')",
+    "Open to print: the class PDF in a new tab from its blob: address, made by URL.createObjectURL() from bytes already in the page. A blob: address is the page's origin and a random id, never sent to any server and never logged by the host; it carries no name, id or token, and no part of it is built from one. The PDF it shows holds the students' names, which is the point of printing, and never leaves this browser"],
 ];
 
 /* A token or key in an address, which no listing excuses. */

@@ -5,9 +5,11 @@
    WHAT A GREEN HERE DOES NOT MEAN. No real Doc is exported and nothing reaches Drive: that is TESTING.md
    § WO-3.9's hand-run lines. What this proves is the screen around the call: the export starts when a tab
    is chosen (or by itself for a one-tab Doc), says it takes a few seconds, then shows the page count and
-   where the snapshot is kept; a nested tab says the PDF holds its parents' text too; a failure says why
-   with Try again; an export overtaken by another is dropped and not kept; the session's token is used and
-   a 401 drops it; and nothing is written to the year document.
+   that a copy is kept once printing is confirmed; a nested tab says the PDF holds its parents' text too; a
+   failure says why with Try again; an export overtaken by another is dropped; the session's token is used
+   and a 401 drops it; nothing is written to the year document; and (WO-3.12) NOTHING IS UPLOADED: the
+   snapshot is kept on I printed it (print-confirm.js, tools/tests/print-record.test.mjs), so the stand-in
+   snapshot store below must never be called.
 
    No real token: 'not-a-real-token'. Every name below is fictional.
 
@@ -102,7 +104,7 @@ const reply = (status, body) => ({ ok: status >= 200 && status < 300, status, js
 const listFrom = (fixture) => async (docId, opts) => tabsAdapter.listTabs(docId, { token: opts.token, fetch: async () => reply(200, fixture) });
 
 const PDF = new TextEncoder().encode('%PDF-1.7 stand-in');
-/* Each export's bytes differ, as Google's do: the same bytes twice in a session are kept once. */
+/* Each export's bytes differ, as Google's do. */
 let made = 0;
 const pdfBytes = () => new TextEncoder().encode('%PDF-1.7 stand-in ' + (++made));
 
@@ -160,26 +162,26 @@ await check('choosing a tab starts the export at once: the line says it takes a 
   await settle();
   assert.ok(!els.printExport.classList.contains('hidden'));
   assert.equal(els.printExport.getAttribute('aria-busy'), 'true');
-  assert.equal(els.printExportStatus.textContent,
-    'Making a PDF of “Version C (pageless)” and keeping a copy of it in your Google Drive. This takes a few seconds.');
+  assert.equal(els.printExportStatus.textContent, 'Making a PDF of “Version C (pageless)”. This takes a few seconds.');
   assert.deepEqual(s.calls.export.map((c) => [c.docId, c.tabId, c.token]), [['fakeDocMulti', 't.c', TOKEN]]);
   assert.equal(s.calls.export[0].tabs.length, 7, 'the tab list is handed on, for a copy whose ids differ');
   release();
   await settle();
   assert.equal(els.printExport.getAttribute('aria-busy'), 'false');
   assert.equal(els.printExportStatus.textContent,
-    'PDF ready: 3 pages. A copy is kept in “Portfolios — print snapshots” in your Google Drive, so a reprint is this exact PDF.');
+    'PDF ready: 3 pages. When you confirm the sheets were printed, a copy is kept in “Portfolios — print snapshots” in your '
+    + 'Google Drive, so a reprint is this exact PDF.');
   assert.equal(await spoken(), 'PDF ready: 3 pages.');
   assert.equal(els.printExport.getAttribute('data-resources'), 'separate');
   assert.ok(els.printExportNote.classList.contains('hidden'));
   assert.ok(els.printExportNested.classList.contains('hidden'), 'a top-level tab has no nested note');
-  assert.equal(s.calls.put.length, 1);
-  assert.equal(s.calls.put[0].bytes, PDF, 'the exported bytes, as they came');
-  assert.equal(s.calls.put[0].meta.name, 'Sample Essay Prompt — Version C (pageless).pdf');
+  assert.equal(s.calls.put.length, 0, 'WO-3.12: nothing is uploaded at export');
   const kept = print.chosenPromptSnapshot(store, 'c_a');
   assert.deepEqual({ ...kept, bytes: kept.bytes === PDF },
-    { docId: 'fakeDocMulti', tabId: 't.c', bytes: true, pages: 3, ref: 'fakeSnapshot1', sha256: 'ab'.repeat(32),
-      stampAreas: { verdict: 'clear', areas: CLEAR_AREAS } });
+    { docId: 'fakeDocMulti', tabId: 't.c', title: 'Version C (pageless)', bytes: true, pages: 3,
+      sha256: '82a42d4083abee5afd0a8c5dbef6106c980983bb472342cde75675f84e262423',
+      name: 'Sample Essay Prompt — Version C (pageless).pdf', stampAreas: { verdict: 'clear', areas: CLEAR_AREAS } });
+  assert.ok(!('ref' in kept), 'no snapshot ref until I printed it keeps one');
 });
 
 await check('one page is "1 page"', () => {
@@ -222,8 +224,7 @@ await check('an export overtaken by another tab is dropped when it lands, and ne
   await settle();
   release();
   await settle();
-  assert.equal(slow.calls.put.length, 0, 'the overtaken export is not uploaded');
-  assert.equal(fast.calls.put.length, 1);
+  assert.equal(slow.calls.put.length + fast.calls.put.length, 0, 'neither is uploaded (WO-3.12)');
   assert.equal(print.chosenPromptSnapshot(store, 'c_a').tabId, 't.c1');
 });
 
@@ -282,12 +283,14 @@ await check('a 401 drops the session (refused()); no token at all is said at onc
   assert.match(calloutText(els.printExportNote), /sign-in has run out\. Tap Try again\./);
 });
 
-await check('the snapshot not kept is a failure, said: a tab prints only from a kept copy', async () => {
+await check('WO-3.12: choosing a tab and letting the export finish uploads nothing: print-export.js has no snapshot store at all', async () => {
   const s = stand({ put: { ok: false, reason: 'google_error', step: 'upload', status: 500 } });
   print.choosePromptTab(store, 'c_a', 't.c', s.deps);
   await settle();
-  assert.match(calloutText(els.printExportNote), /^The PDF was made, but keeping its copy in your Google Drive failed/);
-  assert.equal(print.chosenPromptSnapshot(store, 'c_a'), null);
+  assert.equal(s.calls.put.length, 0);
+  assert.match(els.printExportStatus.textContent, /^PDF ready: 3 pages. When you confirm/);
+  const src = code(read('shell/print-export.js'));
+  assert.ok(!/createSnapshots|\.put\(|keptBySha/.test(src), 'no put, no store, no page-only map');
 });
 
 await check('each refusal is said in words ending on what to tap', () => {
@@ -385,10 +388,10 @@ async function exportWith(areas) {
 const hidden = (el) => el.classList.contains('hidden');
 const glyphOf = (el) => (el.children.find((k) => k.className === 'pf-callout-glyph') || {}).textContent;
 
-await check('WO-3.10: a clean page 1 shows neither callout; the check ran once, on the exported bytes, before the snapshot was kept', async () => {
+await check('WO-3.10: a clean page 1 shows neither callout; the check ran once, on the exported bytes', async () => {
   const s = await exportWith(CLEAR_AREAS);
   assert.equal(s.calls.areas.length, 1);
-  assert.equal(s.calls.areas[0], s.calls.put[0].bytes, 'the bytes checked are the bytes kept');
+  assert.equal(s.calls.areas[0], print.chosenPromptSnapshot(store, 'c_a').bytes, 'the bytes checked are the bytes handed on');
   assert.ok(hidden(els.printAreasFootprint) && hidden(els.printAreasName));
   assert.equal(print.chosenPromptSnapshot(store, 'c_a').stampAreas.verdict, 'clear');
   assert.equal(await spoken(), 'PDF ready: 3 pages.');
@@ -426,9 +429,10 @@ await check('WO-3.10: both at once show both callouts, and the corner still bloc
   assert.equal(print.chosenPromptSnapshot(store, 'c_a').stampAreas.verdict, 'block');
 });
 
-await check('WO-3.10: a check that throws is said in a caution callout and does not block (verdict unchecked); the PDF is still kept', async () => {
+await check('WO-3.10: a check that throws is said in a caution callout and does not block (verdict unchecked); the PDF is still handed on', async () => {
   const s = await exportWith(new Error('render failed'));
-  assert.equal(s.calls.put.length, 1);
+  assert.equal(s.calls.put.length, 0);
+  assert.ok(print.chosenPromptSnapshot(store, 'c_a'));
   assert.ok(hidden(els.printAreasFootprint));
   assert.match(calloutText(els.printAreasName), /could not check/);
   const kept = print.chosenPromptSnapshot(store, 'c_a');

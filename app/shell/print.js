@@ -3,13 +3,14 @@
   class's cover sheets will be printed on. Its second, the Doc's tab (WO-3.7), is print-tabs.js's: the
   tabs are read as soon as a Doc is chosen, and drawn under this step. Its third, the assignment
   (WO-3.8), is print-assignment.js's: the year's assignment for the Doc, reused, or a new one proposed,
-  drawn under the tab step. Once a tab is chosen, it is exported as a PDF and kept in Drive as the
-  print's snapshot (WO-3.9): print-export.js's, drawn in the tab step under the list, with page 1's stamp
-  areas checked as soon as it is ready (WO-3.10, print-stamp-areas.js's callouts). Its fourth, the
-  students (WO-3.11), is print-students.js's: the class's current roster, all ticked, each with +1, the
-  count of sheets and pages, and the question about a ticked student with no folder. It is shown with
-  or without a Doc, since who gets a sheet does not depend on it; its page count waits for the export.
-  The step after them (printing: WO-3.12) is not built yet, and the screen says so.
+  drawn under the tab step. Once a tab is chosen, it is exported as a PDF (WO-3.9): print-export.js's,
+  drawn in the tab step under the list, with page 1's stamp areas checked as soon as it is ready
+  (WO-3.10, print-stamp-areas.js's callouts). Its fourth, the students (WO-3.11), is print-students.js's:
+  the class's current roster, all ticked, each with +1, the count of sheets and pages, and the question
+  about a ticked student with no folder. It is shown with or without a Doc, since who gets a sheet does
+  not depend on it; its page count waits for the export. Its last, Print (WO-3.12), is print-confirm.js's:
+  Make the PDF (the class PDF, read back by the preflight), Open to print, and I printed it, which keeps
+  the exported tab in Drive as the print's snapshot and records the print, the screen's one record.
 
   ── WHY THE PICKER AND NOT A LINK ──
 
@@ -23,7 +24,8 @@
   The chosen Doc is held in this module's memory, one per class, keyed by the open year document's
   `docId` and the class id, so a class switch shows that class's own prompt and another year's classes
   never see it. It is NOT written to the year document, IndexedDB, localStorage or any address: the
-  record that keeps a Doc is the assignment, WO-3.8's, written when printing is confirmed (WO-3.12).
+  record that keeps a Doc is the assignment, WO-3.8's, written when printing is confirmed (WO-3.12's I
+  printed it, print-confirm.js).
   A reload forgets it, and choosing it again is one tap. Choosing a Doc is therefore not a write, and it
   is not on edit-strip.js's WRITE_CONTROLS: a read-only window may choose one (it can print nothing yet).
 
@@ -44,7 +46,7 @@ import { pickDoc } from './picker.js';
 import { announce } from './live-region.js';
 import { readTabs, paintTabs, pickTab, chosenTab, focusChosenTab, tabsFor, tabReadAnnouncement } from './print-tabs.js';
 import {
-  runExport, retryExport, forgetExport, paintExport, chosenSnapshot, announceExport, focusExportStatus,
+  runExport, retryExport, forgetExport, paintExport, chosenSnapshot, announceExport, focusExportStatus, exportFor,
 } from './print-export.js';
 import {
   paintAssignment, assignmentForPrint, typeAssignmentTitle, leaveAssignmentTitle, renameFromStep, afterRename,
@@ -53,6 +55,9 @@ import {
   paintStudents, toggleStudent, toggleExtra, answerQuestion, studentsForPrint, studentsFor,
   focusStudentControl, focusStudentsStatus,
 } from './print-students.js';
+import {
+  paintConfirm, makePdf, openPdf, confirmPrinted, announceConfirm, focusConfirmStatus, focusOpen, POPUP_WORDS,
+} from './print-confirm.js';
 
 const NAME_ID = 'printDocName';
 const SUB_ID = 'printDocSub';
@@ -176,6 +181,87 @@ export function paintPrint(store, classId) {
   paintAssignment(yearKeyOf(store), key, yearDoc(store), chosenPrompt(store, classId));
   /* The fourth, the students (WO-3.11): shown for any class on the tabs; its pages once the export is ready. */
   paintStudents(key, yearDoc(store), classId, classOnTabs(store, classId), pagesOf(key));
+  /* The last, Print (WO-3.12): Make the PDF, Open to print, I printed it. Hidden until a Doc is chosen. */
+  paintConfirm(key, !!chosenPrompt(store, classId), printInput(store, classId));
+}
+
+/*
+  Everything the Print step reads from the steps above, for print-confirm.js: the class, its Doc and tab,
+  the export (its state and, once ready, chosenSnapshot()), the assignment and the students. Writes
+  nothing (chosenAssignment() and chosenStudents() write nothing).
+*/
+function printInput(store, classId) {
+  const key = choiceKey(store, classId);
+  const cls = classOnTabs(store, classId);
+  const entry = key ? exportFor(key) : null;
+  return {
+    classId,
+    className: cls ? String(cls.name || '') : '',
+    prompt: chosenPrompt(store, classId),
+    tab: chosenTab(key),
+    exportStatus: entry ? entry.status : '',
+    snapshot: key ? chosenSnapshot(key) : null,
+    assignment: chosenAssignment(store, classId),
+    students: chosenStudents(store, classId),
+  };
+}
+
+/*
+  Make the PDF (`data-print-make`), from shell.js's click listener: builds the class PDF and reads every
+  code back (print-confirm.js makePdf()). Writes nothing. Focus goes to the step's line while it runs (the
+  button is disabled), then to Open to print once it passes; what came back is said. `deps` is for the tests.
+*/
+export async function makeClassPdf(store, classId, deps) {
+  const key = choiceKey(store, classId);
+  if (!key) return null;
+  const run = makePdf(key, printInput(store, classId), deps);
+  if (key === shownKey) {
+    paintPrint(store, classId);
+    focusConfirmStatus();
+  }
+  const out = await run;
+  if (out && key === shownKey) {
+    paintPrint(store, classId);
+    announceConfirm(out);
+    if (out.status === 'ready') focusOpen();
+  }
+  return out;
+}
+
+/*
+  Open to print (`data-print-open`), from shell.js's click listener, with no await before the open (or the
+  browser takes it for a pop-up): the PDF in a new tab from its blob: address. Not a write.
+*/
+export function openClassPdf(store, classId, deps) {
+  const key = choiceKey(store, classId);
+  if (!key) return null;
+  const out = openPdf(key, deps);
+  if (out === null) return null;
+  if (key === shownKey) paintPrint(store, classId);
+  if (out === false) announce(POPUP_WORDS);
+  return out;
+}
+
+/*
+  I printed it (`data-print-done`) and its Try again (`data-print-record-retry`), from shell.js's click
+  listener. CALLED STRAIGHT FROM THE LISTENER: confirmPrinted() asks for the token before any await. Keeps
+  the snapshot, then records the print and, for a new Doc, its assignment, in one save. The buttons go
+  while it runs, so focus goes to the step's line (A11Y-07); what came back is said.
+*/
+export async function confirmClassPrinted(store, classId, deps) {
+  const key = choiceKey(store, classId);
+  if (!key) return null;
+  const out = await confirmPrinted(key, printInput(store, classId), store, deps, () => {
+    if (key !== shownKey) return;
+    paintPrint(store, classId);
+    focusConfirmStatus();
+  });
+  if (out && key === shownKey) {
+    paintPrint(store, classId);
+    announceConfirm(out);
+    focusConfirmStatus();
+  }
+  return out;
 }
 
 /* The class open on the tabs, not archived, or null. */
@@ -302,10 +388,11 @@ export function chosenPromptTab(store, classId) {
   return chosenTab(choiceKey(store, classId));
 }
 
-/* The chosen tab's PDF and its snapshot, { docId, tabId, bytes, pages, ref, sha256, stampAreas }, or null
-   until the export is ready (print-export.js chosenSnapshot()). `stampAreas.verdict` is WO-3.10's check of
-   page 1: 'block' when the code's corner holds something, and then WO-3.12 offers nothing to print; 'warn'
-   or 'unchecked' allow it. WO-3.12 stamps it and records `ref` and `sha256` on the print. */
+/* The chosen tab's PDF, { docId, tabId, title, bytes, pages, sha256, name, stampAreas }, or null until the
+   export is ready (print-export.js chosenSnapshot()). `stampAreas.verdict` is WO-3.10's check of page 1:
+   'block' when the code's corner holds something, and then Make the PDF offers nothing to print; 'warn' or
+   'unchecked' allow it. print-confirm.js stamps it, keeps it in Drive on I printed it, and records the
+   snapshot's ref and `sha256` on the print. */
 export function chosenPromptSnapshot(store, classId) {
   return chosenSnapshot(choiceKey(store, classId));
 }

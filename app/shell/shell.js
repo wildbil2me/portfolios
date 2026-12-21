@@ -82,6 +82,18 @@
                                  stay ticked. Not a write. Its third answer, Set up their folder(s)…,
                                  is data-folder-one or data-folders-setup above, the Roster's dialogs
     data-print-gaps-leave        the same question's Leave them out: unticks them. Not a write
+    data-print-make              the Print step's Make the PDF (print.js makeClassPdf(), WO-3.12): the
+                                 class PDF, read back by the preflight. Writes nothing, anywhere, so it
+                                 is not on WRITE_CONTROLS
+    data-print-open              the Print step's Open to print (print.js openClassPdf(), WO-3.12): the
+                                 PDF in a new tab from its blob: address, opened straight from this
+                                 listener so the browser does not take it for a pop-up. Not a write
+    data-print-done              the Print step's I printed it (print.js confirmClassPrinted(),
+                                 WO-3.12), straight from the listener (it may ask for a sign-in):
+                                 keeps the snapshot in Drive, then records the print. A year-document
+                                 write, so it IS on WRITE_CONTROLS
+    data-print-record-retry      Try again, in I printed it's failure callout: the same call. On
+                                 WRITE_CONTROLS too
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -186,6 +198,7 @@ import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
 import {
   paintPrint, choosePrompt, choosePromptTab, typePromptAssignmentTitle, leavePromptAssignmentTitle,
   renamePromptAssignment, retryPromptExport, togglePrintStudent, togglePrintExtra, answerPrintQuestion,
+  makeClassPdf, openClassPdf, confirmClassPrinted,
 } from './print.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -499,6 +512,17 @@ document.addEventListener('click', (e) => {
   if (extraBtn) { togglePrintExtra(store, current().classId, extraBtn.getAttribute('data-print-extra')); applyReadOnly(readOnly); return; }
   if (target.closest('[data-print-gaps-anyway]')) { answerPrintQuestion(store, current().classId, 'anyway'); applyReadOnly(readOnly); return; }
   if (target.closest('[data-print-gaps-leave]')) { answerPrintQuestion(store, current().classId, 'leave'); applyReadOnly(readOnly); return; }
+  /* Print (WO-3.12). Make the PDF writes nothing; Open to print opens the PDF with no await before it, or
+     the browser takes it for a pop-up; I printed it and its Try again ask for a sign-in first, inside the
+     tap, then record the print (refused above while read-only, both being WRITE_CONTROLS). Each settles
+     later and repaints, so the read-only state is applied again when it does. */
+  if (target.closest('[data-print-make]')) { makeClassPdf(store, current().classId).then(() => applyReadOnly(readOnly)); applyReadOnly(readOnly); return; }
+  if (target.closest('[data-print-open]')) { openClassPdf(store, current().classId); applyReadOnly(readOnly); return; }
+  if (target.closest('[data-print-done], [data-print-record-retry]')) {
+    confirmClassPrinted(store, current().classId).then(() => applyReadOnly(readOnly));
+    applyReadOnly(readOnly);
+    return;
+  }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }

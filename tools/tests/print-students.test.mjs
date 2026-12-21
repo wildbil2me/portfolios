@@ -495,7 +495,7 @@ await check('the markup: the students step after the assignment, a labelled list
   assert.match(panel, /id="printStudentsList" role="list" aria-labelledby="printStudentsLabel"/);
   assert.ok(panel.indexOf('id="printStudentsList"') < panel.indexOf('id="printStudentsAsk"'));
   assert.match(panel, /<div class="pf-callout pf-callout-caution hidden" id="printStudentsAsk"><\/div>/);
-  assert.match(panel, /Next, not built yet: printing\./);
+  assert.match(panel, /Next, not built yet: reprinting/, 'WO-3.12 built printing');
 });
 
 await check('the service worker caches print-students.js; the coarse block sizes the rows\' lines (the toggles and buttons are 44px there already)', () => {

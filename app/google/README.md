@@ -10,7 +10,8 @@ WO-3.9 added three files:
 - `export-tab.js`: `exportTabPdf(docId, tabId, { token, PDFLib, tabs })` by route D (copy, `deleteTab` the
   rest, Drive export, delete the copy). Every copy is tagged `pfTemp: 1` and swept by the next export.
 - `snapshots.js`: `createSnapshots({ token })` → `{ put(bytes, { name }), get(ref) }`. The snapshots
-  folder is found by its tag, never by its name.
+  folder is found by its tag, never by its name. `put` first looks in it for a snapshot tagged with the
+  same `pfSha256` and reuses it, so the same bytes are kept once (WO-3.12).
 - `request.js`: the one `fetch` the two files share. It puts the token in the `Authorization` header and
   turns each status into a named refusal.
 

@@ -505,7 +505,7 @@ twice. And a student with no folder yet is asked about here, not discovered at f
 
 ## WO-3.12 — Print, confirm, record
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-3.8, WO-3.10, WO-3.11, WO-4.1
+**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-21 · **Size** M · 🚩 · **Depends on** WO-3.8, WO-3.10, WO-3.11, WO-4.1
 **Closes roadmap** Phase 3 → "Record each print per student: assignment, tab, page count, date."
 
 **Why it exists.** The print record is what the make-up list, the expected page count, the id lock (WO-1.10)

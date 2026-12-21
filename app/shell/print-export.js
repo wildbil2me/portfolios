@@ -1,38 +1,37 @@
 /*
   The Print screen's export (WO-3.9): as soon as a tab is chosen (by Choose, or by itself for a one-tab
-  Doc), it is made into a PDF through the Google adapter (google/export-tab.js exportTabPdf(), route D)
-  and that PDF is kept in Drive as the print's snapshot (google/snapshots.js), so a reprint is these
-  exact bytes, whatever happens to the Doc afterwards (DESIGN.md § Decisions; rubricPrint's rule).
+  Doc), it is made into a PDF through the Google adapter (google/export-tab.js exportTabPdf(), route D).
+  Those bytes are what the class PDF is stamped from, and what is kept in Drive as the print's snapshot
+  (google/snapshots.js), so a reprint is these exact bytes, whatever happens to the Doc afterwards
+  (DESIGN.md § Decisions; rubricPrint's rule). THEY ARE KEPT IN DRIVE ONLY WHEN PRINTING IS CONFIRMED,
+  not here (WO-3.12, the owner's decision of 2026-12-17): print-confirm.js's I printed it uploads them.
 
   ── WHAT IT SHOWS ── (under the tab list, in the tab step)
 
     exporting   "Making a PDF of “<tab>” … This takes a few seconds." Route D costs about 4.5 s
-                (docs/spike-tab-export.md), plus the upload.
-    ready       the page count, and where the copy is kept
+                (docs/spike-tab-export.md).
+    ready       the page count, and that a copy is kept once printing is confirmed
     refused     a caution callout saying why, in words that end on what to tap, with a Try again
                 button (data-print-export-retry, a .class-action-btn, 44px in the coarse block)
     nested      whenever the chosen tab sits inside another, a caution callout saying the PDF also holds
                 its parents' own text: Google cannot delete a parent tab without its children, and this
                 file does not try to cut the text out (the work order's trap)
     stamp areas once ready, whether page 1 is empty where the name and the code are stamped (WO-3.10):
-                core/pdf/stamp-areas.js checks the exported bytes as soon as they arrive, before the
-                snapshot is kept, and print-stamp-areas.js draws its danger or caution callout. A check
+                core/pdf/stamp-areas.js checks the exported bytes as soon as they arrive, and
+                print-stamp-areas.js draws its danger or caution callout. A check
                 that throws leaves `areas` null, which is said and does not block
 
   ── WHAT IT KEEPS, AND WHERE ──
 
   In this module's memory, per class (print.js's key), for the session: the Doc and tab it is for, the
-  bytes, the page count, and the snapshot's Drive id and SHA-256. Never in the year document, IndexedDB,
-  localStorage or any address. It records no print: a print record is WO-3.12's, written when printing
-  is confirmed (phase-3-print.md, ordering rule 2). chosenSnapshot() hands the steps that follow what
-  they need.
+  bytes, the page count, their SHA-256 (computed in the page) and the name the snapshot will have. Never
+  in the year document, IndexedDB, localStorage or any address. It records no print and uploads nothing:
+  the snapshot is uploaded, and the print recorded, when the teacher taps I printed it (print-confirm.js,
+  WO-3.12; phase-3-print.md, ordering rule 2), so a tab chosen and never printed leaves no file in Drive
+  that no record points to. chosenSnapshot() hands the steps that follow what they need.
 
-  The snapshot is uploaded on every successful export, which is what keeps a reprint exact; a tab
-  exported and never printed leaves one PDF in the snapshots folder. The same bytes twice in a session
-  are uploaded once.
-
-  An export overtaken by a newer one (another tab chosen, another Doc) is dropped when it lands, and is
-  not uploaded; its copy in Drive is still deleted by the adapter, which does that whatever happens.
+  An export overtaken by a newer one (another tab chosen, another Doc) is dropped when it lands; its copy
+  of the Doc in Drive is still deleted by the adapter, which does that whatever happens.
 
   ── TOKENS ──
 
@@ -43,7 +42,7 @@
 */
 
 import { exportTabPdf } from '../google/export-tab.js';
-import { createSnapshots, sha256Hex, FOLDER_NAME } from '../google/snapshots.js';
+import { sha256Hex, FOLDER_NAME } from '../google/snapshots.js';
 import { loadPdfLibs } from './libs.js';
 import { accessToken, ensureToken, refused } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -62,10 +61,6 @@ const $ = (id) => document.getElementById(id);
 /* Per class: { docId, tabId, title, parents, status: 'exporting' | 'ready' | 'refused', result, seq }. */
 const exportsByKey = new Map();
 let seq = 0;
-/* The page's one snapshot store, made on first use. */
-let snapshotStore = null;
-/* Bytes already kept this session, by SHA-256: the same bytes are not uploaded twice. */
-const keptBySha = new Map();
 
 /* ── the words ────────────────────────────────────────────────────────────────────────────── */
 
@@ -76,13 +71,12 @@ const pagesText = (n) => n + (n === 1 ? ' page' : ' pages');
 export function exportStatusWords(entry) {
   if (!entry) return '';
   if (entry.status === 'exporting') {
-    return 'Making a PDF of ' + quoted(entry.title) + ' and keeping a copy of it in your Google Drive. '
-      + 'This takes a few seconds.';
+    return 'Making a PDF of ' + quoted(entry.title) + '. This takes a few seconds.';
   }
   if (entry.status !== 'ready') return '';
   const r = entry.result;
-  let words = 'PDF ready: ' + pagesText(r.pages) + '. A copy is kept in “' + FOLDER_NAME + '” in your Google '
-    + 'Drive, so a reprint is this exact PDF.';
+  let words = 'PDF ready: ' + pagesText(r.pages) + '. When you confirm the sheets were printed, a copy is kept in “'
+    + FOLDER_NAME + '” in your Google Drive, so a reprint is this exact PDF.';
   if (r.copyDeleted === false) {
     words += ' A temporary copy of the Doc could not be deleted just now; it is deleted the next time a PDF is made.';
   }
@@ -109,10 +103,6 @@ export function exportFailWords(r) {
   if (r.reason === 'network') {
     return 'Making the PDF needs Google, and it could not be reached. Check the network, then tap Try again. '
       + 'Some school networks block Google.';
-  }
-  if (r.step === 'folder' || r.step === 'upload') {
-    return 'The PDF was made, but keeping its copy in your Google Drive failed, and a tab is printed only from '
-      + 'a kept copy, so a reprint can match it exactly.' + again;
   }
   if (r.reason === 'export_not_pdf') return 'Google sent back something that is not a PDF, so nothing was kept.' + again;
   if (r.reason === 'not_letter') {
@@ -146,16 +136,17 @@ export function exportFor(key) {
 }
 
 /* What the steps after this one need, for the class's exported tab, or null until it is ready:
-   { docId, tabId, bytes, pages, ref, sha256, stampAreas: { verdict, areas } }. `verdict` is
-   print-stamp-areas.js stampAreasVerdict()'s: printing is offered only while it is not 'block' (WO-3.10). */
+   { docId, tabId, title, bytes, pages, sha256, name, stampAreas: { verdict, areas } }. `name` is the
+   snapshot's name in Drive; nothing is in Drive yet (print-confirm.js keeps it on I printed it). `verdict`
+   is print-stamp-areas.js stampAreasVerdict()'s: printing is offered only while it is not 'block' (WO-3.10). */
 export function chosenSnapshot(key) {
   const e = exportFor(key);
   if (!e || e.status !== 'ready') return null;
   const r = e.result;
   const areas = r.areas === undefined ? null : r.areas;
   return {
-    docId: e.docId, tabId: e.tabId, bytes: r.bytes, pages: r.pages, ref: r.ref, sha256: r.sha256,
-    stampAreas: { verdict: stampAreasVerdict(areas), areas },
+    docId: e.docId, tabId: e.tabId, title: e.title || '', bytes: r.bytes, pages: r.pages, sha256: r.sha256,
+    name: r.name, stampAreas: { verdict: stampAreasVerdict(areas), areas },
   };
 }
 
@@ -176,7 +167,8 @@ export function parentTitles(tabs, tabId) {
   Exports `tab` of `doc` for the class at `key`, unless that very tab of that Doc is already exported or
   exporting. `tabs` is the tab step's list. Answers the entry when it settles, or null when there was
   nothing to do or a newer export overtook this one. Never throws.
-  `deps` is for the tests: { token, exportTabPdf, snapshots, loadLibs, refused, force, checkStampAreas }.
+  `deps` is for the tests: { token, exportTabPdf, loadLibs, refused, force, checkStampAreas }. Nothing is
+  uploaded here (see the header).
 */
 export async function runExport(key, doc, tab, tabs, deps = {}) {
   if (!key || !doc || !doc.id || !tab || !tab.id) return null;
@@ -232,26 +224,18 @@ export async function runExport(key, doc, tab, tabs, deps = {}) {
   }
   if (!current()) return null;
 
-  /* Keep it. The same bytes already kept this session are not uploaded again. */
-  const snaps = deps.snapshots || (snapshotStore || (snapshotStore = createSnapshots({ token: () => accessToken() })));
-  let kept;
+  /* The bytes' SHA-256, in the page: the print record keeps it, and the snapshot store finds a copy of the
+     same bytes already in Drive by it (WO-3.12). Nothing is uploaded here. */
+  let sha256;
   try {
-    const sha = await sha256Hex(out.bytes);
-    kept = keptBySha.get(sha) || null;
-    if (!kept) {
-      kept = await snaps.put(out.bytes, { name: snapshotName(doc, tab) });
-      if (kept && kept.ok) keptBySha.set(sha, kept);
-    }
+    sha256 = await sha256Hex(out.bytes);
   } catch (e) {
-    kept = { ok: false, reason: 'google_error', step: 'upload' };
+    return settle('refused', { ok: false, reason: 'google_error', step: 'export' });
   }
-  if (!kept || !kept.ok) {
-    if (kept && kept.reason === 'token_refused') drop();
-    return settle('refused', kept || { ok: false, reason: 'google_error', step: 'upload' });
-  }
+  if (!current()) return null;
   return settle('ready', {
     ok: true, bytes: out.bytes, pages: out.pages, resources: out.resources, copyDeleted: out.copyDeleted,
-    ref: kept.ref, sha256: kept.sha256, areas: areas || null,
+    sha256, name: snapshotName(doc, tab), areas: areas || null,
   });
 }
 

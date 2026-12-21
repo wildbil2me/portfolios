@@ -148,7 +148,10 @@ Drive file id, and the block keeps the SHA-256 beside it.
 sha256 }` or `{ ok: false, reason, step }` (`not_found` where the sketch above says `null`). The SHA-256 is
 computed in the page (`crypto.subtle`), on put and again on get, so a reprint can compare the two. The
 folder is found by its `appProperties` tag (`pfRole: snapshots`), never by its name, and made on first use;
-each snapshot is tagged `pfRole: snapshot` with its `pfSha256`.
+each snapshot is tagged `pfRole: snapshot` with its `pfSha256`. *As built (WO-3.12):* `put` is called when the teacher confirms printing, never at export, and it
+first searches the folder for a snapshot tagged with the same `pfSha256` (and the same size) and answers that
+one (`reused: true`), so the same bytes are kept once across loads and devices. The print record is written
+only after `put` succeeds, so a record never names a snapshot that is not there.
 
 ### 2e · Google: handed in, never imported
 

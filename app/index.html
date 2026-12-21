@@ -173,8 +173,8 @@
            link into (docs/spike-folder-access.md, test C). Drawn by shell/print.js paintPrint(); the chosen
            Doc's name is text, cut with an ellipsis and whole in its title (LIST-04). The choice is held in
            the page for the session, never saved: the assignment that keeps a Doc is WO-3.8's. Below it,
-           the tab, the assignment and the students (WO-3.7, 3.8, 3.11), then what comes next, not built
-           yet. -->
+           the tab, the assignment, the students and Print (WO-3.7, 3.8, 3.11, 3.12), then what comes next,
+           not built yet. -->
       <div class="print-body" data-with-roster>
         <div class="pf-section-label" id="printPromptLabel">Prompt</div>
         <div class="card" role="group" aria-labelledby="printPromptLabel">
@@ -198,8 +198,8 @@
           <div class="row-list pick-list print-tab-list hidden" id="printTabList" role="list" aria-labelledby="printTabLabel"></div>
           <div class="pf-callout pf-callout-caution hidden" id="printTabNote"></div>
           <!-- WO-3.9: the chosen tab's export, hidden until a tab is chosen. Drawn by shell/print-export.js
-               paintExport(): the tab is made into a PDF by route D (google/export-tab.js) and kept in Drive
-               as the print's snapshot (google/snapshots.js) as soon as it is chosen. The line says it takes
+               paintExport(): the tab is made into a PDF by route D (google/export-tab.js) as soon as it is
+               chosen; it is kept in Drive as the snapshot only on I printed it (WO-3.12). The line says it takes
                a few seconds, then gives the page count; a nested tab's callout says the PDF holds its
                parents' own text too; a failure's callout says why, with Try again. data-resources, once
                ready, answers WO-3.3's question about the export's /Resources.
@@ -250,7 +250,26 @@
           <div class="row-list pick-list print-students-list" id="printStudentsList" role="list" aria-labelledby="printStudentsLabel"></div>
           <div class="pf-callout pf-callout-caution hidden" id="printStudentsAsk"></div>
         </div>
-        <p class="pf-note">Next, not built yet: printing. Nothing is printed from this screen yet, and a new assignment is kept only once its sheets are printed.</p>
+        <!-- WO-3.12: the last step, Print, hidden until a Doc is chosen. Drawn by shell/print-confirm.js
+             paintConfirm(): Make the PDF (the class PDF, every code read back by the preflight; writes
+             nothing), disabled with the line saying what it waits for; a failure's danger callout naming each
+             student and page, with nothing to print; once it passes, Open to print (the PDF in a new tab from
+             a blob: address) and I printed it, which keeps the tab's PDF in Drive as the snapshot and then
+             records the print (and a new assignment) in one save. I printed it and its Try again are
+             WRITE_CONTROLS. The positive callout says what was recorded. -->
+        <div class="print-confirm-step hidden" id="printConfirmStep" aria-busy="false">
+          <div class="pf-section-label" id="printConfirmLabel">Print</div>
+          <p class="pf-tab-status" id="printConfirmStatus" tabindex="-1"></p>
+          <div class="pf-confirm-actions" role="group" aria-labelledby="printConfirmLabel">
+            <button class="class-action-btn primary" type="button" id="printMakeBtn" data-print-make>Make the PDF</button>
+            <button class="class-action-btn hidden" type="button" id="printOpenBtn" data-print-open>Open to print</button>
+            <button class="class-action-btn hidden" type="button" id="printDoneBtn" data-print-done>I printed it</button>
+          </div>
+          <div class="pf-callout pf-callout-danger hidden" id="printConfirmProblem"></div>
+          <div class="pf-callout pf-callout-caution hidden" id="printConfirmNote"></div>
+          <div class="pf-callout pf-callout-positive hidden" id="printConfirmDone"></div>
+        </div>
+        <p class="pf-note">Next, not built yet: reprinting the sheets of chosen students. A print is recorded only when you tap I printed it, and a new assignment is kept in the same save.</p>
       </div>
     </div>
   </section>

@@ -400,6 +400,14 @@ button, input, select, textarea { font-family: inherit; }
 .pf-callout > .pf-callout-glyph { grid-column: 1; grid-row: 1; font-weight: 700; }
 .pf-callout-caution { background: #fff8e6; color: #8a6d1a; border-left-color: #c9a83f; }
 .pf-callout-danger  { background: #fdeaea; color: #c0392b; border-left-color: #e74c3c; }
+/* WO-3.12: a third tone, positive (tokens.json `accent.positive`: "present, confirmed, saved"), for what
+   was just recorded: the Print step's "Recorded: …". Wash, deep text (ACCENT-06) and the strong bar, as the
+   other two; its signpost is ✓. */
+.pf-callout-positive { background: #eafaf1; color: #1a6b3a; border-left-color: #27ae60; }
+/* A callout's list of named problems (WO-3.12: each student and page a preflight failed), one per line. */
+.pf-callout-list { margin: 6px 0 0; padding-left: 18px; }
+.pf-callout-list li + li { margin-top: 2px; }
+.pf-callout-list + p { margin-top: 6px; }
 .modal-body .pf-callout p { color: inherit; font-size: 12px; line-height: 1.5; }
 .modal-body .pf-callout p + p { margin-top: 6px; }
 .panel-callout { margin: 0 20px 12px; }
@@ -682,6 +690,15 @@ button, input, select, textarea { font-family: inherit; }
 .print-students-list { background: #fff; }
 .print-students-list .row-sub { line-height: 1.5; }
 .print-students-step .pf-callout { margin-top: 12px; }
+/* Print (WO-3.12), the screen's last step: its micro label and line (`.pf-tab-status`, as the steps above),
+   then its buttons in one row, every one a `.class-action-btn` (44px in the coarse block): Make the PDF,
+   then, once the preflight passes, Open to print and I printed it. One of them is `.primary` at a time
+   (BTN-04): Make the PDF until there is a PDF, Open to print until it is opened, then I printed it. Under
+   them the danger callout (what failed, by student and page), the caution callout (a blocked tab) and the
+   positive one (what was recorded). */
+.print-confirm-step { margin-top: 16px; }
+.pf-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.print-confirm-step .pf-callout { margin-top: 12px; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -752,6 +769,10 @@ button, input, select, textarea { font-family: inherit; }
      answers .class-action-btn, each 44px above, and each student a .row (56px above). Its lines are
      .pf-tab-status (13px above); each student's line is read at 13px too, as a tab's is. */
   .print-students-list .row-sub { font-size: 13px; }
+  /* WO-3.12: Print adds Make the PDF, Open to print, I printed it and its Try again, every one a
+     .class-action-btn (44px above). Its line is .pf-tab-status and its callouts .pf-callout, 13px above;
+     the callout's list is read at 13px with it. */
+  .pf-callout-list { font-size: 13px; }
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }

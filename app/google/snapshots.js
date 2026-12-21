@@ -4,7 +4,7 @@
   the Doc was edited since (rubricPrint's rule, DESIGN.md § Decisions).
 
     const snapshots = createSnapshots({ token, fetch });   // token: a string, or a function giving one
-    snapshots.put(bytes, { name })   → { ok: true, ref, sha256, folder } | { ok: false, reason, step }
+    snapshots.put(bytes, { name })   → { ok: true, ref, sha256, folder, reused } | { ok: false, reason, step }
     snapshots.get(ref)               → { ok: true, bytes, sha256 }         | { ok: false, reason, step }
 
   `ref` is the Drive file id, opaque to the core; the record keeps `sha256` beside it (data-model.md
@@ -24,12 +24,25 @@
   can find and verify them by tag. Uploaded with Drive's multipart upload, the metadata and the bytes in
   the request BODY: the address holds only constants.
 
+  ── THE SAME BYTES ARE KEPT ONCE, ACROSS LOADS AND DEVICES (WO-3.12) ──
+
+  Before uploading, put() searches Drive for a snapshot tagged `pfRole: snapshot` with the same
+  `pfSha256`, IN THE FOLDER (its `parents` hold the folder's id) and of the same size, and answers that
+  one, `reused: true`, uploading nothing. One prompt printed for five classes, or on five days, from any
+  device, keeps one file. The search is by tag, never by name; under drive.file it sees only files this
+  app made, and appProperties are private to the app that set them. The oldest match is used; one in the
+  trash is not, and a new copy is uploaded. The folder's id is not put in the query: the matches are
+  filtered by their `parents` here. This replaces WO-3.9's page-only map, which a reload forgot. A search
+  Drive refuses is a refusal (`step: 'find'`), like a failed upload: nothing is uploaded on a guess.
+
   ── THE ADDRESSES AND THE TOKEN ──
 
   A constant Google API base; on get, the snapshot's Drive id in Google's path (which the API requires,
-  and which goes only to Google); a constant query naming the tag. No name of the teacher's or a
-  student's is in any address: the snapshot's name travels in the upload's body. The token goes only in
-  the Authorization header (request.js).
+  and which goes only to Google); a constant query naming the tag. The one query that is not constant is
+  the search above: it names the tag and the SHA-256 of the exported prompt (64 hex characters, checked
+  before use), a digest of the teacher's own Doc, which is no student's name or id and goes only to
+  Google. No name of the teacher's or a student's is in any address: the snapshot's name travels in the
+  upload's body. The token goes only in the Authorization header (request.js).
 
   Imports nothing from the shell. A refusal is a value, never thrown (request.js's reasons, and
   `upload_short` when Drive reports a size other than the bytes sent).
@@ -43,6 +56,14 @@ export const FOLDER_NAME = 'Portfolios — print snapshots';
 export const FOLDER_TAG = Object.freeze({ key: 'pfRole', value: 'snapshots' });
 export const SNAPSHOT_TAG = Object.freeze({ key: 'pfRole', value: 'snapshot' });
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+/* Drive's search for a snapshot of these exact bytes (WO-3.12): its tag and its SHA-256, never its name.
+   `sha256` is 64 lowercase hex characters, checked before it is used, so nothing else reaches the query. */
+export function sameBytesQuery(sha256) {
+  return `appProperties has { key='${SNAPSHOT_TAG.key}' and value='${SNAPSHOT_TAG.value}' }`
+    + ` and appProperties has { key='pfSha256' and value='${sha256}' } and trashed=false`;
+}
+export const SAME_BYTES_FIELDS = 'files(id,parents,size)';
 
 /* Drive's search for the folder: its tag and its kind, never its name. */
 export const FOLDER_QUERY = `appProperties has { key='${FOLDER_TAG.key}' and value='${FOLDER_TAG.value}' }`
@@ -98,6 +119,20 @@ export function createSnapshots(opts = {}) {
     });
   }
 
+  /* A snapshot of these bytes already in the folder: { ok: true, id }, id '' for none, or a refusal
+     (step 'find'). */
+  async function findSame(sha256, size, folder) {
+    if (!/^[0-9a-f]{64}$/.test(sha256)) return { ok: true, id: '' };
+    const found = await request(send, token(), 'GET', DRIVE_API + '?q=' + enc(sameBytesQuery(sha256))
+      + '&orderBy=createdTime&pageSize=10&fields=' + enc(SAME_BYTES_FIELDS));
+    if (!found.ok) return { ...found, step: 'find' };
+    const files = found.value && Array.isArray(found.value.files) ? found.value.files : [];
+    const same = files.find((f) => f && typeof f.id === 'string' && f.id
+      && Array.isArray(f.parents) && f.parents.includes(folder)
+      && (f.size === undefined || Number(f.size) === size));
+    return { ok: true, id: same ? same.id : '' };
+  }
+
   async function put(bytes, meta = {}) {
     if (!(bytes instanceof Uint8Array) || !bytes.length) throw new TypeError('snapshots.put: bytes must be a non-empty Uint8Array');
     if (typeof token() !== 'string' || !token()) return { ok: false, reason: 'no_token', step: 'folder' };
@@ -109,6 +144,10 @@ export function createSnapshots(opts = {}) {
         if (!found.ok) return found;
         folderRef = found.id;
       }
+      /* The same bytes already kept: answered, and nothing uploaded (see the header). */
+      const same = await findSame(sha256, bytes.length, folderRef);
+      if (!same.ok) return same;
+      if (same.id) return { ok: true, ref: same.id, sha256, folder: folderRef, reused: true };
       const up = await upload(bytes, name, sha256, folderRef);
       /* The folder was deleted for good since it was found: find or make it again, once. */
       if (!up.ok && up.reason === 'not_found' && attempt === 0) { folderRef = ''; continue; }
@@ -117,7 +156,7 @@ export function createSnapshots(opts = {}) {
       if (up.value.size !== undefined && Number(up.value.size) !== bytes.length) {
         return { ok: false, reason: 'upload_short', step: 'upload', ref: up.value.id };
       }
-      return { ok: true, ref: up.value.id, sha256, folder: folderRef };
+      return { ok: true, ref: up.value.id, sha256, folder: folderRef, reused: false };
     }
     return { ok: false, reason: 'not_found', step: 'upload' };
   }

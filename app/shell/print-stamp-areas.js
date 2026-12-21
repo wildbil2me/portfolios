@@ -1,8 +1,8 @@
 /*
   The Print screen's stamp-area warning (WO-3.10): what it says when page 1 of the exported tab is not
   empty where the stamp goes, and whether printing may go on. The check itself is the core's
-  (core/pdf/stamp-areas.js checkStampAreas()), run by print-export.js on the exported bytes, before the
-  snapshot is kept, and carried on the export's result as `areas`. This file reads that answer; it runs
+  (core/pdf/stamp-areas.js checkStampAreas()), run by print-export.js on the exported bytes as soon as they
+  arrive, and carried on the export's result as `areas`. This file reads that answer; it runs
   nothing and keeps nothing.
 
   ── WHAT IT SHOWS ── (in the export's part of the tab step, under its line, once the PDF is ready)
@@ -23,7 +23,7 @@
   ── WHAT PRINTING READS ──
 
   stampAreasVerdict(areas) → 'clear' | 'warn' | 'block' | 'unchecked'. print-export.js chosenSnapshot()
-  carries it as `stampAreas.verdict`; WO-3.12's Make the PDF offers nothing to print while it is 'block'.
+  carries it as `stampAreas.verdict`; WO-3.12's Make the PDF (print-confirm.js printGate()) offers nothing to print while it is 'block'.
 */
 
 import { stampAreaProblems } from '../core/pdf/stamp-areas.js';
