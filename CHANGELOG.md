@@ -9,6 +9,15 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Choose the students — 2026-12-18
+
+- Print: a Students step lists the class's current roster in roster order, every student ticked (WO-3.11,
+  app/shell/print-students.js). Untick a student to leave them out; **+1** adds a second identical copy
+  straight after the first. Tiles show the count of cover sheets and, once the PDF is ready, of pages. A
+  ticked student with no folder opens a question, never a block: Print anyway, Leave them out, or Set up
+  their folder(s)…, which reuses the Roster screen's folder dialogs. Dropped students are not listed.
+  Service worker v40.
+
 ### Page 1 is checked where the stamp goes — 2026-12-18
 
 - Print: as soon as a tab's PDF is made, its page 1 is rendered (top band only, 150 dpi) and checked for

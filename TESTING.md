@@ -2834,8 +2834,10 @@ the copies list WO-3.12 hands to `buildClassPdf()` as it is.
       went to the step's line. On Period 1, Set up their folder… opened Mason's own folder dialog; a
       pasted folder id and Save folder closed the question with Mason still ticked. On Period 2, Set up
       their folders… built Google's folder Picker (a stand-in, cancelled): the question stayed, focus back
-      on the button. Not checked: that Picker with a real sign-in, and a whole-class save; At the desk,
-      step 4.*
+      on the button. Not checked here: that Picker with a real sign-in, and a whole-class save; At the desk,
+      step 4. Met 2026-12-21, the owner, on the laptop (Chrome, signed in to Google): on a class with two or
+      more students with no folder, Set up their folders… opened Google's folder Picker; their folders were
+      picked and saved, the question closed, and those students stayed ticked.*
 - [x] `node tools/test.mjs` passes.
       *Evidence: exit 0, "all passed", 51 `ok` lines: the seam check, the manifest check and 49 test files,
       the new `print-students.test.mjs` among them, and `sw.test.mjs` at `portfolios-shell-v40`.

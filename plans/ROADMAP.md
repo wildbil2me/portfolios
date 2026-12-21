@@ -64,13 +64,13 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 0 | Architecture, decisions, spikes | ✅ DONE — 2026-12-13 | 15/15 `[██████████] 100%` |
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
-| 3 | Print cover sheets | 🔨 IN PROGRESS | 8/10 `[████████░░] 80%` |
+| 3 | Print cover sheets | 🔨 IN PROGRESS | 9/10 `[█████████░] 90%` |
 | 4 | Split & review a scan | 🔨 IN PROGRESS | 3/11 `[███░░░░░░░] 27%` |
 | 5 | File to Drive | 🔨 IN PROGRESS | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **48/94 `[█████░░░░░] 51%`** |
+| | | **Overall** | **49/94 `[█████░░░░░] 52%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -323,7 +323,7 @@ spent.
       *(WO-3.3, 2026-12-15. The name fonts are embedded whole, not subset as planned: fontkit 1.1.1's
       subsetter corrupts Noto Sans, so names printed with letters missing. About 480 KB a copy.)*
 - [x] Odd page count: a blank page after each student so duplex keeps every cover on its own sheet.
-- [ ] Choose students (leave someone out; one extra copy).
+- [x] Choose students (leave someone out; one extra copy).
 - [x] 🚩 **Preflight**: decode the generated PDF through the splitter's own crop; block printing if any code
       fails or sits outside its rectangle (rubricPrint's `verify-sheet`).
 - [ ] Record each print per student: assignment, tab, page count, date.

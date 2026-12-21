@@ -478,7 +478,7 @@ a non-white footprint blocks).
 
 ## WO-3.11 — Choose the students
 
-**Ship** 1 · **Status** 🔍 AWAITING VERDICT — 2026-12-18 · **Size** S · **Depends on** WO-3.5, WO-2.7
+**Ship** 1 · **Status** ✅ DONE — 2026-12-21 · **Size** S · **Depends on** WO-3.5, WO-2.7
 **Closes roadmap** Phase 3 → "Choose students (leave someone out; one extra copy)."
 
 **Why it exists.** Every student gets a sheet by default, the absent included (their sheet goes in the make-up
@@ -495,11 +495,11 @@ twice. And a student with no folder yet is asked about here, not discovered at f
 - Dropped students are not listed.
 
 **Acceptance**
-- [ ] All current students are ticked by default, in roster order; unticking one removes their copy.
-- [ ] +1 adds a second identical copy for that student, next to the first.
-- [ ] With a student missing a folder, the question appears with its three choices, and each does what it
+- [x] All current students are ticked by default, in roster order; unticking one removes their copy.
+- [x] +1 adds a second identical copy for that student, next to the first.
+- [x] With a student missing a folder, the question appears with its three choices, and each does what it
       says.
-- [ ] `node tools/test.mjs` passes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 
