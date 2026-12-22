@@ -36,6 +36,15 @@
   scan again. A confirmation is kept by the section's first page, and counts only while that section is
   ready.
 
+  ── THE ARITHMETIC, ON EVERY PAINT (WO-4.6) ──
+
+  Every paint takes its rows and its sum from one call, file-review.js reviewOf(), so the line over the
+  tiles, "64 pages ready + 6 unresolved = 70 scanned", is always the sum of the sections drawn under it,
+  recomputed every time anything is drawn: a folder set meanwhile, a confirmation, and every change to a
+  section WO-4.8 will add, since each ends in paintFile(). The scanned figure is the PDF's own page count.
+  Should the pages ever not add up (tally() throws: a bug), the review is not drawn at all; the danger
+  callout says so in its place, and the read's announcement says it too.
+
   The hooks (shell.js's listeners): data-scan-file (the file input, `change`), data-scan-drop (the drop
   target), data-review-confirm="<first page>" (a section's Confirm, a toggle) and data-review-confirm-all
   (Confirm all ready).
@@ -45,7 +54,7 @@ import { loadPdfLibs } from './libs.js';
 import { readScan } from '../core/pdf/read-scan.js';
 import { announce } from './live-region.js';
 import {
-  pageOf, judgeScan, reviewRows, reviewCounts, expectedCovers, paintReview, rangeWords,
+  pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords,
 } from './file-review.js';
 
 const IDS = Object.freeze({
@@ -55,6 +64,7 @@ const IDS = Object.freeze({
   line: 'scanStatus',
   problem: 'scanProblem',
   review: 'scanReview',
+  sum: 'scanSum',
   stats: 'scanStats',
   status: 'reviewStatus',
   all: 'reviewConfirmAll',
@@ -135,10 +145,11 @@ function callout(message) {
   box.append(sign, p);
 }
 
-/* The rows of a read scan, judged against the year as it is now. */
-function rowsOf(store, scan) {
-  return reviewRows(judgeScan(scan.pages, store.getDoc()), store.getDoc());
+/* The review of a read scan, judged against the year as it is now: its rows and its sum (reviewOf()). */
+function reviewFor(store, scan) {
+  return reviewOf(scan.pages, store.getDoc());
 }
+const rowsOf = (store, scan) => reviewFor(store, scan).rows;
 
 /*
   The screen, for the open year. Called on every paint of shell.js. `classId` is not needed to draw: the
@@ -159,17 +170,19 @@ export function paintFile(store) {
       : reading ? progressWords(scan.name, scan.progress)
         : scan.status === 'done' ? doneWords(scan) : '';
   }
-  callout(scan && scan.status === 'failed' ? scan.problem : '');
-
   const done = !!(scan && scan.status === 'done');
-  if (box) box.classList.toggle('hidden', !done);
-  if (!done) return null;
+  const review = done ? reviewFor(store, scan) : null;
+  /* The pages do not add up (tally() threw): the review is not drawn, and the callout says why. */
+  const lost = !!(review && review.problem);
+  callout(scan && scan.status === 'failed' ? scan.problem : lost ? sumProblemWords(review.problem) : '');
+  if (box) box.classList.toggle('hidden', !done || lost);
+  if (!done || lost) return null;
 
-  const rows = rowsOf(store, scan);
+  const rows = review.rows;
   /* A confirmation counts only while its section is ready: one that is held now is forgotten. */
   const ready = new Set(rows.filter((r) => r.ready).map((r) => r.key));
   for (const key of [...scan.confirmed]) if (!ready.has(key)) scan.confirmed.delete(key);
-  paintReview(IDS, rows, reviewCounts(rows, scan.pages.length), scan.confirmed, scan.thumbs);
+  paintReview(IDS, rows, reviewCounts(rows, review.sum), scan.confirmed, scan.thumbs);
   return rows;
 }
 
@@ -255,10 +268,15 @@ export async function readScanFile(store, classId, file, deps = {}) {
   scan.pages = results.map(pageOf);
   scan.ms = now() - scan.started;
   scan.status = 'done';
-  const rows = yearKeyOf(store) === key ? paintFile(store) : reviewRows(judgeScan(scan.pages, store.getDoc()), store.getDoc());
-  const counts = reviewCounts(rows || [], scan.pages.length);
-  announce('Read ' + plural(counts.scanned, 'page', 'pages') + ': ' + plural(counts.ready, 'section', 'sections')
-    + ' ready, ' + counts.held + ' held. The review is below.');
+  if (yearKeyOf(store) === key) paintFile(store);
+  const review = reviewFor(store, scan);
+  if (review.problem) {
+    announce(sumProblemWords(review.problem));
+    return scan;
+  }
+  const counts = reviewCounts(review.rows, review.sum);
+  announce('Read ' + plural(counts.scanned, 'page', 'pages') + ': ' + sumWords(counts) + '. '
+    + plural(counts.ready, 'section', 'sections') + ' ready, ' + counts.held + ' held. The review is below.');
   return scan;
 }
 

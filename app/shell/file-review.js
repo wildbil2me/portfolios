@@ -10,6 +10,8 @@
     labelBlanks()  core/logic/blank.js       a blank page labelled, never dropped (WO-4.4)
     classify()     core/logic/quarantine.js  ready, or unresolved with its reasons; the soft flags (WO-4.5)
     fileName()     core/logic/naming.js      the name each section will be filed under (this work order)
+    tally()        core/logic/tally.js       the arithmetic: pages ready + pages unresolved = pages scanned
+                                             (WO-4.6)
   This file hands them the year's data field by field (the roster snapshot is built here, as
   core-contract.md § 2a says the shell does), and turns what they answer into words, an order and rows.
   It decides nothing about a section and changes none of its pages.
@@ -54,6 +56,7 @@ import { splitPages } from '../core/logic/split.js';
 import { looksBlank, labelBlanks } from '../core/logic/blank.js';
 import { classify } from '../core/logic/quarantine.js';
 import { fileName } from '../core/logic/naming.js';
+import { tally } from '../core/logic/tally.js';
 
 const isArray = Array.isArray;
 const text = (v) => (v === undefined || v === null ? '' : String(v));
@@ -113,6 +116,27 @@ export function judgeScan(pages, doc) {
   const sections = splitPages(pages.map((p) => p.entry));
   const labelled = labelBlanks(sections, pages.map((p) => p.blank));
   return classify(labelled, rosterSnapshot(doc), assignmentsOf(doc), printsOf(doc));
+}
+
+/*
+  The review of a scan, whole: its sections judged, its rows and the arithmetic (WO-4.6), from one call, so
+  the sum is always the sum of the sections on the screen. Every paint goes through here (file.js
+  paintFile()), and so will every change to a section (WO-4.8: a move, merge, split or assignment ends in a
+  paint), so the arithmetic is recomputed after each one with no second path that could forget it.
+  `scanned` is the scan's own page count (`pages.length`), handed to tally() so that a page lost at the end
+  of the scan is caught too. tally() throws when the pages do not add up, which is a bug
+  (core-contract.md § 4); it is caught here and handed back as `problem`, its words, for the screen to show
+  in place of the review: a page gone missing is never drawn over.
+  → { sections, rows, sum: { scanned, ready, unresolved } | null, problem: '' | words }
+*/
+export function reviewOf(pages, doc) {
+  const sections = judgeScan(pages, doc);
+  const rows = reviewRows(sections, doc);
+  try {
+    return { sections, rows, sum: tally(sections, pages.length), problem: '' };
+  } catch (e) {
+    return { sections, rows, sum: null, problem: String((e && e.message) || e) };
+  }
 }
 
 /* ── words ─────────────────────────────────────────────────────────────────────────────────── */
@@ -245,12 +269,29 @@ export function reviewRows(sections, doc) {
   return held.concat(ready);
 }
 
-/* The review's counts: pages scanned, sections ready and unresolved, blank pages kept. The page sum,
-   ready + unresolved = scanned, is WO-4.6's, and not here. */
-export function reviewCounts(rows, scanned) {
+/*
+  The review's counts. `sum` is tally()'s (WO-4.6): the PAGES, ready + unresolved = scanned, which the
+  tiles and the sum line show, every figure in them a page. `ready` and `held` count SECTIONS, and are
+  only ever said as sections, in words (reviewStatusWords()), so the two are never side by side as bare
+  numbers to be confused. The shell counts no page itself: the sums are the core's.
+  → { scanned, pagesReady, pagesUnresolved, ready, held, blanks }
+*/
+export function reviewCounts(rows, sum) {
   let ready = 0, held = 0, blanks = 0;
   for (const r of rows) { if (r.ready) ready++; else held++; blanks += r.blanks; }
-  return { scanned, ready, held, blanks };
+  return { scanned: sum.scanned, pagesReady: sum.ready, pagesUnresolved: sum.unresolved, ready, held, blanks };
+}
+
+/* The arithmetic as the screen says it (WO-4.6): '64 pages ready + 6 unresolved = 70 scanned'. */
+export function sumWords(counts) {
+  return plural(counts.pagesReady, 'page', 'pages') + ' ready + ' + counts.pagesUnresolved + ' unresolved = '
+    + counts.scanned + ' scanned';
+}
+
+/* What the screen says in place of the review when tally() threw: the pages do not add up. */
+export function sumProblemWords(problem) {
+  return 'This scan cannot be reviewed, because Portfolios lost count of its pages: ' + problem
+    + ' Nothing from it can be confirmed or filed. Choose the PDF again; if this comes back, report it with these words.';
 }
 
 /* ── how many covers the scan should hold (readScan()'s `expected`) ───────────────────────── */
@@ -381,17 +422,22 @@ function stat(value, label) {
 }
 
 /*
-  The review into its elements: the counts, the line over the list, Confirm all ready, and the rows.
+  The review into its elements: the sum and the counts, the line over the list, Confirm all ready, and the rows.
   `ids` names the elements (file.js owns them); `confirmed` is the set of confirmed keys; `thumbs` the
   page → canvas map. → nothing; draws only.
 */
 export function paintReview(ids, rows, counts, confirmed, thumbs) {
   const $ = (id) => document.getElementById(id);
+  const sum = $(ids.sum);
+  if (sum) sum.textContent = sumWords(counts);
   const stats = $(ids.stats);
   if (stats) {
+    /* Every tile a count of pages, in the sum's order: ready + unresolved = scanned (WO-4.6). */
+    const pages = (n, word) => (n === 1 ? 'Page ' : 'Pages ') + word;
     stats.textContent = '';
-    stats.append(stat(counts.scanned, counts.scanned === 1 ? 'Page scanned' : 'Pages scanned'),
-      stat(counts.ready, 'Ready'), stat(counts.held, 'Unresolved'), stat(counts.blanks, 'Blank, kept'));
+    stats.append(stat(counts.pagesReady, pages(counts.pagesReady, 'ready')),
+      stat(counts.pagesUnresolved, pages(counts.pagesUnresolved, 'unresolved')),
+      stat(counts.scanned, pages(counts.scanned, 'scanned')), stat(counts.blanks, 'Blank, kept'));
   }
   const ready = rows.filter((r) => r.ready);
   const done = ready.reduce((n, r) => n + (confirmed.has(r.key) ? 1 : 0), 0);

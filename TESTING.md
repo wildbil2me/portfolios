@@ -3589,7 +3589,8 @@ The fixture is `data/samples/portfolios-2024-2025-review-30-backup.json` and the
    *Preserve log*, clear it.
 4. Drag `data/review-30-scan.pdf` onto the dashed box (it turns indigo), or choose it. The line under it
    counts pages, then says the pages with no code are read whole; it takes under a minute.
-5. Pass: the counts read 60 / 28 / 2 / 30; the first two rows are *Pages before the first cover* (Page 1)
+5. Pass: the counts read 57 / 3 / 60 / 30 (pages ready, unresolved, scanned, blank: since WO-4.6 every
+   tile counts pages); the first two rows are *Pages before the first cover* (Page 1)
    and *Cover sheet not read* (Pages 29–30), each red ✕ with its reason; then 28 names A to Z, each with
    its file name (`Unit 3-4 - Sample essay - …pdf`) and two thumbnails, the second labelled Blank;
    *Hazel, Gwen* has three pages and a gold ⚠ Long "Not held" line.
@@ -3603,6 +3604,91 @@ The fixture is `data/samples/portfolios-2024-2025-review-30-backup.json` and the
 
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/file-review.test.mjs`
 and `naming.test.mjs` to see the checks by name.
+
+### WO-4.6 — The arithmetic on screen
+
+*What a test shows now, and what waits for the owner.* `tally(sections, scanned)` in
+`app/core/logic/tally.js` was checked in Node (`tools/tests/tally.test.mjs`, 13 `ok`), and the line on the
+review, through `file-review.js` `reviewOf()` and `file.js` `paintFile()`, in
+`tools/tests/file-review.test.mjs` (3 new checks, 17 `ok`). Then in headless Chrome 159 at
+http://localhost:5178 over the DevTools protocol (the implementer, 2026-12-22): the WO-4.7 fixture backup
+restored through Settings, and both fixture PDFs chosen on the File screen and read by the real pdf.js and
+jsQR, at 1280 px and at 390 px with touch. **The tiles changed with this work order**: they were pages
+scanned / sections ready / sections unresolved / blank pages; every tile is now a count of pages, in the
+sum's order (pages ready, pages unresolved, pages scanned, blank kept), and the sections are counted only in
+words, on the line over the list. WO-4.7's step 5 above, which read "60 / 28 / 2 / 30", now reads 57 / 3 / 60 / 30.
+
+- [x] The sum shows on every review, and matches the scan's page count.
+      *Evidence: `file-review.test.mjs`, "the sum shows on every review and matches the scan's page
+      count…": the 30-student fixture reads "57 pages ready + 3 unresolved = 60 scanned" (the leading page,
+      and the unreadable code's 2 pages, held), its short variant "55 pages ready + 4 unresolved = 59
+      scanned", and a 1-page scan "0 pages ready + 1 unresolved = 1 scanned"; each time `scanned` is the
+      scan's own page count, the review is shown, and the read's announcement carries the same words.
+      `tally()` is handed the PDF's page count (`pages.length`), not the last page of the sections, so a
+      page lost at the end would throw. In Chrome: `review-30-scan.pdf` (60 pages, as
+      `make-review-scan.mjs` wrote it) → "57 pages ready + 3 unresolved = 60 scanned", over the tiles 57
+      Pages ready / 3 Pages unresolved / 60 Pages scanned / 30 Blank, kept, 14px 600 `tabular-nums`; the
+      live region "Read 60 pages: 57 pages ready + 3 unresolved = 60 scanned. 28 sections ready, 2 held.";
+      `review-30-scan-short.pdf` (59 pages) → "55 pages ready + 4 unresolved = 59 scanned". At 390 px with
+      touch the line fits (342 px, one line) and the page does not scroll sideways (scrollWidth 390). The
+      line is first in the review and on every one; it is not pinned to the screen, so it scrolls away
+      with the list on a long review (see the result's decisions).*
+- [ ] After any move, merge, split or assignment (WO-4.8, once built), it is recomputed and still balances.
+      *Not ticked: WO-4.8 is not built, so no move, merge, split or assignment exists to try. What is in
+      place: `file-review.js` `reviewOf()` is the one path from a scan to its rows AND its sum, and
+      `file.js` `paintFile()` is the only caller that draws them, so whatever WO-4.8 changes is summed
+      again when it is painted. Shown now on the changes that do exist (`file-review.test.mjs`, "it is
+      recomputed on every paint…"): a folder removed holds a section, and the line moves its pages from
+      ready to unresolved and still reads "= 60 scanned"; the folder back, it returns to 57 + 3; a Confirm
+      repaints it unchanged. WO-4.8's own `review.test.mjs` is to call `tally()` after every operation (its
+      deliverable).*
+- [x] A test shows `tally()` throws if a page is missing or doubled.
+      *Evidence: `tally.test.mjs`, "a page missing throws, naming the page…" (page 3 lost in the middle,
+      page 1 at the start, page 5 at the end of a 5-page scan, a scan with pages and no sections) and "a page
+      doubled throws, naming the page…" (two sections overlapping on page 3; one section given twice; a page
+      doubled and another lost that together sum right, still caught by page); "a section past the end of
+      the scan throws". Each is a plain `Error` (a bug, core-contract.md § 4) whose words name pages and
+      counts only, never a student: "pages do not add up: page 3 is in no section (4 ready + 0 unresolved =
+      4, not the 5 pages scanned). This is a bug, not a paper problem." On the screen
+      (`file-review.test.mjs`, "if the pages ever do not add up…"): a scan whose PDF claims one page more
+      than its sections hold has its review withheld and the danger callout in its place, "This scan cannot
+      be reviewed, because Portfolios lost count of its pages: pages do not add up: page 61 is in no
+      section…"; drawn again once it adds up.*
+- [x] With a `cover_unread` section held (WO-4.12), `tally()` counts its pages as unresolved and still
+      balances. *(Added 2026-12-22, moved from WO-4.12; `tally()` may replace `quarantine.test.mjs`'s
+      `balances()` helper.)*
+      *Evidence: `tally.test.mjs`, "a cover_unread section held (WO-4.12)…": a class of 30 on a 3-page
+      assignment with ST0012's cover seen but not read → its pages 37–39 `unresolved`, `cover_unread`, and
+      `tally()` = { scanned 90, ready 87, unresolved 3 }; a scan of only a seen page and its pages → 0 + 4 =
+      4. `quarantine.test.mjs`'s `balances()` is gone; its three uses call `tally()` (8 = 6 + 2, 90 = 87 +
+      3, and the missed-cover scan 90 = 90 + 0). Also "every split of 2,000 seeded random scans balances
+      after classify()", covers, seen pages, broken and unknown codes mixed.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → every file `ok`, `tally.test.mjs` among them, `all passed`, exit 0.
+      `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` → `0 violations
+      · 1 warning` (the mockup's, as before), `PASS`.*
+
+**At the desk (🙋), on the laptop, about 5 minutes** (WO-4.7's steps 1–4 first, if its PDFs are not in
+`data/`):
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs`, then `node tools/serve.mjs`.
+   Open http://localhost:5178/ in Chrome. Reload once if an older shell shows: the service worker moves to
+   v46.
+2. Settings (the gear) → restore `data/samples/portfolios-2024-2025-review-30-backup.json`; close Settings;
+   choose **Sample Review Block**, then **File a scan**.
+3. Drop `data/review-30-scan.pdf` on the dashed box. Pass: once read, the line over the tiles reads
+   **57 pages ready + 3 unresolved = 60 scanned**, and the tiles read 57 / 3 / 60 / 30, each label saying
+   *Pages*. Check it by hand: the PDF has 60 pages (Chrome's own viewer says so), and 57 + 3 is 60.
+4. Tap **Confirm all ready**. Pass: the line does not change.
+5. Optional: `node tools/make-review-scan.mjs --short`, drop `data/review-30-scan-short.pdf`. Pass: **55
+   pages ready + 4 unresolved = 59 scanned**.
+6. Switch the year back to your own (the year button). The PDFs in `data/` can be deleted.
+
+👤 Not needed for any line above; the walk-through is the owner's own look at the sum. The second line
+waits for WO-4.8.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/tally.test.mjs` and
+`node tools/tests/file-review.test.mjs` to see the checks by name.
 
 ## Phase 5 — File to Drive
 

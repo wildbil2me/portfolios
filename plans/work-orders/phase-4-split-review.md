@@ -316,7 +316,7 @@ names); DESIGN.md § Review screen (the flags); Phase 2's decisions (`no_folder`
 
 ## WO-4.6 — The arithmetic on screen
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-4.5, WO-4.7
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 2, closes with WO-4.8 (tally() after every move, merge, split, assign) · **Size** S · 🚩 · **Depends on** WO-4.5, WO-4.7
 **Closes roadmap** Phase 4 → "🚩 The arithmetic on screen: pages ready + pages unresolved = pages scanned."
 
 **Why it exists.** It is the check a teacher can do by hand, on every run, without trusting the app: the
@@ -331,13 +331,13 @@ for").
   every change in WO-4.8.
 
 **Acceptance**
-- [ ] The sum shows on every review, and matches the scan's page count.
+- [x] The sum shows on every review, and matches the scan's page count.
 - [ ] After any move, merge, split or assignment (WO-4.8, once built), it is recomputed and still balances.
-- [ ] A test shows `tally()` throws if a page is missing or doubled.
-- [ ] With a `cover_unread` section held (WO-4.12), `tally()` counts its pages as unresolved and still
+- [x] A test shows `tally()` throws if a page is missing or doubled.
+- [x] With a `cover_unread` section held (WO-4.12), `tally()` counts its pages as unresolved and still
       balances. *(Added 2026-12-22, moved from WO-4.12; `tally()` may replace `quarantine.test.mjs`'s
       `balances()` helper.)*
-- [ ] `node tools/test.mjs` passes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

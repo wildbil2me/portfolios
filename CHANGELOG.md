@@ -9,6 +9,15 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: the arithmetic on screen — 2026-12-22
+
+- The sum on the review (WO-4.6): `tally(sections, scanned)` in `app/core/logic/tally.js` holds every page
+  of a scan to exactly one section and returns pages ready + pages unresolved = pages scanned, throwing (a
+  bug) when they do not add up. The review now opens with "57 pages ready + 3 unresolved = 60 scanned",
+  recomputed on every paint, and its tiles count pages in the sum's order; a review whose pages do not add
+  up is withheld behind a danger callout. `quarantine.test.mjs`'s hand-written `balances()` is replaced by
+  `tally()`. Service worker v46.
+
 ### File a scan: the review screen — 2026-12-22
 
 - File a scan (WO-4.7): drop or choose a scanned PDF; each page is read on this computer with the page

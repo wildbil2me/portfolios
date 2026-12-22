@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { classify, REASONS } from '../../app/core/logic/quarantine.js';
 import { splitPages } from '../../app/core/logic/split.js';
 import { buildPayload } from '../../app/core/logic/payload.js';
+import { tally } from '../../app/core/logic/tally.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LOGIC = join(REPO, 'app', 'core', 'logic');
@@ -267,17 +268,9 @@ check('no_folder: a known student with no folder now is held; a null folder and 
 
 /* ── a cover seen but not read (WO-4.12) ─────────────────────────────────── */
 
-/* The arithmetic WO-4.6's tally() will hold to, checked here by hand until it exists: every page in
-   exactly one section, and the ready pages plus the unresolved pages are the pages scanned. */
-function balances(rs, scanned) {
-  const counted = new Array(scanned + 1).fill(0);
-  for (const r of rs) for (let p = r.from; p <= r.to; p++) counted[p]++;
-  for (let p = 1; p <= scanned; p++) assert.equal(counted[p], 1, `page ${p} is in ${counted[p]} sections`);
-  const ready = rs.filter((r) => r.status === 'ready').reduce((n, r) => n + r.pages, 0);
-  const unresolved = rs.filter((r) => r.status === 'unresolved').reduce((n, r) => n + r.pages, 0);
-  assert.equal(ready + unresolved, scanned, `${ready} ready + ${unresolved} unresolved = ${scanned} scanned`);
-  return { ready, unresolved };
-}
+/* The arithmetic is WO-4.6's tally() (app/core/logic/tally.js, tools/tests/tally.test.mjs): it throws unless
+   every page is in exactly one section and the ready pages plus the unresolved pages are the pages scanned.
+   It replaced the hand-written balances() this file held until it existed. */
 
 check('a page seen but not read: its section is held as cover_unread, never ready, and the pages balance', () => {
   const cover = (s) => buildPayload(s, A).payload;
@@ -291,7 +284,7 @@ check('a page seen but not read: its section is held as cover_unread, never read
   ]);
   assert.deepEqual(rs[1].reasons, ['cover_unread']);
   assert.deepEqual([rs[1].code, rs[1].printed, rs[1].norm, rs[1].flags], [null, null, null, []]);
-  assert.deepEqual(balances(rs, scan.length), { ready: 6, unresolved: 2 });
+  assert.deepEqual(tally(rs, scan.length), { scanned: 8, ready: 6, unresolved: 2 });
   // Held whatever the roster, the prints and the assignments say: there is no one to judge it against.
   for (const [roster, prints] of [[ROSTER, []], [{ classes: [], students: [] }, PRINTS]]) {
     const r = classify([{ from: 1, to: 9, code: null, issue: 'cover_unread' }], roster, [], prints)[0];
@@ -316,14 +309,14 @@ check('a class of 30 with one cover defaced: the seen page holds its own pages, 
   assert.deepEqual(rs.filter((r) => r.status === 'unresolved').map((r) => [r.from, r.to, r.reason]), [[37, 39, 'cover_unread']]);
   assert.equal(rs.filter((r) => r.status === 'ready').length, 29);
   assert.ok(rs.every((r) => r.flags.length === 0), 'nobody long');
-  assert.deepEqual(balances(rs, seen.length), { ready: 87, unresolved: 3 });
+  assert.deepEqual(tally(rs, seen.length), { scanned: 90, ready: 87, unresolved: 3 });
 
   const missed = scanWith(null);
   const before = run(splitPages(missed), prints, roster);
   const st11 = before.find((r) => r.code && r.code.studentId === 'ST0011');
   assert.deepEqual([st11.pages, st11.flags, st11.swallowed], [6, ['longer_than_norm', 'may_hold_missing'], ['ST0012']],
     'the length flag is what is left when the cover is not seen');
-  balances(before, missed.length);
+  assert.deepEqual(tally(before, missed.length), { scanned: 90, ready: 90, unresolved: 0 }, 'and it still balances');
 });
 
 /* ── more than one reason ───────────────────────────────────────────────── */

@@ -301,7 +301,9 @@
            (CHIP-05), the line over the list, Confirm all ready, and one row per section, the held ones
            first, then the ready ones by class and name, each with its file name, its flags, its Confirm
            toggle when it is ready and a strip of its pages. Nothing on this screen is saved or sent:
-           Confirm is held in the page, as the Print screen's ticks are. -->
+           Confirm is held in the page, as the Print screen's ticks are. WO-4.6: the arithmetic, first in
+           the review and on every one, "64 pages ready + 6 unresolved = 70 scanned" (scanSum), recomputed
+           on every paint; the tiles under it are pages too, in the sum's order. -->
       <div class="file-body" id="fileBody" data-with-roster aria-busy="false">
         <div class="scan-drop" id="scanDrop" data-scan-drop>
           <label class="scan-drop-hint" for="scanFile">Drag the scanned PDF here, or choose it:</label>
@@ -310,6 +312,7 @@
         <p class="pf-tab-status scan-status" id="scanStatus" tabindex="-1"></p>
         <div class="pf-callout pf-callout-danger hidden" id="scanProblem"></div>
         <div class="scan-review hidden" id="scanReview">
+          <p class="review-sum" id="scanSum"></p>
           <div class="pf-stats" id="scanStats"></div>
           <div class="review-head">
             <div class="pf-section-label" id="reviewLabel">Review</div>

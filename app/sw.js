@@ -104,8 +104,10 @@
    core/logic/blank.js, each page's grey levels in read-scan.js, and perPage carried by quarantine.js. v45
    (WO-4.7): the File screen and its review, shell/file.js and shell/file-review.js, file naming,
    core/logic/naming.js, read-scan.js's onThumbnail, and the screen's markup (index.html, shell/shell.js,
-   shell.css). The scan the teacher chooses is read in the page and never put in this cache. */
-const CACHE = 'portfolios-shell-v45';
+   shell.css). The scan the teacher chooses is read in the page and never put in this cache. v46
+   (WO-4.6): the arithmetic, core/logic/tally.js, and its line on the review (index.html, shell/file.js,
+   shell/file-review.js, shell.css). */
+const CACHE = 'portfolios-shell-v46';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -193,6 +195,7 @@ const SHELL = [
   './core/logic/print-record.js',
   './core/logic/blank.js',
   './core/logic/naming.js',
+  './core/logic/tally.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',

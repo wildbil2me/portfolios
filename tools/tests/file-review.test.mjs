@@ -13,6 +13,9 @@
      - CONFIRM and CONFIRM ALL READY: held in the page; only a ready section has one; a section held again
        (its folder removed) loses its confirmation.
      - `expected`: the covers printed and not yet filed, for the class on the tabs or the year.
+     - THE ARITHMETIC (WO-4.6): "57 pages ready + 3 unresolved = 60 scanned" on every review, the tiles
+       in pages, matching the scan's page count, recomputed on every paint (a hold added, a scan read
+       again), and the review withheld, the callout in its place, if the pages ever do not add up.
 
    The pages are not rendered here (Node has no canvas, ARCH-10): readScan() is stood in with what it
    answers for the fixture's pages, and the real one is checked on the fixture PDF in a browser
@@ -72,7 +75,7 @@ class FakeElement {
   byClass(c) { return this.all().filter((k) => k.classes.has(c)); }
 }
 
-const IDS = ['fileBody', 'scanDrop', 'scanFile', 'scanStatus', 'scanProblem', 'scanReview', 'scanStats',
+const IDS = ['fileBody', 'scanDrop', 'scanFile', 'scanStatus', 'scanProblem', 'scanReview', 'scanSum', 'scanStats',
   'reviewStatus', 'reviewConfirmAll', 'reviewList', 'srLive'];
 const els = {};
 for (const id of IDS) els[id] = new FakeElement('div', id);
@@ -198,7 +201,8 @@ await check('a 30-student scan with one leading page and one unreadable code sho
   assert.ok(list[0].textContent.includes('Page 1 · 1 page') && list[0].textContent.includes('No cover') && list[0].textContent.includes('Held'));
   assert.ok(list[1].textContent.includes('Pages ' + unreadableAt + '–' + (unreadableAt + 1)) && list[1].textContent.includes('Unreadable code'));
   assert.ok(!els.scanReview.classList.contains('hidden'), 'the review is shown');
-  assert.equal(els.scanStats.textContent, '60Pages scanned28Ready2Unresolved30Blank, kept');
+  assert.equal(els.scanStats.textContent, '57Pages ready3Pages unresolved60Pages scanned30Blank, kept', 'every tile a count of pages (WO-4.6)');
+  assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned');
   assert.match(els.reviewStatus.textContent, /^2 sections are held, first below: each says why\. 28 sections are ready; 0 of 28 confirmed\.$/);
   assert.match(els.scanStatus.textContent, /^Read Fixture scan\.pdf: 60 pages in \d+ seconds?\. Expecting up to 30 cover sheets for Unit 3\/4: Sample essay, printed and not yet filed\.$/);
 });
@@ -365,6 +369,67 @@ await check('while reading, the line says the page and the pass; a second file m
   assert.ok(done.pages.every((p) => Object.keys(p).join() === 'entry,blank'), 'of each page, only what the split takes and its blank label');
 });
 
+/* ── the arithmetic (WO-4.6) ──────────────────────────────────────────────────────────────────── */
+
+await check('the sum shows on every review and matches the scan\'s page count: the 30-student scan, its short variant, and a scan of one page', async () => {
+  file.forgetScans();
+  const cases = [
+    [results, '57 pages ready + 3 unresolved = 60 scanned', 60],
+    [resultsOf(reviewScanPlan(backup, { short: true })), '55 pages ready + 4 unresolved = 59 scanned', 59],
+    [resultsOf(reviewScanPlan(backup)).slice(0, 1), '0 pages ready + 1 unresolved = 1 scanned', 1],
+  ];
+  for (const [res, words, count] of cases) {
+    const s = await file.readScanFile(store, 'c_review30', pdfFile(), deps(res));
+    assert.equal(s.pages.length, count);
+    file.paintFile(store);
+    assert.ok(!els.scanReview.classList.contains('hidden'));
+    assert.equal(els.scanSum.textContent, words);
+    const sum = review.reviewOf(s.pages, doc).sum;
+    assert.equal(sum.scanned, res.length, 'scanned is the scan\'s own page count');
+    assert.equal(sum.ready + sum.unresolved, sum.scanned);
+    await wait(40);
+    assert.ok(els.srLive.textContent.includes(words), 'the read says the sum too: ' + els.srLive.textContent);
+  }
+  assert.equal(els.scanStats.textContent, '0Pages ready1Page unresolved1Page scanned1Blank, kept');
+  assert.equal(review.sumWords({ pagesReady: 1, pagesUnresolved: 0, scanned: 1 }), '1 page ready + 0 unresolved = 1 scanned');
+});
+
+await check('it is recomputed on every paint, and still balances: a hold added (a folder removed) moves its pages from ready to unresolved', async () => {
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', pdfFile(), deps(results));
+  file.paintFile(store);
+  assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned');
+  const live = JSON.parse(before);
+  delete live.students.find((x) => x.id === order[2]).folderId;
+  const rowsNow = file.paintFile(storeOf(live));
+  const moved = rowsNow.find((r) => r.title === nameOf(order[2])).pages;
+  assert.equal(els.scanSum.textContent, (57 - moved) + ' pages ready + ' + (3 + moved) + ' unresolved = 60 scanned');
+  file.paintFile(store);
+  assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned', 'and back when the folder is');
+  // A confirmation repaints too, through the same path.
+  file.toggleConfirm(store, rowsNow.find((r) => r.ready).from);
+  assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned');
+});
+
+await check('if the pages ever do not add up (tally() throws: a bug), the review is not drawn and the danger callout says so, naming the page', async () => {
+  file.forgetScans();
+  const s = await file.readScanFile(store, 'c_review30', pdfFile(), deps(results));
+  const real = s.pages;
+  /* A scan whose PDF says one page more than its pages: page 61 is in no section. Only map and length are read. */
+  s.pages = { map: (f) => real.map(f), length: real.length + 1 };
+  const out = review.reviewOf(s.pages, doc);
+  assert.equal(out.sum, null);
+  assert.match(out.problem, /^pages do not add up: page 61 is in no section \(57 ready \+ 3 unresolved = 60, not the 61 pages scanned\)/);
+  assert.equal(file.paintFile(store), null);
+  assert.ok(els.scanReview.classList.contains('hidden'), 'the review is withheld');
+  assert.ok(!els.scanProblem.classList.contains('hidden'));
+  assert.match(els.scanProblem.textContent, /^✕This scan cannot be reviewed, because Portfolios lost count of its pages: pages do not add up: page 61 is in no section/);
+  assert.match(els.scanProblem.textContent, /Nothing from it can be confirmed or filed\./);
+  s.pages = real;
+  file.paintFile(store);
+  assert.ok(!els.scanReview.classList.contains('hidden') && els.scanProblem.classList.contains('hidden'), 'drawn again once it adds up');
+});
+
 /* ── expected ───────────────────────────────────────────────────────────────────────────────── */
 
 await check('expectedCovers: the newest print\'s copies not yet filed, for the class on the tabs or the whole year; 0 with no print', () => {
@@ -408,7 +473,7 @@ await check('file.js and file-review.js write nothing and can send nothing: no s
   assert.deepEqual([...code(read('shell/file.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
     ['../core/pdf/read-scan.js', './file-review.js', './libs.js', './live-region.js']);
   assert.deepEqual([...code(read('shell/file-review.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/quarantine.js', '../core/logic/split.js']);
+    ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/quarantine.js', '../core/logic/split.js', '../core/logic/tally.js']);
 });
 
 await check('the screen\'s markup, hooks and service worker: every id file.js draws into is there once, the hooks are wired, Confirm is not a writing control', () => {
@@ -425,7 +490,7 @@ await check('the screen\'s markup, hooks and service worker: every id file.js dr
   const edit = code(read('shell/edit-strip.js'));
   assert.ok(!/review-confirm|scan-file|scan-drop/.test(edit), 'not on WRITE_CONTROLS: nothing here writes');
   const sw = read('sw.js');
-  for (const f of ['./shell/file.js', './shell/file-review.js', './core/logic/naming.js']) assert.ok(sw.includes("'" + f + "'"), f);
+  for (const f of ['./shell/file.js', './shell/file-review.js', './core/logic/naming.js', './core/logic/tally.js']) assert.ok(sw.includes("'" + f + "'"), f);
   const css = read('shell/shell.css');
   const coarse = css.slice(css.indexOf('@media (pointer: coarse)'), css.indexOf('@media (max-width: 1024px)'));
   assert.ok(/\.scan-file \{ min-height: 44px/.test(coarse) && /\.scan-file::file-selector-button \{ min-height: 44px/.test(coarse), 'the input at 44px on touch');

@@ -718,6 +718,9 @@ button, input, select, textarea { font-family: inherit; }
 .file-body .pf-callout { margin-top: 4px; margin-bottom: 8px; }
 .scan-review { margin-top: 8px; }
 .scan-review .pf-stats { margin-bottom: 16px; }
+/* WO-4.6: the arithmetic over the tiles, the line a teacher checks by hand: body size, 600 as a label is
+   (TYPE-04), its figures tabular (TYPE-05). Text only, never a control. */
+.review-sum { font-size: 14px; font-weight: 600; color: #1a1a2e; line-height: 1.5; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
 .review-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
 .review-head .pf-section-label { margin-bottom: 0; }
 .review-head .class-action-btn { flex-shrink: 0; }
@@ -816,6 +819,8 @@ button, input, select, textarea { font-family: inherit; }
   .scan-file { min-height: 44px; font-size: 13px; }
   .scan-file::file-selector-button { min-height: 44px; padding: 8px 14px; font-size: 12px; }
   .scan-drop-hint, .review-list .row-sub, .review-flag { font-size: 13px; }
+  /* WO-4.6: the arithmetic adds no control; its line is 14px already, above the 13px the touch pass reads
+     the lines around it at. */
 }
 @media (max-width: 1024px) {
   .main { gap: 16px; }
