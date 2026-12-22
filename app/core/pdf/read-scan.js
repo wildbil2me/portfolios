@@ -23,7 +23,7 @@
                   `page` is the scan's page number; it is the `n`th of the `of` pages this pass reads
                   (every page for the crop, only the pages it found nothing on for the deep pass)
 
-      → one result per page, in page order: { page, text, path }
+      → one result per page, in page order: { page, text, path, histogram }
           page   1-based
           text   what jsQR decoded, exactly as decoded, or null. What it means is payload.js's
                  readPayload(), and what it does to a section is split.js's, never this file's
@@ -34,9 +34,14 @@
                          the deep pass reports it, so a scan whose crop found every cover expected
                          has no `seen` page
                  'none'  nothing decoded on any path this page was given, and nothing was seen
+          histogram  the page's grey levels, an Array(256) of pixel counts (otsu.js's greyHistogram()),
+                 of the whole page at BLANK_DPI (WO-4.4, below). What it means is blank.js's
+                 looksBlank(), and it only ever labels a page: no page is dropped, skipped or moved for it
 
       For splitPages() (split.js), a page is its text, or { seen: true } when its path is 'seen':
         results.map((r) => (r.path === 'seen' ? { seen: true } : r.text))
+      and its sections are labelled afterwards, never cut by it (blank.js, WO-4.4):
+        labelBlanks(sections, results.map((r) => looksBlank(r.histogram)))
 
   ── THE TWO PASSES (rubricPrint split.mjs; qr-spec.md § 2 rule 1) ──
 
@@ -62,6 +67,16 @@
   same code read twice is one cover. A page whose crop decoded a QR that is not ours did find
   something, and is not deep-read.
 
+  ── THE PAGE'S GREY LEVELS (WO-4.4) ──
+
+  On the crop pass, every page is also drawn whole and small, at blank.js's BLANK_DPI (50 dpi: 425 × 550
+  px on US Letter, about a quarter of the 300 dpi crop's pixels), into one more canvas reused page after
+  page, and its grey histogram kept. There was no thumbnail to take it from: the crop is the only thing
+  the crop pass drew, and it is the page's top-right corner, so writing anywhere else would go unseen.
+  So it is drawn from the page already open for the crop, before page.cleanup(): pdf.js draws it from the
+  scan's image it has already decoded, and each page's image is still decoded once on this pass. The
+  deep pass adds nothing to it.
+
   ── THE DEEP PASS ──
 
   The full page at 200 dpi (rubricPrint split.mjs; the field test needed no deep read, so it sets no
@@ -71,10 +86,11 @@
 
   ── MEMORY, KEPT FLAT (the phase's rule; rubricPrint § Known limits) ──
 
-  One canvas for the crop reads and one for the deep pass, each reused across every page of the scan;
-  the deep one is made only if the deep pass runs. Each page is released with page.cleanup() as soon
-  as it has been read, on either pass, and the document is destroyed at the end, also when a read
-  throws. A tab that runs out of memory reloads, and the review is lost. Measuring it is WO-4.10's.
+  One canvas for the crop reads, one for the pages' grey levels (WO-4.4) and one for the deep pass, each
+  reused across every page of the scan; the deep one is made only if the deep pass runs. Each page is
+  released with page.cleanup() as soon as it has been read, on either pass, and the document is
+  destroyed at the end, also when a read throws. A tab that runs out of memory reloads, and the review
+  is lost. Measuring it is WO-4.10's.
 
   core/pdf/: the libraries handed in, nothing imported but core/ (tools/check-core.mjs). The passes,
   the counts and the canvases are tested in tools/tests/read-scan.test.mjs; real rendering is checked
@@ -82,7 +98,8 @@
 */
 
 import { readPayload } from '../logic/payload.js';
-import { binarize } from '../logic/otsu.js';
+import { binarize, greyHistogram } from '../logic/otsu.js';
+import { BLANK_DPI } from '../logic/blank.js';
 import { readCode } from './read-code.js';
 import { seesCode } from './finders.js';
 
@@ -96,6 +113,18 @@ export function coversFound(texts) {
     if (text !== null && readPayload(text).kind !== 'not_ours') covers.add(text);
   }
   return covers.size;
+}
+
+/* The whole page, small, at BLANK_DPI, and its grey levels counted (WO-4.4). */
+async function readGreys(page, canvas) {
+  const viewport = page.getViewport({ scale: BLANK_DPI / 72 });
+  const width = Math.ceil(viewport.width);
+  const height = Math.ceil(viewport.height);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  return greyHistogram(ctx.getImageData(0, 0, width, height).data);
 }
 
 /* A 180° turn of RGBA pixels, in place: the pixel order reversed. */
@@ -135,6 +164,7 @@ export async function readScan(libs, scanBytes, canvas, { expected, onProgress }
   const progress = typeof onProgress === 'function' ? onProgress : () => {};
 
   const crop = canvas || new OffscreenCanvas(1, 1);
+  const greys = new OffscreenCanvas(1, 1);   // every page whole at BLANK_DPI, for its grey levels
   let deep = null;                     // made only when the deep pass runs, then reused
   const scratch = { buffer: null };    // the deep pass's thresholded pixels, reused
 
@@ -148,13 +178,14 @@ export async function readScan(libs, scanBytes, canvas, { expected, onProgress }
     for (let n = 1; n <= of; n++) {
       progress({ pass: 'crop', page: n, n, of });
       const page = await pdf.getPage(n);
-      let read;
+      let read, histogram;
       try {
         read = await readCode(libs, page, crop);
+        histogram = await readGreys(page, greys);
       } finally {
         page.cleanup();
       }
-      results.push({ page: n, text: read ? read.text : null, path: read ? 'crop' : 'none' });
+      results.push({ page: n, text: read ? read.text : null, path: read ? 'crop' : 'none', histogram });
     }
 
     /* Pass two: only when the crop came up short, and only on the pages it found nothing on. */

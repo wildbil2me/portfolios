@@ -233,7 +233,7 @@ starts a section; `not_ours` is a picture; `unknown_format` and `unreadable_payl
 
 ## WO-4.4 — Every page kept, blanks labelled
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-4.2, WO-4.3
+**Ship** 1 · **Status** ✅ DONE — 2026-12-22 · **Size** S · 🚩 · **Depends on** WO-4.2, WO-4.3
 **Closes roadmap** Phase 4 → "🚩 Every page kept, blanks labelled, never dropped (rubricPrint §5)."
 
 **Why it exists.** A blank side is evidence: the scanner caught it, and it really was empty. rubricPrint
@@ -247,16 +247,18 @@ rest.
 - `app/core/logic/blank.js`: `looksBlank(histogram)` from a page's grey levels (ink fraction under a
   threshold), pure and Node-tested; the threshold chosen from the field-test scan's real blanks and marked
   pages, and recorded in the file.
-- `read-scan.js` reports each page's grey histogram from the thumbnail it already renders, so no page is
-  rendered twice.
+- `read-scan.js` reports each page's grey histogram from a whole-page draw at 50 dpi, made on the crop
+  pass from the page already open, into one canvas reused for the scan. *(Reworded 2026-12-22, owner
+  approved: the "thumbnail it already renders" did not exist; `read-code.js` draws only the corner.)*
 - Sections carry, per page, `blank: true` where it looks blank. **No function removes a page.**
 
 **Acceptance**
-- [ ] On the field-test scan, the duplex backs are labelled blank and the marked pages are not; misses are
-      recorded with the threshold in `TESTING.md`.
-- [ ] The page count of every section is the same with blank detection on or off (a test).
-- [ ] No code path drops or skips a blank page (a grep for any filter on `blank`).
-- [ ] `node tools/test.mjs` passes.
+- [x] 🙋 On the field-test scan, the duplex backs are labelled blank and the marked pages are not; misses are
+      recorded with the threshold in `TESTING.md`. *(2026-12-22: both field-test scans, 31 labelled blank,
+      every even page and no odd one; run in Playwright from the owner's session and accepted by the owner.)*
+- [x] The page count of every section is the same with blank detection on or off (a test).
+- [x] No code path drops or skips a blank page (a grep for any filter on `blank`).
+- [x] `node tools/test.mjs` passes.
 
 ---
 

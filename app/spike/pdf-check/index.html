@@ -40,6 +40,11 @@
   cleanups and canvases made. WO-4.12 adds the `seen` path: a page the deep pass decoded nothing on but
   saw a QR code's three finder squares on. The panel counts it beside the other paths, and
   read-scan-seen reads a fictional cover whose code is taped over, its finder squares left whole.
+  WO-4.4 adds each page's grey levels: every page is also drawn whole at 50 dpi on the crop pass, and
+  core/logic/blank.js labels it blank when under 0.5 % of it is darker than grey 192. The panel shows each
+  page's ink and a "blank" badge, and counts the pages labelled; every page is still listed and counted.
+  blank-labels-class-30 reads the 2-page and 1-page field-test builds and checks the labels: every back
+  and every padding blank looks blank, no cover does, and the sections are the same with labels on or off.
   WO-3.10's (stamp-areas-clean, -name-line, -corner-image, -page-1-only) run core/pdf/stamp-areas.js on
   three fictional prompts, before stamping: clean, with a "Name:" line at the top left, and with a
   picture in the top-right corner; each detail gives what was found, the verdict the Print screen acts on
@@ -54,9 +59,9 @@
   The scan panel: pre#scanResult's data-state is "idle", "reading", "done" or "error"; when "done", its
   text is scan-report.js's report as JSON. div#scanReport holds one div.row per page, data-page set.
   The end-to-end panel: pre#readResult's data-state is "idle", "reading", "done" or "error"; when
-  "done", its text is JSON, { pages, expected, covers, deepRan, counts: { crop, deep, none }, ms,
-  perPage: [{ page, path, code }] }. div#readReport holds one div.row per page, data-page and data-path
-  set.
+  "done", its text is JSON, { pages, expected, covers, deepRan, counts: { crop, deep, seen, none }, ms,
+  blank, perPage: [{ page, path, code, ink, blank }] } (ink in % of the page, WO-4.4). div#readReport
+  holds one div.row per page, data-page, data-path and data-blank set.
 
   Its style is the spike pages' copy of the style book (../spike.css).
 -->
@@ -129,7 +134,7 @@
 
   <section class="panel" id="readPanel">
     <h2>Read a scan end to end: the crop, then the deep pass</h2>
-    <p>The splitter's reader (WO-4.2): every page through the crop window, and, only if that found fewer covers than expected, the whole page at 200 dpi for each page the crop found nothing on. The counts show how many pages each path read. The file is read in this tab only, never uploaded or kept; closing the tab forgets it. Codes are shown, never names.</p>
+    <p>The splitter's reader (WO-4.2): every page through the crop window, and, only if that found fewer covers than expected, the whole page at 200 dpi for each page the crop found nothing on. The counts show how many pages each path read. Each page shows its ink, and a page with almost none is labelled blank (WO-4.4): labelled only, never left out. The file is read in this tab only, never uploaded or kept; closing the tab forgets it. Codes are shown, never names.</p>
     <div class="field">
       <label class="field-label" for="readExpected">Covers expected in this scan</label>
       <input class="field-input" type="number" id="readExpected" min="0" step="1" value="30" inputmode="numeric" autocomplete="off">

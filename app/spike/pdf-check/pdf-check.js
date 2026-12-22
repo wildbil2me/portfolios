@@ -10,6 +10,8 @@ import { loadPdfLibs, PARTS } from '../../shell/libs.js';
 import { stampCopy, SYMBOL, NAME_BLOCK } from '../../core/pdf/stamp.js';
 import { readCode } from '../../core/pdf/read-code.js';
 import { readScan, coversFound } from '../../core/pdf/read-scan.js';
+import { looksBlank, inkFraction, labelBlanks, BLANK_DPI } from '../../core/logic/blank.js';
+import { splitPages } from '../../core/logic/split.js';
 import { preflight } from '../../core/pdf/preflight.js';
 import { buildClassPdf } from '../../core/pdf/class-pdf.js';
 import { buildPayload, readPayload } from '../../core/logic/payload.js';
@@ -758,8 +760,10 @@ CHECKS.push(
      'moved-down'    the page drawn 4 in lower: the code lands at y 4.30–5.10 in, below the crop's 3.30
      'taped'         (WO-4.12) a cross of white over the code's middle, its finder squares left whole
    Every check reads through tallyLibs(), a pdf.js that counts each page's getPage(), render() (by dpi:
-   300 is the crop, 200 the deep pass) and cleanup(), with OffscreenCanvas counted while it runs, so
-   the detail names which pages each pass read and how many canvases the scan made.
+   300 is the crop, 200 the deep pass, 50 the page's grey levels, WO-4.4) and cleanup(), with
+   OffscreenCanvas counted while it runs, so the detail names which pages each pass read and how many
+   canvases the scan made. Since WO-4.4 every scan makes one canvas more, for the grey levels, and every
+   page is drawn once at 50 dpi, on the crop pass, before it is cleaned up.
 
      read-scan-fit-92, -fit-90    the class of three, every page shrunk: 3 covers on the crop, no deep read
      read-scan-sideways-90, -270  the class of three, every page saved sideways: 3 covers on the crop
@@ -773,8 +777,13 @@ CHECKS.push(
      read-scan-seen               (WO-4.12) Joy's cover (page 3) taped over, 3 expected: it comes back seen,
                                   text null; with 2 expected the crop meets it and nothing is seen
      read-scan-class-30-memory    the 60-page field-test build, 31 expected, so the deep pass runs on all
-                                  30 pages without a code: 2 canvases made, every page cleaned up after
-                                  each read */
+                                  30 pages without a code: 3 canvases made (crop, grey levels, deep),
+                                  every page cleaned up after each read
+     blank-labels-class-30        (WO-4.4) the 2-page and the 1-page field-test builds, 30 expected: on
+                                  the 2-page build every back (the prompt's page 2, two printed lines)
+                                  looks blank and no cover does; on the 1-page build every padding blank
+                                  does and no cover does; the sections are the same 30 with labels on
+                                  or off, every page in one */
 
 async function reshape(PDFLib, bytes, plan) {
   const src = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
@@ -848,7 +857,11 @@ async function tallyRead(libs, bytes, expected) {
     const results = await readScan(tallyLibs(libs, tally), bytes, undefined, { expected });
     const pages = results.map((r) => r.page);
     const deepRead = pages.filter((n) => tally[n].renders.includes(200));
-    const cleanAfterEach = pages.every((n) => tally[n].cleaned === tally[n].got && tally[n].got === tally[n].renders.length);
+    /* Each time a page is got, it is read once (the crop, or the deep pass) and cleaned up once; and it
+       is drawn at BLANK_DPI exactly once in all, on the crop pass (WO-4.4). */
+    const cleanAfterEach = pages.every((n) => tally[n].cleaned === tally[n].got &&
+      tally[n].renders.filter((d) => d !== BLANK_DPI).length === tally[n].got &&
+      tally[n].renders.filter((d) => d === BLANK_DPI).length === 1);
     return { results, made, deepRead, cleanAfterEach, ms: Math.round(performance.now() - t0) };
   } finally {
     self.OffscreenCanvas = Real;
@@ -872,7 +885,7 @@ function cropCheck(how) {
     const t = await tallyRead(libs, bytes, 3);
     const codes = t.results.map((r) => codeOf(r.text));
     const ok = pathsOf(t.results) === 'crop none crop none crop none' && codes.join() === ['K7M3QX', null, 'J4R8TW', null, 'P2X9HD', null].join() &&
-      t.deepRead.length === 0 && t.made === 1 && t.cleanAfterEach;
+      t.deepRead.length === 0 && t.made === 2 && t.cleanAfterEach;
     return { ok, detail: readDetail(t) };
   };
 }
@@ -905,7 +918,7 @@ CHECKS.push(
       const t = await tallyRead(libs, bytes, 3);
       const codes = t.results.map((r) => codeOf(r.text));
       const ok = pathsOf(t.results) === 'crop none deep none deep none' && codes.join() === ['K7M3QX', null, 'J4R8TW', null, 'P2X9HD', null].join() &&
-        t.deepRead.join() === '2,3,4,5,6' && t.made === 2 && t.cleanAfterEach;
+        t.deepRead.join() === '2,3,4,5,6' && t.made === 3 && t.cleanAfterEach;
       return { ok, detail: readDetail(t) };
     } },
   { id: 'read-scan-make-up', label: 'Read a scan: a make-up scan of 2 covers, 5 expected, deep-reads only its pages with no code and finds every cover',
@@ -914,7 +927,7 @@ CHECKS.push(
       const bytes = await reshape(libs.PDFLib, src, [{ from: 2, how: 'upside-down' }, { from: 3 }, { from: 0 }, { from: 1 }]);
       const t = await tallyRead(libs, bytes, 5);
       const ok = pathsOf(t.results) === 'deep none crop none' && t.deepRead.join() === '1,2,4' &&
-        coversFound(t.results.map((r) => r.text)) === 2 && codeOf(t.results[0].text) === 'J4R8TW' && t.made === 2 && t.cleanAfterEach;
+        coversFound(t.results.map((r) => r.text)) === 2 && codeOf(t.results[0].text) === 'J4R8TW' && t.made === 3 && t.cleanAfterEach;
       return { ok, detail: readDetail(t) };
     } },
   { id: 'read-scan-seen', label: 'Read a scan: a cover whose code is taped over, its finder squares whole, is seen on the deep pass and only there',
@@ -926,19 +939,52 @@ CHECKS.push(
       const short = await tallyRead(libs, bytes.slice(), 3);
       const met = await tallyRead(libs, bytes.slice(), 2);
       const ok = pathsOf(short.results) === 'crop none seen none crop none' && short.results[2].text === null &&
-        short.deepRead.join() === '2,3,4,6' && short.made === 2 && short.cleanAfterEach &&
+        short.deepRead.join() === '2,3,4,6' && short.made === 3 && short.cleanAfterEach &&
         pathsOf(met.results) === 'crop none none none crop none' && met.deepRead.length === 0;
       return { ok, detail: `3 expected: ${readDetail(short)} | 2 expected (met by the crop): ${readDetail(met)}` };
     } },
-  { id: 'read-scan-class-30-memory', label: 'Read a scan: the 60-page field-test build, one cover short, makes one crop canvas and one deep canvas and cleans up every page',
+  { id: 'read-scan-class-30-memory', label: 'Read a scan: the 60-page field-test build, one cover short, makes one crop canvas, one grey-level canvas and one deep canvas and cleans up every page',
     run: async (libs) => {
       const built = await classBuild(libs, 2);
       const t = await tallyRead(libs, built.bytes.slice(), CLASS_30.length + 1);
       const crop = t.results.filter((r) => r.path === 'crop').length;
       const ok = t.results.length === 60 && crop === 30 && t.deepRead.length === 30 && t.deepRead.every((n) => n % 2 === 0) &&
-        t.made === 2 && t.cleanAfterEach;
+        t.made === 3 && t.cleanAfterEach;
       return { ok, detail: `crop ${crop}, deep ${t.results.filter((r) => r.path === 'deep').length}, none ${t.results.filter((r) => r.path === 'none').length}; ` +
         `deep-read ${t.deepRead.length} pages, all even: ${t.deepRead.every((n) => n % 2 === 0)}; ${t.made} canvas(es) made; every page cleaned up after each read: ${t.cleanAfterEach}; ${t.results.length} pages in ${t.ms} ms` };
+    } },
+);
+
+/* WO-4.4: the labels on a build of 30, as generated. `want(i)` is whether page i + 1 should look blank. */
+const pct = (f) => `${(f * 100).toFixed(2)} %`;
+function blankCheck(n, want) {
+  return async (libs) => {
+    const built = await classBuild(libs, n);
+    const t = await tallyRead(libs, built.bytes.slice(), CLASS_30.length);
+    const blank = t.results.map((r) => looksBlank(r.histogram));
+    const ink = t.results.map((r) => inkFraction(r.histogram));
+    const wrong = blank.map((b, i) => (b === want(i) ? null : i + 1)).filter((x) => x !== null);
+    const sections = splitPages(t.results.map((r) => (r.path === 'seen' ? { seen: true } : r.text)));
+    const on = labelBlanks(sections, blank), off = labelBlanks(sections, null);
+    const lengths = (list) => list.map((s) => s.perPage.length).join();
+    const same = lengths(on) === lengths(off) && on.every((s, i) => s.from === off[i].from && s.to === off[i].to);
+    const total = on.reduce((sum, s) => sum + s.perPage.length, 0);
+    const range = (list) => (list.length ? `${pct(Math.min(...list))}–${pct(Math.max(...list))}` : 'none');
+    const ok = wrong.length === 0 && sections.length === 30 && same && total === t.results.length && t.cleanAfterEach && t.made === 2;
+    return { ok,
+      detail: `${t.results.length} pages; looks blank: ${blank.filter(Boolean).length}; mislabelled pages [${wrong.join(', ')}]; ` +
+        `ink below grey 192 on the pages that should look blank ${range(ink.filter((_, i) => want(i)))}, on the rest ${range(ink.filter((_, i) => !want(i)))}; ` +
+        `${sections.length} sections, ${total} pages in them, the same with labels on and off: ${same}; ` +
+        `each page drawn once at ${BLANK_DPI} dpi and cleaned up: ${t.cleanAfterEach}; ${t.made} canvas(es) made; ${t.ms} ms` };
+  };
+}
+
+CHECKS.push(
+  { id: 'blank-labels-class-30', label: 'Blanks labelled: on the 2-page field-test build every back looks blank and no cover does; on the 1-page build every padding blank does',
+    run: async (libs) => {
+      const two = await blankCheck(2, (i) => i % 2 === 1)(libs);
+      const one = await blankCheck(1, (i) => i % 2 === 1)(libs);
+      return { ok: two.ok && one.ok, detail: `2-page: ${two.detail} | 1-page: ${one.detail}` };
     } },
 );
 
@@ -947,13 +993,18 @@ CHECKS.push(
 let readCanvas = null;       // the crop canvas the panel hands every run; readScan() makes the deep one
 let readBusy = false;
 
-/* What the panel shows and the JSON says: counts by path, codes by page, never a name. */
+/* What the panel shows and the JSON says: counts by path, codes by page, never a name. Since WO-4.4,
+   each page's ink (the share of it darker than grey 192, blank.js) and whether it looks blank, and the
+   count of pages that do. A label only: every page is listed and counted, blank or not. */
 function endToEnd(results, expected, deepRan, ms) {
   const counts = { crop: 0, deep: 0, seen: 0, none: 0 };
   for (const r of results) counts[r.path]++;
+  const perPage = results.map((r) => ({ page: r.page, path: r.path, code: codeOf(r.text),
+    ink: +(inkFraction(r.histogram) * 100).toFixed(3), blank: looksBlank(r.histogram) }));
   return {
     pages: results.length, expected, covers: coversFound(results.map((r) => r.text)), deepRan, counts, ms,
-    perPage: results.map((r) => ({ page: r.page, path: r.path, code: codeOf(r.text) })),
+    blank: perPage.filter((p) => p.blank).length,
+    perPage,
   };
 }
 
@@ -966,18 +1017,26 @@ function showEndToEnd(report) {
   line(`${report.pages} pages · ${report.covers} cover${report.covers === 1 ? '' : 's'} found of ${report.expected} expected · ${(report.ms / 1000).toFixed(1)} s`);
   line(`Read on the crop: ${counts.crop} · on the deep pass: ${counts.deep} · seen, not read: ${counts.seen} · nothing on any path: ${counts.none}`);
   line(deepRan ? 'The crop found fewer covers than expected, so the deep pass read every page it found nothing on.' : 'The crop found every cover expected, so the deep pass did not run.');
+  line(`Labelled blank: ${report.blank} of ${report.pages} pages (ink under 0.5 % of the page). Every page is kept; a blank is only labelled.`);
   const list = document.createElement('div'); list.className = 'scan-pages';
   for (const p of report.perPage) {
     const r = document.createElement('div'); r.className = 'row';
-    r.dataset.page = String(p.page); r.dataset.path = p.path;
+    r.dataset.page = String(p.page); r.dataset.path = p.path; r.dataset.blank = String(p.blank);
     const main = document.createElement('div'); main.className = 'row-main';
     const n = document.createElement('div'); n.className = 'row-name';
     n.textContent = `Page ${p.page}${p.code ? ` · ${p.code}` : ''}`;
-    main.append(n);
+    const sub = document.createElement('div'); sub.className = 'row-sub';
+    sub.textContent = `ink ${p.ink.toFixed(2)} %`;
+    main.append(n, sub);
     const b = document.createElement('span');
     b.className = `badge ${p.path === 'none' ? 'badge-neutral' : p.path === 'seen' ? 'badge-warn' : 'badge-ok'}`;
     b.textContent = p.path === 'none' ? 'no code' : p.path === 'seen' ? '⚠ seen, not read' : `✓ ${p.path}`;
-    r.append(main, b);
+    r.append(main);
+    if (p.blank) {
+      const k = document.createElement('span'); k.className = 'badge badge-neutral'; k.textContent = 'blank';
+      r.append(k);
+    }
+    r.append(b);
     list.append(r);
   }
   box.append(list);
@@ -1019,7 +1078,7 @@ async function readEndToEnd(file) {
     out.textContent = JSON.stringify(report, null, 2);
     out.classList.remove('hidden');
     out.dataset.state = 'done';
-    status.textContent = `✓ Read ${report.pages} pages: ${report.covers} of ${report.expected} covers (crop ${report.counts.crop}, deep ${report.counts.deep}), ${report.counts.seen} seen, not read.`;
+    status.textContent = `✓ Read ${report.pages} pages: ${report.covers} of ${report.expected} covers (crop ${report.counts.crop}, deep ${report.counts.deep}), ${report.counts.seen} seen, not read; ${report.blank} labelled blank.`;
   } catch (e) {
     out.dataset.state = 'error';
     status.textContent = `✕ That file could not be read as a PDF (${e.name}: ${e.message}). Nothing was kept.`;

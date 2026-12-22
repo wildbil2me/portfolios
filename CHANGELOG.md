@@ -9,6 +9,16 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Blank pages labelled, never dropped — 2026-12-22
+
+- Blank pages labelled, never dropped (WO-4.4, rubricPrint §5): `core/logic/blank.js` — `looksBlank()`
+  (under 0.5 % of the page darker than grey 192, at 50 dpi; chosen from the field-test scans) and
+  `labelBlanks()`, which gives each section a `perPage` list with `blank: true` where a page looks blank.
+  `readScan()` reports each page's grey histogram, drawn whole at 50 dpi on the crop pass from the page
+  already open. `classify()` carries `perPage` through and judges nothing by it. On both field-test scans
+  every back is labelled blank and no cover or written page is. A test fails on any filter or skip on a
+  blank page in `app/`. The PDF check page shows each page's ink and a blank badge. Service worker v44.
+
 ### A cover seen but not read — 2026-12-22
 
 - When the deep pass decodes nothing on a page but sees a QR code's three finder squares in an L

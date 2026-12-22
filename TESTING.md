@@ -3277,6 +3277,106 @@ WO-4.5's to name.*
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/split.test.mjs` to
 see the checks by name. Pass: none prints `FAIL`.
 
+### WO-4.4 — Every page kept, blanks labelled
+
+**The threshold** (`app/core/logic/blank.js`): a page looks blank when **under 0.5 %** of it is darker
+than **grey 192**, on the whole page drawn at **50 dpi**. Chosen from the two field-test scans, whose pages
+are: 30 covers (stamp, code, two printed lines; two with pen drawn round the code), 30 duplex backs (the
+prompt's page 2: two printed lines, nothing written; checked by eye on a 40 dpi contact sheet kept outside
+the repo and since deleted), one lined sheet written on in pencil (page 15) and its blank side (page 16,
+blue rules only). Ink below grey 192 at 50 dpi, scan A / scan B:
+
+| Pages | Scan A | Scan B |
+|---|---|---|
+| The 30 printed backs (even pages but 16) | 0.269–0.301 % | 0.271–0.301 % |
+| The lined sheet's blank side (page 16) | 0.001 % | 0.002 % |
+| The 30 covers (odd pages but 15) | 0.761–0.900 % | 0.772–0.937 % |
+| The pencil page (page 15) | 1.099 % | 1.111 % |
+
+Why these numbers: below grey 160 the pencil page counted 0.07 %, less than a printed back (0.17–0.22 %),
+so a darker cut would call a page of pencil writing blank; at 24 and 36 dpi pencil averages away into the
+paper (0.12–0.19 % below 192); at 100 dpi the lined sheet's blue rules start to count (0.13–0.18 %). So
+"blank" here means nothing written and at most a few printed lines; a prompt page with more print stays
+unlabelled even when nothing is written on it, which is the safe way round.
+
+- [x] On the field-test scan, the duplex backs are labelled blank and the marked pages are not; misses are
+      recorded with the threshold in `TESTING.md`.
+      *Evidence: 2026-12-22, headless Chrome on the laptop driven over the DevTools protocol from a
+      scratch script outside the repo, on http://localhost:5178/spike/pdf-check/, the panel "Read a scan
+      end to end" with Covers expected 30; only counts, page numbers and ink figures were read back.*
+      - *`data/scan_wtoomey_2026-12-16-08-11-54.pdf`: "✓ Read 62 pages: 30 of 30 covers (crop 30, deep
+        0), 0 seen, not read; 31 labelled blank." Labelled blank: pages 2, 4, 6, … 62, every even page
+        (the 30 printed backs and the lined sheet's blank side, page 16); no odd page (no cover, not the
+        pencil page 15). 6.9 s.*
+      - *`data/scan_wtoomey_2026-12-16-08-31-22.pdf`: the same, 31 labelled blank, every even page and no
+        odd one. 6.2 s.*
+      - *The owner's run, 2026-12-22, accepted by the owner in place of a desk run: Playwright's Chrome
+        on the laptop, the same page and panel, the check page first "✓ All 34 passed."; only page
+        numbers, badges and ink figures read back. Scan A: "✓ Read 62 pages: 30 of 30 covers (crop 30,
+        deep 0), 0 seen, not read; 31 labelled blank.", every even page badged blank, no odd page, page
+        15 not blank (1.10 %); backs 0–0.30 %, odd pages 0.76–1.10 %. Scan B: the same line, the same
+        badges, page 15 1.11 %, odd pages 0.77–1.11 %. Misses: none.*
+      - *Misses: **none** on either scan at the threshold above. The margins are not wide: the highest
+        back is 0.30 % and the lowest cover 0.76 %, either side of 0.5 %. Not seen here but worth
+        knowing: a page whose only ink is a code (about half of a 0.80 in square, roughly 0.3 % of the
+        page, estimated) would be labelled blank; a real cover also carries the name block and the
+        prompt. A label is only a label: it changes no section.*
+      - *Browser check `blank-labels-class-30` (34 checks, all pass, no console message): the generated
+        2-page build, 60 pages: "looks blank: 30; mislabelled pages []", the backs 0.36 %, the covers
+        0.92–1.05 %; the 1-page build, its 30 padding blanks 0.00 %, "mislabelled pages []".*
+- [x] The page count of every section is the same with blank detection on or off (a test).
+      *Evidence: `node tools/tests/blank.test.mjs`: "the page count of every section is the same with
+      blank detection on or off (2,000 random scans of 0–60 pages, seeded)": each scan cut by
+      `splitPages()`, then `labelBlanks()` with random labels and with `null` (off): the same `from`,
+      `to`, `code` and `issue`, `perPage` one entry per page in both, every page of the scan in a section
+      in both, and `classify()` giving the same `pages`, status, reasons and flags on or off. Also "a
+      class of 30 with a blank back after every cover, and a blank cover": 30 sections of 2, all ready,
+      60 pages, identical on and off. In the browser, `blank-labels-class-30`: "30 sections, 60 pages in
+      them, the same with labels on and off: true". Mutation (run by hand, file restored and checked with
+      `diff`): `labelBlanks()` leaving blank pages out of `perPage` failed 6 checks.*
+- [x] No code path drops or skips a blank page (a grep for any filter on `blank`).
+      *Evidence: the grep is a test, `blank.test.mjs` "no code path drops or skips a blank page": every
+      `.js` / `.mjs` under `app/` but `vendor/`, comments stripped, each line naming a blank whose own
+      line or the one before has `.filter(`, `.splice(`, `.slice(`, `.shift(`, `.pop(`, `continue`,
+      `break`, `delete`, `.remove(`, `.delete(`, `.findIndex(` or `exclude`. It finds 9 lines, each listed
+      in the test with why: 2 in `app/shell/roster-csv.js` (a blank CSV row, not a page) and 7 in
+      `app/spike/pdf-check/pdf-check.js` (counting labelled pages and renders for the report). None in
+      `app/core/`. A line not on the list fails the test, and so does a listed line that no longer
+      exists; "the grep would catch a page dropped for looking blank" plants three drops and finds each.
+      Also: `blank.js` imports nothing, and neither `split.js` nor `quarantine.js` imports it or reads a
+      page's `.blank`, so a blank never starts or ends a section.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → every test file `ok`, `blank.test.mjs`, `read-scan.test.mjs`,
+      `quarantine.test.mjs`, `split.test.mjs` and `sw.test.mjs` among them, `all passed`. Conformance
+      (`--skip design/`): `0 violations · 1 warning` (the old `mockups/interface.html:96`), `PASS`.*
+
+*2026-12-22, the implementer, on the laptop. There was no thumbnail in `read-scan.js` to take the
+histogram from (the crop pass drew only the top-right crop), so each page is now also drawn whole at
+50 dpi, on the crop pass, from the page already open and before `page.cleanup()`, into one more canvas
+reused for the scan: a scan makes the crop and grey-level canvases, and the deep one only if the deep pass
+runs. Cost, same tab, scan A three times each: the crop alone (WO-4.1's panel) 6.2, 5.8, 5.6 s; the crop
+and the grey levels 6.5, 6.5, 6.2 s, about 5–12 ms a page. Sections carry `perPage: [{ page },
+{ page, blank: true }, …]` (`labelBlanks()` in blank.js, run after `splitPages()`), and `classify()`
+copies it through without reading it. Nothing on a screen yet: the review's labels are WO-4.7's.*
+
+**At the desk (🙋, optional), on the laptop, about 3 minutes:**
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/serve.mjs`. In Chrome open
+   http://localhost:5178/spike/pdf-check/ and wait for "✓ All N passed" (`blank-labels-class-30` is among
+   them). If a check fails on the first load, reload once: the old service worker may still be serving the
+   previous `read-scan.js`.
+2. Scroll to **Read a scan end to end**. Leave **Covers expected in this scan** at **30**.
+3. In **The scanned PDF**, choose `data/scan_wtoomey_2026-12-16-08-11-54.pdf`.
+4. Wait for "✓ Read 62 pages: 30 of 30 covers (crop 30, deep 0), 0 seen, not read; 31 labelled blank."
+5. Pass: **31 labelled blank**, and in the list every even page has a grey **blank** badge and no odd page
+   does. Each row shows its ink under the page number; a back reads about 0.27–0.30 %, a cover 0.76–0.94 %.
+   If a page is labelled wrongly, write "page n, ink x %, what is on it" here (never whose it is).
+6. Optionally the same with `data/scan_wtoomey_2026-12-16-08-31-22.pdf`.
+7. Nothing to clean up: the file is read in the tab and never kept.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/blank.test.mjs` and
+`read-scan.test.mjs` to see the checks by name. In a browser, the row `blank-labels-class-30`.
+
 ### WO-4.5 — Quarantine, don't refuse
 
 - [x] Each reason has a test, and the tests pass. *(Revised and re-verified 2026-12-16.)*

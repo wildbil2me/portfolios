@@ -100,8 +100,9 @@
    class PDF lives in the page as a blob: address, never in this cache. v42 (WO-4.2): reading a scan, the
    crop first and then the deep pass, core/pdf/read-scan.js, on the list before any screen imports it. v43
    (WO-4.12): a cover seen but not read, core/pdf/finders.js and the `seen` path in read-scan.js, and
-   the cover_unread section in core/logic/split.js and quarantine.js. */
-const CACHE = 'portfolios-shell-v43';
+   the cover_unread section in core/logic/split.js and quarantine.js. v44 (WO-4.4): blanks labelled,
+   core/logic/blank.js, each page's grey levels in read-scan.js, and perPage carried by quarantine.js. */
+const CACHE = 'portfolios-shell-v44';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -185,6 +186,7 @@ const SHELL = [
   './core/logic/split.js',
   './core/logic/quarantine.js',
   './core/logic/print-record.js',
+  './core/logic/blank.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',

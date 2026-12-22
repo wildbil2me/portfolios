@@ -21,7 +21,8 @@
     classify(sections, roster, assignments, prints)
 
   sections     splitPages()'s answer (split.js): [{ from, to, code: { studentId, assignmentId } | null,
-               issue? }], in page order.
+               issue? }], in page order, or the same labelled by blank.js's labelBlanks() (WO-4.4),
+               which adds `perPage`.
   roster       the roster snapshot (core-contract.md § 2a): { classes, students: [{ id, first, last,
                folderId }] }. `students` INCLUDES DROPPED STUDENTS, so only `students` is read: a student
                is unknown when their id is in it nowhere, never when they are on no current class.
@@ -33,10 +34,14 @@
                who was printed and is missing from the scan. [] when nothing was printed.
 
     → one entry per section, in the same order, each a new plain object:
-        { from, to, pages, code, status, reasons, flags, printed, norm, reason?, swallowed? }
+        { from, to, pages, code, status, reasons, flags, printed, norm, reason?, swallowed?, perPage? }
 
         from, to, code  as split.js gave them (code copied, never the same object)
-        pages           to - from + 1
+        pages           to - from + 1, every page, blank or not
+        perPage         only when the section had it (labelBlanks()): copied, one entry per page with
+                        `blank: true` where the page looks blank. Carried for the review to show, and
+                        read by nothing here: a blank page counts as a page in every rule below, and
+                        no judgement changes with blank detection on or off (WO-4.4).
         status          'ready' | 'unresolved'; ready exactly when `reasons` is empty
         reasons         every reason that holds, in REASONS order below; [] on a ready section
         reason          only on an unresolved section: reasons[0], the one the run record keeps
@@ -154,6 +159,10 @@ function checkInputs(sections, roster, assignments, prints) {
     if (s.code === null && !('issue' in s)) {
       throw new TypeError(`section ${i + 1}: a section with no code carries split.js's issue`);
     }
+    if ('perPage' in s && (!isArray(s.perPage) || s.perPage.length !== s.to - s.from + 1
+      || s.perPage.some((p, k) => !p || p.page !== s.from + k))) {
+      throw new TypeError(`section ${i + 1}: perPage has one entry per page, from ${s.from} to ${s.to}, in order`);
+    }
   });
   if (!roster || !isArray(roster.students)) throw new TypeError('the roster snapshot has a students array');
   if (!isArray(assignments)) throw new TypeError(`assignments are an array, not ${typeof assignments}`);
@@ -263,6 +272,7 @@ export function classify(sections, roster, assignments, prints) {
       out.status = 'unresolved';
       out.reason = out.reasons[0];
     }
+    if (s.perPage) out.perPage = s.perPage.map((p) => ({ ...p }));
     return out;
   });
 }
