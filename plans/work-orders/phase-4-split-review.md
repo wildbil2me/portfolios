@@ -45,10 +45,11 @@ renders the smallest thing it can, into one reused canvas, and releases each pag
 | 5 | [WO-4.5](#wo-45--quarantine-dont-refuse) Quarantine, don't refuse | M | 🚩 | WO-4.3 |
 | 6 | [WO-4.6](#wo-46--the-arithmetic-on-screen) The arithmetic on screen | S | 🚩 | WO-4.5, WO-4.7 |
 | 7 | [WO-4.7](#wo-47--the-review-screen) The review screen | M | | WO-4.2, WO-4.5 |
-| 8 | [WO-4.8](#wo-48--move-merge-split-assign) Move, merge, split, assign | L | | WO-4.7 |
+| 8 | [WO-4.8](#wo-48--move-merge-split-assign) Move, merge, split, assign | L | | WO-4.7, WO-4.12 |
 | 9 | [WO-4.9](#wo-49--mixed-classes-and-assignments-in-one-scan) Mixed classes and assignments in one scan | S | | WO-4.7 |
 | 10 | [WO-4.10](#wo-410--memory-measured-and-said) Memory, measured and said | S | | WO-4.2, WO-4.7 |
 | 11 | [WO-4.11](#wo-411--already-filed-shown-as-2) Already filed, shown as `(2)` | S | | WO-4.7 |
+| 12 | [WO-4.12](#wo-412--a-cover-seen-but-not-read) A cover seen but not read | S | | WO-4.2 |
 
 *WO-4.3 and WO-4.5 are pure logic and can be built as soon as WO-3.1 exists, in parallel with Phase 3's
 screens; they are tested on lists of per-page results, with no scan.*
@@ -156,14 +157,9 @@ miss would spend the expensive pass on the large majority of the stack"). So, as
    teacher fixes it by hand with WO-4.8's move, split and assign. **There is no "Look harder" button**
    (decided 2026-12-16; easy to add if testers ask for it).
 
-**Open, to decide before this is built: a cover seen but not read** (added 2026-12-16). A cover whose code
-is never decoded joins the previous student's section. WO-4.5 can only guess at that from length
-(`may_hold_missing`, a soft flag, because an absent student next to a long writer looks the same). The
-direct signal is here: a page where the deep pass sees a QR code's finder squares, or the cover's stamped
-layout, but can't decode it. Reported as such (say `path: 'seen'`, no text), it could start a section that
-WO-4.3 marks `unreadable_payload`, which is held. That would replace the length guess with evidence. Not yet
-a deliverable: what counts as "seen", and its false positives on students' own pictures, need the
-field-test scan.
+**A cover seen but not read** (opened here 2026-12-16): decided by the owner 2026-12-21, and split out as
+[WO-4.12](#wo-412--a-cover-seen-but-not-read) so this reader, which the rest of the phase waits on, is not
+held up by tuning a detector. Here `path` has no `'seen'`.
 
 **Reference.** WO-3.4's `readCode()` and `CROP`; rubricPrint `tools/split.mjs` (the two passes and when the
 second runs) and `tools/lib/pdf.mjs`; the field-test record above.
@@ -377,7 +373,8 @@ app was unsure of, and confirms it.
 
 ## WO-4.8 — Move, merge, split, assign
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** L · **Depends on** WO-4.7
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** L · **Depends on** WO-4.7, WO-4.12 (for the confirm
+step, added 2026-12-21)
 **Closes roadmap** Phase 4 → "Move pages between sections, merge, split, assign an unresolved range to a
 student."
 
@@ -397,6 +394,12 @@ sheet can never be filed.
   or to any section; merge two neighbours; split a section at a page; assign an unresolved section to a
   student from the roster (searchable by name); exclude a section (kept in the arithmetic as unresolved,
   never filed). Undo for the last change.
+- **Confirm a cover seen but not read** (added 2026-12-21, from WO-4.12; as ZipGrade does). A
+  `cover_unread` section is labelled "Cover found, code unreadable" and shows its first page's **name
+  block** cropped (qr-spec.md § 5: x 0.50–5.50, y 0.30–1.21 in, padded 0.3 in on every side, because Fit
+  to printable area moves the stamp up to 0.3 in). Under it: **the students missing from this scan first**,
+  one button each; then the roster search; then **"Not a cover"**, which merges the section into the one
+  before it. The student id is in the crop, so two students who share a name can be told apart.
 - `tools/tests/review.test.mjs`: every operation keeps `tally()` balanced; assigning re-runs the checks;
   nothing is mutated.
 
@@ -405,6 +408,9 @@ sheet can never be filed.
 - [ ] An unresolved range assigned to a student becomes ready only if WO-4.5's checks pass for them.
 - [ ] Moving two pages to the previous section updates both sections' counts, names and flags.
 - [ ] Undo restores the previous sections exactly.
+- [ ] A `cover_unread` section shows the whole name block, name, class and id, on a cover printed at 92%
+      (Fit to printable area), and lists the students missing from the scan before any other.
+- [ ] "Not a cover" merges a `cover_unread` section into the one before it, and `tally()` balances.
 - [ ] `node tools/test.mjs` passes.
 
 ---
@@ -514,3 +520,55 @@ the app cannot list the folder (DESIGN.md § Direction; data-model.md § Filings
 - [ ] With none, there is no suffix.
 - [ ] The suffix is computed from the record only; no request goes to Drive (the network panel).
 - [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-4.12 — A cover seen but not read
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.2 · *opened in WO-4.2 2026-12-16;
+decided by the owner and split out 2026-12-21*
+**Closes roadmap** Phase 4 → part of "🚩 Quarantine, don't refuse: unreadable code …", with evidence in place
+of a guess.
+
+**Why it exists.** A cover whose code is never decoded would join the previous student's section, and
+WO-4.5 can only guess at that from length (`may_hold_missing`, a soft flag, because an absent student next
+to a long writer looks the same). The direct signal is a page where the deep pass sees a QR code's finder
+squares but can't decode it. Reported as `path: 'seen'`, with no text, it starts a section held as
+`cover_unread`, and the teacher confirms whose it is from the cover's name block, shown cropped, as ZipGrade
+does (WO-4.8).
+
+**A false "seen" costs one click, not a misfiling.** A student's drawing taken for a code shows up as a held
+section whose crop is plainly not a name, and "Not a cover" merges it back (WO-4.8). So the rule leans
+towards catching a real cover, and a miss still falls back on the length flag. That is also why this is its
+own work order: WO-4.2, which the rest of the phase waits on, is not held up by tuning a detector, and if
+this slips, Ship 1 still has the length flag.
+
+**Reference.** WO-4.2's `readScan()` and its deep pass; `app/core/logic/split.js` (WO-4.3) and
+`quarantine.js` (WO-4.5); qr-spec.md § 5 (the name block, for WO-4.8); the field-test scan kept in `data/`.
+
+**Deliverables**
+- **`path: 'seen'`** in `readScan()`: only the deep pass reports it, on a page where it found no code but
+  did find a QR code's three finder squares (the 1:1:3:1:1 run pattern, in an L). It lives in
+  `app/core/pdf/` with no new library; if one is needed after all, docs/libraries.md changes in the same
+  change. `text` is null.
+- **The split takes it** (`split.js`, `quarantine.js`): a page marked seen (`splitPages` accepts
+  `{ seen: true }` beside a string or null) starts a section with no code and the issue `cover_unread`, so
+  the pages after it are not handed to the previous student. `quarantine.js` holds it as it holds
+  `unreadable_payload`. Their tests gain the case, and docs/data-model.md's list of reasons gains the name.
+  It is its own reason, not `unreadable_payload` (a code that decoded but breaks qr-spec.md § 1), because
+  WO-4.8 shows the name crop for it.
+- On `/spike/pdf-check/`: the count of `seen` pages beside the count on each path.
+
+**Out of scope**
+- The confirm step on screen (WO-4.8). Changing the crop window, the deep pass or its resolution (WO-4.2).
+
+**Acceptance**
+- [ ] A cover whose code's data is defaced but whose three finder squares are intact comes back
+      `path: 'seen'` with `text` null. A page with no code at all comes back `none`, and a decoded cover
+      keeps `crop` or `deep`.
+- [ ] `seen` is reported only by the deep pass: with `expected` met by the crop, no page is `seen`.
+- [ ] `splitPages` starts a `cover_unread` section at a seen page, and the pages after it stay in that
+      section. `classify()` holds it, never ready. `tally()` still balances.
+- [ ] 🙋 On the field-test scan, the work pages give no `seen`, or each one that does is listed in
+      `TESTING.md` with what the page shows.
+- [ ] `node tools/test.mjs` passes, and the seam check passes.
