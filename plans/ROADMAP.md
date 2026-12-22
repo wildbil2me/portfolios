@@ -67,10 +67,10 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 3 | Print cover sheets | ✅ DONE — 2026-12-21 | 10/10 `[██████████] 100%` |
 | 4 | Split & review a scan | 🔨 IN PROGRESS | 3/11 `[███░░░░░░░] 27%` |
 | 5 | File to Drive | 🔨 IN PROGRESS | 0/9 `[░░░░░░░░░░] 0%` |
-| 6 | Assignments & make-up | ⬜ NOT STARTED | 0/8 `[░░░░░░░░░░] 0%` |
+| 6 | Assignments & make-up | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **50/94 `[█████░░░░░] 53%`** |
+| | | **Overall** | **50/95 `[█████░░░░░] 53%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -404,6 +404,10 @@ spent.
       a subfolder per class by default, each student's folder named by a pattern the teacher sets for the
       year (likely name and graduation year); never two folders for one student, and every name matches
       back to its student in Set up folders….
+- [ ] **A print already confirmed can't be confirmed again by accident** *(added 2026-12-21, the owner's
+      call, from WO-3.12's close)*: after I printed it, Make the PDF stays offered, and a second confirm
+      writes a second print record with no `reprintOf`. A second confirm either asks first or goes through
+      the reprint path with `reprintOf`.
 
 ---
 
