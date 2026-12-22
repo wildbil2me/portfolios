@@ -31,6 +31,13 @@
   how long it took, and for the run the hit rate against the field-test build's 30 codes, the time and
   the memory (scan-report.js adds it up). It shows codes, never names. Its checks, scan-read-class-30
   and scan-read-synthetic, run the same reader on the generated build and on a synthetic JPEG scan.
+  WO-4.2's "Read a scan end to end" panel reads a scanned PDF, chosen in input#readFile, with core/pdf/
+  read-scan.js: the crop on every page, then the 200 dpi deep pass on the pages the crop found nothing
+  on, only if fewer covers than input#readExpected were found. It shows the count read on each path and
+  one row per page (code, never a name). Its checks (read-scan-*) build fictional scans with pdf-lib
+  (shrunk as "Fit to printable area" does, saved sideways with a /Rotate, a cover upside down, a code
+  moved out of the window, a make-up scan) and read them with the real pdf.js, counting renders,
+  cleanups and canvases made.
   WO-3.10's (stamp-areas-clean, -name-line, -corner-image, -page-1-only) run core/pdf/stamp-areas.js on
   three fictional prompts, before stamping: clean, with a "Name:" line at the top left, and with a
   picture in the top-right corner; each detail gives what was found, the verdict the Print screen acts on
@@ -44,6 +51,10 @@
   data-preflight ("pass" or "fail") and data-bytes say what was built.
   The scan panel: pre#scanResult's data-state is "idle", "reading", "done" or "error"; when "done", its
   text is scan-report.js's report as JSON. div#scanReport holds one div.row per page, data-page set.
+  The end-to-end panel: pre#readResult's data-state is "idle", "reading", "done" or "error"; when
+  "done", its text is JSON, { pages, expected, covers, deepRan, counts: { crop, deep, none }, ms,
+  perPage: [{ page, path, code }] }. div#readReport holds one div.row per page, data-page and data-path
+  set.
 
   Its style is the spike pages' copy of the style book (../spike.css).
 -->
@@ -112,6 +123,23 @@
     <p class="status" id="scanStatus">No scan read yet. It expects the field-test build's 30 codes, for assignment a_k3j9x0q2mz.</p>
     <div id="scanReport"></div>
     <pre class="log hidden" id="scanResult" data-state="idle"></pre>
+  </section>
+
+  <section class="panel" id="readPanel">
+    <h2>Read a scan end to end: the crop, then the deep pass</h2>
+    <p>The splitter's reader (WO-4.2): every page through the crop window, and, only if that found fewer covers than expected, the whole page at 200 dpi for each page the crop found nothing on. The counts show how many pages each path read. The file is read in this tab only, never uploaded or kept; closing the tab forgets it. Codes are shown, never names.</p>
+    <div class="field">
+      <label class="field-label" for="readExpected">Covers expected in this scan</label>
+      <input class="field-input" type="number" id="readExpected" min="0" step="1" value="30" inputmode="numeric" autocomplete="off">
+      <span class="field-hint">The covers printed and not yet filed. 30 for a field-test scan. If the crop finds fewer, the deep pass runs.</span>
+    </div>
+    <div class="field">
+      <label class="field-label" for="readFile">The scanned PDF</label>
+      <input class="scan-file" type="file" id="readFile" accept=".pdf,application/pdf">
+    </div>
+    <p class="status" id="readStatus">No scan read yet.</p>
+    <div id="readReport"></div>
+    <pre class="log hidden" id="readResult" data-state="idle"></pre>
   </section>
 
   <section class="panel">

@@ -3127,6 +3127,112 @@ http://localhost:5178/spike/pdf-check/. Fictional names only: the build's class 
 as above: the rows `scan-read-class-30` and `scan-read-synthetic`, then any PDF dropped on "Read a scan";
 pre#scanResult holds the report as JSON once its data-state is "done".
 
+### WO-4.2 — Read every page: the crop first, then the deep pass
+
+- [x] A test page shrunk to 92% about its centre, as Fit to printable area does, is read on the crop path.
+      So is one shrunk to 90%, as margin.
+      *Evidence: Node, `node tools/tests/read-scan.test.mjs`: "a cover shrunk to 92 % about its centre (Fit
+      to printable area) is read on the crop path" and the same at 90 % (the stand-in draws the real symbol
+      at the shrunk place and size, decoded by the vendored jsQR), plus one at the field test's worst
+      measured landing (x 7.07, y 0.51 in, 0.74 in across). Browser, real pdf.js, headless Chrome on
+      http://localhost:5178/spike/pdf-check/: `read-scan-fit-92` and `read-scan-fit-90` pass, "paths
+      1:crop(K7M3QX) 2:none 3:crop(J4R8TW) 4:none 5:crop(P2X9HD) 6:none; deep-read pages []". The fixture's
+      code, read alone, sits at x 7.06–7.79, y 0.72–1.45 in (92 %) and x 6.99–7.72, y 0.82–1.54 in (90 %).*
+- [x] A page saved sideways (11 × 8.5 in with a rotation in the file, as the copier writes it) is read on
+      the crop path.
+      *Evidence: Node, "a page saved sideways (792 × 612 pt, /Rotate 90)" and "/Rotate 270" each "is read
+      upright on the crop path", the crop rendered 893 × 990 px. Browser: `read-scan-sideways-90` and
+      `read-scan-sideways-270` pass with three covers on the crop; the fixture pages are view 0 0 792 612
+      with rotate 90 / 270 (pdf.js's own page.view and page.rotate), and the code is found at x 7.30–8.10,
+      y 0.30–1.10 in. `read-scan-synthetic-fit-sideways`: WO-4.1's synthetic JPEG scan, shrunk to 92 % and
+      saved sideways, also 3 of 3 on the crop, nothing deep-read.*
+- [x] With `expected` met by the crop, no page is deep-read (every `path` is `crop` or `none`). With one
+      cover short, only the pages the crop found nothing on are deep-read.
+      *Evidence: Node, "expected met by the crop: no page is deep-read" (paths `crop none crop none crop
+      none`, no 200 dpi render on any page) and "one cover short …: only the pages the crop found nothing
+      on are deep-read" (200 dpi renders on pages 2, 3, 4 and 6 only, never 1 or 5, each the whole page
+      at 1700 × 2200 px). Browser: every crop check reports "deep-read pages []" and 1 canvas made;
+      `read-scan-deep` reports "deep-read pages [2, 3, 4, 5, 6]" with page 1 read on the crop.*
+- [x] A cover fed upside down, and one whose code was moved outside the crop window, are found by the deep
+      pass and marked `deep`.
+      *Evidence: Node, "a cover fed upside down, and one whose code was moved outside the crop window, are
+      found by the deep pass and marked deep". Browser, `read-scan-deep`: Joy's cover turned 180° and
+      Łukasz's drawn 4 in lower (readCode() alone finds nothing on either), 3 expected: "1:crop(K7M3QX)
+      2:none 3:deep(J4R8TW) 4:none 5:deep(P2X9HD) 6:none". The panel, driven the same way with a class of
+      three and one cover upside down: "✓ Read 6 pages: 3 of 3 covers (crop 2, deep 1)."*
+- [x] A make-up scan (fewer covers than expected) deep-reads only its pages with no code, and finds every
+      cover on them.
+      *Evidence: Node, "a make-up scan (2 covers of 5 expected) deep-reads only its pages with no code, and
+      finds every cover on them" (paths `deep none crop none none`, page 3, read on the crop, never
+      deep-read). Browser, `read-scan-make-up`: Joy's copy upside down then Nguyễn's, 5 expected: "1:deep
+      (J4R8TW) 2:none 3:crop(K7M3QX) 4:none; deep-read pages [1, 2, 4]".*
+- [x] One crop canvas and one deep canvas are created per scan, whatever its length, and every page is
+      cleaned up after it's read (a test counts both).
+      *Evidence: Node, with OffscreenCanvas replaced by a counting stand-in: a 3-page and a 50-page scan
+      that need the deep pass each make 2 canvases, read every page once per pass and call `cleanup()` on
+      every page twice (once after each read); a scan the crop satisfies makes 1; a crop canvas handed in
+      is reused and only the deep one is made; a read that throws still cleans its page up and destroys
+      the document. Browser, real pdf.js, `read-scan-class-30-memory`: the 60-page build, 31 expected,
+      "crop 30 … deep-read 30 pages, all even … 2 canvas(es) made; every page cleaned up after each read:
+      true; 60 pages in 31485 ms".*
+- [x] `CROP` is unchanged (x 0.65–1.00, y 0.00–0.30): a test holds it to qr-spec.md § 4.
+      *Evidence: `read-scan.test.mjs` "CROP is unchanged, x 0.65–1.00, y 0.00–0.30, and is what qr-spec.md
+      § 4 says on paper": it reads the Crop window row of docs/qr-spec.md, parses its fractions, and
+      compares them with `CROP` (and with the literal values; `CROP` frozen). `read-code.js`'s `CROP` line is
+      untouched in the diff.*
+- [x] 🙋 On the laptop, a real scan of a class at the copier's defaults is read end to end. Every cover is
+      found, and the counts per path are recorded in `TESTING.md` (a re-read of a field-test scan kept in
+      `data/` will do).
+      *2026-12-22, run on the laptop by Claude in the Playwright-driven Chromium at the owner's request
+      (steps below; only the status lines were read back, no screenshot, no code recorded). Page checks
+      first: "✓ All 32 passed", no console error. Scan `data/scan_wtoomey_2026-12-16-08-11-54.pdf`:*
+      - *Expected 30: "✓ Read 62 pages: 30 of 30 covers (crop 30, deep 0)." · crop 30 · deep 0 · nothing 32
+        · 18.1 s · "the deep pass did not run". Pass.*
+      - *Expected 31: "✓ Read 62 pages: 30 of 31 covers (crop 30, deep 0)." · crop 30 · deep 0 · nothing 32
+        · 110.3 s · "The deep pass: page …" shown while it ran, over the 32 pages with nothing. Pass.*
+      - *The deep pass on real paper cost about 92 s for 32 pages, about 2.9 s a page, against the ~1 s a
+        page estimated from the fictional scans. For WO-4.10.*
+      *Accepted by the owner, 2026-12-22.*
+- [x] `node tools/test.mjs` passes, and the seam check passes.
+      *Evidence: `node tools/test.mjs` → `check-core.mjs: 14 file(s) under app/core/`, every test file `ok`
+      (`read-scan.test.mjs` and `sw.test.mjs` among them), `all passed`, exit 0. Conformance
+      (`--skip design/`): `0 violations · 1 warning` (the old `mockups/interface.html:96`), `PASS`.*
+
+*2026-12-21, the implementer, on the laptop. Node cannot render with pdf.js, so each line has a Node test
+with a stand-in page (which draws the real symbol and decodes it with the vendored jsQR) and a browser
+check on `/spike/pdf-check/` with the real pdf.js on PDFs built there with pdf-lib, read in headless Chrome
+over the DevTools protocol from a scratch script outside the repo: 32 checks, `state: pass`, no console
+error or exception (only Chrome's notice that `apple-mobile-web-app-capable` is deprecated, which the
+page already gave). Mutations in Node, each run by hand and the file restored after: the deep pass on
+every scan failed 5 checks; on every page, 5; no cleanup after a crop read, 4; a new deep canvas per page,
+3; no 180° tries, 1 (the order check: in the Node test jsQR read the upside-down cover on the unturned
+tries, so the turn is a second chance, not what finds it there). A deep page takes about 1 s in Chrome (the four tries at 200 dpi), so a
+class scan one cover short spends about 30 s on the deep pass; WO-4.10 measures and says it.*
+
+**At the desk (🙋), on the laptop, about 5 minutes:**
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/serve.mjs`. In Chrome open
+   http://localhost:5178/spike/pdf-check/ and wait for the checks to finish ("✓ All N passed").
+2. Scroll to **Read a scan end to end: the crop, then the deep pass**. Leave **Covers expected in this
+   scan** at **30**.
+3. In **The scanned PDF**, choose a field-test scan from `data/` (for example
+   `data/scan_wtoomey_2026-12-16-08-11-54.pdf`).
+4. Wait for "✓ Read 62 pages: X of 30 covers (crop C, deep D)."
+5. Pass: **30 of 30 covers**. Write down the three counts from the second line under it ("Read on the crop:
+   C · on the deep pass: D · nothing on any path: N") and the time on the first line, and add them here.
+   C + D + N is the page count. On the field-test scans the crop alone read 30 of 30, so expect C = 30,
+   D = 0 and "the deep pass did not run".
+6. To see the deep pass on real paper, choose the same file again with **Covers expected** at **31**: the
+   crop finds 30, one short, so every page without a code is read whole. Pass: still 30 covers, D = 0
+   (there is no 31st), and the status shows "The deep pass: page …" while it runs. Note the time.
+7. Nothing to clean up: the file is read in the tab and never kept. Don't copy the scan or the panel's
+   codes anywhere in the repo.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/read-scan.test.mjs`
+to see the checks by name. In a browser, as above: the rows `read-scan-fit-92`, `-fit-90`,
+`-sideways-90`, `-sideways-270`, `-synthetic-fit-sideways`, `-deep`, `-make-up` and `-class-30-memory`.
+pre#readResult holds the panel's result as JSON once its data-state is "done".
+
 ### WO-4.3 — The boundary rule
 
 - [x] Every section starts at a page with a code, or is the leading section.

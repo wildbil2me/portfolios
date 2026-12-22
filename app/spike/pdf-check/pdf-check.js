@@ -9,9 +9,10 @@
 import { loadPdfLibs, PARTS } from '../../shell/libs.js';
 import { stampCopy, SYMBOL, NAME_BLOCK } from '../../core/pdf/stamp.js';
 import { readCode } from '../../core/pdf/read-code.js';
+import { readScan, coversFound } from '../../core/pdf/read-scan.js';
 import { preflight } from '../../core/pdf/preflight.js';
 import { buildClassPdf } from '../../core/pdf/class-pdf.js';
-import { buildPayload } from '../../core/logic/payload.js';
+import { buildPayload, readPayload } from '../../core/logic/payload.js';
 import { encodeQr } from '../../core/logic/qr-encode.js';
 import { scanReport, summaryLines } from './scan-report.js';
 import { checkStampAreas, stampAreaProblems } from '../../core/pdf/stamp-areas.js';
@@ -744,6 +745,268 @@ CHECKS.push(
       return { ok, detail: `${reportDetail(r)} Names shown: ${leaked.length ? leaked.join(', ') : 'none'}.` };
     } },
 );
+
+/* ── WO-4.2: reading a scan end to end, the crop first, then the deep pass ─────────────────────
+
+   core/pdf/read-scan.js's readScan(), with the real pdf.js, on fictional scans made here with pdf-lib.
+   Each page of a source PDF is redrawn onto a new page (reshape()) as a copier or a feeder would leave
+   it:
+     { fit: s }      shrunk to s about the page's centre, as "Fit to printable area" does
+     'sideways-90'   saved sideways: a 792 × 612 pt page with /Rotate 90, the content drawn turned so the
+     'sideways-270'  page shows upright, as the school copier writes its scans (field test 2026-12-16)
+     'upside-down'   the page turned 180°: the code lands at x 0.40–1.20, y 9.90–10.70 in, out of the crop
+     'moved-down'    the page drawn 4 in lower: the code lands at y 4.30–5.10 in, below the crop's 3.30
+   Every check reads through tallyLibs(), a pdf.js that counts each page's getPage(), render() (by dpi:
+   300 is the crop, 200 the deep pass) and cleanup(), with OffscreenCanvas counted while it runs, so
+   the detail names which pages each pass read and how many canvases the scan made.
+
+     read-scan-fit-92, -fit-90    the class of three, every page shrunk: 3 covers on the crop, no deep read
+     read-scan-sideways-90, -270  the class of three, every page saved sideways: 3 covers on the crop
+     read-scan-synthetic-fit-sideways  WO-4.1's synthetic JPEG scan (grey paper, 0.4° tilt), every page
+                                  then shrunk to 92 % and saved sideways: 3 covers on the crop
+     read-scan-deep               Joy's cover upside down and Łukasz's moved down, 3 expected: the crop
+                                  finds 1, the deep pass reads only the five pages with nothing, and
+                                  finds both, marked deep
+     read-scan-make-up            a make-up scan, Joy's copy upside down then Nguyễn's, 5 expected: the
+                                  deep pass reads only the three pages with no code, and finds Joy
+     read-scan-class-30-memory    the 60-page field-test build, 31 expected, so the deep pass runs on all
+                                  30 pages without a code: 2 canvases made, every page cleaned up after
+                                  each read */
+
+async function reshape(PDFLib, bytes, plan) {
+  const src = await PDFLib.PDFDocument.load(bytes, { updateMetadata: false });
+  const out = await PDFLib.PDFDocument.create({ updateMetadata: false });
+  const embedded = await out.embedPages(src.getPages());
+  const { degrees } = PDFLib;
+  for (const { from, how } of plan) {
+    const e = embedded[from];
+    if (how === 'sideways-90' || how === 'sideways-270') {
+      const page = out.addPage([792, 612]);
+      if (how === 'sideways-90') { page.setRotation(degrees(90)); page.drawPage(e, { x: 792, y: 0, rotate: degrees(90) }); }
+      else { page.setRotation(degrees(270)); page.drawPage(e, { x: 0, y: 612, rotate: degrees(-90) }); }
+      continue;
+    }
+    const page = out.addPage([612, 792]);
+    if (how === 'upside-down') page.drawPage(e, { x: 612, y: 792, rotate: degrees(180) });
+    else if (how === 'moved-down') page.drawPage(e, { x: 0, y: -4 * 72 });
+    else if (how && how.fit) page.drawPage(e, { x: 306 * (1 - how.fit), y: 396 * (1 - how.fit), xScale: how.fit, yScale: how.fit });
+    else page.drawPage(e);
+  }
+  return out.save();
+}
+const every = (n, how) => Array.from({ length: n }, (_, from) => ({ from, how }));
+
+/* libs whose pdf.js counts, per page, getPage(), render() by dpi and cleanup(). */
+function tallyLibs(libs, tally) {
+  return {
+    ...libs,
+    pdfjs: {
+      getDocument: (args) => {
+        const task = libs.pdfjs.getDocument(args);
+        return {
+          promise: task.promise.then((pdf) => ({
+            numPages: pdf.numPages,
+            getPage: async (n) => {
+              const page = await pdf.getPage(n);
+              const t = tally[n] || (tally[n] = { got: 0, renders: [], cleaned: 0 });
+              t.got++;
+              return {
+                get view() { return page.view; },
+                get rotate() { return page.rotate; },
+                getViewport: (o) => page.getViewport(o),
+                render: (o) => { t.renders.push(Math.round(o.viewport.scale * 72)); return page.render(o); },
+                cleanup: () => { t.cleaned++; return page.cleanup(); },
+              };
+            },
+          })),
+          destroy: () => task.destroy(),
+        };
+      },
+    },
+  };
+}
+
+/* readScan() through tallyLibs(), with every OffscreenCanvas made while it runs counted. */
+async function tallyRead(libs, bytes, expected) {
+  const Real = self.OffscreenCanvas;
+  let made = 0;
+  self.OffscreenCanvas = class extends Real { constructor(w, h) { super(w, h); made++; } };
+  const tally = {};
+  const t0 = performance.now();
+  try {
+    const results = await readScan(tallyLibs(libs, tally), bytes, undefined, { expected });
+    const pages = results.map((r) => r.page);
+    const deepRead = pages.filter((n) => tally[n].renders.includes(200));
+    const cleanAfterEach = pages.every((n) => tally[n].cleaned === tally[n].got && tally[n].got === tally[n].renders.length);
+    return { results, made, deepRead, cleanAfterEach, ms: Math.round(performance.now() - t0) };
+  } finally {
+    self.OffscreenCanvas = Real;
+  }
+}
+
+const pathsOf = (results) => results.map((r) => r.path).join(' ');
+const codeOf = (text) => {
+  if (text === null) return null;
+  const p = readPayload(text);
+  return p.kind === 'ours' ? p.studentId : p.kind;
+};
+const readDetail = (t) => `paths ${t.results.map((r) => `${r.page}:${r.path}${r.text ? `(${codeOf(r.text)})` : ''}`).join(' ')}; ` +
+  `deep-read pages [${t.deepRead.join(', ')}]; ${t.made} canvas(es) made; every page cleaned up after each read: ${t.cleanAfterEach}; ${t.results.length} pages in ${t.ms} ms`;
+
+/* The class of three, every page as `how`, read with 3 expected: each cover on the crop, nothing deep. */
+function cropCheck(how) {
+  return async (libs) => {
+    const src = (await classSamples(libs)).correct;
+    const bytes = await reshape(libs.PDFLib, src, every(6, how));
+    const t = await tallyRead(libs, bytes, 3);
+    const codes = t.results.map((r) => codeOf(r.text));
+    const ok = pathsOf(t.results) === 'crop none crop none crop none' && codes.join() === ['K7M3QX', null, 'J4R8TW', null, 'P2X9HD', null].join() &&
+      t.deepRead.length === 0 && t.made === 1 && t.cleanAfterEach;
+    return { ok, detail: readDetail(t) };
+  };
+}
+
+CHECKS.push(
+  { id: 'read-scan-fit-92', label: 'Read a scan: every page shrunk to 92 % about its centre (Fit to printable area) is read on the crop path',
+    run: cropCheck({ fit: 0.92 }) },
+  { id: 'read-scan-fit-90', label: 'Read a scan: every page shrunk to 90 %, as margin, is read on the crop path',
+    run: cropCheck({ fit: 0.90 }) },
+  { id: 'read-scan-sideways-90', label: 'Read a scan: every page saved sideways, 11 × 8.5 in with /Rotate 90, is read on the crop path',
+    run: cropCheck('sideways-90') },
+  { id: 'read-scan-sideways-270', label: 'Read a scan: every page saved sideways, 11 × 8.5 in with /Rotate 270, is read on the crop path',
+    run: cropCheck('sideways-270') },
+  { id: 'read-scan-synthetic-fit-sideways', label: 'Read a scan: a synthetic JPEG scan, every page shrunk to 92 % and saved sideways, reads 3 of 3 on the crop path',
+    run: async (libs) => {
+      const src = (await classSamples(libs)).correct;
+      const jpeg = await synthScan(libs, src, [0, 1, 2, 3, 4, 5], []);
+      const fit = await reshape(libs.PDFLib, jpeg, every(6, { fit: 0.92 }));
+      const bytes = await reshape(libs.PDFLib, fit, every(6, 'sideways-90'));
+      const t = await tallyRead(libs, bytes, 3);
+      const ok = pathsOf(t.results) === 'crop none crop none crop none' && t.deepRead.length === 0 && t.cleanAfterEach;
+      return { ok, detail: readDetail(t) };
+    } },
+  { id: 'read-scan-deep', label: 'Read a scan: one cover upside down and one moved out of the window; the deep pass reads only the pages with nothing, and finds both',
+    run: async (libs) => {
+      const src = (await classSamples(libs)).correct;
+      const bytes = await reshape(libs.PDFLib, src, [
+        { from: 0 }, { from: 1 }, { from: 2, how: 'upside-down' }, { from: 3 }, { from: 4, how: 'moved-down' }, { from: 5 },
+      ]);
+      const t = await tallyRead(libs, bytes, 3);
+      const codes = t.results.map((r) => codeOf(r.text));
+      const ok = pathsOf(t.results) === 'crop none deep none deep none' && codes.join() === ['K7M3QX', null, 'J4R8TW', null, 'P2X9HD', null].join() &&
+        t.deepRead.join() === '2,3,4,5,6' && t.made === 2 && t.cleanAfterEach;
+      return { ok, detail: readDetail(t) };
+    } },
+  { id: 'read-scan-make-up', label: 'Read a scan: a make-up scan of 2 covers, 5 expected, deep-reads only its pages with no code and finds every cover',
+    run: async (libs) => {
+      const src = (await classSamples(libs)).correct;
+      const bytes = await reshape(libs.PDFLib, src, [{ from: 2, how: 'upside-down' }, { from: 3 }, { from: 0 }, { from: 1 }]);
+      const t = await tallyRead(libs, bytes, 5);
+      const ok = pathsOf(t.results) === 'deep none crop none' && t.deepRead.join() === '1,2,4' &&
+        coversFound(t.results.map((r) => r.text)) === 2 && codeOf(t.results[0].text) === 'J4R8TW' && t.made === 2 && t.cleanAfterEach;
+      return { ok, detail: readDetail(t) };
+    } },
+  { id: 'read-scan-class-30-memory', label: 'Read a scan: the 60-page field-test build, one cover short, makes one crop canvas and one deep canvas and cleans up every page',
+    run: async (libs) => {
+      const built = await classBuild(libs, 2);
+      const t = await tallyRead(libs, built.bytes.slice(), CLASS_30.length + 1);
+      const crop = t.results.filter((r) => r.path === 'crop').length;
+      const ok = t.results.length === 60 && crop === 30 && t.deepRead.length === 30 && t.deepRead.every((n) => n % 2 === 0) &&
+        t.made === 2 && t.cleanAfterEach;
+      return { ok, detail: `crop ${crop}, deep ${t.results.filter((r) => r.path === 'deep').length}, none ${t.results.filter((r) => r.path === 'none').length}; ` +
+        `deep-read ${t.deepRead.length} pages, all even: ${t.deepRead.every((n) => n % 2 === 0)}; ${t.made} canvas(es) made; every page cleaned up after each read: ${t.cleanAfterEach}; ${t.results.length} pages in ${t.ms} ms` };
+    } },
+);
+
+/* ── the end-to-end panel ── */
+
+let readCanvas = null;       // the crop canvas the panel hands every run; readScan() makes the deep one
+let readBusy = false;
+
+/* What the panel shows and the JSON says: counts by path, codes by page, never a name. */
+function endToEnd(results, expected, deepRan, ms) {
+  const counts = { crop: 0, deep: 0, none: 0 };
+  for (const r of results) counts[r.path]++;
+  return {
+    pages: results.length, expected, covers: coversFound(results.map((r) => r.text)), deepRan, counts, ms,
+    perPage: results.map((r) => ({ page: r.page, path: r.path, code: codeOf(r.text) })),
+  };
+}
+
+function showEndToEnd(report) {
+  const { deepRan } = report;
+  const box = $('readReport');
+  box.textContent = '';
+  const { counts } = report;
+  const line = (text) => { const p = document.createElement('p'); p.className = 'scan-line'; p.textContent = text; box.append(p); };
+  line(`${report.pages} pages · ${report.covers} cover${report.covers === 1 ? '' : 's'} found of ${report.expected} expected · ${(report.ms / 1000).toFixed(1)} s`);
+  line(`Read on the crop: ${counts.crop} · on the deep pass: ${counts.deep} · nothing on any path: ${counts.none}`);
+  line(deepRan ? 'The crop found fewer covers than expected, so the deep pass read every page it found nothing on.' : 'The crop found every cover expected, so the deep pass did not run.');
+  const list = document.createElement('div'); list.className = 'scan-pages';
+  for (const p of report.perPage) {
+    const r = document.createElement('div'); r.className = 'row';
+    r.dataset.page = String(p.page); r.dataset.path = p.path;
+    const main = document.createElement('div'); main.className = 'row-main';
+    const n = document.createElement('div'); n.className = 'row-name';
+    n.textContent = `Page ${p.page}${p.code ? ` · ${p.code}` : ''}`;
+    main.append(n);
+    const b = document.createElement('span');
+    b.className = `badge ${p.path === 'none' ? 'badge-neutral' : 'badge-ok'}`;
+    b.textContent = p.path === 'none' ? 'no code' : `✓ ${p.path}`;
+    r.append(main, b);
+    list.append(r);
+  }
+  box.append(list);
+}
+
+async function readEndToEnd(file) {
+  if (readBusy || !file) return;
+  const status = $('readStatus');
+  const out = $('readResult');
+  const expected = Number($('readExpected').value);
+  if (!Number.isInteger(expected) || expected < 0) {
+    status.textContent = '✕ Covers expected must be a whole number, 0 or more.';
+    $('readFile').value = '';
+    return;
+  }
+  readBusy = true;
+  $('readFile').disabled = true;
+  out.dataset.state = 'reading';
+  out.classList.add('hidden');
+  $('readReport').textContent = '';
+  try {
+    status.textContent = 'Loading the libraries…';
+    const libs = await loadPdfLibs();
+    if (!readCanvas) readCanvas = new OffscreenCanvas(1, 1);
+    status.textContent = `Opening the file (${mb(file.size)})…`;
+    let bytes = new Uint8Array(await file.arrayBuffer());
+    let deepRan = false;
+    const t0 = performance.now();
+    const results = await readScan(libs, bytes, readCanvas, {
+      expected,
+      onProgress: ({ pass, page, n, of }) => {
+        if (pass === 'deep') deepRan = true;
+        status.textContent = pass === 'crop' ? `The crop: page ${n} of ${of}…` : `The deep pass: page ${page}, ${n} of ${of}…`;
+      },
+    });
+    bytes = null;
+    const report = endToEnd(results, expected, deepRan, Math.round(performance.now() - t0));
+    showEndToEnd(report);
+    out.textContent = JSON.stringify(report, null, 2);
+    out.classList.remove('hidden');
+    out.dataset.state = 'done';
+    status.textContent = `✓ Read ${report.pages} pages: ${report.covers} of ${report.expected} covers (crop ${report.counts.crop}, deep ${report.counts.deep}).`;
+  } catch (e) {
+    out.dataset.state = 'error';
+    status.textContent = `✕ That file could not be read as a PDF (${e.name}: ${e.message}). Nothing was kept.`;
+  } finally {
+    readBusy = false;
+    $('readFile').disabled = false;
+    $('readFile').value = '';
+  }
+}
+
+$('readFile').addEventListener('change', (e) => readEndToEnd(e.target.files && e.target.files[0]));
 
 /* ── WO-3.10: the stamp areas of page 1, before stamping ───────────────────────────────────────
 

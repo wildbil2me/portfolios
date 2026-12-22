@@ -9,6 +9,16 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Read every page: the crop first, then the deep pass — 2026-12-22
+
+- Reading a scan (WO-4.2): `core/pdf/read-scan.js` `readScan()` reads every page through the crop window,
+  and only when that finds fewer covers than expected reads the pages it found nothing on whole, at 200 dpi
+  (Otsu, then the raw greys, then both turned 180°), marking each page `crop`, `deep` or `none`. One crop
+  canvas and one deep canvas per scan; every page released after each read. A page printed at "Fit to
+  printable area" and one saved sideways read on the crop. `/spike/pdf-check/` gains an end-to-end panel
+  with the count read on each path and eight `read-scan-*` checks. Service worker cache v42. On the
+  field-test scan the crop read 30 of 30 covers; the deep pass on real paper cost about 2.9 s a page.
+
 ### Print, confirm, record — 2026-12-21
 
 - Print: Make the PDF builds the class PDF and reads every code back (preflight); a failure names each

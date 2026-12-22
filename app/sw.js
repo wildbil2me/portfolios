@@ -97,8 +97,9 @@
    (WO-3.12): Print, confirm, record: shell/print-confirm.js and core/logic/print-record.js, the Print
    step's markup (index.html, shell/print.js, shell/shell.js, shell/edit-strip.js, shell.css), the snapshot
    kept on I printed it and found again by its SHA-256 (shell/print-export.js, google/snapshots.js). The
-   class PDF lives in the page as a blob: address, never in this cache. */
-const CACHE = 'portfolios-shell-v41';
+   class PDF lives in the page as a blob: address, never in this cache. v42 (WO-4.2): reading a scan, the
+   crop first and then the deep pass, core/pdf/read-scan.js, on the list before any screen imports it. */
+const CACHE = 'portfolios-shell-v42';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -187,6 +188,7 @@ const SHELL = [
   './core/pdf/preflight.js',
   './core/pdf/class-pdf.js',
   './core/pdf/stamp-areas.js',
+  './core/pdf/read-scan.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',

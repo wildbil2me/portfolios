@@ -38,8 +38,8 @@
   The crop is thresholded with core/logic/otsu.js and handed to jsQR. If that finds nothing, jsQR is
   tried once on the untouched pixels: Otsu assumes two clear peaks, and a crop that is almost all paper
   has only one (rubricPrint's readCode(), unchanged). A full-page deep pass for a code the crop misses
-  is not here: it is Phase 4's (WO-4.2), and the preflight counts a generated copy that would need it
-  as a failure.
+  is not here: it is core/pdf/read-scan.js's (WO-4.2), run only when a scan's crop reads came up
+  short, and the preflight counts a generated copy that would need it as a failure.
 
   core/pdf/: the libraries handed in, nothing imported but core/ (tools/check-core.mjs).
   Checked in a browser on /spike/pdf-check/ (pdf.js needs a canvas, which Node cannot have; ARCH-10).

@@ -1,0 +1,331 @@
+/* Reading a scan (WO-4.2), the parts Node can check: app/core/pdf/read-scan.js.
+
+   Rendering a PDF needs pdf.js and a canvas, which Node cannot have without a native package (ARCH-10),
+   so real rendering is checked in a browser on /spike/pdf-check/ (the read-scan-* checks). What is
+   checked here is everything around it, with a stand-in for the pdf.js document, its pages and the
+   canvas, as tools/tests/read-code.test.mjs does: which pages each pass reads, when the deep pass runs,
+   the path each result is marked with, how many canvases a scan makes and that every page is cleaned
+   up. The stand-in "renders" by drawing qr-encode.js's modules where the page says a symbol is, at the
+   viewport's scale, so the decoding is the vendored jsQR's, through otsu.js, as in the browser.
+
+   The students and ids are fictional.
+
+   Run:  node tools/tests/read-scan.test.mjs */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { readScan, coversFound, DEEP_DPI } from '../../app/core/pdf/read-scan.js';
+import { CROP, DPI } from '../../app/core/pdf/read-code.js';
+import { encodeQr, QR_SIZE } from '../../app/core/logic/qr-encode.js';
+import { buildPayload } from '../../app/core/logic/payload.js';
+import { loadVendored } from './lib/vendored.mjs';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const vendored = loadVendored();
+
+let failures = 0;
+const queue = [];
+const check = (label, fn) => queue.push([label, fn]);
+
+/* ── the stand-ins ───────────────────────────────────────────────────────── */
+
+/* OffscreenCanvas, counted. Its context hands back whatever the last render put in it. */
+let canvasesMade = 0;
+class FakeCanvas {
+  constructor(width, height) {
+    canvasesMade++;
+    this.width = width; this.height = height;
+    const canvas = this;
+    this.ctx = {
+      canvas, pixels: null,
+      getImageData(x, y, w, h) {
+        assert.equal(this.pixels.length, w * h * 4, 'getImageData asked for a size the render did not make');
+        return { data: this.pixels, width: w, height: h };
+      },
+    };
+  }
+  getContext() { return this.ctx; }
+}
+globalThis.OffscreenCanvas = FakeCanvas;
+
+/* A pdf.js page. view is the MediaBox in points; `rotate` is its /Rotate, which pdf.js's viewport
+   applies, so a 792 × 612 page turned 90° renders 612 × 792. `symbols`: [{ text, x, y, size, turned }]
+   in inches from the top-left of the page as it is seen (after the rotation); `turned` draws the symbol
+   upside down. render() draws each one's modules into the region the viewport and canvas describe. */
+function fakePage({ width = 612, height = 792, rotate = 0, symbols = [] } = {}) {
+  const sideways = rotate % 180 !== 0;
+  const page = {
+    view: [0, 0, width, height], rotate, cleaned: 0, renders: [],
+    getViewport({ scale, offsetX = 0, offsetY = 0 }) {
+      const w = (sideways ? height : width) * scale, h = (sideways ? width : height) * scale;
+      return { width: w, height: h, scale, offsetX, offsetY };
+    },
+    render({ canvasContext, viewport }) {
+      const c = canvasContext.canvas;
+      page.renders.push({ dpi: Math.round(viewport.scale * 72), width: c.width, height: c.height, offsetX: viewport.offsetX, offsetY: viewport.offsetY });
+      const px = new Uint8ClampedArray(c.width * c.height * 4).fill(255);
+      const s = viewport.scale * 72;   // px per inch
+      for (const sym of symbols) {
+        const { modules } = encodeQr(sym.text);
+        const m = (sym.size * s) / QR_SIZE;
+        for (let r = 0; r < QR_SIZE; r++) for (let col = 0; col < QR_SIZE; col++) {
+          const on = sym.turned ? modules[QR_SIZE - 1 - r][QR_SIZE - 1 - col] : modules[r][col];
+          if (!on) continue;
+          const x0 = Math.round(sym.x * s + col * m + viewport.offsetX), x1 = Math.round(sym.x * s + (col + 1) * m + viewport.offsetX);
+          const y0 = Math.round(sym.y * s + r * m + viewport.offsetY), y1 = Math.round(sym.y * s + (r + 1) * m + viewport.offsetY);
+          for (let y = Math.max(0, y0); y < Math.min(c.height, y1); y++) for (let x = Math.max(0, x0); x < Math.min(c.width, x1); x++) {
+            const k = (y * c.width + x) * 4; px[k] = px[k + 1] = px[k + 2] = 0;
+          }
+        }
+      }
+      canvasContext.pixels = px;
+      return { promise: Promise.resolve() };
+    },
+    cleanup() { page.cleaned++; },
+  };
+  return page;
+}
+
+/* libs with a pdf.js whose getDocument() opens these pages, whatever the bytes, counting getPage(). */
+function fakeLibs(pages, jsQR = vendored.jsQR) {
+  const opened = { destroyed: 0, data: null, asked: [] };
+  const pdfjs = {
+    getDocument({ data }) {
+      opened.data = data;
+      return {
+        promise: Promise.resolve({ numPages: pages.length, getPage: async (n) => { opened.asked.push(n); return pages[n - 1]; } }),
+        destroy: async () => { opened.destroyed++; },
+      };
+    },
+  };
+  return { libs: { ...vendored, jsQR, pdfjs }, opened };
+}
+
+const ASSIGNMENT = 'a_k3j9x0q2mz';
+const payload = (s, a = ASSIGNMENT) => buildPayload(s, a).payload;
+const AT_SPEC = { x: 7.30, y: 0.30, size: 0.80 };
+
+/* The symbol as "Fit to printable area" leaves it: the page shrunk by `s` about its centre. */
+const shrunk = (s) => ({ x: 4.25 + (AT_SPEC.x - 4.25) * s, y: 5.5 + (AT_SPEC.y - 5.5) * s, size: AT_SPEC.size * s });
+/* A cover fed upside down: the symbol in the bottom-left corner, turned. */
+const UPSIDE_DOWN = { x: 8.5 - 8.10, y: 11 - 1.10, size: 0.80, turned: true };
+/* A code moved 4 in down the page: y 4.30–5.10 in, below the crop's 3.30 in. */
+const MOVED_DOWN = { x: 7.30, y: 4.30, size: 0.80 };
+
+const cover = (id, at = AT_SPEC, extra = {}) => fakePage({ symbols: [{ text: payload(id), ...at }], ...extra });
+const copy = (id, at, extra) => [cover(id, at, extra), fakePage()];
+const crops = (p) => p.renders.filter((r) => r.dpi === DPI).length;
+const deeps = (p) => p.renders.filter((r) => r.dpi === DEEP_DPI).length;
+const paths = (results) => results.map((r) => r.path).join(' ');
+const bytes = () => new Uint8Array([1, 2, 3]);
+
+/* ── the crop window ─────────────────────────────────────────────────────── */
+
+check('CROP is unchanged, x 0.65–1.00, y 0.00–0.30, and is what qr-spec.md § 4 says on paper', () => {
+  const spec = readFileSync(join(REPO, 'docs', 'qr-spec.md'), 'utf8');
+  const row = spec.split('\n').find((l) => l.startsWith('| **Crop window**'));
+  assert.ok(row, 'qr-spec.md § 4 has no Crop window row');
+  const m = row.match(/x (\d\.\d\d)–(\d\.\d\d), y (\d\.\d\d)–(\d\.\d\d)/);
+  assert.ok(m, `the Crop window row gives no fractions: ${row}`);
+  const [x0, x1, y0, y1] = m.slice(1).map(Number);
+  assert.deepEqual({ ...CROP }, { x0, y0, x1, y1 });
+  assert.deepEqual({ ...CROP }, { x0: 0.65, y0: 0.00, x1: 1.00, y1: 0.30 });
+  assert.ok(Object.isFrozen(CROP));
+  assert.equal(DPI, 300);
+  assert.equal(DEEP_DPI, 200);
+});
+
+for (const s of [0.92, 0.90]) {
+  check(`a cover shrunk to ${Math.round(s * 100)} % about its centre (Fit to printable area) is read on the crop path`, async () => {
+    const at = shrunk(s);
+    const pages = [cover('K7M3QX', at), fakePage()];
+    const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 1 });
+    assert.deepEqual(r, [{ page: 1, text: payload('K7M3QX'), path: 'crop' }, { page: 2, text: null, path: 'none' }]);
+    assert.deepEqual(pages.map(deeps), [0, 0], 'nothing was deep-read');
+  });
+}
+
+check('a cover where the field test\'s codes landed (x 7.07, y 0.51 in, 0.74 in across) is read on the crop path', async () => {
+  const pages = [cover('K7M3QX', { x: 7.07, y: 0.51, size: 0.74 })];
+  const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 1 });
+  assert.equal(paths(r), 'crop');
+});
+
+for (const rotate of [90, 270]) {
+  check(`a page saved sideways (792 × 612 pt, /Rotate ${rotate}) is read upright on the crop path`, async () => {
+    const pages = [cover('K7M3QX', AT_SPEC, { width: 792, height: 612, rotate }), fakePage({ width: 792, height: 612, rotate })];
+    const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 1 });
+    assert.equal(paths(r), 'crop none');
+    assert.equal(r[0].text, payload('K7M3QX'));
+    assert.deepEqual(pages[0].renders.map((x) => [x.width, x.height]), [[893, 990]], 'the crop of the upright page, 893 × 990 px');
+  });
+}
+
+/* ── when the deep pass runs ─────────────────────────────────────────────── */
+
+check('expected met by the crop: no page is deep-read, every path is crop or none', async () => {
+  const pages = [...copy('K7M3QX'), ...copy('J4R8TW'), ...copy('P2X9HD')];
+  const { libs, opened } = fakeLibs(pages);
+  const r = await readScan(libs, bytes(), undefined, { expected: 3 });
+  assert.equal(paths(r), 'crop none crop none crop none');
+  assert.deepEqual(pages.map(deeps), [0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(opened.asked, [1, 2, 3, 4, 5, 6], 'each page was opened once');
+});
+
+check('expected 0 never runs the deep pass, even on a scan with no code', async () => {
+  const pages = [fakePage(), fakePage()];
+  const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 0 });
+  assert.equal(paths(r), 'none none');
+  assert.deepEqual(pages.map(deeps), [0, 0]);
+});
+
+check('one cover short (its code moved out of the window): only the pages the crop found nothing on are deep-read', async () => {
+  const pages = [...copy('K7M3QX'), ...copy('J4R8TW', MOVED_DOWN), ...copy('P2X9HD')];
+  const { libs, opened } = fakeLibs(pages);
+  const r = await readScan(libs, bytes(), undefined, { expected: 3 });
+  assert.equal(paths(r), 'crop none deep none crop none');
+  assert.equal(r[2].text, payload('J4R8TW'));
+  assert.deepEqual(pages.map(deeps), [0, 1, 1, 1, 0, 1], 'deep-read: pages 2, 3, 4 and 6, never 1 or 5');
+  assert.deepEqual(pages.map(crops), [1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(opened.asked, [1, 2, 3, 4, 5, 6, 2, 3, 4, 6]);
+  for (const p of pages) for (const d of p.renders.filter((x) => x.dpi === DEEP_DPI)) {
+    assert.deepEqual([d.width, d.height, d.offsetX, d.offsetY], [1700, 2200, 0, 0], 'the deep pass renders the whole page at 200 dpi');
+  }
+});
+
+check('a cover fed upside down, and one whose code was moved outside the crop window, are found by the deep pass and marked deep', async () => {
+  const pages = [...copy('K7M3QX'), ...copy('J4R8TW', UPSIDE_DOWN), ...copy('P2X9HD', MOVED_DOWN)];
+  const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 3 });
+  assert.deepEqual(r.map((x) => [x.path, x.text]), [
+    ['crop', payload('K7M3QX')], ['none', null],
+    ['deep', payload('J4R8TW')], ['none', null],
+    ['deep', payload('P2X9HD')], ['none', null],
+  ]);
+});
+
+check('a make-up scan (2 covers of 5 expected) deep-reads only its pages with no code, and finds every cover on them', async () => {
+  const pages = [...copy('K7M3QX', UPSIDE_DOWN), ...copy('J4R8TW'), fakePage()];
+  const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 5 });
+  assert.equal(paths(r), 'deep none crop none none');
+  assert.deepEqual(pages.map(deeps), [1, 1, 0, 1, 1], 'the crop\'s cover (page 3) is not deep-read');
+  assert.equal(coversFound(r.map((x) => x.text)), 2, 'both covers found');
+});
+
+check('a page whose crop decoded a QR that is not ours found something, and is not deep-read', async () => {
+  const pages = [cover('K7M3QX'), fakePage({ symbols: [{ text: 'https://example.org/not-ours', ...AT_SPEC }] }), fakePage()];
+  const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 2 });
+  assert.equal(paths(r), 'crop crop none');
+  assert.deepEqual(pages.map(deeps), [0, 0, 1]);
+});
+
+check('the deep pass tries Otsu, then the raw greys, then both turned 180°, and stops at the first that decodes', async () => {
+  const seen = [];
+  const jsQR = (data, w, h) => { seen.push({ first: Array.from(data.slice(0, 4)), last: Array.from(data.slice(-4)), w, h }); return null; };
+  /* A page that is white but for one black pixel in its top-left corner: turned, it is the last. */
+  const page = fakePage();
+  const render = page.render;
+  page.render = (o) => { const out = render(o); const px = o.canvasContext.pixels; if (o.viewport.scale * 72 === DEEP_DPI) { px[0] = px[1] = px[2] = 0; } return out; };
+  const r = await readScan(fakeLibs([page], jsQR).libs, bytes(), undefined, { expected: 1 });
+  assert.equal(paths(r), 'none');
+  const deep = seen.filter((c) => c.w === 1700);
+  assert.equal(deep.length, 4, 'four tries on the deep page');
+  assert.deepEqual(deep.map((c) => [c.first.slice(0, 3).join(), c.last.slice(0, 3).join()]), [
+    ['0,0,0', '255,255,255'],     // Otsu
+    ['0,0,0', '255,255,255'],     // the raw greys
+    ['255,255,255', '0,0,0'],     // Otsu, turned
+    ['255,255,255', '0,0,0'],     // the raw greys, turned
+  ]);
+
+  let calls = 0;
+  const second = (data, w) => (w === 1700 && ++calls === 2 ? { data: payload('K7M3QX') } : null);
+  const r2 = await readScan(fakeLibs([fakePage()], second).libs, bytes(), undefined, { expected: 1 });
+  assert.deepEqual(r2, [{ page: 1, text: payload('K7M3QX'), path: 'deep' }]);
+  assert.equal(calls, 2, 'nothing tried after the raw greys decoded');
+});
+
+/* ── memory: canvases and pages ──────────────────────────────────────────── */
+
+for (const length of [3, 50]) {
+  check(`a ${length}-page scan that needs the deep pass makes one crop canvas and one deep canvas, and cleans up every page after each read`, async () => {
+    const pages = Array.from({ length }, () => fakePage({ width: 72, height: 72 }));
+    const none = () => null;
+    const { libs, opened } = fakeLibs(pages, none);
+    canvasesMade = 0;
+    const r = await readScan(libs, bytes(), undefined, { expected: 1 });
+    assert.equal(canvasesMade, 2, 'one crop canvas and one deep canvas');
+    assert.equal(r.length, length);
+    assert.ok(pages.every((p) => crops(p) === 1 && deeps(p) === 1), 'every page read once on each pass');
+    assert.ok(pages.every((p) => p.cleaned === 2), 'every page cleaned up after each of its two reads');
+    assert.equal(opened.asked.length, 2 * length);
+    assert.equal(opened.destroyed, 1);
+  });
+}
+
+check('a scan whose crop meets expected makes one canvas only, and one is reused when the caller hands it in', async () => {
+  const pages = [...copy('K7M3QX'), ...copy('J4R8TW')];
+  canvasesMade = 0;
+  await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 2 });
+  assert.equal(canvasesMade, 1, 'the crop canvas; no deep canvas, as the deep pass did not run');
+  assert.ok(pages.every((p) => p.cleaned === 1));
+
+  const handed = new FakeCanvas(1, 1);
+  const short = [...copy('K7M3QX'), fakePage()];
+  canvasesMade = 0;
+  await readScan(fakeLibs(short).libs, bytes(), handed, { expected: 2 });
+  assert.equal(canvasesMade, 1, 'only the deep canvas: the crop reads used the one handed in');
+  assert.deepEqual([handed.width, handed.height], [893, 990]);
+});
+
+check('the page is cleaned up, and pdf.js destroyed, when a read throws', async () => {
+  const pages = [fakePage(), fakePage()];
+  pages[1].render = () => { throw new Error('a broken page'); };
+  const { libs, opened } = fakeLibs(pages);
+  await assert.rejects(readScan(libs, bytes(), undefined, { expected: 0 }), /a broken page/);
+  assert.deepEqual(pages.map((p) => p.cleaned), [1, 1]);
+  assert.equal(opened.destroyed, 1);
+});
+
+/* ── the call ────────────────────────────────────────────────────────────── */
+
+check('progress is reported before each page of each pass', async () => {
+  const pages = [...copy('K7M3QX'), ...copy('J4R8TW', MOVED_DOWN)];
+  const seen = [];
+  await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 2, onProgress: (p) => seen.push(p) });
+  assert.deepEqual(seen, [
+    { pass: 'crop', page: 1, n: 1, of: 4 }, { pass: 'crop', page: 2, n: 2, of: 4 },
+    { pass: 'crop', page: 3, n: 3, of: 4 }, { pass: 'crop', page: 4, n: 4, of: 4 },
+    { pass: 'deep', page: 2, n: 1, of: 3 }, { pass: 'deep', page: 3, n: 2, of: 3 }, { pass: 'deep', page: 4, n: 3, of: 3 },
+  ]);
+});
+
+check('pdf.js is handed a copy of the bytes, so the caller keeps its own', async () => {
+  const { libs, opened } = fakeLibs([fakePage()]);
+  const mine = bytes();
+  await readScan(libs, mine, undefined, { expected: 0 });
+  assert.notEqual(opened.data, mine);
+  assert.deepEqual(Array.from(opened.data), [1, 2, 3]);
+});
+
+check('expected that is not a whole number of covers is the caller\'s bug, and throws a TypeError', async () => {
+  const { libs } = fakeLibs([fakePage()]);
+  for (const expected of [undefined, null, -1, 1.5, '3', NaN]) {
+    await assert.rejects(readScan(libs, bytes(), undefined, { expected }), TypeError, String(expected));
+  }
+  await assert.rejects(readScan(libs, bytes(), undefined), TypeError);
+});
+
+check('coversFound counts distinct PF codes: ours, unknown_format and unreadable_payload; not a QR that is not ours, not null', () => {
+  assert.equal(coversFound([]), 0);
+  assert.equal(coversFound([null, null]), 0);
+  assert.equal(coversFound([payload('K7M3QX'), null, payload('J4R8TW')]), 2);
+  assert.equal(coversFound([payload('K7M3QX'), payload('K7M3QX')]), 1, 'the same code twice is one cover');
+  assert.equal(coversFound(['https://example.org/not-ours', 'hello']), 0);
+  assert.equal(coversFound(['PF2|K7M3QX', 'PF1|only-one-field']), 2);
+});
+
+for (const [label, fn] of queue) {
+  try { await fn(); console.log(`  ok    ${label}`); }
+  catch (e) { failures++; console.log(`  FAIL  ${label}  — ${e.message}`); }
+}
+if (failures) { console.log(`\n${failures} failed`); process.exitCode = 1; }

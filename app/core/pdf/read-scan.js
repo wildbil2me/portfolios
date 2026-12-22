@@ -1,0 +1,169 @@
+/*
+  Read a scan (WO-4.2): every page of a scanned class stack, the crop first, then the deep pass, and the
+  deep pass only when the crop came up short. rubricPrint tools/split.mjs (its two passes, and when the
+  second runs) and tools/lib/pdf.mjs, lifted for this app's reader; docs/qr-spec.md § 2 rule 1 is the
+  rule on paper.
+
+  ── THE ANSWER IS A VALUE ──
+
+    await readScan(libs, scanBytes, canvas, { expected, onProgress })
+
+      libs        the hand-over, { pdfjs, jsQR, … } (docs/libraries.md § How the core gets them)
+      scanBytes   the scanned PDF, a Uint8Array. Copied before pdf.js sees it (pdf.js hands its buffer to
+                  the worker, which would empty the caller's), so the caller still has it to cut into
+                  sections afterwards
+      canvas      optional: the canvas every crop is read in (read-code.js), reused page after page. When
+                  none is handed, one OffscreenCanvas is made for the scan. Never made from `document`
+      expected    how many covers this scan should hold: the covers printed for this assignment and not
+                  yet filed, from the record (WO-3.12, WO-5.4). The caller counts them; this file never
+                  reads the record. A whole number, 0 or more; anything else is the caller's bug, and
+                  throws a TypeError
+      onProgress  optional: called before each page of each pass is read, with
+                    { pass: 'crop' | 'deep', page, n, of }
+                  `page` is the scan's page number; it is the `n`th of the `of` pages this pass reads
+                  (every page for the crop, only the pages it found nothing on for the deep pass)
+
+      → one result per page, in page order: { page, text, path }
+          page   1-based
+          text   what jsQR decoded, exactly as decoded, or null. What it means is payload.js's
+                 readPayload(), and what it does to a section is split.js's, never this file's
+          path   'crop'  the crop window read it (read-code.js, unchanged)
+                 'deep'  the crop found nothing, and the full page did
+                 'none'  nothing decoded on any path this page was given
+
+  ── THE TWO PASSES (rubricPrint split.mjs; qr-spec.md § 2 rule 1) ──
+
+  1. Every page is read through the crop window, x 0.65–1.00, y 0.00–0.30 of the page, at 300 dpi:
+     read-code.js's readCode(), the path the preflight takes, so a code the preflight read is a code
+     this reads. A page printed at "Fit to printable area" (shrunk up to 8 %, moved up to 0.3 in) is the
+     normal input, and the window holds it with 0.5 in to spare (docs/field-test-2026-12-16.md). A page
+     the copier saved sideways (11 × 8.5 in with a /Rotate in the file) is read upright: pdf.js applies
+     the rotation in the viewport.
+  2. ONLY IF FEWER COVERS WERE FOUND THAN EXPECTED, the deep pass reads the pages the crop found
+     nothing on. Not every miss: only covers carry a code, so most pages of a stack are meant to have
+     none, and falling back on each of them would spend the expensive pass on the large majority of the
+     stack (rubricPrint split.mjs, in so many words). A make-up scan always looks short, so its pages
+     without a code are all deep-read; it is small, so that costs little.
+  3. A cover still missed after that joins the previous student's section, and the teacher moves it
+     on the review screen (WO-4.8). There is no "Look harder".
+
+  A cover found is a distinct `PF` code (coversFound() below): readPayload() kinds 'ours',
+  'unknown_format' and 'unreadable_payload' are covers, a QR that is not ours is a picture, and the
+  same code read twice is one cover. A page whose crop decoded a QR that is not ours did find
+  something, and is not deep-read.
+
+  ── THE DEEP PASS ──
+
+  The full page at 200 dpi (rubricPrint split.mjs; the field test needed no deep read, so it sets no
+  resolution of its own). Otsu first, then the raw greys, as readCode() does (rubricPrint § 12); then
+  both again turned 180°, for a cover fed upside down. Turning is done on the pixels already rendered
+  (a 180° turn reverses their order), so a page is rendered once on this pass, never twice.
+
+  ── MEMORY, KEPT FLAT (the phase's rule; rubricPrint § Known limits) ──
+
+  One canvas for the crop reads and one for the deep pass, each reused across every page of the scan;
+  the deep one is made only if the deep pass runs. Each page is released with page.cleanup() as soon
+  as it has been read, on either pass, and the document is destroyed at the end, also when a read
+  throws. A tab that runs out of memory reloads, and the review is lost. Measuring it is WO-4.10's.
+
+  core/pdf/: the libraries handed in, nothing imported but core/ (tools/check-core.mjs). The passes,
+  the counts and the canvases are tested in tools/tests/read-scan.test.mjs; real rendering is checked
+  in a browser on /spike/pdf-check/ (pdf.js needs a canvas, which Node cannot have; ARCH-10).
+*/
+
+import { readPayload } from '../logic/payload.js';
+import { binarize } from '../logic/otsu.js';
+import { readCode } from './read-code.js';
+
+/* rubricPrint split.mjs: the deep pass renders the whole page at 200 dpi. */
+export const DEEP_DPI = 200;
+
+/* How many covers these texts hold: distinct codes that start with `PF` (qr-spec.md § 2 rules 2–5). */
+export function coversFound(texts) {
+  const covers = new Set();
+  for (const text of texts) {
+    if (text !== null && readPayload(text).kind !== 'not_ours') covers.add(text);
+  }
+  return covers.size;
+}
+
+/* A 180° turn of RGBA pixels, in place: the pixel order reversed. */
+function turn(rgba) {
+  new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.length / 4).reverse();
+  return rgba;
+}
+
+/* One page, whole, at DEEP_DPI: Otsu, the raw greys, then both turned 180°. The text, or null. */
+async function readDeep(libs, page, canvas, scratch) {
+  const viewport = page.getViewport({ scale: DEEP_DPI / 72 });
+  const width = Math.ceil(viewport.width);
+  const height = Math.ceil(viewport.height);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  await page.render({ canvasContext: ctx, viewport }).promise;
+
+  const pixels = ctx.getImageData(0, 0, width, height);
+  if (!scratch.buffer || scratch.buffer.length !== pixels.data.length) {
+    scratch.buffer = new Uint8ClampedArray(pixels.data.length);
+  }
+  const otsu = binarize(pixels.data, scratch.buffer);
+  const found = libs.jsQR(otsu, width, height)
+    || libs.jsQR(pixels.data, width, height)
+    || libs.jsQR(turn(otsu), width, height)
+    || libs.jsQR(turn(pixels.data), width, height);
+  return found ? found.data : null;
+}
+
+export async function readScan(libs, scanBytes, canvas, { expected, onProgress } = {}) {
+  if (!Number.isInteger(expected) || expected < 0) {
+    throw new TypeError(`readScan: expected is a whole number of covers, 0 or more, not ${expected}`);
+  }
+  const progress = typeof onProgress === 'function' ? onProgress : () => {};
+
+  const crop = canvas || new OffscreenCanvas(1, 1);
+  let deep = null;                     // made only when the deep pass runs, then reused
+  const scratch = { buffer: null };    // the deep pass's thresholded pixels, reused
+
+  const task = libs.pdfjs.getDocument({ data: scanBytes.slice() });
+  try {
+    const pdf = await task.promise;
+    const of = pdf.numPages;
+
+    /* Pass one: the crop, every page. */
+    const results = [];
+    for (let n = 1; n <= of; n++) {
+      progress({ pass: 'crop', page: n, n, of });
+      const page = await pdf.getPage(n);
+      let read;
+      try {
+        read = await readCode(libs, page, crop);
+      } finally {
+        page.cleanup();
+      }
+      results.push({ page: n, text: read ? read.text : null, path: read ? 'crop' : 'none' });
+    }
+
+    /* Pass two: only when the crop came up short, and only on the pages it found nothing on. */
+    if (coversFound(results.map((r) => r.text)) < expected) {
+      const misses = results.filter((r) => r.text === null);
+      for (let i = 0; i < misses.length; i++) {
+        const r = misses[i];
+        progress({ pass: 'deep', page: r.page, n: i + 1, of: misses.length });
+        if (!deep) deep = new OffscreenCanvas(1, 1);
+        const page = await pdf.getPage(r.page);
+        let text;
+        try {
+          text = await readDeep(libs, page, deep, scratch);
+        } finally {
+          page.cleanup();
+        }
+        if (text !== null) { r.text = text; r.path = 'deep'; }
+      }
+    }
+
+    return results;
+  } finally {
+    await task.destroy();
+  }
+}

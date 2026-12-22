@@ -120,7 +120,7 @@ class is printed, the reader must read those sheets forever (qr-spec.md § 8).
 
 ## WO-4.2 — Read every page: the crop first, then the deep pass
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.1 · *revised 2026-12-16 from the
+**Ship** 1 · **Status** ✅ DONE — 2026-12-22 · **Size** M · **Depends on** WO-4.1 · *revised 2026-12-16 from the
 field test ([`../../docs/field-test-2026-12-16.md`](../../docs/field-test-2026-12-16.md) § For WO-4.2 and
 WO-4.10)*
 **Closes roadmap** Phase 4 → "Decode the fixed rectangle first, Otsu-threshold the crop, then decode; a deep
@@ -179,23 +179,23 @@ second runs) and `tools/lib/pdf.mjs`; the field-test record above.
 - Changing the crop window or the symbol: qr-spec.md § 8, the field test's verdict, keeps both.
 
 **Acceptance**
-- [ ] A test page shrunk to 92% about its centre, as Fit to printable area does, is read on the crop path.
+- [x] A test page shrunk to 92% about its centre, as Fit to printable area does, is read on the crop path.
       So is one shrunk to 90%, as margin.
-- [ ] A page saved sideways (11 × 8.5 in with a rotation in the file, as the copier writes it) is read on
+- [x] A page saved sideways (11 × 8.5 in with a rotation in the file, as the copier writes it) is read on
       the crop path.
-- [ ] With `expected` met by the crop, no page is deep-read (every `path` is `crop` or `none`). With one
+- [x] With `expected` met by the crop, no page is deep-read (every `path` is `crop` or `none`). With one
       cover short, only the pages the crop found nothing on are deep-read.
-- [ ] A cover fed upside down, and one whose code was moved outside the crop window, are found by the deep
+- [x] A cover fed upside down, and one whose code was moved outside the crop window, are found by the deep
       pass and marked `deep`.
-- [ ] A make-up scan (fewer covers than expected) deep-reads only its pages with no code, and finds every
+- [x] A make-up scan (fewer covers than expected) deep-reads only its pages with no code, and finds every
       cover on them.
-- [ ] One crop canvas and one deep canvas are created per scan, whatever its length, and every page is
+- [x] One crop canvas and one deep canvas are created per scan, whatever its length, and every page is
       cleaned up after it's read (a test counts both).
-- [ ] `CROP` is unchanged (x 0.65–1.00, y 0.00–0.30): a test holds it to qr-spec.md § 4.
-- [ ] 🙋 On the laptop, a real scan of a class at the copier's defaults is read end to end. Every cover is
+- [x] `CROP` is unchanged (x 0.65–1.00, y 0.00–0.30): a test holds it to qr-spec.md § 4.
+- [x] 🙋 On the laptop, a real scan of a class at the copier's defaults is read end to end. Every cover is
       found, and the counts per path are recorded in `TESTING.md` (a re-read of a field-test scan kept in
       `data/` will do).
-- [ ] `node tools/test.mjs` passes, and the seam check passes.
+- [x] `node tools/test.mjs` passes, and the seam check passes.
 
 ---
 
