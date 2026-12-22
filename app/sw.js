@@ -101,8 +101,11 @@
    crop first and then the deep pass, core/pdf/read-scan.js, on the list before any screen imports it. v43
    (WO-4.12): a cover seen but not read, core/pdf/finders.js and the `seen` path in read-scan.js, and
    the cover_unread section in core/logic/split.js and quarantine.js. v44 (WO-4.4): blanks labelled,
-   core/logic/blank.js, each page's grey levels in read-scan.js, and perPage carried by quarantine.js. */
-const CACHE = 'portfolios-shell-v44';
+   core/logic/blank.js, each page's grey levels in read-scan.js, and perPage carried by quarantine.js. v45
+   (WO-4.7): the File screen and its review, shell/file.js and shell/file-review.js, file naming,
+   core/logic/naming.js, read-scan.js's onThumbnail, and the screen's markup (index.html, shell/shell.js,
+   shell.css). The scan the teacher chooses is read in the page and never put in this cache. */
+const CACHE = 'portfolios-shell-v45';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -171,6 +174,8 @@ const SHELL = [
   './shell/print-students.js',
   './shell/print-confirm.js',
   './shell/assignments.js',
+  './shell/file.js',
+  './shell/file-review.js',
   './google/list-tabs.js',
   './google/request.js',
   './google/export-tab.js',
@@ -187,6 +192,7 @@ const SHELL = [
   './core/logic/quarantine.js',
   './core/logic/print-record.js',
   './core/logic/blank.js',
+  './core/logic/naming.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',

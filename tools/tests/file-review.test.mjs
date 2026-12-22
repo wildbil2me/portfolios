@@ -1,0 +1,438 @@
+/* The File screen and its review (WO-4.7), held without a browser: app/shell/file.js (reading a chosen
+   scan, the screen, Confirm and Confirm all ready) and app/shell/file-review.js (the core called in its
+   order, the rows, their words and order, and how many covers are expected), on a stand-in page.
+
+     - THE 30-STUDENT SCAN with one leading page and one unreadable code: the fixture's own plan
+       (tools/make-review-scan.mjs reviewScanPlan(), from data/samples/portfolios-2024-2025-review-30-backup.json)
+       read as readScan() would answer it: 28 ready sections, 2 unresolved ones first, each with its page
+       range and its reason.
+     - EACH SECTION'S thumbnails (one per page, a blank one labelled), file name and flags; a short
+       section's flag firm (✕, red, "Held:"), a long one's soft (⚠, gold, "Not held:").
+     - NOTHING WRITTEN, NOTHING SENT: the year document is frozen and unchanged (`rev` and all), the store
+       has no update(), and no fetch is made; file.js and file-review.js import nothing that could send.
+     - CONFIRM and CONFIRM ALL READY: held in the page; only a ready section has one; a section held again
+       (its folder removed) loses its confirmation.
+     - `expected`: the covers printed and not yet filed, for the class on the tabs or the year.
+
+   The pages are not rendered here (Node has no canvas, ARCH-10): readScan() is stood in with what it
+   answers for the fixture's pages, and the real one is checked on the fixture PDF in a browser
+   (TESTING.md § WO-4.7). Every name and id is made up.
+
+   Run:  node tools/tests/file-review.test.mjs */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { reviewBackup, reviewScanPlan, MISSING_COVER, UNREADABLE, LONG, SHORT } from '../make-review-scan.mjs';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const APP = join(REPO, 'app');
+const read = (r) => readFileSync(join(APP, r), 'utf8');
+const code = (src) => src
+  .replace(/<!--[\s\S]*?-->/g, '')
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
+
+let failures = 0;
+const check = async (label, fn) => {
+  try { await fn(); console.log(`  ok    ${label}`); }
+  catch (e) { failures++; console.log(`  FAIL  ${label}  — ${e.message}`); }
+};
+
+/* ── the stand-in page ──────────────────────────────────────────────────────────────────────── */
+
+class FakeElement {
+  constructor(tag, id) {
+    this.tagName = tag; this.id = id || ''; this.ownText = ''; this.title = ''; this.type = '';
+    this.disabled = false; this.children = []; this.attrs = {}; this.value = '';
+    this.classes = new Set();
+    const self = this;
+    this.classList = {
+      add: (c) => self.classes.add(c), remove: (c) => self.classes.delete(c),
+      contains: (c) => self.classes.has(c),
+      toggle: (c, on) => { const want = on === undefined ? !self.classes.has(c) : !!on; if (want) self.classes.add(c); else self.classes.delete(c); return want; },
+    };
+  }
+  get textContent() { return this.ownText + this.children.map((k) => k.textContent).join(''); }
+  set textContent(v) { this.ownText = String(v); this.children = []; }
+  get className() { return [...this.classes].join(' '); }
+  set className(v) { this.classes = new Set(String(v).split(/\s+/).filter(Boolean)); }
+  append(...kids) { for (const k of kids) this.children.push(k); }
+  focus() { document.activeElement = this; }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  removeAttribute(k) { delete this.attrs[k]; }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  hasAttribute(k) { return k in this.attrs; }
+  all() { return this.children.flatMap((k) => [k, ...k.all()]); }
+  querySelectorAll(sel) {
+    const m = /^\[([\w-]+)\]$/.exec(sel);
+    if (!m) throw new Error('the stand-in reads [attr] only: ' + sel);
+    return this.all().filter((k) => k.hasAttribute(m[1]));
+  }
+  byClass(c) { return this.all().filter((k) => k.classes.has(c)); }
+}
+
+const IDS = ['fileBody', 'scanDrop', 'scanFile', 'scanStatus', 'scanProblem', 'scanReview', 'scanStats',
+  'reviewStatus', 'reviewConfirmAll', 'reviewList', 'srLive'];
+const els = {};
+for (const id of IDS) els[id] = new FakeElement('div', id);
+els.scanReview.classList.add('hidden');
+els.scanProblem.classList.add('hidden');
+
+globalThis.window = {};
+globalThis.document = {
+  activeElement: null,
+  getElementById: (id) => els[id] || null,
+  createElement: (tag) => new FakeElement(tag),
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  addEventListener: () => {},
+  head: { appendChild: () => {} },
+};
+/* Any request at all is counted, and fails: the review must make none. */
+let requests = 0;
+globalThis.fetch = async () => { requests++; throw new Error('the review made a request'); };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const file = await import('../../app/shell/file.js');
+const review = await import('../../app/shell/file-review.js');
+const { buildPayload } = await import('../../app/core/logic/payload.js');
+
+/* ── the fixture year, frozen, and a store that cannot write ─────────────────────────────────── */
+
+function deepFreeze(o) {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const v of Object.values(o)) deepFreeze(v); }
+  return o;
+}
+
+/* A store with getDoc() and NO update(): a write on any path here would throw. */
+function storeOf(doc) {
+  return { getDoc: () => doc };
+}
+
+/* What readScan() answers for a page of the plan: its text (a cover's code, else null) and a histogram,
+   blank for the prompt's page 2 (0.1 % ink), written on for a cover and lined paper (2 %). */
+function histogram(ink) {
+  const h = new Array(256).fill(0);
+  h[250] = 10000 - ink; h[20] = ink;
+  return h;
+}
+function resultsOf(plan) {
+  return plan.map((p, i) => ({
+    page: i + 1,
+    text: p.kind === 'cover' ? p.text : null,
+    path: p.kind === 'cover' ? 'crop' : 'none',
+    histogram: histogram(p.kind === 'work' ? 10 : 200),
+  }));
+}
+
+/* readScan() stood in: says each page as it goes, hands a "canvas" for each thumbnail, answers `results`. */
+function standInRead(results, seen) {
+  return async (libs, bytes, canvas, { expected, onProgress, onThumbnail }) => {
+    seen.expected = expected;
+    seen.bytes = bytes;
+    for (const r of results) { onProgress({ pass: 'crop', page: r.page, n: r.page, of: results.length }); onThumbnail({ page: r.page, canvas: { width: 425, height: 550 } }); }
+    return results;
+  };
+}
+const PDF_BYTES = new TextEncoder().encode('%PDF-1.7\n% a stand-in; readScan() is stood in too\n');
+const pdfFile = (name = 'Fixture scan.pdf', bytes = PDF_BYTES) => ({ name, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+const deps = (results, seen = {}) => ({
+  loadLibs: async () => ({ pdfjs: {}, jsQR: () => null }),
+  readScan: standInRead(results, seen),
+  makeThumb: (source) => { const c = new FakeElement('canvas'); c.className = 'scan-thumb-img'; c.source = source; return c; },
+});
+
+const backup = reviewBackup();
+const nameOf = (id) => { const s = backup.students.find((x) => x.id === id); return s.last + ', ' + s.first; };
+const order = backup.portfolios.prints[0].copies.map((c) => c.studentId);
+
+/* ── the 30-student scan ────────────────────────────────────────────────────────────────────── */
+
+await check('the fixture is a 30-student class: 30 printed, the plan has one leading page and one unreadable code', () => {
+  assert.equal(order.length, 30);
+  const plan = reviewScanPlan(backup);
+  assert.equal(plan.length, 60);
+  assert.equal(plan[0].kind, 'work', 'page 1 comes before any cover');
+  assert.equal(plan[0].studentId, order[MISSING_COVER]);
+  const covers = plan.filter((p) => p.kind === 'cover');
+  assert.equal(covers.length, 29);
+  const bad = covers.filter((p) => p.text !== buildPayload(p.studentId, 'a_review30').payload);
+  assert.deepEqual(bad.map((p) => p.studentId), [order[UNREADABLE]]);
+  assert.equal(bad[0].text, 'PF1|' + order[UNREADABLE], 'a code that decodes and breaks qr-spec.md § 1');
+});
+
+const doc = deepFreeze(reviewBackup());
+const before = JSON.stringify(doc);
+const store = storeOf(doc);
+const plan = reviewScanPlan(backup);
+const results = resultsOf(plan);
+const seen = {};
+let scan;
+let rows;
+
+await check('a 30-student scan with one leading page and one unreadable code shows 28 ready sections, 2 unresolved ones first, each with its page range and reason', async () => {
+  scan = await file.readScanFile(store, 'c_review30', pdfFile(), deps(results, seen));
+  assert.equal(scan.status, 'done');
+  rows = file.paintFile(store);
+  assert.equal(rows.length, 30);
+  assert.equal(rows.filter((r) => r.ready).length, 28);
+  assert.equal(rows.filter((r) => !r.ready).length, 2);
+  assert.deepEqual(rows.slice(0, 2).map((r) => r.ready), [false, false], 'the 2 unresolved come first');
+  const unreadableAt = plan.findIndex((p) => p.studentId === order[UNREADABLE] && p.kind === 'cover') + 1;
+  /* The leading page: page 1 alone, no cover. */
+  assert.equal(rows[0].from, 1); assert.equal(rows[0].to, 1);
+  assert.equal(rows[0].title, 'Pages before the first cover');
+  assert.match(rows[0].line, /^Page 1 · 1 page/);
+  assert.equal(rows[0].flags[0].badge, 'No cover');
+  assert.match(rows[0].flags[0].text, /^Held: these pages come before the first cover sheet/);
+  /* The unreadable code: its cover and page 2. */
+  assert.deepEqual([rows[1].from, rows[1].to], [unreadableAt, unreadableAt + 1]);
+  assert.equal(rows[1].title, 'Cover sheet not read');
+  assert.match(rows[1].line, new RegExp('^Pages ' + unreadableAt + '–' + (unreadableAt + 1) + ' · 2 pages'));
+  assert.equal(rows[1].flags[0].badge, 'Unreadable code');
+  assert.match(rows[1].flags[0].text, new RegExp('^Held: the code on page ' + unreadableAt + ' was found but is not a whole Portfolios code'));
+  /* On the page: the same 30 rows, the 2 held first with their range and reason in their text. */
+  const list = els.reviewList.children;
+  assert.equal(list.length, 30);
+  assert.ok(list[0].textContent.includes('Page 1 · 1 page') && list[0].textContent.includes('No cover') && list[0].textContent.includes('Held'));
+  assert.ok(list[1].textContent.includes('Pages ' + unreadableAt + '–' + (unreadableAt + 1)) && list[1].textContent.includes('Unreadable code'));
+  assert.ok(!els.scanReview.classList.contains('hidden'), 'the review is shown');
+  assert.equal(els.scanStats.textContent, '60Pages scanned28Ready2Unresolved30Blank, kept');
+  assert.match(els.reviewStatus.textContent, /^2 sections are held, first below: each says why\. 28 sections are ready; 0 of 28 confirmed\.$/);
+  assert.match(els.scanStatus.textContent, /^Read Fixture scan\.pdf: 60 pages in \d+ seconds?\. Expecting up to 30 cover sheets for Unit 3\/4: Sample essay, printed and not yet filed\.$/);
+});
+
+await check('the ready sections are in class and name order (the stack is in print order, not by name)', () => {
+  const ready = rows.filter((r) => r.ready);
+  const names = ready.map((r) => r.title);
+  const sorted = [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+  assert.deepEqual(names, sorted);
+  assert.notDeepEqual(ready.map((r) => r.from), [...ready.map((r) => r.from)].sort((a, b) => a - b), 'the order is not page order');
+  for (const r of ready) assert.ok(r.line.startsWith('Sample Review Block · Unit 3/4: Sample essay · Page'), r.line);
+});
+
+await check('each section shows its thumbnails (one per page, a blank one labelled Blank), its file name and its flags', () => {
+  const list = els.reviewList.children;
+  rows.forEach((r, i) => {
+    const node = list[i];
+    const cells = node.byClass('scan-thumb');
+    assert.equal(cells.length, r.to - r.from + 1, r.title + ': one thumbnail a page');
+    cells.forEach((cell, k) => {
+      const page = r.from + k;
+      const img = cell.byClass('scan-thumb-img')[0];
+      assert.ok(img && img.tagName === 'canvas', 'page ' + page + ': the thumbnail made while reading');
+      assert.equal(img.getAttribute('aria-label'), 'Page ' + page + (plan[page - 1].kind === 'work' ? ', blank' : ''));
+      const blank = cell.byClass('badge-neutral').map((b) => b.textContent);
+      assert.deepEqual(blank, plan[page - 1].kind === 'work' ? ['Blank'] : [], 'page ' + page);
+    });
+    const fileLine = node.byClass('review-file')[0];
+    if (r.ready) {
+      assert.equal(fileLine.textContent, 'File name: ' + r.file);
+      assert.equal(fileLine.title, fileLine.textContent, 'the whole name in the title (LIST-04)');
+    } else {
+      assert.equal(fileLine.textContent, 'No file name: nobody’s sheet yet.');
+    }
+    assert.equal(node.byClass('review-flag').length, r.flags.length);
+  });
+  const bram = rows.find((r) => r.title === nameOf(order[1]));
+  assert.equal(bram.file, 'Unit 3-4 - Sample essay - ' + nameOf(order[1]) + '.pdf', 'the / and : replaced (naming.js)');
+  assert.ok(rows.filter((r) => r.ready).every((r) => /^Unit 3-4 - Sample essay - [^/:]+\.pdf$/.test(r.file)));
+});
+
+await check('a long section\'s flag reads as soft (⚠, gold, "Not held:") on a ready section; a short one\'s as firm (✕, red, "Held:"), held', async () => {
+  const long = rows.find((r) => r.title === nameOf(order[LONG]));
+  assert.ok(long.ready, 'the long section is ready');
+  assert.deepEqual(long.flags.map((f) => [f.firm, f.badge]), [[false, 'Long']]);
+  assert.match(long.flags[0].text, /^Not held: 3 pages, more than the 2 most sections have in this scan\./);
+  const node = els.reviewList.children[rows.indexOf(long)];
+  const flag = node.byClass('review-flag')[0];
+  assert.ok(flag.byClass('badge-warn').length === 1 && flag.textContent.startsWith('⚠Long'), flag.textContent);
+  assert.equal(node.byClass('badge-ok')[0].textContent, '✓Ready');
+
+  /* The short variant: the 21st student's page 2 left out. */
+  file.forgetScans();
+  const shortPlan = reviewScanPlan(backup, { short: true });
+  await file.readScanFile(store, 'c_review30', pdfFile('Short.pdf'), deps(resultsOf(shortPlan)));
+  const shortRows = file.paintFile(store);
+  assert.equal(shortRows.filter((r) => r.ready).length, 27);
+  assert.equal(shortRows.filter((r) => !r.ready).length, 3);
+  const short = shortRows.find((r) => r.title === nameOf(order[SHORT]));
+  assert.ok(!short.ready, 'the short section is held');
+  assert.ok(shortRows.indexOf(short) < 3, 'among the unresolved, first');
+  assert.deepEqual(short.flags.map((f) => [f.firm, f.badge]), [[true, 'Short']]);
+  assert.match(short.flags[0].text, /^Held: 1 page, fewer than the 2 printed\./);
+  const sNode = els.reviewList.children[shortRows.indexOf(short)];
+  const sFlag = sNode.byClass('review-flag')[0];
+  assert.ok(sFlag.byClass('badge-bad').length === 1 && sFlag.textContent.startsWith('✕Short'), sFlag.textContent);
+  assert.equal(sNode.byClass('badge-bad').map((b) => b.textContent).pop(), '✕Held');
+  assert.equal(sNode.querySelectorAll('[data-review-confirm]').length, 0, 'a held section has no Confirm');
+
+  file.forgetScans();
+  scan = await file.readScanFile(store, 'c_review30', pdfFile(), deps(results, seen));
+  rows = file.paintFile(store);
+});
+
+await check('reading and reviewing write nothing (the year document unchanged, rev and all) and make no request', async () => {
+  assert.equal(JSON.stringify(doc), before, 'the year document is as it was');
+  assert.equal(doc.rev, 3);
+  assert.ok(!('update' in store), 'the store has no update(), so any write would have thrown');
+  assert.equal(requests, 0, 'no fetch');
+  assert.equal(seen.expected, 30, 'readScan() was asked for the 30 covers printed and not yet filed');
+});
+
+await check('Confirm ticks one ready section and Confirm all ready ticks them together; held in the page, nothing written', async () => {
+  const ready = rows.filter((r) => r.ready);
+  const toggles = els.reviewList.querySelectorAll('[data-review-confirm]');
+  assert.equal(toggles.length, 28, 'one Confirm per ready section, none on a held one');
+  const t0 = toggles[0];
+  assert.equal(t0.textContent, 'Confirm');
+  assert.equal(t0.getAttribute('aria-pressed'), 'false');
+  assert.equal(t0.getAttribute('data-review-confirm'), String(ready[0].from), 'keyed by the first page: no id or name');
+  assert.equal(file.toggleConfirm(store, t0.getAttribute('data-review-confirm')), true);
+  const again = els.reviewList.querySelectorAll('[data-review-confirm]')[0];
+  assert.equal(again.textContent, '✓ Confirm');
+  assert.equal(again.getAttribute('aria-pressed'), 'true');
+  assert.ok(again.classes.has('active'));
+  assert.equal(document.activeElement, again, 'focus back on the same toggle (A11Y-07)');
+  assert.match(els.reviewStatus.textContent, /1 of 28 confirmed\.$/);
+  assert.equal(file.toggleConfirm(store, rows[0].from), null, 'a held section cannot be confirmed');
+  assert.equal(els.reviewConfirmAll.disabled, false);
+  assert.equal(file.confirmAllReady(store), 28);
+  assert.match(els.reviewStatus.textContent, /28 of 28 confirmed\.$/);
+  assert.ok(els.reviewList.querySelectorAll('[data-review-confirm]').every((b) => b.getAttribute('aria-pressed') === 'true'));
+  assert.equal(els.reviewConfirmAll.disabled, true, 'nothing left to confirm: disabled, in place (BTN-03)');
+  assert.equal(document.activeElement, els.reviewStatus, 'focus to the review\'s line');
+  assert.equal(file.toggleConfirm(store, ready[3].from), false, 'and one can be unticked again');
+  assert.equal(JSON.stringify(doc), before);
+  assert.equal(requests, 0);
+});
+
+await check('the review is judged afresh on every paint: a section whose folder is removed is held (no_folder) and loses its confirmation', () => {
+  const live = JSON.parse(before);
+  const who = order[2];
+  delete live.students.find((s) => s.id === who).folderId;
+  const liveStore = storeOf(live);
+  /* The same year (docId), so the same scan. */
+  const fresh = file.paintFile(liveStore);
+  const row = fresh.find((r) => r.title === nameOf(who));
+  assert.ok(!row.ready);
+  assert.deepEqual(row.flags.map((f) => f.badge), ['No folder']);
+  assert.match(row.flags[0].text, new RegExp('^Held: ' + nameOf(who) + ' has no portfolio folder yet'));
+  assert.ok(!file.scanFor(liveStore).confirmed.has(row.from), 'its confirmation is forgotten');
+  assert.equal(fresh.filter((r) => !r.ready).length, 3);
+  file.paintFile(store);
+});
+
+await check('a file that is not a PDF is refused by name, and nothing is read', async () => {
+  file.forgetScans();
+  const s = {};
+  const out = await file.readScanFile(store, 'c_review30', pdfFile('notes.txt', new TextEncoder().encode('hello')), deps(results, s));
+  assert.equal(out.status, 'failed');
+  assert.equal(s.expected, undefined, 'readScan() was never called');
+  assert.ok(!els.scanProblem.classList.contains('hidden'));
+  assert.match(els.scanProblem.textContent, /That file is not a PDF, so nothing was read/);
+  assert.ok(els.scanReview.classList.contains('hidden'));
+  await wait(40);
+});
+
+await check('while reading, the line says the page and the pass; a second file meanwhile is ignored; the scan\'s bytes are not kept', async () => {
+  file.forgetScans();
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const lines = [];
+  const slow = {
+    ...deps(results),
+    readScan: async (libs, bytes, canvas, { onProgress }) => {
+      onProgress({ pass: 'crop', page: 4, n: 4, of: 60 }); lines.push(els.scanStatus.textContent);
+      onProgress({ pass: 'deep', page: 9, n: 2, of: 31 }); lines.push(els.scanStatus.textContent);
+      await gate;
+      return results;
+    },
+  };
+  const first = file.readScanFile(store, 'c_review30', pdfFile(), slow);
+  await wait(5);
+  assert.equal(els.scanFile.disabled, true, 'the input is disabled while reading');
+  assert.equal(els.fileBody.getAttribute('aria-busy'), 'true');
+  assert.equal(await file.readScanFile(store, 'c_review30', pdfFile('Second.pdf'), slow), null, 'one read at a time');
+  release();
+  const done = await first;
+  assert.deepEqual(lines, ['Reading page 4 of 60…',
+    'Fewer cover sheets were found than were printed, so each page with no code is read whole: page 9, 2 of 31…']);
+  assert.equal(els.scanFile.disabled, false);
+  assert.equal(els.fileBody.getAttribute('aria-busy'), 'false');
+  assert.ok(!('bytes' in done), 'the scan keeps no bytes');
+  assert.ok(done.pages.every((p) => Object.keys(p).join() === 'entry,blank'), 'of each page, only what the split takes and its blank label');
+});
+
+/* ── expected ───────────────────────────────────────────────────────────────────────────────── */
+
+await check('expectedCovers: the newest print\'s copies not yet filed, for the class on the tabs or the whole year; 0 with no print', () => {
+  const y = JSON.parse(before);
+  assert.deepEqual(review.expectedCovers(y, 'c_review30'), { expected: 30, assignmentId: 'a_review30', title: 'Unit 3/4: Sample essay' });
+  assert.deepEqual(review.expectedCovers(y, ''), { expected: 30, assignmentId: 'a_review30', title: 'Unit 3/4: Sample essay' }, 'All classes');
+  assert.equal(review.expectedCovers(y, 'c_other').expected, 0, 'a class with no print');
+  y.portfolios.filings.push({ id: 'fl_x', run: 'rn_x', studentId: order[0], assignmentId: 'a_review30', folderId: 'f', fileId: 'g', name: 'n', pages: [1, 2] });
+  assert.equal(review.expectedCovers(y, 'c_review30').expected, 29, 'a student filed already is not expected again');
+  /* A newer print of another assignment, for another class, is the one All classes reads. */
+  y.assignments.push({ id: 'a_other', title: 'Other' });
+  y.classes.push({ id: 'c_two', name: 'Second Block', roster: ['ZZ01'] });
+  y.portfolios.prints.push({ id: 'pj_2', at: '2024-10-05T08:00:00-04:00', assignmentId: 'a_other', classId: 'c_two', pages: 1, copies: [{ studentId: 'ZZ01' }] });
+  assert.deepEqual(review.expectedCovers(y, ''), { expected: 1, assignmentId: 'a_other', title: 'Other' });
+  assert.equal(review.expectedCovers(y, 'c_review30').expected, 29, 'the class on the tabs reads its own newest');
+  delete y.portfolios;
+  assert.deepEqual(review.expectedCovers(y, 'c_review30'), { expected: 0, assignmentId: null, title: '' });
+  assert.match(file.expectedWords({ expected: 0 }), /only the corner of each page/);
+});
+
+await check('the roster snapshot is built field by field: names, ids and folders only, dropped students included', () => {
+  const y = JSON.parse(before);
+  y.students[0].note = 'an extra field';
+  y.students.push({ id: 'DROP01', first: 'Dropped', last: 'Example' });
+  const snap = review.rosterSnapshot(y);
+  assert.deepEqual(Object.keys(snap.students[0]), ['id', 'first', 'last', 'folderId']);
+  assert.equal(snap.students.at(-1).folderId, null);
+  assert.equal(snap.students.length, 31);
+  assert.deepEqual(Object.keys(snap.classes[0]), ['id', 'label', 'roster']);
+});
+
+/* ── the seams ──────────────────────────────────────────────────────────────────────────────── */
+
+await check('file.js and file-review.js write nothing and can send nothing: no store write, no Google, no fetch, no address', () => {
+  for (const f of ['shell/file.js', 'shell/file-review.js']) {
+    const src = code(read(f));
+    const imports = [...src.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
+    for (const i of imports) assert.ok(!/google|auth\.js|picker\.js|store\.js|year-document|persist/.test(i), f + ' imports ' + i);
+    assert.ok(!/\.update\s*\(|\bfetch\s*\(|indexedDB|localStorage|sessionStorage|\.(?:src|href)\s*=|innerHTML/.test(src), f + ' writes or sends');
+  }
+  assert.deepEqual([...code(read('shell/file.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
+    ['../core/pdf/read-scan.js', './file-review.js', './libs.js', './live-region.js']);
+  assert.deepEqual([...code(read('shell/file-review.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
+    ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/quarantine.js', '../core/logic/split.js']);
+});
+
+await check('the screen\'s markup, hooks and service worker: every id file.js draws into is there once, the hooks are wired, Confirm is not a writing control', () => {
+  const html = code(read('index.html'));
+  for (const id of IDS.filter((i) => i !== 'srLive')) {
+    assert.equal((html.match(new RegExp('id="' + id + '"', 'g')) || []).length, 1, id);
+  }
+  assert.ok(/<input class="scan-file" type="file" id="scanFile" accept="\.pdf,application\/pdf" data-scan-file>/.test(html));
+  assert.ok(/data-scan-drop/.test(html) && /data-review-confirm-all/.test(html));
+  assert.ok(!/Not built yet\. A scanned stack/.test(html), 'the placeholder is gone');
+  const shell = code(read('shell/shell.js'));
+  for (const hook of ['data-review-confirm', 'data-review-confirm-all', 'data-scan-file', 'data-scan-drop']) assert.ok(shell.includes(hook), hook);
+  assert.ok(/paintFile\(store\)/.test(shell));
+  const edit = code(read('shell/edit-strip.js'));
+  assert.ok(!/review-confirm|scan-file|scan-drop/.test(edit), 'not on WRITE_CONTROLS: nothing here writes');
+  const sw = read('sw.js');
+  for (const f of ['./shell/file.js', './shell/file-review.js', './core/logic/naming.js']) assert.ok(sw.includes("'" + f + "'"), f);
+  const css = read('shell/shell.css');
+  const coarse = css.slice(css.indexOf('@media (pointer: coarse)'), css.indexOf('@media (max-width: 1024px)'));
+  assert.ok(/\.scan-file \{ min-height: 44px/.test(coarse) && /\.scan-file::file-selector-button \{ min-height: 44px/.test(coarse), 'the input at 44px on touch');
+  assert.ok(/\.toggle-btn \{ min-height: 44px/.test(coarse) && /\.class-action-btn \{ min-height: 44px/.test(coarse), 'Confirm and Confirm all ready at 44px on touch');
+  const grouped = css.slice(css.indexOf('/* BTN-06 / TOUCH-03'), css.indexOf('/* ── HEADER'));
+  assert.ok(grouped.includes('.scan-file'), 'the input in the grouped touch-action selector (BTN-06)');
+});
+
+await wait(50);   // live-region.js's 30 ms timers
+if (failures) { console.log(`\n${failures} failed`); process.exitCode = 1; }

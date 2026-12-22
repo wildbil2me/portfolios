@@ -94,6 +94,11 @@
                                  write, so it IS on WRITE_CONTROLS
     data-print-record-retry      Try again, in I printed it's failure callout: the same call. On
                                  WRITE_CONTROLS too
+    data-review-confirm="<page>" a review section's Confirm / ✓ Confirm (file.js toggleConfirm(),
+                                 WO-4.7), keyed by the section's first page: ticks a ready section or
+                                 not. Held in the page, never saved, so it is not on WRITE_CONTROLS
+    data-review-confirm-all      the review's Confirm all ready (file.js confirmAllReady(), WO-4.7):
+                                 every ready section ticked. Not a write
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -133,7 +138,9 @@
   `data-class-new-name` and `data-roster-add-input` (WO-1.13: the new class's name and the add-student
   dialog's fields, `input`, and Enter to save), `data-print-assignment-title` (WO-3.8: the Print
   screen's assignment title, `input`, which writes nothing; `focusout`, which says an empty title; and
-  Enter, which is Rename when Rename is shown) and `data-backup-drop` (the drop target's drag events).
+  Enter, which is Rename when Rename is shown), `data-backup-drop` (the drop target's drag events), and
+  WO-4.7's `data-scan-file` (the File screen's scanned PDF, a file input's `change`) and `data-scan-drop`
+  (its drop target's drag events). Reading a scan writes nothing, so neither is refused while read-only.
 
   EVERY SCREEN DRAWS ITS OWN COPY OF THE SWITCHER, in its own panel header (Planbook's
   src/screen-nav.js; the mockup's `<nav class="screen-nav" data-screen-nav>`). All copies are
@@ -200,6 +207,9 @@ import {
   renamePromptAssignment, retryPromptExport, togglePrintStudent, togglePrintExtra, answerPrintQuestion,
   makeClassPdf, openClassPdf, confirmClassPrinted,
 } from './print.js';
+import {
+  paintFile, chooseScanFile, dropScanFiles, setScanDropActive, toggleConfirm, confirmAllReady,
+} from './file.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
 import {
@@ -342,6 +352,8 @@ function paint() {
   paintRoster(store, sel.classId);
   /* The Print screen's first step (WO-3.6): the prompt chosen for this class, or the way to choose one. */
   paintPrint(store, sel.classId);
+  /* The File screen (WO-4.7): the year's scan, if one has been read, and its review, judged afresh. */
+  paintFile(store);
   /* Who has no folder yet (WO-2.7): the Roster and Print screens' callouts and All classes' counts, from
      one list, redrawn on every paint, so a folder set by any route leaves all three without a reload.
      Before applyReadOnly(): each name's Set folder… is a writing control. */
@@ -524,6 +536,12 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  /* The review (WO-4.7): a section's Confirm and Confirm all ready, held in the page and never saved, so
+     a read-only window may use them (not on WRITE_CONTROLS). */
+  const confirmBtn = target.closest('[data-review-confirm]');
+  if (confirmBtn) { toggleConfirm(store, confirmBtn.getAttribute('data-review-confirm')); return; }
+  if (target.closest('[data-review-confirm-all]')) { confirmAllReady(store); return; }
+
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
   if (target.closest('[data-backup-cancel]')) { cancelRestore(); return; }
@@ -583,6 +601,9 @@ document.addEventListener('change', (e) => {
   if (csvInput) { handleImportFile(store, csvInput); return; }
   const column = target.closest('[data-roster-map]');
   if (column) { changeMapping(store, column); return; }
+  /* A scanned PDF chosen on the File screen (WO-4.7): read in the page; nothing is written or sent. */
+  const scanInput = target.closest('[data-scan-file]');
+  if (scanInput) { chooseScanFile(store, current().classId, scanInput); return; }
   /* A student's menu in the folder dialog (WO-2.4): a choice, not a write. */
   const hand = target.closest('[data-folder-hand]');
   if (hand) { chooseFolderByHand(hand); applyReadOnly(readOnly); }
@@ -732,25 +753,34 @@ function afterClassDelete(result) {
 function carriesFiles(e) {
   return !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
 }
+/* The second target (WO-4.7) is the File screen's, for a scanned PDF. Reading one writes nothing, so it is
+   not refused in a read-only window, where the restore's is. */
 function dropTargetOf(e) {
-  return e.target instanceof Element ? e.target.closest('[data-backup-drop]') : null;
+  return e.target instanceof Element ? e.target.closest('[data-backup-drop], [data-scan-drop]') : null;
 }
+const isScanZone = (zone) => !!(zone && zone.hasAttribute('data-scan-drop'));
 document.addEventListener('dragover', (e) => {
   if (!carriesFiles(e)) return;
   e.preventDefault();
   const zone = dropTargetOf(e);
   e.dataTransfer.dropEffect = zone ? 'copy' : 'none';
-  setDropActive(!!zone);
+  setDropActive(!!zone && !isScanZone(zone));
+  setScanDropActive(isScanZone(zone));
 });
 document.addEventListener('dragleave', (e) => {
   const zone = dropTargetOf(e);
-  if (zone && !(e.relatedTarget instanceof Node && zone.contains(e.relatedTarget))) setDropActive(false);
+  if (zone && !(e.relatedTarget instanceof Node && zone.contains(e.relatedTarget))) {
+    if (isScanZone(zone)) setScanDropActive(false); else setDropActive(false);
+  }
 });
 document.addEventListener('drop', (e) => {
   if (!carriesFiles(e)) return;
   e.preventDefault();
   setDropActive(false);
-  if (!dropTargetOf(e)) return;
+  setScanDropActive(false);
+  const zone = dropTargetOf(e);
+  if (!zone) return;
+  if (isScanZone(zone)) { dropScanFiles(store, current().classId, e.dataTransfer.files); return; }
   if (readOnly) { refuseReadOnly(); return; }
   handleDropped(store, e.dataTransfer.files);
 });

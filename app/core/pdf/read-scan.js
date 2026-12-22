@@ -6,7 +6,7 @@
 
   ── THE ANSWER IS A VALUE ──
 
-    await readScan(libs, scanBytes, canvas, { expected, onProgress })
+    await readScan(libs, scanBytes, canvas, { expected, onProgress, onThumbnail })
 
       libs        the hand-over, { pdfjs, jsQR, … } (docs/libraries.md § How the core gets them)
       scanBytes   the scanned PDF, a Uint8Array. Copied before pdf.js sees it (pdf.js hands its buffer to
@@ -22,6 +22,14 @@
                     { pass: 'crop' | 'deep', page, n, of }
                   `page` is the scan's page number; it is the `n`th of the `of` pages this pass reads
                   (every page for the crop, only the pages it found nothing on for the deep pass)
+      onThumbnail optional (WO-4.7): called once for each page on the crop pass, straight after its
+                  grey levels are read and before the page is released, with
+                    { page, canvas }
+                  `canvas` holds the whole page as it was just drawn at BLANK_DPI (below). It is the
+                  canvas the next page is drawn into, so the caller copies what it wants (the review
+                  screen draws a small thumbnail from it) before returning. Nothing is rendered for it,
+                  so the review's thumbnails cost no render of their own. Called synchronously; what it
+                  returns is ignored, and an error it throws ends the read, as any bug does
 
       → one result per page, in page order: { page, text, path, histogram }
           page   1-based
@@ -75,7 +83,8 @@
   the crop pass drew, and it is the page's top-right corner, so writing anywhere else would go unseen.
   So it is drawn from the page already open for the crop, before page.cleanup(): pdf.js draws it from the
   scan's image it has already decoded, and each page's image is still decoded once on this pass. The
-  deep pass adds nothing to it.
+  deep pass adds nothing to it. The review's thumbnails are copied from this same drawing (onThumbnail,
+  WO-4.7), so they add no render either.
 
   ── THE DEEP PASS ──
 
@@ -157,11 +166,12 @@ async function readDeep(libs, page, canvas, scratch) {
   return { text: null, seen: seesCode(otsu, width, height) };
 }
 
-export async function readScan(libs, scanBytes, canvas, { expected, onProgress } = {}) {
+export async function readScan(libs, scanBytes, canvas, { expected, onProgress, onThumbnail } = {}) {
   if (!Number.isInteger(expected) || expected < 0) {
     throw new TypeError(`readScan: expected is a whole number of covers, 0 or more, not ${expected}`);
   }
   const progress = typeof onProgress === 'function' ? onProgress : () => {};
+  const thumbnail = typeof onThumbnail === 'function' ? onThumbnail : () => {};
 
   const crop = canvas || new OffscreenCanvas(1, 1);
   const greys = new OffscreenCanvas(1, 1);   // every page whole at BLANK_DPI, for its grey levels
@@ -182,6 +192,7 @@ export async function readScan(libs, scanBytes, canvas, { expected, onProgress }
       try {
         read = await readCode(libs, page, crop);
         histogram = await readGreys(page, greys);
+        thumbnail({ page: n, canvas: greys });
       } finally {
         page.cleanup();
       }

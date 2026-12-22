@@ -21,6 +21,7 @@ import { readScan, coversFound, DEEP_DPI } from '../../app/core/pdf/read-scan.js
 import { CROP, DPI } from '../../app/core/pdf/read-code.js';
 import { BLANK_DPI, looksBlank, inkFraction } from '../../app/core/logic/blank.js';
 import { encodeQr, QR_SIZE } from '../../app/core/logic/qr-encode.js';
+import { greyHistogram } from '../../app/core/logic/otsu.js';
 import { buildPayload } from '../../app/core/logic/payload.js';
 import { loadVendored } from './lib/vendored.mjs';
 
@@ -416,6 +417,44 @@ check('progress is reported before each page of each pass', async () => {
     { pass: 'crop', page: 3, n: 3, of: 4 }, { pass: 'crop', page: 4, n: 4, of: 4 },
     { pass: 'deep', page: 2, n: 1, of: 3 }, { pass: 'deep', page: 3, n: 2, of: 3 }, { pass: 'deep', page: 4, n: 3, of: 3 },
   ]);
+});
+
+/* ── the review's thumbnails (WO-4.7) ─────────────────────────────────────── */
+
+check('onThumbnail is called once a page, on the crop pass only, with the page whole at BLANK_DPI, before the page is released, and costs no render', async () => {
+  const pages = [...copy('K7M3QX'), ...copy('J4R8TW', MOVED_DOWN)];
+  const calls = [];
+  const before = canvasesMade;
+  const r = await read(fakeLibs(pages).libs, bytes(), undefined, {
+    expected: 2,
+    onThumbnail({ page, canvas }) {
+      const p = pages[page - 1];
+      calls.push({
+        page, width: canvas.width, height: canvas.height, cleaned: p.cleaned,
+        lastRender: p.renders[p.renders.length - 1].dpi, renders: p.renders.length,
+        ink: inkFraction(greyHistogram(canvas.getContext('2d').pixels)),
+      });
+    },
+  });
+  assert.equal(paths(r), 'crop none deep none', 'the deep pass ran, and called nothing more');
+  assert.deepEqual(calls.map((c) => c.page), [1, 2, 3, 4], 'one call a page, in page order');
+  for (const c of calls) {
+    assert.deepEqual([c.width, c.height], [425, 550], `page ${c.page}: the whole page at BLANK_DPI`);
+    assert.equal(c.lastRender, BLANK_DPI, `page ${c.page}: the canvas holds the BLANK_DPI drawing`);
+    assert.equal(c.cleaned, 0, `page ${c.page}: not yet released when called`);
+    assert.equal(c.renders, 2, `page ${c.page}: the crop and the BLANK_DPI drawing, nothing drawn for the thumbnail`);
+  }
+  assert.ok(calls[0].ink > 0, 'page 1 holds the code: the canvas is that page\'s drawing');
+  assert.equal(canvasesMade - before, 3, 'crop, grey levels and deep: no canvas made for the thumbnails');
+  assert.deepEqual(pages.map((p) => p.cleaned), [1, 2, 2, 2], 'every page released after each read: once on the crop pass, again on the deep pass for the three it read');
+});
+
+check('without onThumbnail the read is as it was; an error thrown in it ends the read, and the document is still destroyed', async () => {
+  const { libs, opened } = fakeLibs([fakePage(), fakePage()]);
+  await assert.rejects(readScan(libs, bytes(), undefined, { expected: 0, onThumbnail: () => { throw new Error('a bug'); } }), /a bug/);
+  assert.equal(opened.destroyed, 1);
+  const again = fakeLibs([fakePage()]);
+  assert.equal(paths(await read(again.libs, bytes(), undefined, { expected: 0, onThumbnail: 'not a function' })), 'none');
 });
 
 check('pdf.js is handed a copy of the bytes, so the caller keeps its own', async () => {

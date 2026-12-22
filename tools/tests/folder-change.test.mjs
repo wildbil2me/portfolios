@@ -471,6 +471,7 @@ await check('nothing in app/core/ writes `folderId` (core-contract.md § 4: "It 
 /* Outside the core, every write of `folderId` is listed: the file, and why it is a student's folder or a
    value on the way to one. A new one fails until it is read and listed; a listed one gone fails too. */
 const SHELL_WRITERS = {
+  'shell/file-review.js': 'WO-4.7: rosterSnapshot(), the roster snapshot handed to classify() (core-contract.md § 2a), built field by field into a new object; the year document is read, never written',
   'shell/folder-one.js': 'WO-2.5 and WO-2.6: a plan\'s folderId, then the one write, on the one student (writeFolder())',
   'shell/roster-csv.js': 'WO-1.9: folderFrom()\'s answer, a CSV row\'s folder, and a new student\'s folderId on import',
   'shell/roster-folders.js': 'WO-2.4: the confirmed proposals, then the one write on each student',

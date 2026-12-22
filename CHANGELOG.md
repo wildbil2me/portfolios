@@ -9,6 +9,19 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: the review screen — 2026-12-22
+
+- File a scan (WO-4.7): drop or choose a scanned PDF; each page is read on this computer with the page
+  being read shown; then the review: held sections first with why (✕ Held), then ready ones by class and
+  name, each with its pages as thumbnails (blanks labelled), its file name and its flags (a long section
+  ⚠ Not held, a short one ✕ Held). Confirm each ready section, or Confirm all ready. Nothing is saved or
+  sent from this screen. `readScan()` gains an optional `onThumbnail` hook, copied from the drawing it
+  already makes.
+- File naming in the core (`core/logic/naming.js`): "{assignment} - {last}, {first}.pdf", with characters
+  a disk cannot hold (/ \ : * ? " < > |) replaced.
+- A fictional 30-student fixture for the review: `data/samples/portfolios-2024-2025-review-30-backup.json`
+  and `node tools/make-review-scan.mjs`. Service worker v45.
+
 ### Blank pages labelled, never dropped — 2026-12-22
 
 - Blank pages labelled, never dropped (WO-4.4, rubricPrint §5): `core/logic/blank.js` — `looksBlank()`

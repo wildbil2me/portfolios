@@ -1,0 +1,157 @@
+/* The review's fixture scan (WO-4.7): a fictional 30-student class's stack, made as a PDF in Node so the
+   File screen can be tried with no real paper and no real student.
+
+   It is made from data/samples/portfolios-2024-2025-review-30-backup.json (30 made-up students in
+   *Sample Review Block*, each with a made-up folder; the assignment *Unit 3/4: Sample essay*, a 2-page
+   prompt; one print of all 30, nothing filed), so the codes on its covers are that year's ids, and the ids
+   are written down in one place only. Restore that backup in Settings, then drop this PDF on the File
+   screen (TESTING.md § WO-4.7).
+
+   The stack, in print order, 60 pages:
+     - the FIRST student's cover sheet is missing from the stack, so their page 2 comes first, before any
+       cover: one leading page (leading_pages);
+     - the 15th student's cover carries a code that decodes but is not a whole Portfolios code (`PF1|<id>`,
+       no assignment): one unreadable code (unreadable_payload);
+     - the 7th student added a sheet of lined paper with pencil on it: 3 pages, longer than the 2 most
+       have, a soft flag on a ready section (longer_than_norm);
+     - every other student is a cover and its page 2, as printed. Page 2 holds two printed lines and
+       nothing written, so it is labelled blank (WO-4.4) and kept.
+   So the review shows 28 ready sections and 2 unresolved ones, first. With `--short`, the 21st student's
+   page 2 is left out too: their section is 1 page against 2 printed, a firm flag, held (suspicious_length),
+   and the review shows 27 ready and 3 unresolved; 59 pages.
+
+   The covers are the app's own class PDF (core/pdf/class-pdf.js and stamp.js), with the vendored pdf-lib
+   and fonts, as the Print screen makes it, its pages then laid out in the stack's order. The PDF is vector, not a scan of paper: pdf.js reads it exactly
+   as it reads a scan. It is written to data/, which git ignores (CLAUDE.md: no scan in the repo, even a
+   made-up one); the plan of its pages, reviewScanPlan(), is what tools/tests/file-review.test.mjs reads.
+
+   Run:  node tools/make-review-scan.mjs            → data/review-30-scan.pdf
+         node tools/make-review-scan.mjs --short    → data/review-30-scan-short.pdf */
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildPayload } from '../app/core/logic/payload.js';
+import { encodeQr, QR_SIZE } from '../app/core/logic/qr-encode.js';
+import { SYMBOL, LETTER } from '../app/core/pdf/stamp.js';
+import { buildClassPdf } from '../app/core/pdf/class-pdf.js';
+
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const BACKUP = join(REPO, 'data', 'samples', 'portfolios-2024-2025-review-30-backup.json');
+
+/* Which student, by place in the print (0-based), the stack does something to. */
+export const MISSING_COVER = 0;
+export const UNREADABLE = 14;
+export const LONG = 6;
+export const SHORT = 20;
+
+/* The backup, parsed. */
+export function reviewBackup() {
+  return JSON.parse(readFileSync(BACKUP, 'utf8'));
+}
+
+/*
+  The stack's pages, in order: [{ kind, studentId, text? }]
+    'cover'  a cover sheet; `text` is what its code decodes to
+    'work'   the prompt's page 2, as printed (two lines of print, nothing written: it looks blank)
+    'lined'  a sheet of lined paper with pencil on it
+*/
+export function reviewScanPlan(backup, { short = false } = {}) {
+  const print = backup.portfolios.prints[0];
+  const pages = [];
+  print.copies.forEach(({ studentId }, i) => {
+    if (i === MISSING_COVER) { pages.push({ kind: 'work', studentId }); return; }
+    const text = i === UNREADABLE ? 'PF1|' + studentId : buildPayload(studentId, print.assignmentId).payload;
+    pages.push({ kind: 'cover', studentId, text });
+    if (!(short && i === SHORT)) pages.push({ kind: 'work', studentId });
+    if (i === LONG) pages.push({ kind: 'lined', studentId });
+  });
+  return pages;
+}
+
+/* ── the PDF ───────────────────────────────────────────────────────────────────────────────── */
+
+const IN = 72;
+
+/* The prompt: page 1 a title and a few lines of instructions under the name block, page 2 two lines. */
+async function prompt(PDFLib, title) {
+  const doc = await PDFLib.PDFDocument.create();
+  const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  const bold = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+  const p1 = doc.addPage([LETTER.width, LETTER.height]);
+  p1.drawText(title + ' (a fictional prompt)', { x: 0.75 * IN, y: LETTER.height - 1.9 * IN, size: 16, font: bold });
+  const lines = ['Read the passage your teacher gives you, then answer in full sentences.',
+    'Use evidence from the text, and explain how it supports your answer.', 'Write on the lines below and on the back.'];
+  lines.forEach((t, k) => p1.drawText(t, { x: 0.75 * IN, y: LETTER.height - (2.4 + k * 0.3) * IN, size: 11, font }));
+  for (let k = 0; k < 18; k++) {
+    const y = LETTER.height - (3.6 + k * 0.38) * IN;
+    p1.drawLine({ start: { x: 0.75 * IN, y }, end: { x: 7.75 * IN, y }, thickness: 0.5, color: PDFLib.rgb(0.75, 0.78, 0.82) });
+  }
+  const p2 = doc.addPage([LETTER.width, LETTER.height]);
+  p2.drawText(title + ', page 2', { x: 0.75 * IN, y: LETTER.height - 0.9 * IN, size: 11, font });
+  p2.drawText('Continue your answer here if you need to.', { x: 0.75 * IN, y: LETTER.height - 1.2 * IN, size: 11, font });
+  return doc.save();
+}
+
+/* A code drawn where the stamp puts it, for any text: over a white square that hides the stamped one. */
+function drawCode(PDFLib, page, text) {
+  const qr = encodeQr(text);
+  if (!qr.ok) throw new Error('the fixture code does not encode: ' + text);
+  const m = SYMBOL.size / QR_SIZE;
+  const left = SYMBOL.x;
+  const top = LETTER.height - SYMBOL.y;
+  page.drawRectangle({ x: left - 6, y: top - SYMBOL.size - 6, width: SYMBOL.size + 12, height: SYMBOL.size + 12, color: PDFLib.rgb(1, 1, 1) });
+  for (let r = 0; r < QR_SIZE; r++) for (let c = 0; c < QR_SIZE; c++) {
+    if (qr.modules[r][c]) page.drawRectangle({ x: left + c * m, y: top - (r + 1) * m, width: m, height: m, color: PDFLib.rgb(0, 0, 0) });
+  }
+}
+
+/* A sheet of lined paper written on in pencil. */
+function linedPage(PDFLib, out) {
+  const page = out.addPage([LETTER.width, LETTER.height]);
+  for (let k = 0; k < 26; k++) {
+    const y = LETTER.height - (1.2 + k * 0.36) * IN;
+    page.drawLine({ start: { x: 0.5 * IN, y }, end: { x: 8 * IN, y }, thickness: 0.6, color: PDFLib.rgb(0.62, 0.74, 0.9) });
+  }
+  for (let k = 0; k < 14; k++) {
+    const y = LETTER.height - (1.2 + k * 0.36) * IN + 3;
+    const w = (5.2 + ((k * 37) % 17) / 10) * IN;
+    page.drawRectangle({ x: 0.9 * IN, y, width: w, height: 7, color: PDFLib.rgb(0.45, 0.45, 0.45) });
+  }
+}
+
+export async function makeReviewScan(libs, backup, { short = false } = {}) {
+  const { PDFLib } = libs;
+  const print = backup.portfolios.prints[0];
+  const title = backup.assignments.find((a) => a.id === print.assignmentId).title;
+  const label = backup.classes.find((c) => c.id === print.classId).name;
+  const students = new Map(backup.students.map((s) => [s.id, s]));
+  const order = print.copies.map((c) => c.studentId);
+
+  /* The class PDF, as the Print screen makes it (one copy of each font), then its pages in the stack's order. */
+  const built = await buildClassPdf(libs, await prompt(PDFLib, title), order.map((id) => students.get(id)), label, print.assignmentId);
+  if (!built.ok) throw new Error('the class PDF was refused: ' + JSON.stringify(built.refused));
+  const src = await PDFLib.PDFDocument.load(built.bytes);
+  const plan = reviewScanPlan(backup, { short });
+  const from = plan.map((p) => (p.kind === 'lined' ? null : order.indexOf(p.studentId) * built.pages + (p.kind === 'cover' ? 0 : 1)));
+  const out = await PDFLib.PDFDocument.create();
+  const copied = await out.copyPages(src, from.filter((i) => i !== null));
+  let k = 0;
+  plan.forEach((p) => {
+    if (p.kind === 'lined') { linedPage(PDFLib, out); return; }
+    const page = copied[k++];
+    out.addPage(page);
+    if (p.kind === 'cover' && p.text !== buildPayload(p.studentId, print.assignmentId).payload) drawCode(PDFLib, page, p.text);
+  });
+  return out.save();
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const { loadVendored } = await import('./tests/lib/vendored.mjs');
+  const short = process.argv.includes('--short');
+  const bytes = await makeReviewScan(loadVendored(), reviewBackup(), { short });
+  const file = join(REPO, 'data', short ? 'review-30-scan-short.pdf' : 'review-30-scan.pdf');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, bytes);
+  const pages = reviewScanPlan(reviewBackup(), { short }).length;
+  console.log(`wrote ${file}: ${pages} pages, ${bytes.length} bytes (fictional; data/ is not committed)`);
+}

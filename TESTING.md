@@ -3520,6 +3520,90 @@ row in place of 2 failed none: no drawn case tells them apart.*
 `read-scan.test.mjs`, `split.test.mjs` and `quarantine.test.mjs` to see the checks by name. In a browser,
 the row `read-scan-seen` on `/spike/pdf-check/`.
 
+### WO-4.7 — The review screen
+
+*What a test shows now, and what waits for the owner.* The File screen (`app/shell/file.js`) and its
+review (`app/shell/file-review.js`), file naming (`app/core/logic/naming.js`) and read-scan.js's
+`onThumbnail` were checked in Node (`tools/tests/file-review.test.mjs`, 14 `ok`; `naming.test.mjs`, 10
+`ok`; `read-scan.test.mjs`, two new checks), on a stand-in page with `readScan()` stood in by what it answers
+for the fixture's pages. Then end to end in headless Chrome 159 at http://localhost:5178 over the DevTools
+protocol (the implementer, 2026-12-22): the fixture backup restored through Settings, the fixture PDF
+chosen on the File screen and read by the **real** pdf.js and jsQR, at 1280 px and at 390 px with touch.
+The fixture is `data/samples/portfolios-2024-2025-review-30-backup.json` and the PDF
+`node tools/make-review-scan.mjs` makes from it into `data/` (fictional, not committed).
+
+- [x] A 30-student scan with one leading page and one unreadable code shows 28 ready sections, 2 unresolved
+      ones first, each with its page range and reason.
+      *Evidence: `file-review.test.mjs`, "a 30-student scan with one leading page and one unreadable
+      code…": the fixture's plan (30 printed; the first student's cover missing, so their page 2 leads; the
+      15th student's code `PF1|<id>`) gives 30 rows, 28 ready and 2 unresolved, the 2 first: "Pages before
+      the first cover", "Page 1 · 1 page", ✕ No cover, "Held: these pages come before the first cover
+      sheet…"; and "Cover sheet not read", "Pages 29–30 · 2 pages", ✕ Unreadable code, "Held: the code on
+      page 29 was found but is not a whole Portfolios code…". In Chrome, the real PDF (60 pages, read in 44
+      s, the deep pass running because 29 covers were found of 30 expected): stats "60 Pages scanned, 28
+      Ready, 2 Unresolved, 30 Blank, kept", the same two rows first with the same range and reason, then
+      the 28 ready ones by name, Acacia to Walnut. A mutation (ready first) fails 4 checks.*
+- [x] Each section shows its thumbnails, file name and flags; a short section's flag reads as firm, a long
+      one's as soft.
+      *Evidence: `file-review.test.mjs`, "each section shows its thumbnails…" (one thumbnail a page,
+      labelled `Page n` or `Page n, blank`, a Blank badge under each blank page; "File name: Unit 3-4 -
+      Sample essay - Alder, Bram.pdf", or "No file name: nobody's sheet yet." on a held one; one line per
+      flag) and "a long section's flag reads as soft… a short one's as firm…": the 7th student's 3 pages are
+      ready with ⚠ Long (gold, `badge-warn`), "Not held: 3 pages, more than the 2 most sections have in
+      this scan…"; in the `--short` plan the 21st student's 1 page is held, among the unresolved, with ✕
+      Short (red, `badge-bad`), "Held: 1 page, fewer than the 2 printed…", and no Confirm. A mutation
+      (soft flags made firm) fails it. In Chrome: every row has its canvases (80 × 104 px, copied from
+      readScan's 50 dpi drawing; the covers' show ink), 30 Blank labels, and Hazel, Gwen reads "⚠ Long Not
+      held: 3 pages…". The short case was not run in Chrome.*
+- [x] Reviewing writes nothing (`rev` unchanged) and makes no request to Google (the network panel).
+      *Evidence: `file-review.test.mjs`: the year document is deep-frozen and unchanged after reading,
+      confirming one and Confirm all ready, the store has no `update()`, and a counting `fetch` saw 0 calls;
+      file.js and file-review.js import nothing from `app/google/`, auth.js, picker.js or store.js, and
+      call no `.update(`, `fetch(`, storage or address. In Chrome: `store.getDoc().rev` 4 before reading
+      and 4 after the review, Confirm and Confirm all ready (and 1.5 s for any save), `hasUnsaved()` false;
+      IndexedDB's stored 2024-2025 record at `rev` 4. Every request from choosing the file to the end,
+      taken from the DevTools protocol's Network domain (the network panel's source): 7 GETs, all
+      `http://localhost:5178/vendor/…` (pdf-lib, fontkit, jsQR, pdf.js and its worker, the two fonts), none
+      to Google or anywhere else.* 👤 The owner's own look at the network panel is in "At the desk" below.
+- [x] `naming.js` is Node-tested, including a name with `/` and `:`.
+      *Evidence: `node tools/tests/naming.test.mjs`, 10 `ok`: "a name and a title with / and : are written
+      with neither": `{ first: 'Ana/Maria', last: 'Ex:ample' }` and "Unit 3/4: Sample essay" give "Unit 3-4
+      - Sample essay - Ex -ample, Ana-Maria.pdf"; every character Windows refuses; control characters,
+      spaces and a trailing dot; accents and apostrophes kept; an empty part left out; the suffix; never an
+      id. Mutating `:`'s replacement fails 2 checks.*
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+      *Evidence: `node tools/test.mjs` → every file `ok`, `all passed`. `node
+      c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` → `0 violations · 1
+      warning` (the mockup's, as before), `PASS`. At 390 px with touch in Chrome: `(pointer: coarse)`
+      matches; Confirm 76 × 44, Confirm all ready 127 × 44, the file input 312 × 44; the page 390 px wide,
+      no sideways scroll.*
+
+**At the desk (🙋), on the laptop, about 5 minutes:**
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs`, then `node tools/serve.mjs`.
+   Open http://localhost:5178/ in Chrome. (Reload once if an older shell shows: the service worker moves
+   to v45.)
+2. Settings (the gear) → restore `data/samples/portfolios-2024-2025-review-30-backup.json`. It opens the
+   year 2024-2025, which no real class is in. Close Settings.
+3. Choose the class tab **Sample Review Block**, then **File a scan**. Open DevTools → Network, tick
+   *Preserve log*, clear it.
+4. Drag `data/review-30-scan.pdf` onto the dashed box (it turns indigo), or choose it. The line under it
+   counts pages, then says the pages with no code are read whole; it takes under a minute.
+5. Pass: the counts read 60 / 28 / 2 / 30; the first two rows are *Pages before the first cover* (Page 1)
+   and *Cover sheet not read* (Pages 29–30), each red ✕ with its reason; then 28 names A to Z, each with
+   its file name (`Unit 3-4 - Sample essay - …pdf`) and two thumbnails, the second labelled Blank;
+   *Hazel, Gwen* has three pages and a gold ⚠ Long "Not held" line.
+6. Tap Confirm on one, then Confirm all ready. Pass: every row ticked, the button greyed.
+7. Pass: the Network panel shows only `localhost:5178/vendor/…` files, nothing from google.com or
+   googleapis.com; and the save chip in the header never showed *Saving*.
+8. Optional: `node tools/make-review-scan.mjs --short` and drop `data/review-30-scan-short.pdf`: 27 ready
+   and 3 held; the third held row is *Poplar, Uma*, with a red ✕ Short "Held: 1 page, fewer than the 2
+   printed".
+9. Switch the year back to your own (the year button). The two PDFs in `data/` can be deleted.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/file-review.test.mjs`
+and `naming.test.mjs` to see the checks by name.
+
 ## Phase 5 — File to Drive
 
 ### WO-5.1 — A save the core can wait for, and the run's open uploads

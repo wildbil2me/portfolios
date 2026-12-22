@@ -1,0 +1,411 @@
+{
+  "schemaVersion": 1,
+  "docId": "3c9e2f41-8a7b-4d10-b5e6-7f20a1c4d9e3",
+  "year": "2024-2025",
+  "rev": 3,
+  "updatedAt": "2024-10-02T15:00:00-04:00",
+  "classes": [
+    {
+      "id": "c_review30",
+      "name": "Sample Review Block",
+      "archived": false,
+      "roster": [
+        "RV01HN",
+        "RV02RA",
+        "RV03ZN",
+        "RV04GA",
+        "RV05QN",
+        "RV06YA",
+        "RV07FN",
+        "RV08PA",
+        "RV09XN",
+        "RV10EA",
+        "RV11NN",
+        "RV12WA",
+        "RV13DN",
+        "RV14MA",
+        "RV15VN",
+        "RV16CA",
+        "RV17KN",
+        "RV18TA",
+        "RV19BN",
+        "RV20JA",
+        "RV21SN",
+        "RV22AA",
+        "RV23HN",
+        "RV24RA",
+        "RV25ZN",
+        "RV26GA",
+        "RV27QN",
+        "RV28YA",
+        "RV29FN",
+        "RV30PA"
+      ]
+    }
+  ],
+  "students": [
+    {
+      "id": "RV01HN",
+      "idFrom": "random",
+      "first": "Ada",
+      "last": "Willow",
+      "folderId": "fakeFolderIdR001",
+      "folderName": "Willow, Ada – Portfolio"
+    },
+    {
+      "id": "RV02RA",
+      "idFrom": "random",
+      "first": "Bram",
+      "last": "Alder",
+      "folderId": "fakeFolderIdR002",
+      "folderName": "Alder, Bram – Portfolio"
+    },
+    {
+      "id": "RV03ZN",
+      "idFrom": "random",
+      "first": "Cleo",
+      "last": "Rowan",
+      "folderId": "fakeFolderIdR003",
+      "folderName": "Rowan, Cleo – Portfolio"
+    },
+    {
+      "id": "RV04GA",
+      "idFrom": "random",
+      "first": "Dov",
+      "last": "Birch",
+      "folderId": "fakeFolderIdR004",
+      "folderName": "Birch, Dov – Portfolio"
+    },
+    {
+      "id": "RV05QN",
+      "idFrom": "random",
+      "first": "Esme",
+      "last": "Cedar",
+      "folderId": "fakeFolderIdR005",
+      "folderName": "Cedar, Esme – Portfolio"
+    },
+    {
+      "id": "RV06YA",
+      "idFrom": "random",
+      "first": "Finn",
+      "last": "Linden",
+      "folderId": "fakeFolderIdR006",
+      "folderName": "Linden, Finn – Portfolio"
+    },
+    {
+      "id": "RV07FN",
+      "idFrom": "random",
+      "first": "Gwen",
+      "last": "Hazel",
+      "folderId": "fakeFolderIdR007",
+      "folderName": "Hazel, Gwen – Portfolio"
+    },
+    {
+      "id": "RV08PA",
+      "idFrom": "random",
+      "first": "Hugo",
+      "last": "Juniper",
+      "folderId": "fakeFolderIdR008",
+      "folderName": "Juniper, Hugo – Portfolio"
+    },
+    {
+      "id": "RV09XN",
+      "idFrom": "random",
+      "first": "Iris",
+      "last": "Larch",
+      "folderId": "fakeFolderIdR009",
+      "folderName": "Larch, Iris – Portfolio"
+    },
+    {
+      "id": "RV10EA",
+      "idFrom": "random",
+      "first": "Jory",
+      "last": "Maple",
+      "folderId": "fakeFolderIdR010",
+      "folderName": "Maple, Jory – Portfolio"
+    },
+    {
+      "id": "RV11NN",
+      "idFrom": "random",
+      "first": "Kit",
+      "last": "Oakley",
+      "folderId": "fakeFolderIdR011",
+      "folderName": "Oakley, Kit – Portfolio"
+    },
+    {
+      "id": "RV12WA",
+      "idFrom": "random",
+      "first": "Lark",
+      "last": "Pine",
+      "folderId": "fakeFolderIdR012",
+      "folderName": "Pine, Lark – Portfolio"
+    },
+    {
+      "id": "RV13DN",
+      "idFrom": "random",
+      "first": "Milo",
+      "last": "Aspen",
+      "folderId": "fakeFolderIdR013",
+      "folderName": "Aspen, Milo – Portfolio"
+    },
+    {
+      "id": "RV14MA",
+      "idFrom": "random",
+      "first": "Nell",
+      "last": "Spruce",
+      "folderId": "fakeFolderIdR014",
+      "folderName": "Spruce, Nell – Portfolio"
+    },
+    {
+      "id": "RV15VN",
+      "idFrom": "random",
+      "first": "Otto",
+      "last": "Yew",
+      "folderId": "fakeFolderIdR015",
+      "folderName": "Yew, Otto – Portfolio"
+    },
+    {
+      "id": "RV16CA",
+      "idFrom": "random",
+      "first": "Pia",
+      "last": "Beech",
+      "folderId": "fakeFolderIdR016",
+      "folderName": "Beech, Pia – Portfolio"
+    },
+    {
+      "id": "RV17KN",
+      "idFrom": "random",
+      "first": "Quin",
+      "last": "Cypress",
+      "folderId": "fakeFolderIdR017",
+      "folderName": "Cypress, Quin – Portfolio"
+    },
+    {
+      "id": "RV18TA",
+      "idFrom": "random",
+      "first": "Rhea",
+      "last": "Holly",
+      "folderId": "fakeFolderIdR018",
+      "folderName": "Holly, Rhea – Portfolio"
+    },
+    {
+      "id": "RV19BN",
+      "idFrom": "random",
+      "first": "Sol",
+      "last": "Elm",
+      "folderId": "fakeFolderIdR019",
+      "folderName": "Elm, Sol – Portfolio"
+    },
+    {
+      "id": "RV20JA",
+      "idFrom": "random",
+      "first": "Tess",
+      "last": "Magnolia",
+      "folderId": "fakeFolderIdR020",
+      "folderName": "Magnolia, Tess – Portfolio"
+    },
+    {
+      "id": "RV21SN",
+      "idFrom": "random",
+      "first": "Uma",
+      "last": "Poplar",
+      "folderId": "fakeFolderIdR021",
+      "folderName": "Poplar, Uma – Portfolio"
+    },
+    {
+      "id": "RV22AA",
+      "idFrom": "random",
+      "first": "Vik",
+      "last": "Redwood",
+      "folderId": "fakeFolderIdR022",
+      "folderName": "Redwood, Vik – Portfolio"
+    },
+    {
+      "id": "RV23HN",
+      "idFrom": "random",
+      "first": "Wren",
+      "last": "Sequoia",
+      "folderId": "fakeFolderIdR023",
+      "folderName": "Sequoia, Wren – Portfolio"
+    },
+    {
+      "id": "RV24RA",
+      "idFrom": "random",
+      "first": "Xan",
+      "last": "Sycamore",
+      "folderId": "fakeFolderIdR024",
+      "folderName": "Sycamore, Xan – Portfolio"
+    },
+    {
+      "id": "RV25ZN",
+      "idFrom": "random",
+      "first": "Yara",
+      "last": "Teak",
+      "folderId": "fakeFolderIdR025",
+      "folderName": "Teak, Yara – Portfolio"
+    },
+    {
+      "id": "RV26GA",
+      "idFrom": "random",
+      "first": "Zeb",
+      "last": "Walnut",
+      "folderId": "fakeFolderIdR026",
+      "folderName": "Walnut, Zeb – Portfolio"
+    },
+    {
+      "id": "RV27QN",
+      "idFrom": "random",
+      "first": "Arlo",
+      "last": "Acacia",
+      "folderId": "fakeFolderIdR027",
+      "folderName": "Acacia, Arlo – Portfolio"
+    },
+    {
+      "id": "RV28YA",
+      "idFrom": "random",
+      "first": "Bea",
+      "last": "Baobab",
+      "folderId": "fakeFolderIdR028",
+      "folderName": "Baobab, Bea – Portfolio"
+    },
+    {
+      "id": "RV29FN",
+      "idFrom": "random",
+      "first": "Cy",
+      "last": "Fir",
+      "folderId": "fakeFolderIdR029",
+      "folderName": "Fir, Cy – Portfolio"
+    },
+    {
+      "id": "RV30PA",
+      "idFrom": "random",
+      "first": "Dot",
+      "last": "Hawthorn",
+      "folderId": "fakeFolderIdR030",
+      "folderName": "Hawthorn, Dot – Portfolio"
+    }
+  ],
+  "assignments": [
+    {
+      "id": "a_review30",
+      "title": "Unit 3/4: Sample essay",
+      "docId": "fakeDocIdR001",
+      "created": "2024-10-01T07:40:00-04:00"
+    }
+  ],
+  "portfolios": {
+    "v": 1,
+    "prints": [
+      {
+        "id": "pj_review30",
+        "at": "2024-10-01T07:52:10-04:00",
+        "assignmentId": "a_review30",
+        "classId": "c_review30",
+        "docId": "fakeDocIdR001",
+        "tabs": [
+          {
+            "id": "t.reviewtab01",
+            "title": "Prompt"
+          }
+        ],
+        "pages": 2,
+        "snapshot": "fakeSnapshotIdR001",
+        "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "copies": [
+          {
+            "studentId": "RV01HN"
+          },
+          {
+            "studentId": "RV02RA"
+          },
+          {
+            "studentId": "RV03ZN"
+          },
+          {
+            "studentId": "RV04GA"
+          },
+          {
+            "studentId": "RV05QN"
+          },
+          {
+            "studentId": "RV06YA"
+          },
+          {
+            "studentId": "RV07FN"
+          },
+          {
+            "studentId": "RV08PA"
+          },
+          {
+            "studentId": "RV09XN"
+          },
+          {
+            "studentId": "RV10EA"
+          },
+          {
+            "studentId": "RV11NN"
+          },
+          {
+            "studentId": "RV12WA"
+          },
+          {
+            "studentId": "RV13DN"
+          },
+          {
+            "studentId": "RV14MA"
+          },
+          {
+            "studentId": "RV15VN"
+          },
+          {
+            "studentId": "RV16CA"
+          },
+          {
+            "studentId": "RV17KN"
+          },
+          {
+            "studentId": "RV18TA"
+          },
+          {
+            "studentId": "RV19BN"
+          },
+          {
+            "studentId": "RV20JA"
+          },
+          {
+            "studentId": "RV21SN"
+          },
+          {
+            "studentId": "RV22AA"
+          },
+          {
+            "studentId": "RV23HN"
+          },
+          {
+            "studentId": "RV24RA"
+          },
+          {
+            "studentId": "RV25ZN"
+          },
+          {
+            "studentId": "RV26GA"
+          },
+          {
+            "studentId": "RV27QN"
+          },
+          {
+            "studentId": "RV28YA"
+          },
+          {
+            "studentId": "RV29FN"
+          },
+          {
+            "studentId": "RV30PA"
+          }
+        ]
+      }
+    ],
+    "filings": [],
+    "runs": []
+  }
+}

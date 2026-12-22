@@ -294,7 +294,32 @@
           <button class="class-action-btn" type="button" data-roster-add aria-haspopup="dialog">Add a student…</button>
         </div>
       </div>
-      <p class="empty-state" data-with-roster>Not built yet. A scanned stack will be split by its codes and filed in each student's folder here.</p>
+      <!-- WO-4.7: the scan and its review, drawn by shell/file.js paintFile() and shell/file-review.js
+           paintReview(). The drop target is always visible, dashed (as Settings' restore target is), with
+           the file input inside it; a file dragged over it washes it indigo. While a scan is read, the line
+           under it says which page of how many, and the body is aria-busy. Then the review: the counts
+           (CHIP-05), the line over the list, Confirm all ready, and one row per section, the held ones
+           first, then the ready ones by class and name, each with its file name, its flags, its Confirm
+           toggle when it is ready and a strip of its pages. Nothing on this screen is saved or sent:
+           Confirm is held in the page, as the Print screen's ticks are. -->
+      <div class="file-body" id="fileBody" data-with-roster aria-busy="false">
+        <div class="scan-drop" id="scanDrop" data-scan-drop>
+          <label class="scan-drop-hint" for="scanFile">Drag the scanned PDF here, or choose it:</label>
+          <input class="scan-file" type="file" id="scanFile" accept=".pdf,application/pdf" data-scan-file>
+        </div>
+        <p class="pf-tab-status scan-status" id="scanStatus" tabindex="-1"></p>
+        <div class="pf-callout pf-callout-danger hidden" id="scanProblem"></div>
+        <div class="scan-review hidden" id="scanReview">
+          <div class="pf-stats" id="scanStats"></div>
+          <div class="review-head">
+            <div class="pf-section-label" id="reviewLabel">Review</div>
+            <button class="class-action-btn primary" type="button" id="reviewConfirmAll" data-review-confirm-all>Confirm all ready</button>
+          </div>
+          <p class="pf-tab-status" id="reviewStatus" tabindex="-1"></p>
+          <div class="row-list pick-list review-list" id="reviewList" role="list" aria-labelledby="reviewLabel"></div>
+        </div>
+        <p class="pf-note">Nothing on this screen is saved or sent anywhere: the scan is read on this computer, and what you confirm is kept on this page only, until it is filed. Next, not built yet: moving pages between sections, and filing to each student's Drive folder.</p>
+      </div>
     </div>
   </section>
 

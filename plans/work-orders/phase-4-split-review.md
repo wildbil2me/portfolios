@@ -343,7 +343,7 @@ for").
 
 ## WO-4.7 — The review screen
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.2, WO-4.5
+**Ship** 1 · **Status** ✅ DONE — 2026-12-22 · **Size** M · **Depends on** WO-4.2, WO-4.5
 **Closes roadmap** Phase 4 → "Review screen: thumbnails, target file name, flags (short count is firm, long
 count is soft)."
 
@@ -366,13 +366,13 @@ app was unsure of, and confirms it.
 - Changing a section (WO-4.8). Uploading (Phase 5). Custom naming patterns (later, if asked for).
 
 **Acceptance**
-- [ ] A 30-student scan with one leading page and one unreadable code shows 28 ready sections, 2 unresolved
+- [x] A 30-student scan with one leading page and one unreadable code shows 28 ready sections, 2 unresolved
       ones first, each with its page range and reason.
-- [ ] Each section shows its thumbnails, file name and flags; a short section's flag reads as firm, a long
+- [x] Each section shows its thumbnails, file name and flags; a short section's flag reads as firm, a long
       one's as soft.
-- [ ] Reviewing writes nothing (`rev` unchanged) and makes no request to Google (the network panel).
-- [ ] `naming.js` is Node-tested, including a name with `/` and `:`.
-- [ ] `node tools/test.mjs` passes, and the conformance check shows no new violation.
+- [x] Reviewing writes nothing (`rev` unchanged) and makes no request to Google (the network panel).
+- [x] `naming.js` is Node-tested, including a name with `/` and `:`.
+- [x] `node tools/test.mjs` passes, and the conformance check shows no new violation.
 
 ---
 

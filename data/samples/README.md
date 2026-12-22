@@ -111,3 +111,13 @@ no real Doc id (`fakeDocId0001`).
 | File | What it is | What the tab step does with it |
 |---|---|---|
 | `docs-tabs-nested.json` | *Sample Essay Prompt (fictional)*: 7 tabs, 3 top-level. *Version A* (Letter) holds *extended time* (Letter), which holds *large print* (611.9999 × 792.0001 pt, within 1 pt), and an *A4 copy* (595.28 × 841.89 pt); *Version B* is Letter turned sideways (792 × 612); *Version C (pageless)* is Letter in pageless mode and holds a *Rubric* whose page size is not given | Lists all 7 in that order, indented 0 1 2 1 0 0 1; refuses the A4 copy and Version B (`not_letter`), with no Choose; the rest can be chosen |
+
+## The review's 30-student class (WO-4.7)
+
+Read by `tools/tests/file-review.test.mjs` and `tools/make-review-scan.mjs`, and restored by hand in
+[TESTING.md](../../TESTING.md) § WO-4.7. It is the 2024-2025 year, so restoring it replaces no other sample
+and no real year.
+
+| File | What it is | What it is for |
+|---|---|---|
+| `portfolios-2024-2025-review-30-backup.json` | A Portfolios 2024-2025 year: 1 class, *Sample Review Block*, 30 made-up students named for trees (`RV01HN` to `RV30PA`), each with a made-up folder (`fakeFolderIdR001`…); 1 assignment, *Unit 3/4: Sample essay* (a `/` and a `:` in its title, so the file names show them replaced); 1 print of all 30, 2 pages; nothing filed | `node tools/make-review-scan.mjs` makes the class's scan from it into `data/review-30-scan.pdf` (not committed): one leading page, one unreadable code, one long section. Dropped on the File screen it shows 28 ready sections and 2 unresolved. `--short` makes `data/review-30-scan-short.pdf`, with one short section too: 27 and 3 |
