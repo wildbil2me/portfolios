@@ -85,7 +85,8 @@ els.scanProblem.classList.add('hidden');
 globalThis.window = {};
 globalThis.document = {
   activeElement: null,
-  getElementById: (id) => els[id] || null,
+  /* The ids in the page's markup, then any the review drew (WO-4.8: its search field and what it found). */
+  getElementById: (id) => els[id] || els.reviewList.all().find((k) => k.id === id) || null,
   createElement: (tag) => new FakeElement(tag),
   querySelector: () => null,
   querySelectorAll: () => [],
@@ -461,6 +462,214 @@ await check('the roster snapshot is built field by field: names, ids and folders
   assert.deepEqual(Object.keys(snap.classes[0]), ['id', 'label', 'roster']);
 });
 
+/* ── WO-4.8: split, assign, exclude, a cover seen but not read ────────────────────────────── */
+
+/* The rows on the page, by title. */
+const rowNode = (title) => els.reviewList.children.find((n) => n.byClass('row-name')[0] && n.byClass('row-name')[0].textContent === title);
+const rowOf = (rs, title) => rs.find((r) => r.title === title);
+const pageOfCover = (p, id) => p.findIndex((x) => x.studentId === id && x.kind === 'cover') + 1;
+/* Every data- attribute of every element drawn in the list, which is what a hook reads: no student id or name
+   is in one (file-review.js keys a section by its first page, and a student's button by its place in the
+   list). The words a screen reader hears (aria-label) name the student, as Confirm's always have. */
+function attributesHoldNoStudent() {
+  const values = els.reviewList.all().flatMap((k) => Object.entries(k.attrs).filter(([n]) => n.startsWith('data-')).map(([, v]) => v));
+  for (const s of backup.students) {
+    for (const v of values) {
+      assert.ok(!v.includes(s.id), 'a student id in an attribute: ' + v);
+      assert.ok(!v.includes(s.last), 'a student name in an attribute: ' + v);
+    }
+  }
+}
+
+/* The fixture with the 10th student's cover missed outright: nothing read on it, so their pages join the
+   9th student's section, ⚠ Long, and nobody's code starts a section for them. */
+const MISSED = 9;
+const missedPlan = plan.map((p) => (p.studentId === order[MISSED] && p.kind === 'cover' ? { kind: 'lined', studentId: p.studentId } : p));
+const missedAt = pageOfCover(plan, order[MISSED]);
+
+await check('WO-4.8: a ⚠ Long section split at the page where a missed cover sits, then the new section assigned: two sections with the right counts, names and flags, and the sum unchanged', async () => {
+  file.forgetScans();
+  requests = 0;
+  await file.readScanFile(store, 'c_review30', pdfFile('Missed.pdf'), deps(resultsOf(missedPlan)));
+  let rs = file.paintFile(store);
+  const longTitle = nameOf(order[MISSED - 1]);
+  const long = rowOf(rs, longTitle);
+  assert.deepEqual([long.from, long.to, long.ready, long.flags.map((f) => f.badge)], [missedAt - 2, missedAt + 1, true, ['Long']]);
+  assert.equal(rs.length, 29, 'the missed student has no section: their pages are inside the long one');
+  assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned');
+
+  /* Split… turns the row's pages after the first into New section from here buttons. */
+  assert.equal(file.toggleSplit(store, long.key), true);
+  const cuts = rowNode(longTitle).all().filter((k) => k.hasAttribute('data-review-split'));
+  assert.deepEqual(cuts.map((k) => k.getAttribute('data-review-split')), [String(missedAt - 1), String(missedAt), String(missedAt + 1)]);
+  assert.ok(cuts.every((k) => k.tagName === 'button' && k.classes.has('scan-thumb-split') && k.textContent.includes('New section from here')));
+  assert.equal(cuts[1].getAttribute('aria-label'), 'New section from here, page ' + missedAt);
+  assert.equal(rowNode(longTitle).all().find((k) => k.hasAttribute('data-review-split-open')).getAttribute('aria-expanded'), 'true');
+
+  /* New section from here, on the missed cover's page. */
+  file.splitHere(store, missedAt);
+  rs = file.paintFile(store);
+  const back = rowOf(rs, longTitle);
+  assert.deepEqual([back.from, back.to, back.pages, back.ready, back.flags], [missedAt - 2, missedAt - 1, 2, true, []], 'the long section back to its 2 pages, no flag');
+  const off = rs.find((r) => r.from === missedAt);
+  assert.deepEqual([off.title, off.to, off.ready, off.flags.map((f) => f.badge)], ['Pages split off, not assigned yet', missedAt + 1, false, ['Not assigned']]);
+  assert.equal(els.scanSum.textContent, '55 pages ready + 5 unresolved = 60 scanned', 'recomputed: the split-off pages held');
+  assert.match(els.srLive.textContent || '', /./);
+
+  /* Assign…: the students missing from the scan first, one button each. */
+  assert.equal(file.toggleAssign(store, off.key), true);
+  const node = els.reviewList.children.find((n) => n.all().some((k) => k.getAttribute('data-review-assign-open') === String(missedAt)));
+  const picks = node.all().filter((k) => k.hasAttribute('data-review-pick'));
+  const words = picks.map((k) => k.byClass('review-choice-name')[0].textContent);
+  assert.deepEqual(words, [nameOf(order[MISSED]), nameOf(order[MISSING_COVER]), nameOf(order[UNREADABLE])].sort((a, b) => a.localeCompare(b)),
+    'the three printed with no section of their own (the missed cover, the leading page\'s, the unreadable code\'s), by name');
+  assert.ok(picks.every((k) => k.byClass('review-choice-line')[0].textContent.startsWith('Sample Review Block · RV')), 'class and id under each name');
+  assert.ok(node.all().some((k) => k.id === 'reviewSearch' && k.getAttribute('data-review-search') === String(missedAt)), 'the search under them');
+  attributesHoldNoStudent();
+  const n = words.indexOf(nameOf(order[MISSED]));
+  file.pickStudent(store, picks[n].getAttribute('data-review-pick'), picks[n].getAttribute('data-review-choice'));
+  rs = file.paintFile(store);
+  const mine = rowOf(rs, nameOf(order[MISSED]));
+  assert.deepEqual([mine.from, mine.to, mine.pages, mine.ready, mine.flags], [missedAt, missedAt + 1, 2, true, []]);
+  assert.match(mine.line, /^Sample Review Block · Unit 3\/4: Sample essay · Pages \d+–\d+ · 2 pages.* · assigned by you$/);
+  assert.equal(mine.file, 'Unit 3-4 - Sample essay - ' + nameOf(order[MISSED]) + '.pdf');
+  assert.deepEqual([rowOf(rs, longTitle).pages, rowOf(rs, longTitle).flags], [2, []]);
+  assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned', 'the sum unchanged');
+  assert.equal(rs.length, 30, 'one section more than with the cover missed (29): the missed student has their own, as in the clean fixture');
+  assert.equal(JSON.stringify(doc), before, 'nothing written');
+  assert.equal(requests, 0, 'nothing sent');
+});
+
+await check('WO-4.8: an assigned section is ready only if WO-4.5\'s checks pass: assigned to a student with no folder, it stays held', async () => {
+  const y = deepFreeze((() => { const d = JSON.parse(before); d.students.find((s) => s.id === order[MISSED]).folderId = null; return d; })());
+  const s2 = storeOf(y);
+  file.forgetScans();
+  await file.readScanFile(s2, 'c_review30', pdfFile('Missed.pdf'), deps(resultsOf(missedPlan)));
+  file.toggleSplit(s2, missedAt - 2);
+  file.splitHere(s2, missedAt);
+  file.toggleAssign(s2, missedAt);
+  const picks = els.reviewList.all().filter((k) => k.getAttribute('data-review-pick') === String(missedAt));
+  const k = picks.findIndex((b) => b.byClass('review-choice-name')[0].textContent === nameOf(order[MISSED]));
+  file.pickStudent(s2, missedAt, picks[k].getAttribute('data-review-choice'));
+  const rs = file.paintFile(s2);
+  const mine = rowOf(rs, nameOf(order[MISSED]));
+  assert.deepEqual([mine.ready, mine.flags.map((f) => f.badge)], [false, ['No folder']]);
+  assert.equal(els.scanSum.textContent, '55 pages ready + 5 unresolved = 60 scanned');
+  assert.ok(!mine.file || mine.flags.length, 'held, so not filed');
+});
+
+/* The fixture with the 21st student's cover seen but not read (WO-4.12). */
+const SEEN = 20;
+const seenAt = pageOfCover(plan, order[SEEN]);
+const seenResults = resultsOf(plan).map((r) => (r.page === seenAt ? { ...r, text: null, path: 'seen' } : r));
+function cropDeps(asked) {
+  return {
+    ...deps(seenResults),
+    cropNameBlocks: async (libs, bytes, pages, canvas, onCrop) => { asked.push(...pages); for (const page of pages) onCrop({ page, canvas: { width: 1120, height: 302 } }); return pages.length; },
+    makeCrop: (source) => { const c = new FakeElement('canvas'); c.className = 'review-crop-img'; c.source = source; return c; },
+  };
+}
+
+await check('WO-4.8: a cover seen but not read shows its name block, cut out of the scan, and lists the students missing from the scan before any other choice', async () => {
+  file.forgetScans();
+  const asked = [];
+  await file.readScanFile(store, 'c_review30', pdfFile('Seen.pdf'), cropDeps(asked));
+  assert.deepEqual(asked, [seenAt], 'only the seen page is cropped');
+  const rs = file.paintFile(store);
+  const row = rs.find((r) => r.from === seenAt);
+  assert.deepEqual([row.title, row.ready, row.coverUnread, row.flags[0].badge], ['Cover found, code unreadable', false, true, 'Code not read']);
+  const node = rowNode('Cover found, code unreadable');
+  const panel = node.byClass('review-panel')[0];
+  assert.ok(panel, 'the panel is open without a tap');
+  const crop = panel.byClass('review-crop-img')[0];
+  assert.ok(crop && crop.source.width === 1120, 'the crop canvas');
+  assert.equal(crop.getAttribute('aria-label'), 'The name block on page ' + seenAt + ', as scanned: the name, class and student id');
+  /* In the panel's order: the crop, the missing students' buttons, then Someone else… and Not a cover. */
+  const order2 = panel.all().filter((k) => k.classes.has('review-crop-img') || k.hasAttribute('data-review-pick') || k.hasAttribute('data-review-assign-open') || k.hasAttribute('data-review-not-cover'));
+  const kinds = order2.map((k) => (k.classes.has('review-crop-img') ? 'crop' : k.hasAttribute('data-review-pick') ? 'pick' : k.hasAttribute('data-review-not-cover') ? 'not' : 'search'));
+  assert.deepEqual(kinds, ['crop', 'pick', 'pick', 'pick', 'search', 'not']);
+  const names = order2.filter((k) => k.hasAttribute('data-review-pick')).map((k) => k.byClass('review-choice-name')[0].textContent);
+  assert.deepEqual(names, [nameOf(order[SEEN]), nameOf(order[MISSING_COVER]), nameOf(order[UNREADABLE])].sort((a, b) => a.localeCompare(b)));
+  assert.ok(panel.textContent.includes('Not a cover: these pages join the section before, pages ' + (seenAt - 2) + '–' + (seenAt - 1) + '.'));
+  attributesHoldNoStudent();
+  /* Someone else… opens the search; typing finds by name, accents and case aside, and draws only the list. */
+  file.toggleAssign(store, seenAt);
+  const input = els.reviewList.all().find((k) => k.id === 'reviewSearch');
+  input.value = 'ALDER';
+  file.typeReviewSearch(store, input);
+  const found = els.reviewList.all().find((k) => k.id === 'reviewFound');
+  const hits = found.all().filter((k) => k.hasAttribute('data-review-pick')).map((k) => k.byClass('review-choice-name')[0].textContent);
+  assert.deepEqual(hits, [nameOf(order[1])]);
+  input.value = 'zzz';
+  file.typeReviewSearch(store, input);
+  assert.match(found.textContent, /^Nobody in this year’s class lists matches “zzz”\.$/);
+  /* Picking the student missing from the scan files it under them: ready. */
+  const k = names.indexOf(nameOf(order[SEEN]));
+  file.pickStudent(store, seenAt, String(k));
+  const after = file.paintFile(store);
+  const theirs = rowOf(after, nameOf(order[SEEN]));
+  assert.deepEqual([theirs.from, theirs.ready, theirs.pages], [seenAt, true, 2]);
+  assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned', 'as the clean fixture: only the leading page and the unreadable code held');
+});
+
+await check('WO-4.8: "Not a cover" merges a cover_unread section into the one before it, and the sum balances', async () => {
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', pdfFile('Seen.pdf'), cropDeps([]));
+  let rs = file.paintFile(store);
+  assert.equal(els.scanSum.textContent, '55 pages ready + 5 unresolved = 60 scanned');
+  const prev = rowOf(rs, nameOf(order[SEEN - 1]));
+  file.toggleConfirm(store, prev.key);
+  assert.ok(scanConfirmed().has(prev.key));
+  file.notACover(store, seenAt);
+  rs = file.paintFile(store);
+  assert.ok(!rs.some((r) => r.from === seenAt), 'the section is gone');
+  const joined = rowOf(rs, nameOf(order[SEEN - 1]));
+  assert.deepEqual([joined.from, joined.to, joined.pages, joined.ready, joined.flags.map((f) => f.badge)], [seenAt - 2, seenAt + 1, 4, true, ['Long']]);
+  assert.ok(!scanConfirmed().has(prev.key), 'its confirmation forgotten: it changed');
+  assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned');
+  assert.equal(rs.length, 29);
+});
+
+await check('WO-4.8: Exclude holds a section, counted as unresolved and never filed; assigning brings it back', async () => {
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', pdfFile(), deps(results));
+  let rs = file.paintFile(store);
+  const bram = rowOf(rs, nameOf(order[1]));
+  file.excludeSection(store, bram.key);
+  rs = file.paintFile(store);
+  const ex = rowOf(rs, nameOf(order[1]));
+  assert.deepEqual([ex.ready, ex.excluded, ex.file, ex.flags.map((f) => f.badge)], [false, true, null, ['Excluded']]);
+  const node = rowNode(nameOf(order[1]));
+  assert.equal(node.byClass('review-file')[0].textContent, 'No file name: excluded, never filed.');
+  assert.ok(node.byClass('badge-neutral').some((b) => b.textContent.includes('Excluded')));
+  assert.ok(!node.all().some((k) => k.hasAttribute('data-review-exclude')), 'no Exclude on an excluded section');
+  assert.equal(els.scanSum.textContent, '55 pages ready + 5 unresolved = 60 scanned');
+  file.toggleAssign(store, ex.key);
+  input0().value = 'bram';
+  file.typeReviewSearch(store, input0());
+  const hit = els.reviewList.all().find((k) => k.getAttribute('data-review-pick') === String(ex.key) && k.textContent.includes(nameOf(order[1])));
+  file.pickStudent(store, ex.key, hit.getAttribute('data-review-choice'));
+  rs = file.paintFile(store);
+  assert.equal(rowOf(rs, nameOf(order[1])).ready, true);
+  assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned');
+});
+
+await check('WO-4.8: a stale or impossible tap does nothing, and a split cannot cut at a section\'s first page', async () => {
+  const rs = file.paintFile(store);
+  const sum = els.scanSum.textContent;
+  assert.equal(file.splitHere(store, 5), null, 'no row is being split');
+  file.toggleSplit(store, rs.find((r) => r.ready && r.pages === 2).key);
+  const open = rs.find((r) => r.ready && r.pages === 2);
+  assert.equal(file.splitHere(store, open.from), null, 'its first page');
+  assert.equal(file.pickStudent(store, 9999, '0'), null);
+  assert.equal(file.notACover(store, open.key), null, 'not a cover seen but not read');
+  assert.equal(file.excludeSection(store, 9999), null);
+  assert.equal(els.scanSum.textContent, sum);
+});
+
+function scanConfirmed() { return file.scanFor(store).confirmed; }
+function input0() { return els.reviewList.all().find((k) => k.id === 'reviewSearch'); }
+
 /* ── the seams ──────────────────────────────────────────────────────────────────────────────── */
 
 await check('file.js and file-review.js write nothing and can send nothing: no store write, no Google, no fetch, no address', () => {
@@ -471,9 +680,9 @@ await check('file.js and file-review.js write nothing and can send nothing: no s
     assert.ok(!/\.update\s*\(|\bfetch\s*\(|indexedDB|localStorage|sessionStorage|\.(?:src|href)\s*=|innerHTML/.test(src), f + ' writes or sends');
   }
   assert.deepEqual([...code(read('shell/file.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/pdf/read-scan.js', './file-review.js', './libs.js', './live-region.js']);
+    ['../core/logic/review.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-review.js', './libs.js', './live-region.js']);
   assert.deepEqual([...code(read('shell/file-review.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/quarantine.js', '../core/logic/split.js', '../core/logic/tally.js']);
+    ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/review.js', '../core/logic/split.js', '../core/logic/tally.js']);
 });
 
 await check('the screen\'s markup, hooks and service worker: every id file.js draws into is there once, the hooks are wired, Confirm is not a writing control', () => {
@@ -485,18 +694,23 @@ await check('the screen\'s markup, hooks and service worker: every id file.js dr
   assert.ok(/data-scan-drop/.test(html) && /data-review-confirm-all/.test(html));
   assert.ok(!/Not built yet\. A scanned stack/.test(html), 'the placeholder is gone');
   const shell = code(read('shell/shell.js'));
-  for (const hook of ['data-review-confirm', 'data-review-confirm-all', 'data-scan-file', 'data-scan-drop']) assert.ok(shell.includes(hook), hook);
+  for (const hook of ['data-review-confirm', 'data-review-confirm-all', 'data-scan-file', 'data-scan-drop',
+    'data-review-split-open', 'data-review-split', 'data-review-assign-open', 'data-review-pick', 'data-review-choice',
+    'data-review-exclude', 'data-review-not-cover', 'data-review-search']) assert.ok(shell.includes("'[" + hook + "]'") || shell.includes("'" + hook + "'"), hook);
   assert.ok(/paintFile\(store\)/.test(shell));
   const edit = code(read('shell/edit-strip.js'));
-  assert.ok(!/review-confirm|scan-file|scan-drop/.test(edit), 'not on WRITE_CONTROLS: nothing here writes');
+  assert.ok(!/review-|scan-file|scan-drop/.test(edit), 'not on WRITE_CONTROLS: nothing here writes (WO-4.8\'s changes included)');
   const sw = read('sw.js');
-  for (const f of ['./shell/file.js', './shell/file-review.js', './core/logic/naming.js', './core/logic/tally.js']) assert.ok(sw.includes("'" + f + "'"), f);
+  for (const f of ['./shell/file.js', './shell/file-review.js', './core/logic/naming.js', './core/logic/tally.js', './core/logic/review.js', './core/pdf/name-crop.js']) assert.ok(sw.includes("'" + f + "'"), f);
   const css = read('shell/shell.css');
   const coarse = css.slice(css.indexOf('@media (pointer: coarse)'), css.indexOf('@media (max-width: 1024px)'));
   assert.ok(/\.scan-file \{ min-height: 44px/.test(coarse) && /\.scan-file::file-selector-button \{ min-height: 44px/.test(coarse), 'the input at 44px on touch');
   assert.ok(/\.toggle-btn \{ min-height: 44px/.test(coarse) && /\.class-action-btn \{ min-height: 44px/.test(coarse), 'Confirm and Confirm all ready at 44px on touch');
   const grouped = css.slice(css.indexOf('/* BTN-06 / TOUCH-03'), css.indexOf('/* ── HEADER'));
   assert.ok(grouped.includes('.scan-file'), 'the input in the grouped touch-action selector (BTN-06)');
+  /* WO-4.8: New section from here is a new tappable class: in both places (BTN-06); the students' buttons keep 44px. */
+  assert.ok(grouped.includes('.scan-thumb-split'), 'New section from here in the grouped selector');
+  assert.ok(/\.scan-thumb-split \{ min-height: 44px/.test(coarse) && /\.review-choice \{ min-height: 44px/.test(coarse), 'New section from here and each student at 44px on touch');
 });
 
 await wait(50);   // live-region.js's 30 ms timers

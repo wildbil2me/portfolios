@@ -382,7 +382,7 @@ app was unsure of, and confirms it.
 
 ## WO-4.8 — Assign, split, confirm a cover
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.7, WO-4.12 (for the confirm
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 4, the name-block crop on a cover printed at 92% (TESTING.md § WO-4.8 step 8) · **Size** M · **Depends on** WO-4.7, WO-4.12 (for the confirm
 step, added 2026-12-21)
 **Closes roadmap** Phase 4 → "Move pages between sections, merge, split, assign an unresolved range to a
 student", **with WO-4.13** (split 2026-12-22: this half is the one Ship 1 cannot do without; WO-4.13 has
@@ -415,14 +415,14 @@ rubricPrint never closed this gap (DESIGN.md § Lessons); here it is in the revi
   nothing is mutated.
 
 **Acceptance**
-- [ ] Each operation is tested, and `tally()` balances after every one.
-- [ ] An unresolved range assigned to a student becomes ready only if WO-4.5's checks pass for them.
-- [ ] Splitting a ⚠ Long section at the page where a missed cover sits, then assigning the new section,
+- [x] Each operation is tested, and `tally()` balances after every one.
+- [x] An unresolved range assigned to a student becomes ready only if WO-4.5's checks pass for them.
+- [x] Splitting a ⚠ Long section at the page where a missed cover sits, then assigning the new section,
       leaves two sections with the right counts, names and flags, and the sum unchanged.
 - [ ] A `cover_unread` section shows the whole name block, name, class and id, on a cover printed at 92%
       (Fit to printable area), and lists the students missing from the scan before any other.
-- [ ] "Not a cover" merges a `cover_unread` section into the one before it, and `tally()` balances.
-- [ ] `node tools/test.mjs` passes.
+- [x] "Not a cover" merges a `cover_unread` section into the one before it, and `tally()` balances.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

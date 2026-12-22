@@ -10,6 +10,7 @@ import { loadPdfLibs, PARTS } from '../../shell/libs.js';
 import { stampCopy, SYMBOL, NAME_BLOCK } from '../../core/pdf/stamp.js';
 import { readCode } from '../../core/pdf/read-code.js';
 import { readScan, coversFound } from '../../core/pdf/read-scan.js';
+import { cropNameBlocks, NAME_CROP, NAME_CROP_DPI } from '../../core/pdf/name-crop.js';
 import { looksBlank, inkFraction, labelBlanks, BLANK_DPI } from '../../core/logic/blank.js';
 import { splitPages } from '../../core/logic/split.js';
 import { preflight } from '../../core/pdf/preflight.js';
@@ -985,6 +986,66 @@ CHECKS.push(
       const two = await blankCheck(2, (i) => i % 2 === 1)(libs);
       const one = await blankCheck(1, (i) => i % 2 === 1)(libs);
       return { ok: two.ok && one.ok, detail: `2-page: ${two.detail} | 1-page: ${one.detail}` };
+    } },
+);
+
+/* ── WO-4.8: the name block of a cover seen but not read ──────────────────────────────────────
+
+   The class of three, Joy's cover (page 3) taped over as read-scan-seen does it, then every page shrunk to
+   92 % about its centre, as Fit to printable area prints it. Read with 3 expected: page 3 comes back seen.
+   Its name block is cut out by core/pdf/name-crop.js cropNameBlocks() with the real pdf.js, and the crop's
+   ink is measured: the three lines of the block (name, class, id) are three bands of ink separated by
+   paper, and no ink touches the crop's edge, so nothing of the block was cut off. The crop is shown under
+   the check, as the review shows it. */
+
+/* The crop's ink: dark rows grouped into bands, and whether any ink touches an edge. Text is dark (the
+   name, #000) or grey (#6b7a8d): any channel under 200 is ink. */
+function cropInk(canvas) {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const rows = new Array(height).fill(0);
+  let edge = false;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const k = (y * width + x) * 4;
+    if (data[k] < 200 || data[k + 1] < 200 || data[k + 2] < 200) {
+      rows[y]++;
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) edge = true;
+    }
+  }
+  const bands = [];
+  let start = -1;
+  rows.forEach((n, y) => {
+    if (n && start < 0) start = y;
+    if (!n && start >= 0) { bands.push([start, y - 1]); start = -1; }
+  });
+  if (start >= 0) bands.push([start, height - 1]);
+  return { bands, edge };
+}
+
+CHECKS.push(
+  { id: 'name-crop-fit-92', label: 'Name crop: a cover seen but not read, printed at 92 % (Fit to printable area), shows its whole name block: name, class and id, nothing cut off',
+    run: async (libs) => {
+      const src = (await classSamples(libs)).correct;
+      const taped = await reshape(libs.PDFLib, src, [{ from: 0 }, { from: 1 }, { from: 2, how: 'taped' }, { from: 3 }, { from: 4 }, { from: 5 }]);
+      const bytes = await reshape(libs.PDFLib, taped, every(6, { fit: 0.92 }));
+      const results = await readScan(libs, bytes.slice(), undefined, { expected: 3 });
+      const seen = results.filter((r) => r.path === 'seen').map((r) => r.page);
+      const shown = [];
+      await cropNameBlocks(libs, bytes, seen, undefined, ({ page, canvas }) => {
+        const copy = document.createElement('canvas');
+        copy.width = canvas.width; copy.height = canvas.height;
+        copy.getContext('2d').drawImage(canvas, 0, 0);
+        shown.push({ page, canvas: copy, ...cropInk(copy) });
+      });
+      const c = shown[0];
+      const inches = (px) => (px / NAME_CROP_DPI + NAME_CROP.top).toFixed(2);
+      const ok = seen.join() === '3' && shown.length === 1 && c.bands.length === 3 && !c.edge;
+      const where = document.getElementById('nameCropShown');
+      if (where && c) { where.textContent = ''; where.append(c.canvas); }
+      return { ok, detail: `seen pages [${seen.join(', ')}]; crop ${c ? c.canvas.width + ' × ' + c.canvas.height : '–'} px at ${NAME_CROP_DPI} dpi, ` +
+        `x ${NAME_CROP.left}–${NAME_CROP.right}, y ${NAME_CROP.top}–${NAME_CROP.bottom} in; ` +
+        `bands of ink ${c ? c.bands.map(([a, b]) => `y ${inches(a)}–${inches(b + 1)} in`).join(', ') : '–'} (want 3: name, class, id); ` +
+        `ink at the crop's edge: ${c ? c.edge : '–'}. The crop is shown below the checks.` };
     } },
 );
 

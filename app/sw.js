@@ -106,8 +106,10 @@
    core/logic/naming.js, read-scan.js's onThumbnail, and the screen's markup (index.html, shell/shell.js,
    shell.css). The scan the teacher chooses is read in the page and never put in this cache. v46
    (WO-4.6): the arithmetic, core/logic/tally.js, and its line on the review (index.html, shell/file.js,
-   shell/file-review.js, shell.css). */
-const CACHE = 'portfolios-shell-v46';
+   shell/file-review.js, shell.css). v47 (WO-4.8): split, assign, exclude and Not a cover on the review,
+   core/logic/review.js, the name block of a cover seen but not read cut out by core/pdf/name-crop.js, and
+   their controls (shell/file.js, shell/file-review.js, shell/shell.js, shell.css). */
+const CACHE = 'portfolios-shell-v47';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -196,6 +198,7 @@ const SHELL = [
   './core/logic/blank.js',
   './core/logic/naming.js',
   './core/logic/tally.js',
+  './core/logic/review.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',
@@ -203,6 +206,7 @@ const SHELL = [
   './core/pdf/stamp-areas.js',
   './core/pdf/read-scan.js',
   './core/pdf/finders.js',
+  './core/pdf/name-crop.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',

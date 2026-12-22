@@ -41,7 +41,7 @@ button, input, select, textarea { font-family: inherit; }
 /* BTN-06 / TOUCH-03, half one: every tappable class, in one grouped selector. */
 .cls-tab, .cls-tab-add, .screen-nav-btn, .hdr-icon-btn, .hdr-year-btn, .class-action-btn, .modal-close,
 .install-banner-btn, .backup-nag-btn, .backup-file, .roster-file, .scan-file, .field-select, .toggle-btn,
-.presentation-strip-btn {
+.presentation-strip-btn, .scan-thumb-split {
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 
@@ -738,6 +738,40 @@ button, input, select, textarea { font-family: inherit; }
 .scan-thumb-img { display: block; width: 40px; height: auto; border: 1.5px solid #e0e4ea; border-radius: 5px; background: #fff; }
 .scan-thumb-none { height: 52px; background: #f8f9fb; }
 .scan-thumb-num { font-size: 10px; color: #6b7a8d; font-variant-numeric: tabular-nums; }
+/* The review's changes (WO-4.8). A row's actions are outline `.class-action-btn`s before Confirm (BTN-01;
+   Exclude the hover-tinted `.delete`, BTN-02), and wrap rather than squeeze the row's words. While a
+   section is being split, each of its pages after the first is a real button (BTN-08), `.scan-thumb-split`:
+   the thumbnail, its number and "New section from here" in a dashed frame that turns indigo on hover, as
+   the drop target does; the line over the strip says what a tap does. Under a held row, its panel on the
+   subdued card (`#f8f9fc`, SHAPE-02's radius): for a cover seen but not read, the name block cut out of
+   the scan, at most 560px wide (the crop is 1120px, so it is sharp on a sharp screen) on white in a hairline
+   frame; then the students missing from the scan, each a `.class-action-btn` with the name over the class
+   and id, cut like a name (LIST-04), the whole in its title; the search, FORM-01's field; and Someone
+   else… and Not a cover. Every control here is 44px in the coarse block. */
+.review-list .row-actions { flex-wrap: wrap; justify-content: flex-end; }
+.review-split-hint { flex: 1 1 100%; margin: 4px 0 0; }
+.scan-thumb-split {
+  border: 1.5px dashed #e0e4ea; border-radius: 8px; background: #fff; padding: 4px; width: 88px;
+  cursor: pointer; font-family: inherit; transition: all 0.15s;
+}
+.scan-thumb-split:hover { border-color: #5b6fcc; background: #eef2ff; }
+.scan-thumb-cut { font-size: 10px; font-weight: 700; color: #4a5fbb; line-height: 1.3; text-align: center; }
+.review-panel { flex: 1 1 100%; background: #f8f9fc; border-radius: 10px; padding: 12px; margin-top: 4px; }
+.review-panel .pf-tab-status { margin-bottom: 6px; }
+.review-crop { max-width: 560px; border: 1.5px solid #e0e4ea; border-radius: 8px; background: #fff; overflow: hidden; margin-bottom: 10px; }
+.review-crop-img { display: block; width: 100%; height: auto; }
+.review-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.review-choice {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  max-width: 260px; padding: 5px 10px; text-align: left;
+}
+.review-choice-name, .review-choice-line { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review-choice-name { font-size: 12px; font-weight: 700; color: #1a1a2e; }
+.review-choice-line { font-size: 10px; font-weight: 600; color: #6b7a8d; font-variant-numeric: tabular-nums; }
+.review-search { margin-top: 12px; max-width: 360px; }
+.review-found .field-hint { margin-top: 2px; }
+.review-found .review-choices { margin-top: 4px; }
+.review-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -819,6 +853,14 @@ button, input, select, textarea { font-family: inherit; }
   .scan-file { min-height: 44px; font-size: 13px; }
   .scan-file::file-selector-button { min-height: 44px; padding: 8px 14px; font-size: 12px; }
   .scan-drop-hint, .review-list .row-sub, .review-flag { font-size: 13px; }
+  /* WO-4.8: the review's changes. Split…, Assign…, Exclude, Someone else…, Not a cover and every student's
+     button are .class-action-btn (44px above; a student's button is two lines, so it keeps its own
+     padding); New section from here is .scan-thumb-split, 44px here and in the grouped selector; the search
+     is a .field-input (44px and 16px above). Their words are read at 13px and 12px, as the rows' are. */
+  .scan-thumb-split { min-height: 44px; min-width: 88px; }
+  .review-choice { min-height: 44px; padding: 6px 12px; justify-content: center; }
+  .review-choice-name { font-size: 13px; }
+  .scan-thumb-cut, .review-choice-line { font-size: 12px; }
   /* WO-4.6: the arithmetic adds no control; its line is 14px already, above the 13px the touch pass reads
      the lines around it at. */
 }

@@ -3690,6 +3690,130 @@ waits for WO-4.8.
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/tally.test.mjs` and
 `node tools/tests/file-review.test.mjs` to see the checks by name.
 
+### WO-4.8 — Assign, split, confirm a cover
+
+*What a test shows now, and what waits for the owner.* The changes are `app/core/logic/review.js`
+(`splitAt`, `merge`, `assign`, `exclude`, and `judge()`, which is WO-4.5's `classify()` with the review's own
+two holds, `split_off` and `excluded`), checked in Node (`tools/tests/review.test.mjs`, 18 `ok`). The name
+block of a cover seen but not read is cut out by `app/core/pdf/name-crop.js` (`tools/tests/name-crop.test.mjs`,
+7 `ok`, on a stand-in pdf.js). The screen is `app/shell/file.js` and `app/shell/file-review.js`
+(`tools/tests/file-review.test.mjs`, 6 new checks, 23 `ok`). Then in headless Chrome 159 at
+http://localhost:5178 over the DevTools protocol (the implementer, 2026-12-22): `/spike/pdf-check/`'s new
+`name-crop-fit-92` check, with the real pdf.js; and the app end to end, with the WO-4.7 fixture backup restored
+through Settings and a new fixture PDF read by the real pdf.js and jsQR, at 1280 px and at 390 px with touch.
+The PDF is `node tools/make-review-scan.mjs --covers` → `data/review-30-scan-covers.pdf` (fictional, not
+committed): the WO-4.7 stack with the 10th student's code whited out whole (a cover **missed** outright,
+so *Maple, Jory*'s pages join *Larch, Iris*'s) and the 21st student's code **taped** over, its finder squares
+left whole (*Poplar, Uma*'s cover is seen but not read), every page shrunk to 92 % about its centre, as Fit
+to printable area prints it.
+
+- [x] Each operation is tested, and `tally()` balances after every one.
+      *Evidence: `review.test.mjs`: `splitAt` (the first part keeps its code and ends the page before, the
+      rest is `split_off` and held, blank labels travel with their pages; a page that would leave a part
+      empty, an index out of range and sections that do not run on are refused), `merge` (the section before
+      keeps its code and runs on; the first section is refused), `assign` and `exclude`, each followed by
+      `tally(judge(…), scanned)` and a check that every page is in exactly one section; then "2,000 seeded
+      random scans, up to 6 splits, merges, assignments and exclusions" (1,770 operations), `tally()`
+      after every one, every input deep-frozen and compared before and after, every ready section with a
+      code and no reason. "every operation returns new objects" checks no section, code or `perPage` handed
+      back is one handed in. Mutations that fail it: the split-off part starting a page late (4 checks fail),
+      `excluded` ignored by `judge()` (2), `splitAt` writing to its input (5), an assigned section forced
+      ready (1). On the screen (`file-review.test.mjs`), every change ends in `paintFile()` and the sum line
+      is read after each: split 55 + 5, assigned 57 + 3, excluded 55 + 5, Not a cover 57 + 3, always "= 60
+      scanned".*
+- [x] An unresolved range assigned to a student becomes ready only if WO-4.5's checks pass for them.
+      *Evidence: `review.test.mjs`, "an unresolved range assigned…": leading pages assigned to a student in
+      the roster with a folder and the printed 2 pages → ready; to a student with no folder → held
+      `no_folder`; to an id in no roster → `unknown_student`; under an assignment this year does not have →
+      `unknown_assignment`; to a student who already has a section → both held `duplicate_code`; a 1-page
+      range against 2 printed → `suspicious_length`. "assigning a coded section held unknown_student to the
+      right student makes it ready". On the screen, `file-review.test.mjs`, "an assigned section is ready
+      only if WO-4.5's checks pass": the split-off pages assigned to a student whose folder was removed stay
+      held, ✕ No folder, 55 + 5. In Chrome, by accident of the first run: *Hazel, Gwen*'s lined page split
+      off alone and assigned to *Maple, Jory* came back held, ✕ Short (1 page of 2 printed).*
+- [x] Splitting a ⚠ Long section at the page where a missed cover sits, then assigning the new section,
+      leaves two sections with the right counts, names and flags, and the sum unchanged.
+      *Evidence: `review.test.mjs`, "a ⚠ Long section split at the page where a missed cover sits…": eight
+      students, Omar's cover missed, Ines 4 pages, ⚠ Long, 16 = 16 + 0; split at page 7 → Ines 2 pages,
+      ready, no flag, and pages 7–8 `split_off`, 14 + 2; Omar first among the missing; assigned → Omar 2
+      pages, ready, no flag, `assigned`; 16 + 0, Omar no longer missing. A second case with lined paper behind
+      the missed cover: Ines 5 pages, ⚠ Long and May hold another, naming Omar first; after, Ines 2 pages
+      and no flag, Omar 3 pages and ⚠ Long (his lined page), both ready, 17 = 17. On the screen,
+      `file-review.test.mjs`: the same on the fixture's plan, Split… turning the long row's pages after the
+      first into three `New section from here` buttons, the split-off row "Pages split off, not assigned
+      yet", ✕ Not assigned, then *Maple, Jory* picked from the missing students: 2 pages, ready, "· assigned
+      by you", file name `Unit 3-4 - Sample essay - Maple, Jory.pdf`; 57 + 3 = 60 before and after. In
+      Chrome on `review-30-scan-covers.pdf`: *Larch, Iris* "Pages 17–20 · 4 pages", ⚠ Long, Ready, sum 55 +
+      5 = 60; Split… → buttons for pages 18, 19, 20, focus on the first; New section from here on page 19 →
+      *Larch, Iris* "Pages 17–18 · 2 pages", Ready, no flag, and "Pages split off, not assigned yet · Pages
+      19–20", 53 + 7; focus moved to its Assign…; *Maple, Jory* chosen → "Pages 19–20 · 2 pages · … ·
+      assigned by you", Ready; 55 + 5 = 60, the sum as it was.*
+- [ ] A `cover_unread` section shows the whole name block, name, class and id, on a cover printed at 92%
+      (Fit to printable area), and lists the students missing from the scan before any other.
+      *Not ticked: "printed at 92 %" is paper, and needs the owner's printer (🙋 below). What is shown: the
+      crop is x 0.20–5.80, y 0.00–1.51 in (the name block, qr-spec.md § 4, padded 0.3 in, held to the page)
+      at 200 dpi, 1120 × 302 px; `name-crop.test.mjs` draws the block's three lines at 100 %, 92 % and 90 %
+      about the centre and moved 0.3 in down and right, and every pixel of every line is inside, none at the
+      edge. On `/spike/pdf-check/`, `name-crop-fit-92` (real pdf.js, a stamped cover taped over and shrunk
+      to 92 %): "seen pages [3]; crop 1120 × 302 px at 200 dpi …; bands of ink y 0.77–0.95 in, y 1.01–1.11
+      in, y 1.22–1.28 in (want 3: name, class, id); ink at the crop's edge: false", ✓ pass, and the page
+      showed "Joy Adeyemi / Block B / J4R8TW" whole; all 35 checks passed. In the app on the covers PDF (92
+      %): the row "Cover found, code unreadable · Pages 41–42", ✕ Code not read; its panel open without a
+      tap, in this order: the crop (1120 × 302 canvas, shown 558 px wide), reading "Uma Poplar / Sample
+      Review Block / RV21SN" whole; then "Whose is it? Printed Unit 3/4: Sample essay, with no section in
+      this scan:" and four buttons, *Maple, Jory*, *Poplar, Uma*, *Willow, Ada*, *Yew, Otto*, each with
+      "Sample Review Block · <id>" under the name; then Someone else… (the search) and Not a cover.
+      *Poplar, Uma* chosen → Ready, "assigned by you", 57 + 3 = 60; the live region "Pages 41–42 assigned
+      to Poplar, Uma: ready to confirm. 57 pages ready + 3 unresolved = 60 scanned." Node,
+      `file-review.test.mjs`: the crop, the missing students and only then the search and Not a cover, in
+      that order in the panel; only the seen page is cropped; the search finds "ALDER" as *Alder, Bram*
+      and says "Nobody in this year's class lists matches “zzz”."*
+- [x] "Not a cover" merges a `cover_unread` section into the one before it, and `tally()` balances.
+      *Evidence: `review.test.mjs`, "\"Not a cover\"…": a false seen page on Tomas's page 2 holds Tomas
+      (short) and itself, 4 + 2; merged, Tomas has his 2 pages back, ready, 6 + 0. `file-review.test.mjs`,
+      "\"Not a cover\" merges…": the 21st student's cover seen, 55 + 5; Not a cover → the section is gone,
+      the 20th student's runs on to 4 pages, ⚠ Long, ready, their confirmation forgotten (the section
+      changed), 57 + 3 = 60, 29 rows. Not run in Chrome.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → every file `ok`, `review.test.mjs` and `name-crop.test.mjs` among
+      them, `all passed`. `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip
+      design/` → `0 violations · 1 warning` (the mockup's, as before), `PASS`. At 390 px with touch in Chrome
+      (`(pointer: coarse)` matches): Split… 67 × 44, Assign… 78 × 44, Exclude 73 × 44, Confirm 76 × 44, a
+      student's button 196 × 48, the search 288 × 44 at 16 px, New section from here 88 × 132; the page 390
+      px wide, no sideways scroll. Every request from choosing the file to the end: the seven
+      `localhost:5178/vendor/…` files, nothing else.*
+
+**At the desk (🙋), on the laptop and the school copier, about 15 minutes:**
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs --covers`, then `node
+   tools/serve.mjs`. Open http://localhost:5178/ in Chrome. Reload once if an older shell shows: the service
+   worker moves to v47.
+2. Settings (the gear) → restore `data/samples/portfolios-2024-2025-review-30-backup.json`; close Settings;
+   choose **Sample Review Block**, then **File a scan**.
+3. Drop `data/review-30-scan-covers.pdf`. Pass: **55 pages ready + 5 unresolved = 60 scanned**; three held
+   rows first, the third *Cover found, code unreadable* (pages 41–42) with Uma Poplar's name block under it,
+   then four student buttons, *Maple, Jory* first, then Someone else… and Not a cover.
+4. Find *Larch, Iris* (4 pages, ⚠ Long). Split… → tap page 19's **New section from here**. Pass: Larch
+   2 pages, ready, no flag; a held *Pages split off, not assigned yet* (pages 19–20); the sum 53 + 7.
+5. On the split-off row, Assign… → **Maple, Jory**. Pass: Maple ready, "assigned by you"; **55 + 5 = 60**.
+6. On the cover row, tap **Poplar, Uma**. Pass: ready; **57 + 3 = 60**.
+7. Drop the PDF again (it starts fresh). On the cover row tap **Not a cover**. Pass: the row is gone,
+   *Magnolia, Tess* runs on to 4 pages with ⚠ Long, and **57 + 3 = 60**.
+8. **The 92 % print (the fourth line).** Open http://localhost:5178/spike/pdf-check/, wait for the 2-page
+   field-test build to finish, Download it, and print its pages 1–6 (three fictional students' covers and
+   page 2s) on the school copier with its default settings, which print at Fit to printable area. Put a
+   strip of tape across the middle of the second cover's code, leaving its three corner squares showing.
+   Scan the six pages at 300 dpi and drop the scan on the File screen, the sample year still open (it
+   expects 30 covers, so the pages with no code are read whole). Pass: the taped sheet's row reads *Cover
+   found, code unreadable*, and the crop under it shows that student's **whole** name, the class and the
+   student id, nothing cut off at any edge. (The two other covers are not in the sample year, so they come
+   back held as Unknown student; that is expected here.) Note in this file what the crop showed.
+9. Switch the year back to your own (the year button). The PDFs in `data/` can be deleted.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/review.test.mjs`,
+`name-crop.test.mjs` and `file-review.test.mjs` to see the checks by name; and `/spike/pdf-check/` on
+localhost for `name-crop-fit-92`.
+
 ## Phase 5 — File to Drive
 
 ### WO-5.1 — A save the core can wait for, and the run's open uploads

@@ -97,6 +97,18 @@
     data-review-confirm="<page>" a review section's Confirm / ✓ Confirm (file.js toggleConfirm(),
                                  WO-4.7), keyed by the section's first page: ticks a ready section or
                                  not. Held in the page, never saved, so it is not on WRITE_CONTROLS
+    data-review-split-open="<page>"  a review section's Split… (file.js toggleSplit(), WO-4.8): its
+                                 pages become New section from here buttons, or stop being
+    data-review-split="<page>"  New section from here on a page (file.js splitHere()): the section
+                                 cut before that page, the rest held until assigned
+    data-review-assign-open="<page>"  Assign… and Someone else… on a held section (toggleAssign()):
+                                 the search under it, opened or closed
+    data-review-pick="<page>"   a student's button under a held section, with data-review-choice="<n>",
+                                 its place in the list drawn (pickStudent()): the section is theirs
+    data-review-exclude="<page>"  Exclude (excludeSection()): held, never filed
+    data-review-not-cover="<page>"  Not a cover, on a cover seen but not read (notACover()): its
+                                 pages join the section before. None of the six writes anything: the
+                                 changes are held in the page as Confirm is, not on WRITE_CONTROLS
     data-review-confirm-all      the review's Confirm all ready (file.js confirmAllReady(), WO-4.7):
                                  every ready section ticked. Not a write
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
@@ -138,7 +150,8 @@
   `data-class-new-name` and `data-roster-add-input` (WO-1.13: the new class's name and the add-student
   dialog's fields, `input`, and Enter to save), `data-print-assignment-title` (WO-3.8: the Print
   screen's assignment title, `input`, which writes nothing; `focusout`, which says an empty title; and
-  Enter, which is Rename when Rename is shown), `data-backup-drop` (the drop target's drag events), and
+  Enter, which is Rename when Rename is shown), `data-backup-drop` (the drop target's drag events), WO-4.8's
+  `data-review-search` (the review's student search, `input`, which writes nothing), and
   WO-4.7's `data-scan-file` (the File screen's scanned PDF, a file input's `change`) and `data-scan-drop`
   (its drop target's drag events). Reading a scan writes nothing, so neither is refused while read-only.
 
@@ -209,6 +222,7 @@ import {
 } from './print.js';
 import {
   paintFile, chooseScanFile, dropScanFiles, setScanDropActive, toggleConfirm, confirmAllReady,
+  toggleSplit, splitHere, toggleAssign, typeReviewSearch, pickStudent, excludeSection, notACover,
 } from './file.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -541,6 +555,19 @@ document.addEventListener('click', (e) => {
   const confirmBtn = target.closest('[data-review-confirm]');
   if (confirmBtn) { toggleConfirm(store, confirmBtn.getAttribute('data-review-confirm')); return; }
   if (target.closest('[data-review-confirm-all]')) { confirmAllReady(store); return; }
+  /* The review's changes (WO-4.8): held in the page too, never saved, so not on WRITE_CONTROLS either. */
+  const pick = target.closest('[data-review-pick]');
+  if (pick) { pickStudent(store, pick.getAttribute('data-review-pick'), pick.getAttribute('data-review-choice')); return; }
+  const splitOpen = target.closest('[data-review-split-open]');
+  if (splitOpen) { toggleSplit(store, splitOpen.getAttribute('data-review-split-open')); return; }
+  const splitAtPage = target.closest('[data-review-split]');
+  if (splitAtPage) { splitHere(store, splitAtPage.getAttribute('data-review-split')); return; }
+  const assignOpen = target.closest('[data-review-assign-open]');
+  if (assignOpen) { toggleAssign(store, assignOpen.getAttribute('data-review-assign-open')); return; }
+  const excluder = target.closest('[data-review-exclude]');
+  if (excluder) { excludeSection(store, excluder.getAttribute('data-review-exclude')); return; }
+  const notCover = target.closest('[data-review-not-cover]');
+  if (notCover) { notACover(store, notCover.getAttribute('data-review-not-cover')); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
@@ -624,6 +651,9 @@ document.addEventListener('input', (e) => {
   if (addField) { changeAddInput(store, addField); return; }
   if (target.closest('[data-folder-one-input]')) { changeFolderOneInput(store); return; }
   /* The assignment's title on the Print screen (WO-3.8): held in the page, never written here. */
+  /* The review's student search (WO-4.8): what it found, drawn again as it is typed. Writes nothing. */
+  const reviewSearch = target.closest('[data-review-search]');
+  if (reviewSearch) { typeReviewSearch(store, reviewSearch); return; }
   const assignTitle = target.closest('[data-print-assignment-title]');
   if (assignTitle) typePromptAssignmentTitle(store, current().classId, assignTitle);
 });

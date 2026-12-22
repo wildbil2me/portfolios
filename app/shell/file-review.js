@@ -14,7 +14,19 @@
                                              (WO-4.6)
   This file hands them the year's data field by field (the roster snapshot is built here, as
   core-contract.md § 2a says the shell does), and turns what they answer into words, an order and rows.
-  It decides nothing about a section and changes none of its pages.
+  It decides nothing about a section and changes none of its pages: the review's changes (WO-4.8) are
+  core/logic/review.js's, which file.js calls; judge() there is classify() with the review's own two holds,
+  and assignmentFor() and missingFrom() say which assignment a held section files under and who is missing.
+
+  ── WHAT A HELD ROW OFFERS (WO-4.8) ──
+
+  Split… on any section of two pages or more (its pages after the first become New section from here);
+  Assign… on a held one, which opens the students missing from the scan (printed this assignment, not
+  filed, no section here) first, one button each, then a search of the year's students by name or id; and
+  Exclude. A cover seen but not read has that panel open from the start, with its name block, cut out of
+  the scan (core/pdf/name-crop.js), over the buttons, then Someone else… (the search) and Not a cover.
+  A student's button carries the section's first page and its place in the list it was drawn in, never
+  the student's id or name in an attribute; file.js keeps the list.
 
   ── WRITES NOTHING ──
 
@@ -32,7 +44,10 @@
   ── WHAT EACH SECTION SAYS ──
 
     the student     'Last, First'; 'Unknown student' for a code naming nobody in this year; for a section
-                    with no code, what it is: 'Pages before the first cover' or 'Cover sheet not read'
+                    with no code, what it is: 'Pages before the first cover', 'Cover found, code
+                    unreadable' (a cover seen but not read, WO-4.12), 'Cover sheet not read' (a code
+                    found and not a whole one), and, after the teacher's changes (WO-4.8), 'Pages split
+                    off, not assigned yet' and 'Excluded pages'
     its line        the class, the assignment, the page range and count, and the blank pages, kept
     the file name   fileName()'s, with no suffix yet: the `(2)` for a student already filed is WO-4.11's
     its flags       one line each, a badge with a glyph and a word (CHIP-02) and a sentence:
@@ -54,7 +69,7 @@
 
 import { splitPages } from '../core/logic/split.js';
 import { looksBlank, labelBlanks } from '../core/logic/blank.js';
-import { classify } from '../core/logic/quarantine.js';
+import { judge, assignmentFor, missingFrom } from '../core/logic/review.js';
 import { fileName } from '../core/logic/naming.js';
 import { tally } from '../core/logic/tally.js';
 
@@ -109,13 +124,18 @@ export function pageOf(result) {
   return { entry, blank };
 }
 
-/* The sections of a scan, judged against the year as it is now: splitPages(), labelBlanks(), classify().
-   `pages` is pageOf() of every page, in page order. Pure, and cheap: no page is rendered again, so the
-   screen judges afresh on every paint, and a folder set meanwhile is seen at once. */
-export function judgeScan(pages, doc) {
-  const sections = splitPages(pages.map((p) => p.entry));
-  const labelled = labelBlanks(sections, pages.map((p) => p.blank));
-  return classify(labelled, rosterSnapshot(doc), assignmentsOf(doc), printsOf(doc));
+/* The scan's sections as read: splitPages() and labelBlanks(). `pages` is pageOf() of every page, in page
+   order. The review's changes (WO-4.8) start from these and are kept in their place (file.js). */
+export function splitScan(pages) {
+  return labelBlanks(splitPages(pages.map((p) => p.entry)), pages.map((p) => p.blank));
+}
+
+/* The sections of a scan, judged against the year as it is now: the sections as read (splitScan()), or as
+   the teacher has changed them (`split`, WO-4.8), put through review.js judge(), which is quarantine.js
+   classify() with the review's own two holds (split off, excluded). Pure, and cheap: no page is rendered
+   again, so the screen judges afresh on every paint, and a folder set meanwhile is seen at once. */
+export function judgeScan(pages, doc, split = null) {
+  return judge(split || splitScan(pages), rosterSnapshot(doc), assignmentsOf(doc), printsOf(doc));
 }
 
 /*
@@ -127,15 +147,18 @@ export function judgeScan(pages, doc) {
   of the scan is caught too. tally() throws when the pages do not add up, which is a bug
   (core-contract.md § 4); it is caught here and handed back as `problem`, its words, for the screen to show
   in place of the review: a page gone missing is never drawn over.
-  → { sections, rows, sum: { scanned, ready, unresolved } | null, problem: '' | words }
+  `split` is the sections as the teacher has changed them (WO-4.8), or null for the sections as read.
+  → { split, sections, rows, sum: { scanned, ready, unresolved } | null, problem: '' | words }
+     `split` the sections judged, unjudged (what review.js's changes take); `sections` judged
 */
-export function reviewOf(pages, doc) {
-  const sections = judgeScan(pages, doc);
+export function reviewOf(pages, doc, split = null) {
+  const base = split || splitScan(pages);
+  const sections = judgeScan(pages, doc, base);
   const rows = reviewRows(sections, doc);
   try {
-    return { sections, rows, sum: tally(sections, pages.length), problem: '' };
+    return { split: base, sections, rows, sum: tally(sections, pages.length), problem: '' };
   } catch (e) {
-    return { sections, rows, sum: null, problem: String((e && e.message) || e) };
+    return { split: base, sections, rows, sum: null, problem: String((e && e.message) || e) };
   }
 }
 
@@ -180,7 +203,11 @@ function reasonWords(reason, s, who) {
     case 'unreadable_payload':
       return { badge: 'Unreadable code', text: 'Held: the code on page ' + first + ' was found but is not a whole Portfolios code, so whose sheet it is cannot be told.' };
     case 'cover_unread':
-      return { badge: 'Code not read', text: 'Held: page ' + first + ' looks like a cover sheet, but its code could not be read.' };
+      return { badge: 'Code not read', text: 'Held: page ' + first + ' looks like a cover sheet, but its code could not be read. Its name is shown below: say whose it is, or that it is not a cover.' };
+    case 'split_off':
+      return { badge: 'Not assigned', text: 'Held: you split these pages off. Assign them to a student, or exclude them.' };
+    case 'excluded':
+      return { badge: 'Excluded', text: 'Held: you excluded these pages. They are counted as unresolved and never filed. Assign them to a student to bring them back.' };
     case 'unknown_student':
       return { badge: 'Unknown student', text: 'Held: the code names the student id ' + (s.code ? s.code.studentId : '') + ', who is not in this year’s class lists.' };
     case 'unknown_assignment':
@@ -224,16 +251,23 @@ export function reviewRows(sections, doc) {
   const students = new Map(rosterSnapshot(doc).students.map((s) => [s.id, s]));
   const titles = new Map(assignmentsOf(doc).map((a) => [a.id, a.title]));
 
-  const rows = sections.map((s) => {
+  const rows = sections.map((s, index) => {
     const student = s.code ? students.get(s.code.studentId) || null : null;
     const who = student ? personName(student) : '';
     const assignmentTitle = s.code && titles.has(s.code.assignmentId) ? titles.get(s.code.assignmentId) : '';
     const className = student ? classNameFor(doc, student.id, s.code.assignmentId) : '';
+    const excluded = s.excluded === true;
+    /* What the section is when nobody's code is on it. An excluded one is named for whose it was, or
+       for what it was before it was excluded, so the row still says which pages these are. */
+    const kind = excluded ? (s.code ? '' : 'excluded') : s.reason;
 
     let title;
     if (student) title = who || 'A student with no name';
     else if (s.code) title = 'Unknown student';
-    else if (s.reason === 'leading_pages') title = 'Pages before the first cover';
+    else if (kind === 'leading_pages') title = 'Pages before the first cover';
+    else if (kind === 'cover_unread') title = 'Cover found, code unreadable';
+    else if (kind === 'split_off') title = 'Pages split off, not assigned yet';
+    else if (kind === 'excluded') title = 'Excluded pages';
     else title = 'Cover sheet not read';
 
     let blanks = 0;
@@ -243,10 +277,11 @@ export function reviewRows(sections, doc) {
       s.code ? (assignmentTitle || 'An assignment this year does not have') : '',
       rangeWords(s.from, s.to) + ' · ' + plural(s.pages, 'page', 'pages'),
       blanks ? plural(blanks, 'blank page', 'blank pages') + ', kept' : '',
+      s.assigned === true ? 'assigned by you' : '',
     ].filter(Boolean).join(' · ');
 
     let file = null;
-    if (student && assignmentTitle) {
+    if (student && assignmentTitle && !excluded) {
       try { file = fileName(student, { title: assignmentTitle }, ''); } catch { file = null; }
     }
 
@@ -257,6 +292,10 @@ export function reviewRows(sections, doc) {
     return {
       key: s.from, from: s.from, to: s.to, pages: s.pages, status: s.status, ready: s.status === 'ready',
       title, line, file, flags, blanks,
+      /* WO-4.8: where it is in page order, and what can be done to it. */
+      index, excluded, assigned: s.assigned === true,
+      coverUnread: !excluded && s.reason === 'cover_unread',
+      before: index > 0 ? { from: sections[index - 1].from, to: sections[index - 1].to } : null,
       perPage: (s.perPage || []).map((p) => ({ page: p.page, blank: !!p.blank })),
       sort: { className, last: student ? text(student.last) : '', first: student ? text(student.first) : '' },
     };
@@ -267,6 +306,59 @@ export function reviewRows(sections, doc) {
   const ready = rows.filter((r) => r.ready).sort((a, b) => collate(a.sort.className, b.sort.className)
     || collate(a.sort.last, b.sort.last) || collate(a.sort.first, b.sort.first) || a.from - b.from);
   return held.concat(ready);
+}
+
+/* ── whose is it? the choices for a held section (WO-4.8) ──────────────────────────────────── */
+
+/* How many students a search shows at most: enough for a shared first name in a year, few enough to scan. */
+export const SEARCH_LIMIT = 8;
+
+/* A name or a query as it is compared: no accents, no case. 'Nguyễn' is found by 'nguyen'. */
+const fold = (v) => text(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/* A student as a button: the name, and under it the class and the id, so two students who share a name can
+   be told apart, as the name block on the cover tells them apart. */
+function choiceOf(doc, student, assignmentId) {
+  return {
+    id: student.id,
+    who: personName(student) || 'A student with no name',
+    line: [classNameFor(doc, student.id, assignmentId), student.id].filter(Boolean).join(' · '),
+  };
+}
+const byName = (a, b) => a.who.localeCompare(b.who, undefined, { numeric: true, sensitivity: 'base' });
+
+/* The year's students (dropped ones included: a late sheet still resolves) whose name or id has every word
+   of `query` in it, by name, at most SEARCH_LIMIT. → { list, more } — `more` when some were left out. An
+   empty query finds nobody. */
+export function searchStudents(doc, query, assignmentId) {
+  const words = fold(query).split(/[\s,]+/).filter(Boolean);
+  if (!words.length) return { list: [], more: false };
+  const found = rosterSnapshot(doc).students.filter((s) => {
+    const hay = fold(s.first + ' ' + s.last + ' ' + s.id);
+    return words.every((w) => hay.includes(w));
+  }).map((s) => choiceOf(doc, s, assignmentId)).sort(byName);
+  return { list: found.slice(0, SEARCH_LIMIT), more: found.length > SEARCH_LIMIT };
+}
+
+/*
+  What a held section can be assigned to, for the panel under its row. `split` is reviewOf()'s (the
+  sections as the teacher has them, unjudged), `index` the section's place in it, `query` what is typed in
+  the search, `fallback` the assignment the scan was read against (file-review.js expectedCovers()), used
+  only when no cover in the scan was read. The decisions are the core's (review.js): which assignment
+  (assignmentFor()) and who is missing (missingFrom()).
+  → { assignmentId, title, missing: [{ id, who, line }], found: { list, more } }
+     missing  the students printed this assignment, not filed for it and with no section in this scan, by
+              name: shown first, one button each (WO-4.8). Only students in the year's roster
+     found    searchStudents()'s, for the query
+*/
+export function assignChoices(split, index, doc, query, fallback) {
+  const assignmentId = assignmentFor(split, index) || (typeof fallback === 'string' && fallback ? fallback : null);
+  const title = assignmentId ? (assignmentsOf(doc).find((a) => a.id === assignmentId) || { title: '' }).title : '';
+  if (!assignmentId) return { assignmentId: null, title: '', missing: [], found: { list: [], more: false } };
+  const students = new Map(rosterSnapshot(doc).students.map((s) => [s.id, s]));
+  const missing = missingFrom(split, printsOf(doc), filingsOf(doc), assignmentId)
+    .filter((id) => students.has(id)).map((id) => choiceOf(doc, students.get(id), assignmentId)).sort(byName);
+  return { assignmentId, title, missing, found: searchStudents(doc, query, assignmentId) };
 }
 
 /*
@@ -350,15 +442,29 @@ function badge(tone, symbol, word) {
 }
 
 /* The strip of a section's pages: each its thumbnail (or an empty frame, while there is none) and its page
-   number, a blank one labelled Blank. Every page is in it: nothing is left out for looking blank. */
-function thumbStrip(row, thumbs) {
+   number, a blank one labelled Blank. Every page is in it: nothing is left out for looking blank. While the
+   section is being split (WO-4.8), every page after its first is a button, "New section from here", the
+   thumbnail inside it: the page it starts the new section at is the page tapped. */
+function thumbStrip(row, thumbs, splitting) {
   const strip = el('div', 'review-thumbs');
-  for (const p of row.perPage) {
-    const cell = el('div', 'scan-thumb');
+  row.perPage.forEach((p, k) => {
+    const cuts = splitting && k > 0;
+    const cell = el(cuts ? 'button' : 'div', 'scan-thumb' + (cuts ? ' scan-thumb-split' : ''));
     const shown = thumbs && thumbs.get(p.page);
     const frame = shown || el('div', 'scan-thumb-img scan-thumb-none');
-    frame.setAttribute('role', 'img');
-    frame.setAttribute('aria-label', 'Page ' + p.page + (p.blank ? ', blank' : ''));
+    if (cuts) {
+      cell.type = 'button';
+      cell.setAttribute('data-review-split', String(p.page));
+      /* The visible words first, then which page (WCAG 2.5.3). */
+      cell.setAttribute('aria-label', 'New section from here, page ' + p.page + (p.blank ? ', blank' : ''));
+      frame.removeAttribute('role');
+      frame.removeAttribute('aria-label');
+      frame.setAttribute('aria-hidden', 'true');
+    } else {
+      frame.removeAttribute('aria-hidden');
+      frame.setAttribute('role', 'img');
+      frame.setAttribute('aria-label', 'Page ' + p.page + (p.blank ? ', blank' : ''));
+    }
     const num = el('span', 'scan-thumb-num', String(p.page));
     num.setAttribute('aria-hidden', 'true');
     cell.append(frame, num);
@@ -367,14 +473,139 @@ function thumbStrip(row, thumbs) {
       b.setAttribute('aria-hidden', 'true');
       cell.append(b);
     }
+    if (cuts) {
+      const words = el('span', 'scan-thumb-cut', 'New section from here');
+      words.setAttribute('aria-hidden', 'true');
+      cell.append(words);
+    }
     strip.append(cell);
-  }
+  });
   return strip;
 }
 
-/* One section's row (LIST-01, LIST-02): its words, its status badge, its Confirm toggle when it is ready,
-   then the strip of its pages across the row's width. */
-function sectionRow(row, confirmed, thumbs) {
+/* A plain outline button (BTN-01), with the attribute that wires it and, after its visible words, which
+   section it is for (WCAG 2.5.3). */
+function action(words, hook, key, row, extra) {
+  const b = el('button', 'class-action-btn' + (extra ? ' ' + extra : ''), words);
+  b.type = 'button';
+  b.setAttribute(hook, String(key));
+  b.setAttribute('aria-label', words.replace(/…$/, '') + ', ' + row.title + ', ' + rangeWords(row.from, row.to).toLowerCase());
+  return b;
+}
+
+/*
+  The students a held section can be given to, drawn into `box`: `which` is 'missing', the ones missing
+  from this scan, shown first, one button each; or 'found', what the search for `query` found. `choices` is assignChoices()'s; each button carries the
+  section's key and its place in the list [missing…, found…], never the student's id or name in an
+  attribute (WO-1.5's habit here): file.js keeps the list it drew and reads the id from it.
+*/
+export function paintChoices(box, key, choices, which, query) {
+  box.textContent = '';
+  const button = (c, n) => {
+    const b = el('button', 'class-action-btn review-choice');
+    b.type = 'button';
+    b.setAttribute('data-review-pick', String(key));
+    b.setAttribute('data-review-choice', String(n));
+    b.append(el('span', 'review-choice-name', c.who), el('span', 'review-choice-line', c.line));
+    b.title = c.who + (c.line ? ' · ' + c.line : '');
+    /* The two lines are two blocks; said as one, with a pause between (the visible words, in order: WCAG 2.5.3). */
+    b.setAttribute('aria-label', 'Assign to ' + c.who + (c.line ? ', ' + c.line : ''));
+    return b;
+  };
+  const missing = choices.missing;
+  if (which === 'missing') {
+    /* The first list: the students missing from this scan. */
+    if (missing.length) {
+      const list = el('div', 'review-choices');
+      missing.forEach((c, n) => list.append(button(c, n)));
+      box.append(list);
+    }
+    return;
+  }
+  /* The second: what the search found. */
+  const words = String(query || '').trim();
+  if (!words) { box.append(el('p', 'field-hint', 'Type part of a first or last name, or an id.')); return; }
+  if (!choices.found.list.length) { box.append(el('p', 'field-hint', 'Nobody in this year’s class lists matches “' + words + '”.')); return; }
+  const list = el('div', 'review-choices');
+  choices.found.list.forEach((c, n) => list.append(button(c, missing.length + n)));
+  box.append(list);
+  if (choices.found.more) box.append(el('p', 'field-hint', 'More match: type more of the name to see them.'));
+}
+
+/*
+  The panel under a held row (WO-4.8): for a cover seen but not read, its name block, cut out of the scan,
+  then the students missing from the scan, the search and Not a cover; for any other held section, while
+  Assign… is open, the missing students and the search. `ui` is { open, query, crops, panels }: which
+  row's search is open, what is typed in it, the name-block crops by page and each row's choices.
+*/
+function assignPanel(row, ui) {
+  const panel = el('div', 'review-panel');
+  const choices = ui.panels.get(row.key);
+  const searching = !!(ui.open && ui.open.key === row.key && ui.open.mode === 'assign');
+
+  if (row.coverUnread) {
+    const crop = ui.crops && ui.crops.get(row.from);
+    if (crop) {
+      crop.setAttribute('role', 'img');
+      crop.setAttribute('aria-label', 'The name block on page ' + row.from + ', as scanned: the name, class and student id');
+      const frame = el('div', 'review-crop');
+      frame.append(crop);
+      panel.append(frame);
+    } else {
+      panel.append(el('p', 'pf-tab-status', 'The name block on page ' + row.from + ' could not be cut out of the scan. Open the PDF at page ' + row.from + ' to read the name on it.'));
+    }
+  }
+
+  if (!choices || !choices.assignmentId) {
+    panel.append(el('p', 'pf-tab-status', 'No assignment is known for these pages: no cover sheet in this scan was read, and nothing printed is on record. They can be excluded, or the scan read again once the assignment is printed.'));
+  } else {
+    panel.append(el('p', 'pf-tab-status', choices.missing.length
+      ? 'Whose is it? Printed ' + (choices.title || 'this assignment') + ', with no section in this scan:'
+      : 'Everyone printed ' + (choices.title || 'this assignment') + ' has a section in this scan or is filed already. Find the student by name:'));
+    const missing = el('div', 'review-missing');
+    paintChoices(missing, row.key, choices, 'missing');
+    panel.append(missing);
+    if (searching) {
+      const field = el('div', 'field review-search');
+      const label = el('label', 'field-label', 'Find a student by name or id');
+      label.setAttribute('for', 'reviewSearch');
+      const input = el('input', 'field-input');
+      input.type = 'search';
+      input.id = 'reviewSearch';
+      input.setAttribute('data-review-search', String(row.key));
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('aria-describedby', 'reviewFound');
+      input.value = ui.query || '';
+      const found = el('div', 'review-found');
+      found.id = 'reviewFound';
+      found.setAttribute('data-review-found', String(row.key));
+      found.setAttribute('aria-live', 'polite');
+      paintChoices(found, row.key, choices, 'found', ui.query);
+      field.append(label, input, found);
+      panel.append(field);
+    }
+  }
+
+  const tail = el('div', 'review-panel-actions');
+  if (row.coverUnread && choices && choices.assignmentId) {
+    const other = action('Someone else…', 'data-review-assign-open', row.key, row);
+    other.setAttribute('aria-expanded', searching ? 'true' : 'false');
+    tail.append(other);
+  }
+  if (row.coverUnread && row.before) {
+    tail.append(action('Not a cover', 'data-review-not-cover', row.key, row));
+    tail.append(el('span', 'field-hint', 'Not a cover: these pages join the section before, ' + rangeWords(row.before.from, row.before.to).toLowerCase() + '.'));
+  }
+  if (tail.children && tail.children.length) panel.append(tail);
+  return panel;
+}
+
+/* One section's row (LIST-01, LIST-02): its words, its status badge, its actions, then the strip of its
+   pages across the row's width, and under a held row the panel that says whose it is (WO-4.8). The
+   actions: Split… on any section of two pages or more; Assign… on a held one (a cover seen but not read
+   has its panel open already); Exclude on any not excluded yet, tinted only on hover (BTN-02); and Confirm,
+   a toggle, on a ready one. */
+function sectionRow(row, confirmed, thumbs, ui) {
   const on = row.ready && confirmed;
   const node = el('div', 'row review-row' + (on ? ' selected' : ''));
   node.setAttribute('role', 'listitem');
@@ -383,7 +614,8 @@ function sectionRow(row, confirmed, thumbs) {
   const name = el('div', 'row-name', row.title);
   name.title = row.title;
   main.append(name, el('div', 'row-sub', row.line));
-  const fileWords = row.file ? 'File name: ' + row.file : 'No file name: nobody’s sheet yet.';
+  const fileWords = row.file ? 'File name: ' + row.file
+    : row.excluded ? 'No file name: excluded, never filed.' : 'No file name: nobody’s sheet yet.';
   const file = el('div', 'row-sub review-file', fileWords);
   file.title = fileWords;
   main.append(file);
@@ -398,9 +630,21 @@ function sectionRow(row, confirmed, thumbs) {
   }
   node.append(main);
 
-  node.append(row.ready ? badge('ok', '✓', 'Ready') : badge('bad', '✕', 'Held'));
+  node.append(row.ready ? badge('ok', '✓', 'Ready') : row.excluded ? badge('neutral', '–', 'Excluded') : badge('bad', '✕', 'Held'));
 
+  const open = ui && ui.open && ui.open.key === row.key ? ui.open.mode : '';
   const actions = el('div', 'row-actions');
+  if (row.pages > 1) {
+    const split = action('Split…', 'data-review-split-open', row.key, row);
+    split.setAttribute('aria-expanded', open === 'split' ? 'true' : 'false');
+    actions.append(split);
+  }
+  if (!row.ready && !row.coverUnread) {
+    const assign = action('Assign…', 'data-review-assign-open', row.key, row);
+    assign.setAttribute('aria-expanded', open === 'assign' ? 'true' : 'false');
+    actions.append(assign);
+  }
+  if (!row.excluded) actions.append(action('Exclude', 'data-review-exclude', row.key, row, 'delete'));
   if (row.ready) {
     const t = el('button', 'toggle-btn' + (on ? ' active' : ''), on ? '✓ Confirm' : 'Confirm');
     t.type = 'button';
@@ -411,7 +655,11 @@ function sectionRow(row, confirmed, thumbs) {
     actions.append(t);
   }
   node.append(actions);
-  node.append(thumbStrip(row, thumbs));
+  if (open === 'split') {
+    node.append(el('p', 'pf-tab-status review-split-hint', 'Tap the page a new section starts at. The pages from it to the end of this section become a section of their own, held until you assign it.'));
+  }
+  node.append(thumbStrip(row, thumbs, open === 'split'));
+  if (ui && (row.coverUnread || (open === 'assign' && !row.ready))) node.append(assignPanel(row, ui));
   return node;
 }
 
@@ -424,9 +672,11 @@ function stat(value, label) {
 /*
   The review into its elements: the sum and the counts, the line over the list, Confirm all ready, and the rows.
   `ids` names the elements (file.js owns them); `confirmed` is the set of confirmed keys; `thumbs` the
-  page → canvas map. → nothing; draws only.
+  page → canvas map; `ui` (WO-4.8) { open, query, crops, panels }: which row has Split… or Assign… open
+  ({ key, mode: 'split' | 'assign' } or null), what is typed in its search, the name-block crops by page and
+  each held row's choices (assignChoices()) by key. → nothing; draws only.
 */
-export function paintReview(ids, rows, counts, confirmed, thumbs) {
+export function paintReview(ids, rows, counts, confirmed, thumbs, ui = null) {
   const $ = (id) => document.getElementById(id);
   const sum = $(ids.sum);
   if (sum) sum.textContent = sumWords(counts);
@@ -457,7 +707,7 @@ export function paintReview(ids, rows, counts, confirmed, thumbs) {
       empty.setAttribute('role', 'listitem');
       list.append(empty);
     }
-    for (const r of rows) list.append(sectionRow(r, confirmed.has(r.key), thumbs));
+    for (const r of rows) list.append(sectionRow(r, confirmed.has(r.key), thumbs, ui));
   }
 }
 

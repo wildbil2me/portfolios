@@ -9,6 +9,15 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: assign, split, confirm a cover — 2026-12-22
+
+- The review can change a split (WO-4.8). Split a section at a page ("New section from here"), assign a
+  held section to a student (the students missing from the scan first, then a search by name or id),
+  exclude a section (counted as unresolved, never filed), and say "Not a cover" to a cover seen but not
+  read, whose name block is cut out of the scan and shown on its row. Each change is judged again by the
+  quarantine's rules and the sum recomputed. `core/logic/review.js`, `core/pdf/name-crop.js`; nothing is
+  written or sent. Service worker v47.
+
 ### File a scan: the arithmetic on screen — 2026-12-22
 
 - The sum on the review (WO-4.6): `tally(sections, scanned)` in `app/core/logic/tally.js` holds every page

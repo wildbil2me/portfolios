@@ -72,6 +72,9 @@ button, input { font-family: inherit; }
 /* The run's sentences, then one row per page. */
 .scan-line { font-size: 13px; line-height: 1.5; margin-top: 6px; }
 .scan-pages { margin-top: 12px; margin-bottom: 12px; }
+/* WO-4.8: the name block the name-crop-fit-92 check cut out, as the review shows it: at most 560px wide (the
+   crop is 1120px), on white in a hairline frame. Empty until the check runs. */
+.name-crop-shown canvas { display: block; width: 100%; max-width: 560px; height: auto; margin-top: 12px; border: 1.5px solid #e0e4ea; border-radius: 8px; background: #fff; }
 
 /* RESPONSIVE — last, in order (ARCH-03). */
 @media (pointer: coarse) {

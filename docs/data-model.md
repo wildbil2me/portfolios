@@ -130,7 +130,9 @@ Two things are described here:
   paper and the scan until the filed copies are checked is a desk rule (ROADMAP § The risk).
 - **Reasons are the core's error names** (`leading_pages`, `unknown_format`, `unreadable_payload`,
   `cover_unread`, `unknown_student`, `unknown_assignment`, `duplicate_code`, `suspicious_length`,
-  `no_folder`, `upload_refused`), as in rubricPrint §28. All but `upload_refused` are the quarantine's
+  `no_folder`, `split_off`, `excluded`, `upload_refused`), as in rubricPrint §28. `split_off` (pages the
+  teacher split off and has not assigned) and `excluded` (pages the teacher excluded, never filed) are the
+  review's (`app/core/logic/review.js`, WO-4.8); `upload_refused` is filing's; the rest are the quarantine's
   (`app/core/logic/quarantine.js`, WO-4.5), which says what each means; a section held for several keeps
   the first in that order as its `reason`. `cover_unread` (WO-4.12) is a page where the reader saw a QR
   code's finder squares but decoded nothing: a cover whose code was defaced, which the teacher confirms

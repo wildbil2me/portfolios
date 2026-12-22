@@ -18,7 +18,12 @@
        nothing written, so it is labelled blank (WO-4.4) and kept.
    So the review shows 28 ready sections and 2 unresolved ones, first. With `--short`, the 21st student's
    page 2 is left out too: their section is 1 page against 2 printed, a firm flag, held (suspicious_length),
-   and the review shows 27 ready and 3 unresolved; 59 pages.
+   and the review shows 27 ready and 3 unresolved; 59 pages. With `--covers` (WO-4.8), two covers are spoiled
+   and every page is shrunk to 92 % about its centre, as Fit to printable area prints it: the 10th
+   student's code is whited out whole, finder squares and all, so their cover is MISSED outright and their
+   pages join the 9th student's section (4 pages, ⚠ Long); and the 21st student's code is TAPED over, its
+   three finder squares left whole, so the deep pass sees a cover it cannot read (cover_unread, WO-4.12) and
+   the review shows its name block. 60 pages; the review shows 26 ready and 4 held, 55 + 5 = 60.
 
    The covers are the app's own class PDF (core/pdf/class-pdf.js and stamp.js), with the vendored pdf-lib
    and fonts, as the Print screen makes it, its pages then laid out in the stack's order. The PDF is vector, not a scan of paper: pdf.js reads it exactly
@@ -26,7 +31,8 @@
    made-up one); the plan of its pages, reviewScanPlan(), is what tools/tests/file-review.test.mjs reads.
 
    Run:  node tools/make-review-scan.mjs            → data/review-30-scan.pdf
-         node tools/make-review-scan.mjs --short    → data/review-30-scan-short.pdf */
+         node tools/make-review-scan.mjs --short    → data/review-30-scan-short.pdf
+         node tools/make-review-scan.mjs --covers   → data/review-30-scan-covers.pdf */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -43,6 +49,9 @@ export const MISSING_COVER = 0;
 export const UNREADABLE = 14;
 export const LONG = 6;
 export const SHORT = 20;
+/* --covers (WO-4.8): the cover missed outright, and the cover seen but not read. */
+export const MISSED = 9;
+export const TAPED = 20;
 
 /* The backup, parsed. */
 export function reviewBackup() {
@@ -119,7 +128,34 @@ function linedPage(PDFLib, out) {
   }
 }
 
-export async function makeReviewScan(libs, backup, { short = false } = {}) {
+/* A code spoiled where the stamp put it (--covers): 'missed' whites the whole symbol out, so nothing finds a
+   code there; 'taped' whites a cross over its middle, rows and columns 9–19 of its 29 modules, leaving the
+   three finder squares whole, as /spike/pdf-check/'s read-scan-seen does. */
+function spoil(PDFLib, page, how) {
+  const white = PDFLib.rgb(1, 1, 1);
+  const left = SYMBOL.x;
+  const top = LETTER.height - SYMBOL.y;
+  const m = SYMBOL.size / QR_SIZE;
+  if (how === 'missed') {
+    page.drawRectangle({ x: left - 4, y: top - SYMBOL.size - 4, width: SYMBOL.size + 8, height: SYMBOL.size + 8, color: white });
+    return;
+  }
+  page.drawRectangle({ x: left, y: top - 20 * m, width: SYMBOL.size, height: 11 * m, color: white });
+  page.drawRectangle({ x: left + 9 * m, y: top - SYMBOL.size, width: 11 * m, height: SYMBOL.size, color: white });
+}
+
+/* Every page shrunk to `fit` about its centre, as Fit to printable area prints it. */
+async function shrink(PDFLib, bytes, fit) {
+  const src = await PDFLib.PDFDocument.load(bytes);
+  const out = await PDFLib.PDFDocument.create();
+  const pages = await out.embedPages(src.getPages());
+  for (const e of pages) {
+    out.addPage([LETTER.width, LETTER.height]).drawPage(e, { x: LETTER.width / 2 * (1 - fit), y: LETTER.height / 2 * (1 - fit), xScale: fit, yScale: fit });
+  }
+  return out.save();
+}
+
+export async function makeReviewScan(libs, backup, { short = false, covers = false } = {}) {
   const { PDFLib } = libs;
   const print = backup.portfolios.prints[0];
   const title = backup.assignments.find((a) => a.id === print.assignmentId).title;
@@ -141,15 +177,18 @@ export async function makeReviewScan(libs, backup, { short = false } = {}) {
     const page = copied[k++];
     out.addPage(page);
     if (p.kind === 'cover' && p.text !== buildPayload(p.studentId, print.assignmentId).payload) drawCode(PDFLib, page, p.text);
+    if (covers && p.kind === 'cover' && p.studentId === order[MISSED]) spoil(PDFLib, page, 'missed');
+    if (covers && p.kind === 'cover' && p.studentId === order[TAPED]) spoil(PDFLib, page, 'taped');
   });
-  return out.save();
+  return covers ? shrink(PDFLib, await out.save(), 0.92) : out.save();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { loadVendored } = await import('./tests/lib/vendored.mjs');
   const short = process.argv.includes('--short');
-  const bytes = await makeReviewScan(loadVendored(), reviewBackup(), { short });
-  const file = join(REPO, 'data', short ? 'review-30-scan-short.pdf' : 'review-30-scan.pdf');
+  const covers = process.argv.includes('--covers');
+  const bytes = await makeReviewScan(loadVendored(), reviewBackup(), { short, covers });
+  const file = join(REPO, 'data', short ? 'review-30-scan-short.pdf' : covers ? 'review-30-scan-covers.pdf' : 'review-30-scan.pdf');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, bytes);
   const pages = reviewScanPlan(reviewBackup(), { short }).length;

@@ -16,7 +16,8 @@
   from the drawing readScan() already makes of each page for its grey levels (its onThumbnail, WO-4.7),
   into one small canvas a page, THUMB_PX wide (about 40 KB each, 8 MB for a 200-page stack). Of each
   page only that canvas and pageOf()'s two facts are kept; the scan's bytes and every page's histogram
-  are let go when the read ends. A second scan replaces the first, thumbnails and all.
+  are let go when the read ends, after the name blocks of any covers seen but not read are cut out of
+  them (WO-4.8). A second scan replaces the first, thumbnails, crops, changes and all.
 
   ── WRITES NOTHING, SENDS NOTHING ──
 
@@ -45,16 +46,30 @@
   Should the pages ever not add up (tally() throws: a bug), the review is not drawn at all; the danger
   callout says so in its place, and the read's announcement says it too.
 
+  ── THE REVIEW'S CHANGES (WO-4.8) ──
+
+  Split a section at a page, assign a held one to a student, exclude one, and Not a cover: each is
+  core/logic/review.js's, done on the sections as the teacher has them (scan.split, null until the first
+  change), held in this page and never written, then judged again by WO-4.5's rules and summed on the
+  paint that ends it. A cover seen but not read has its name block cut out of the scan while it is read
+  (core/pdf/name-crop.js, only those pages, into one canvas), so the review can show whose it is. The
+  section below says more.
+
   The hooks (shell.js's listeners): data-scan-file (the file input, `change`), data-scan-drop (the drop
-  target), data-review-confirm="<first page>" (a section's Confirm, a toggle) and data-review-confirm-all
-  (Confirm all ready).
+  target), data-review-confirm="<first page>" (a section's Confirm, a toggle), data-review-confirm-all
+  (Confirm all ready), and WO-4.8's data-review-split-open, data-review-split, data-review-assign-open,
+  data-review-pick with data-review-choice, data-review-exclude, data-review-not-cover (clicks) and
+  data-review-search (the search's `input`).
 */
 
 import { loadPdfLibs } from './libs.js';
 import { readScan } from '../core/pdf/read-scan.js';
+import { cropNameBlocks } from '../core/pdf/name-crop.js';
+import { splitAt, merge, assign, exclude } from '../core/logic/review.js';
 import { announce } from './live-region.js';
 import {
   pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords,
+  assignChoices, paintChoices,
 } from './file-review.js';
 
 const IDS = Object.freeze({
@@ -98,6 +113,9 @@ const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 /* The line while reading, from readScan()'s onProgress: { pass, page, n, of }. */
 export function progressWords(name, p) {
   if (!p) return 'Opening ' + name + '…';
+  if (p.pass === 'names') {
+    return 'Cutting out the name on ' + plural(p.of, 'cover sheet', 'cover sheets') + ' whose code could not be read…';
+  }
   if (p.pass === 'deep') {
     return 'Fewer cover sheets were found than were printed, so each page with no code is read whole: page '
       + p.page + ', ' + p.n + ' of ' + p.of + '…';
@@ -147,7 +165,7 @@ function callout(message) {
 
 /* The review of a read scan, judged against the year as it is now: its rows and its sum (reviewOf()). */
 function reviewFor(store, scan) {
-  return reviewOf(scan.pages, store.getDoc());
+  return reviewOf(scan.pages, store.getDoc(), scan.split);
 }
 const rowsOf = (store, scan) => reviewFor(store, scan).rows;
 
@@ -182,8 +200,34 @@ export function paintFile(store) {
   /* A confirmation counts only while its section is ready: one that is held now is forgotten. */
   const ready = new Set(rows.filter((r) => r.ready).map((r) => r.key));
   for (const key of [...scan.confirmed]) if (!ready.has(key)) scan.confirmed.delete(key);
-  paintReview(IDS, rows, reviewCounts(rows, review.sum), scan.confirmed, scan.thumbs);
+  paintReview(IDS, rows, reviewCounts(rows, review.sum), scan.confirmed, scan.thumbs, uiFor(store, scan, review));
   return rows;
+}
+
+/*
+  What the review's changes draw (WO-4.8), from the scan as it is now: the row whose Split… or Assign… is
+  open, if it still can be (a section gone, or one now ready, closes it), what is typed in the search, the
+  name-block crops, and each held row's choices. The ids of the students drawn as buttons are kept, by
+  row, in scan.choices, so a button carries only its place in the list.
+*/
+function uiFor(store, scan, review) {
+  const doc = store.getDoc();
+  const open = scan.open;
+  const openRow = open ? review.rows.find((r) => r.key === open.key) : null;
+  if (open && (!openRow || (open.mode === 'split' && openRow.pages < 2) || (open.mode === 'assign' && openRow.ready))) {
+    scan.open = null;
+    scan.query = '';
+  }
+  const panels = new Map();
+  scan.choices = new Map();
+  for (const r of review.rows) {
+    const searching = !!(scan.open && scan.open.key === r.key && scan.open.mode === 'assign');
+    if (!r.coverUnread && !searching) continue;
+    const c = assignChoices(review.split, r.index, doc, searching ? scan.query : '', scan.expected && scan.expected.assignmentId);
+    panels.set(r.key, c);
+    scan.choices.set(r.key, { assignmentId: c.assignmentId, ids: c.missing.concat(c.found.list).map((x) => x.id) });
+  }
+  return { open: scan.open, query: scan.query, crops: scan.crops, panels };
 }
 
 /* Only the line, while reading: a page at a time, without drawing the rest. */
@@ -205,6 +249,17 @@ function makeThumb(source) {
   return c;
 }
 
+/* A copy of a name block just cut out (name-crop.js's onCrop): one canvas, the crop's own size, shown at
+   half that so it is sharp on a sharp screen. */
+function makeCrop(source) {
+  const c = document.createElement('canvas');
+  c.className = 'review-crop-img';
+  c.width = source.width;
+  c.height = source.height;
+  c.getContext('2d').drawImage(source, 0, 0);
+  return c;
+}
+
 const startsPdf = (b) => b.length >= 5 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 && b[4] === 0x2d;
 
 /*
@@ -222,6 +277,10 @@ export async function readScanFile(store, classId, file, deps = {}) {
   const scan = {
     status: 'reading', name: String(file.name || 'the scan'), progress: null, started: now(),
     pages: [], thumbs: new Map(), confirmed: new Set(), expected: null, ms: 0, problem: '',
+    /* WO-4.8: the sections as the teacher has changed them (null: as read), the row whose Split… or Assign…
+       is open, what is typed in its search, the name-block crops by page, and the students drawn as
+       buttons, by row. */
+    split: null, open: null, query: '', crops: new Map(), choices: new Map(),
   };
   scans.set(key, scan);   // replaces the last scan, its thumbnails and confirmations with it
   paintFile(store);
@@ -262,6 +321,21 @@ export async function readScanFile(store, classId, file, deps = {}) {
     });
   } catch (e) {
     return fail('unreadable', e && e.message);
+  }
+
+  /* WO-4.8: the name block of every cover seen but not read, cut out while the scan's bytes are still here,
+     so the review can show whose it is. Only those pages are opened again, into one canvas; a crop that
+     cannot be made leaves the panel saying so, and the review goes on without it. */
+  const seenPages = results.filter((r) => r && r.path === 'seen').map((r) => r.page);
+  if (seenPages.length) {
+    scan.progress = { pass: 'names', n: 0, of: seenPages.length };
+    if (yearKeyOf(store) === key) paintLine(store);
+    const crop = deps.makeCrop || makeCrop;
+    try {
+      await (deps.cropNameBlocks || cropNameBlocks)(libs, bytes, seenPages, null, ({ page, canvas }) => { scan.crops.set(page, crop(canvas)); });
+    } catch {
+      scan.crops = new Map();
+    }
   }
   bytes = null;
 
@@ -353,6 +427,158 @@ export function confirmAllReady(store) {
   if (status && typeof status.focus === 'function') status.focus({ preventScroll: true });
   announce('All ' + plural(rows.length, 'ready section', 'ready sections') + ' confirmed.');
   return rows.length;
+}
+
+/* ── the review's changes (WO-4.8) ────────────────────────────────────────────────────────── */
+
+/*
+  Split, assign, exclude and Not a cover: each is review.js's (the core's), on the sections as the teacher
+  has them, and each is kept in the page as scan.split, never written (core-contract.md § 3: a review
+  writes nothing), so none is on edit-strip.js's WRITE_CONTROLS and a read-only window may use them, as
+  Confirm. A reload or a new scan forgets them with the rest.
+
+  EACH ENDS IN paintFile(), so the sections are judged again by WO-4.5's rules and the arithmetic (WO-4.6)
+  is recomputed and drawn from the same call; the announcement carries the new sum. A confirmation of a
+  section that changed is forgotten: what was confirmed is not what is there now. There is no undo yet
+  (WO-4.13); an excluded section is brought back by assigning it.
+
+  `key` is a section's first page, as the row's buttons carry it; a key no longer on the screen (a stale
+  tap) does nothing.
+*/
+
+/* The review as it is now, and section `key`'s place in its sections; null when there is nothing to change. */
+function current(store, key) {
+  const scan = scanFor(store);
+  if (!scan || scan.status !== 'done') return null;
+  const review = reviewFor(store, scan);
+  if (review.problem) return null;
+  const k = Number(key);
+  const i = review.split.findIndex((s) => s.from === k);
+  if (i < 0) return null;
+  return { scan, review, i, key: k, row: review.rows.find((r) => r.key === k) };
+}
+
+/* The element with `attr` equal to `value`, found by its attribute, never a selector built from it (A11Y-07). */
+function byHook(attr, value) {
+  const list = $(IDS.list);
+  if (!list || typeof list.querySelectorAll !== 'function') return null;
+  return Array.from(list.querySelectorAll('[' + attr + ']')).find((b) => b.getAttribute(attr) === String(value)) || null;
+}
+function focusOn(target) {
+  const t = target || $(IDS.status);
+  if (t && typeof t.focus === 'function') t.focus({ preventScroll: false });
+}
+
+/* A change made: kept, the confirmations of the sections it touched forgotten, drawn, said with the sum.
+   `words` is what to say, or a function of the review after the change that gives it. */
+function changed(store, scan, next, touched, words) {
+  scan.split = next;
+  scan.open = null;
+  scan.query = '';
+  for (const k of touched) scan.confirmed.delete(k);
+  paintFile(store);
+  const review = reviewFor(store, scan);
+  if (review.problem) { announce(sumProblemWords(review.problem)); return review; }
+  const said = typeof words === 'function' ? words(review) : words;
+  announce(said + ' ' + sumWords(reviewCounts(review.rows, review.sum)) + '.');
+  return review;
+}
+
+/* Split… (`data-review-split-open`): the row's pages become "New section from here" buttons, or stop being. */
+export function toggleSplit(store, key) {
+  const at = current(store, key);
+  if (!at || at.row.pages < 2) return false;
+  const on = !(at.scan.open && at.scan.open.key === at.key && at.scan.open.mode === 'split');
+  at.scan.open = on ? { key: at.key, mode: 'split' } : null;
+  at.scan.query = '';
+  paintFile(store);
+  focusOn(on ? byHook('data-review-split', at.key + 1) : byHook('data-review-split-open', at.key));
+  announce(on ? 'Choose the page the new section starts at, in ' + at.row.title + '’s pages.' : 'Not splitting.');
+  return on;
+}
+
+/* New section from here (`data-review-split`): the open row's section cut before this page. */
+export function splitHere(store, page) {
+  const scan = scanFor(store);
+  if (!scan || !scan.open || scan.open.mode !== 'split') return null;
+  const at = current(store, scan.open.key);
+  const p = Number(page);
+  if (!at || !Number.isInteger(p) || p <= at.row.from || p > at.row.to) return null;
+  const next = splitAt(at.review.split, at.i, p);
+  const review = changed(store, scan, next, [at.key], rangeWords(p, at.row.to) + ' of ' + at.row.title
+    + ' split off as a section of their own, held until you assign it.');
+  focusOn(byHook('data-review-assign-open', p));
+  return review;
+}
+
+/* Assign… and Someone else… (`data-review-assign-open`): the search under a held row, opened or closed. */
+export function toggleAssign(store, key) {
+  const at = current(store, key);
+  if (!at || at.row.ready) return false;
+  const on = !(at.scan.open && at.scan.open.key === at.key && at.scan.open.mode === 'assign');
+  at.scan.open = on ? { key: at.key, mode: 'assign' } : null;
+  at.scan.query = '';
+  paintFile(store);
+  const search = $('reviewSearch');
+  focusOn(on && search ? search : byHook('data-review-assign-open', at.key));
+  return on;
+}
+
+/* The search's field (`data-review-search`), as it is typed: only what it found is drawn again, so the
+   field keeps its focus and its caret. */
+export function typeReviewSearch(store, input) {
+  const scan = scanFor(store);
+  if (!scan || !scan.open || scan.open.mode !== 'assign' || !input) return;
+  scan.query = String(input.value || '');
+  const at = current(store, scan.open.key);
+  if (!at) return;
+  const c = assignChoices(at.review.split, at.i, store.getDoc(), scan.query, scan.expected && scan.expected.assignmentId);
+  scan.choices.set(at.key, { assignmentId: c.assignmentId, ids: c.missing.concat(c.found.list).map((x) => x.id) });
+  const box = $('reviewFound');
+  if (box) paintChoices(box, at.key, c, 'found', scan.query);
+}
+
+/* A student's button under a held row (`data-review-pick` and `data-review-choice`): the section is theirs. */
+export function pickStudent(store, key, choice) {
+  const at = current(store, key);
+  if (!at || at.row.ready) return null;
+  const drawn = at.scan.choices.get(at.key);
+  const n = Number(choice);
+  const studentId = drawn && Number.isInteger(n) ? drawn.ids[n] : undefined;
+  if (!studentId || !drawn.assignmentId) return null;
+  const next = at.review.split.slice();
+  next[at.i] = assign(at.review.split[at.i], studentId, drawn.assignmentId);
+  const review = changed(store, at.scan, next, [at.key], (after) => {
+    const row = after.rows.find((r) => r.key === at.key);
+    return rangeWords(at.row.from, at.row.to) + ' assigned to ' + row.title + (row.ready ? ': ready to confirm.'
+      : ': still held, ' + row.flags.filter((f) => f.firm).map((f) => f.badge.toLowerCase()).join(', ') + '.');
+  });
+  focusOn(byHook('data-review-confirm', at.key));
+  return review;
+}
+
+/* Exclude (`data-review-exclude`): held, counted as unresolved, never filed. */
+export function excludeSection(store, key) {
+  const at = current(store, key);
+  if (!at || at.row.excluded) return null;
+  const next = at.review.split.slice();
+  next[at.i] = exclude(at.review.split[at.i]);
+  const review = changed(store, at.scan, next, [at.key], rangeWords(at.row.from, at.row.to) + ' (' + at.row.title + ') excluded: counted as unresolved, never filed.');
+  focusOn(byHook('data-review-assign-open', at.key));
+  return review;
+}
+
+/* Not a cover (`data-review-not-cover`): a cover seen but not read that was not one; its pages join the
+   section before it. */
+export function notACover(store, key) {
+  const at = current(store, key);
+  if (!at || !at.row.coverUnread || at.i < 1) return null;
+  const before = at.review.split[at.i - 1];
+  const next = merge(at.review.split, at.i);
+  const review = changed(store, at.scan, next, [before.from, at.key], 'Page ' + at.row.from + ' is not a cover: '
+    + rangeWords(at.row.from, at.row.to).toLowerCase() + ' joined the section before, from page ' + before.from + '.');
+  focusOn(null);
+  return review;
 }
 
 /* For the tests: forget every scan. */
