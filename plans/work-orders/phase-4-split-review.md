@@ -45,18 +45,21 @@ renders the smallest thing it can, into one reused canvas, and releases each pag
 | 5 | [WO-4.5](#wo-45--quarantine-dont-refuse) Quarantine, don't refuse | M | 🚩 | WO-4.3 |
 | 6 | [WO-4.6](#wo-46--the-arithmetic-on-screen) The arithmetic on screen | S | 🚩 | WO-4.5, WO-4.7 |
 | 7 | [WO-4.7](#wo-47--the-review-screen) The review screen | M | | WO-4.2, WO-4.5 |
-| 8 | [WO-4.8](#wo-48--move-merge-split-assign) Move, merge, split, assign | L | | WO-4.7, WO-4.12 |
+| 8 | [WO-4.8](#wo-48--assign-split-confirm-a-cover) Assign, split, confirm a cover | M | | WO-4.7, WO-4.12 |
 | 9 | [WO-4.9](#wo-49--mixed-classes-and-assignments-in-one-scan) Mixed classes and assignments in one scan | S | | WO-4.7 |
 | 10 | [WO-4.10](#wo-410--memory-measured-and-said) Memory, measured and said | S | | WO-4.2, WO-4.7 |
 | 11 | [WO-4.11](#wo-411--already-filed-shown-as-2) Already filed, shown as `(2)` | S | | WO-4.7 |
 | 12 | [WO-4.12](#wo-412--a-cover-seen-but-not-read) A cover seen but not read | S | | WO-4.2 |
+| 13 | [WO-4.13](#wo-413--move-pages-merge-undo) Move pages, merge, undo | M | | WO-4.8 |
 
 *WO-4.3 and WO-4.5 are pure logic and can be built as soon as WO-3.1 exists, in parallel with Phase 3's
 screens; they are tested on lists of per-page results, with no scan.*
 
 **At the Dec 23 review**, WO-4.9 (mixed classes in one scan) is the roadmap's named deferral candidate: one
-class per scan is the normal case. WO-4.8's split and merge could follow Ship 1 if needed, but assigning an
-unresolved range by hand cannot: without it, an absent-then-late student's sheet has no way to file.
+class per scan is the normal case. WO-4.13 (moving pages, merging any two
+sections, undo) could follow Ship 1 if needed; WO-4.8 cannot: without assigning by hand, an
+absent-then-late student's sheet has no way to file, and without a split, a missed cover files two students
+as one.
 
 ---
 
@@ -154,7 +157,7 @@ miss would spend the expensive pass on the large majority of the stack"). So, as
 3. **A make-up scan** carries a few of those, so it always looks short, and its pages without a code are
    all deep-read. That's intended: the scan is small, so it costs little.
 4. A cover still missed after that joins the previous student's section. The review shows it, and the
-   teacher fixes it by hand with WO-4.8's move, split and assign. **There is no "Look harder" button**
+   teacher fixes it by hand with WO-4.8's split and assign. **There is no "Look harder" button**
    (decided 2026-12-16; easy to add if testers ask for it).
 
 **A cover seen but not read** (opened here 2026-12-16): decided by the owner 2026-12-21, and split out as
@@ -316,7 +319,7 @@ names); DESIGN.md § Review screen (the flags); Phase 2's decisions (`no_folder`
 
 ## WO-4.6 — The arithmetic on screen
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 2, closes with WO-4.8 (tally() after every move, merge, split, assign) · **Size** S · 🚩 · **Depends on** WO-4.5, WO-4.7
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 2, closes with WO-4.13 (tally() after every move, merge, split, assign; WO-4.8 has split and assign) · **Size** S · 🚩 · **Depends on** WO-4.5, WO-4.7
 **Closes roadmap** Phase 4 → "🚩 The arithmetic on screen: pages ready + pages unresolved = pages scanned."
 
 **Why it exists.** It is the check a teacher can do by hand, on every run, without trusting the app: the
@@ -328,11 +331,12 @@ for").
 - `tally(sections)` in `app/core/logic/`: `{ scanned, ready, unresolved }`, and a thrown error (a bug, by
   core-contract.md § 4) if `ready + unresolved !== scanned`.
 - **On the review screen**, always visible: "64 pages ready + 6 unresolved = 70 scanned", recomputed after
-  every change in WO-4.8.
+  every change in WO-4.8 and WO-4.13.
 
 **Acceptance**
 - [x] The sum shows on every review, and matches the scan's page count.
-- [ ] After any move, merge, split or assignment (WO-4.8, once built), it is recomputed and still balances.
+- [ ] After any move, merge, split or assignment (WO-4.8 and WO-4.13, once built), it is recomputed and
+      still balances.
 - [x] A test shows `tally()` throws if a page is missing or doubled.
 - [x] With a `cover_unread` section held (WO-4.12), `tally()` counts its pages as unresolved and still
       balances. *(Added 2026-12-22, moved from WO-4.12; `tally()` may replace `quarantine.test.mjs`'s
@@ -376,29 +380,31 @@ app was unsure of, and confirms it.
 
 ---
 
-## WO-4.8 — Move, merge, split, assign
+## WO-4.8 — Assign, split, confirm a cover
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** L · **Depends on** WO-4.7, WO-4.12 (for the confirm
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.7, WO-4.12 (for the confirm
 step, added 2026-12-21)
 **Closes roadmap** Phase 4 → "Move pages between sections, merge, split, assign an unresolved range to a
-student."
+student", **with WO-4.13** (split 2026-12-22: this half is the one Ship 1 cannot do without; WO-4.13 has
+moving pages, merging any two neighbours, and undo).
 
-**Why it exists.** Grading catches what the scan got wrong: two pages that belong to the student before, a
-cover that went in upside down. rubricPrint never closed this gap (DESIGN.md § Lessons); here it is in the
-review from the start. And an unresolved range must be assignable by hand, or a late student's unreadable
-sheet can never be filed.
+**Why it exists.** An unresolved range must be assignable by hand, or a late student's unreadable sheet can
+never be filed. And a cover the reader missed outright joins the student before it (§ the read path, step 4)
+under a soft ⚠ Long flag that does not hold it: without a split, two students' pages would be filed as one.
+rubricPrint never closed this gap (DESIGN.md § Lessons); here it is in the review from the start.
 
 **Reference.** DESIGN.md § Review screen; core-contract.md § 1 (review logic is the core's).
 
 **Deliverables**
-- `app/core/logic/review.js`, pure: `movePages`, `merge`, `splitAt`, `assign(section, studentId)`,
-  `exclude(section)`, each returning new sections (never mutating), each keeping every page somewhere.
-  An assigned section is re-classified by WO-4.5's rules (an assigned unknown student is still checked
-  for a folder and a length).
-- **On the review screen**: select pages in a section's strip and move them to the section before or after,
-  or to any section; merge two neighbours; split a section at a page; assign an unresolved section to a
-  student from the roster (searchable by name); exclude a section (kept in the arithmetic as unresolved,
-  never filed). Undo for the last change.
+- `app/core/logic/review.js`, pure: `splitAt(sections, i, page)`, `merge(sections, i)` (a section into the
+  one before it, which "Not a cover" needs), `assign(section, studentId)` and `exclude(section)`, each
+  returning new sections (never mutating), each keeping every page somewhere. An assigned section is
+  re-classified by WO-4.5's rules (an assigned unknown student is still checked for a folder and a length).
+  WO-4.13 adds `movePages` to the same file.
+- **On the review screen**: split a section at a page (a "New section from here" on a thumbnail; the new
+  section starts unresolved, for assigning); assign an unresolved section to a student from the roster
+  (searchable by name); exclude a section (kept in the arithmetic as unresolved, never filed). Each change
+  ends in `paintFile()`, so WO-4.6's sum is recomputed.
 - **Confirm a cover seen but not read** (added 2026-12-21, from WO-4.12; as ZipGrade does). A
   `cover_unread` section is labelled "Cover found, code unreadable" and shows its first page's **name
   block** cropped (qr-spec.md § 5: x 0.50–5.50, y 0.30–1.21 in, padded 0.3 in on every side, because Fit
@@ -411,12 +417,44 @@ sheet can never be filed.
 **Acceptance**
 - [ ] Each operation is tested, and `tally()` balances after every one.
 - [ ] An unresolved range assigned to a student becomes ready only if WO-4.5's checks pass for them.
-- [ ] Moving two pages to the previous section updates both sections' counts, names and flags.
-- [ ] Undo restores the previous sections exactly.
+- [ ] Splitting a ⚠ Long section at the page where a missed cover sits, then assigning the new section,
+      leaves two sections with the right counts, names and flags, and the sum unchanged.
 - [ ] A `cover_unread` section shows the whole name block, name, class and id, on a cover printed at 92%
       (Fit to printable area), and lists the students missing from the scan before any other.
 - [ ] "Not a cover" merges a `cover_unread` section into the one before it, and `tally()` balances.
 - [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-4.13 — Move pages, merge, undo
+
+**Ship** 1 (✂ a deferral candidate) · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.8
+**Closes roadmap** Phase 4 → "Move pages between sections, merge, split, assign an unresolved range to a
+student", with WO-4.8. *(Split out of WO-4.8, 2026-12-22.)*
+
+**Why it exists.** Grading catches what the scan got wrong: two pages that belong to the student before, a
+section that should be one. WO-4.8 can already fix these the long way (split, then assign); this makes them
+one step, and lets the teacher take back a change.
+
+**Reference.** WO-4.8; DESIGN.md § Review screen; core-contract.md § 1.
+
+**Deliverables**
+- `movePages(sections, from, pages, to)` in `app/core/logic/review.js`: new sections, never mutating, every
+  page kept somewhere; both sections re-classified by WO-4.5's rules.
+- **On the review screen**: select pages in a section's strip and move them to the section before or after,
+  or to any section; merge any two neighbours (WO-4.8's `merge`, offered for every section, not only
+  `cover_unread`). **Undo** for the last change, of any kind, WO-4.8's included.
+- `tools/tests/review.test.mjs` extended: moves keep `tally()` balanced; nothing is mutated.
+
+**Acceptance**
+- [ ] Moving two pages to the previous section updates both sections' counts, names and flags, and
+      `tally()` balances.
+- [ ] Merging two ready sections gives one, re-checked by WO-4.5's rules, and `tally()` balances.
+- [ ] Undo restores the previous sections exactly, after a move, a merge, a split or an assignment.
+- [ ] `node tools/test.mjs` passes.
+
+**If trimmed at a review**, WO-4.6's line 2 closes with WO-4.8 alone, and the roadmap line is reworded to
+what WO-4.8 does.
 
 ---
 
