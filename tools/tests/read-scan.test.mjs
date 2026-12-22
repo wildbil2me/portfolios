@@ -50,9 +50,10 @@ class FakeCanvas {
 globalThis.OffscreenCanvas = FakeCanvas;
 
 /* A pdf.js page. view is the MediaBox in points; `rotate` is its /Rotate, which pdf.js's viewport
-   applies, so a 792 × 612 page turned 90° renders 612 × 792. `symbols`: [{ text, x, y, size, turned }]
-   in inches from the top-left of the page as it is seen (after the rotation); `turned` draws the symbol
-   upside down. render() draws each one's modules into the region the viewport and canvas describe. */
+   applies, so a 792 × 612 page turned 90° renders 612 × 792. `symbols`: [{ text, x, y, size, turned,
+   erase }] in inches from the top-left of the page as it is seen (after the rotation); `turned` draws
+   the symbol upside down, and `erase(r, c)` true leaves that module white (a defaced code, WO-4.12).
+   render() draws each one's modules into the region the viewport and canvas describe. */
 function fakePage({ width = 612, height = 792, rotate = 0, symbols = [] } = {}) {
   const sideways = rotate % 180 !== 0;
   const page = {
@@ -70,7 +71,8 @@ function fakePage({ width = 612, height = 792, rotate = 0, symbols = [] } = {}) 
         const { modules } = encodeQr(sym.text);
         const m = (sym.size * s) / QR_SIZE;
         for (let r = 0; r < QR_SIZE; r++) for (let col = 0; col < QR_SIZE; col++) {
-          const on = sym.turned ? modules[QR_SIZE - 1 - r][QR_SIZE - 1 - col] : modules[r][col];
+          let on = sym.turned ? modules[QR_SIZE - 1 - r][QR_SIZE - 1 - col] : modules[r][col];
+          if (sym.erase && sym.erase(r, col)) on = false;
           if (!on) continue;
           const x0 = Math.round(sym.x * s + col * m + viewport.offsetX), x1 = Math.round(sym.x * s + (col + 1) * m + viewport.offsetX);
           const y0 = Math.round(sym.y * s + r * m + viewport.offsetY), y1 = Math.round(sym.y * s + (r + 1) * m + viewport.offsetY);
@@ -242,6 +244,65 @@ check('the deep pass tries Otsu, then the raw greys, then both turned 180°, and
   const r2 = await readScan(fakeLibs([fakePage()], second).libs, bytes(), undefined, { expected: 1 });
   assert.deepEqual(r2, [{ page: 1, text: payload('K7M3QX'), path: 'deep' }]);
   assert.equal(calls, 2, 'nothing tried after the raw greys decoded');
+});
+
+/* ── a cover seen but not read (WO-4.12) ─────────────────────────────────── */
+
+/* A defaced code: every module but the three finder squares and their separators rubbed out. */
+const FINDER = (r, c) => (r < 8 && c < 8) || (r < 8 && c >= QR_SIZE - 8) || (r >= QR_SIZE - 8 && c < 8);
+const DEFACED = (r, c) => !FINDER(r, c);
+/* A cross of tape over the middle of the code: rows and columns 9–19 rubbed out, the corners kept. */
+const TAPED = (r, c) => (r >= 9 && r <= 19) || (c >= 9 && c <= 19);
+const defaced = (id, erase = DEFACED, at = AT_SPEC) => fakePage({ symbols: [{ text: payload(id), ...at, erase }] });
+
+check('a cover whose code\'s data is defaced but whose three finder squares are intact comes back seen, with text null', async () => {
+  for (const erase of [DEFACED, TAPED]) {
+    const pages = [...copy('K7M3QX'), defaced('J4R8TW', erase), fakePage(), ...copy('P2X9HD')];
+    const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 3 });
+    assert.equal(paths(r), 'crop none seen none crop none');
+    assert.deepEqual(r[2], { page: 3, text: null, path: 'seen' });
+    assert.deepEqual(pages.map(deeps), [0, 1, 1, 1, 0, 1], 'seen on the deep pass, from the pages it already renders');
+  }
+});
+
+check('a defaced cover upside down, and one shrunk by Fit to printable area, are seen; pages with no code stay none', async () => {
+  const pages = [...copy('K7M3QX'), defaced('J4R8TW', TAPED, UPSIDE_DOWN), fakePage(),
+    defaced('P2X9HD', TAPED, { x: 7.07, y: 0.51, size: 0.74 }), fakePage(), fakePage()];
+  const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 3 });
+  assert.equal(paths(r), 'crop none seen none seen none none');
+  assert.ok(r.filter((x) => x.path === 'seen').every((x) => x.text === null));
+});
+
+check('a decoded cover keeps crop or deep beside a seen one: deep wins over seen on the same page', async () => {
+  const pages = [...copy('K7M3QX'), ...copy('J4R8TW', MOVED_DOWN), defaced('P2X9HD'), fakePage()];
+  const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 3 });
+  assert.deepEqual(r.map((x) => [x.path, x.text]), [
+    ['crop', payload('K7M3QX')], ['none', null],
+    ['deep', payload('J4R8TW')], ['none', null],
+    ['seen', null], ['none', null],
+  ]);
+});
+
+check('seen is reported only by the deep pass: with expected met by the crop, a defaced cover is none', async () => {
+  const pages = [...copy('K7M3QX'), defaced('J4R8TW'), fakePage(), ...copy('P2X9HD')];
+  const r = await readScan(fakeLibs(pages).libs, bytes(), undefined, { expected: 2 });
+  assert.equal(paths(r), 'crop none none none crop none');
+  assert.deepEqual(pages.map(deeps), [0, 0, 0, 0, 0, 0], 'the deep pass did not run');
+  const r0 = await readScan(fakeLibs([defaced('J4R8TW')]).libs, bytes(), undefined, { expected: 0 });
+  assert.equal(paths(r0), 'none', 'expected 0: never deep-read, never seen');
+});
+
+check('seen adds no render, no canvas and no jsQR call: the deep page is looked at on the pixels it has', async () => {
+  const pages = [...copy('K7M3QX'), defaced('J4R8TW')];
+  let calls = 0;
+  const counting = (...a) => { calls++; return vendored.jsQR(...a); };
+  canvasesMade = 0;
+  const r = await readScan(fakeLibs(pages, counting).libs, bytes(), undefined, { expected: 2 });
+  assert.equal(paths(r), 'crop none seen');
+  assert.deepEqual(pages.map(deeps), [0, 1, 1]);
+  assert.equal(canvasesMade, 2);
+  assert.ok(pages.every((p) => p.cleaned === p.renders.length));
+  assert.equal(calls, 1 + 2 * 2 + 2 * 4, 'one try on the crop that decoded, two on each that did not, four on each deep page; none more');
 });
 
 /* ── memory: canvases and pages ──────────────────────────────────────────── */

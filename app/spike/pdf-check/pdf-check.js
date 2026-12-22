@@ -756,6 +756,7 @@ CHECKS.push(
      'sideways-270'  page shows upright, as the school copier writes its scans (field test 2026-12-16)
      'upside-down'   the page turned 180°: the code lands at x 0.40–1.20, y 9.90–10.70 in, out of the crop
      'moved-down'    the page drawn 4 in lower: the code lands at y 4.30–5.10 in, below the crop's 3.30
+     'taped'         (WO-4.12) a cross of white over the code's middle, its finder squares left whole
    Every check reads through tallyLibs(), a pdf.js that counts each page's getPage(), render() (by dpi:
    300 is the crop, 200 the deep pass) and cleanup(), with OffscreenCanvas counted while it runs, so
    the detail names which pages each pass read and how many canvases the scan made.
@@ -769,6 +770,8 @@ CHECKS.push(
                                   finds both, marked deep
      read-scan-make-up            a make-up scan, Joy's copy upside down then Nguyễn's, 5 expected: the
                                   deep pass reads only the three pages with no code, and finds Joy
+     read-scan-seen               (WO-4.12) Joy's cover (page 3) taped over, 3 expected: it comes back seen,
+                                  text null; with 2 expected the crop meets it and nothing is seen
      read-scan-class-30-memory    the 60-page field-test build, 31 expected, so the deep pass runs on all
                                   30 pages without a code: 2 canvases made, every page cleaned up after
                                   each read */
@@ -789,6 +792,14 @@ async function reshape(PDFLib, bytes, plan) {
     const page = out.addPage([612, 792]);
     if (how === 'upside-down') page.drawPage(e, { x: 612, y: 792, rotate: degrees(180) });
     else if (how === 'moved-down') page.drawPage(e, { x: 0, y: -4 * 72 });
+    else if (how === 'taped') {
+      /* WO-4.12: a cross of tape over the code, rows and columns 9–19 of its 29 modules whited out, the
+         three finder squares in the corners left whole. The symbol is x 7.30–8.10, y 0.30–1.10 in. */
+      page.drawPage(e);
+      const m = 57.6 / 29, left = 7.30 * 72, top = 792 - 0.30 * 72, white = PDFLib.rgb(1, 1, 1);
+      page.drawRectangle({ x: left, y: top - 20 * m, width: 57.6, height: 11 * m, color: white });
+      page.drawRectangle({ x: left + 9 * m, y: top - 57.6, width: 11 * m, height: 57.6, color: white });
+    }
     else if (how && how.fit) page.drawPage(e, { x: 306 * (1 - how.fit), y: 396 * (1 - how.fit), xScale: how.fit, yScale: how.fit });
     else page.drawPage(e);
   }
@@ -906,6 +917,19 @@ CHECKS.push(
         coversFound(t.results.map((r) => r.text)) === 2 && codeOf(t.results[0].text) === 'J4R8TW' && t.made === 2 && t.cleanAfterEach;
       return { ok, detail: readDetail(t) };
     } },
+  { id: 'read-scan-seen', label: 'Read a scan: a cover whose code is taped over, its finder squares whole, is seen on the deep pass and only there',
+    run: async (libs) => {
+      const src = (await classSamples(libs)).correct;
+      const bytes = await reshape(libs.PDFLib, src, [
+        { from: 0 }, { from: 1 }, { from: 2, how: 'taped' }, { from: 3 }, { from: 4 }, { from: 5 },
+      ]);
+      const short = await tallyRead(libs, bytes.slice(), 3);
+      const met = await tallyRead(libs, bytes.slice(), 2);
+      const ok = pathsOf(short.results) === 'crop none seen none crop none' && short.results[2].text === null &&
+        short.deepRead.join() === '2,3,4,6' && short.made === 2 && short.cleanAfterEach &&
+        pathsOf(met.results) === 'crop none none none crop none' && met.deepRead.length === 0;
+      return { ok, detail: `3 expected: ${readDetail(short)} | 2 expected (met by the crop): ${readDetail(met)}` };
+    } },
   { id: 'read-scan-class-30-memory', label: 'Read a scan: the 60-page field-test build, one cover short, makes one crop canvas and one deep canvas and cleans up every page',
     run: async (libs) => {
       const built = await classBuild(libs, 2);
@@ -925,7 +949,7 @@ let readBusy = false;
 
 /* What the panel shows and the JSON says: counts by path, codes by page, never a name. */
 function endToEnd(results, expected, deepRan, ms) {
-  const counts = { crop: 0, deep: 0, none: 0 };
+  const counts = { crop: 0, deep: 0, seen: 0, none: 0 };
   for (const r of results) counts[r.path]++;
   return {
     pages: results.length, expected, covers: coversFound(results.map((r) => r.text)), deepRan, counts, ms,
@@ -940,7 +964,7 @@ function showEndToEnd(report) {
   const { counts } = report;
   const line = (text) => { const p = document.createElement('p'); p.className = 'scan-line'; p.textContent = text; box.append(p); };
   line(`${report.pages} pages · ${report.covers} cover${report.covers === 1 ? '' : 's'} found of ${report.expected} expected · ${(report.ms / 1000).toFixed(1)} s`);
-  line(`Read on the crop: ${counts.crop} · on the deep pass: ${counts.deep} · nothing on any path: ${counts.none}`);
+  line(`Read on the crop: ${counts.crop} · on the deep pass: ${counts.deep} · seen, not read: ${counts.seen} · nothing on any path: ${counts.none}`);
   line(deepRan ? 'The crop found fewer covers than expected, so the deep pass read every page it found nothing on.' : 'The crop found every cover expected, so the deep pass did not run.');
   const list = document.createElement('div'); list.className = 'scan-pages';
   for (const p of report.perPage) {
@@ -951,8 +975,8 @@ function showEndToEnd(report) {
     n.textContent = `Page ${p.page}${p.code ? ` · ${p.code}` : ''}`;
     main.append(n);
     const b = document.createElement('span');
-    b.className = `badge ${p.path === 'none' ? 'badge-neutral' : 'badge-ok'}`;
-    b.textContent = p.path === 'none' ? 'no code' : `✓ ${p.path}`;
+    b.className = `badge ${p.path === 'none' ? 'badge-neutral' : p.path === 'seen' ? 'badge-warn' : 'badge-ok'}`;
+    b.textContent = p.path === 'none' ? 'no code' : p.path === 'seen' ? '⚠ seen, not read' : `✓ ${p.path}`;
     r.append(main, b);
     list.append(r);
   }
@@ -995,7 +1019,7 @@ async function readEndToEnd(file) {
     out.textContent = JSON.stringify(report, null, 2);
     out.classList.remove('hidden');
     out.dataset.state = 'done';
-    status.textContent = `✓ Read ${report.pages} pages: ${report.covers} of ${report.expected} covers (crop ${report.counts.crop}, deep ${report.counts.deep}).`;
+    status.textContent = `✓ Read ${report.pages} pages: ${report.covers} of ${report.expected} covers (crop ${report.counts.crop}, deep ${report.counts.deep}), ${report.counts.seen} seen, not read.`;
   } catch (e) {
     out.dataset.state = 'error';
     status.textContent = `✕ That file could not be read as a PDF (${e.name}: ${e.message}). Nothing was kept.`;

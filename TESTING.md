@@ -3324,6 +3324,102 @@ scan, from 3 of them; a padded copy's minimum is `pages`; the newest print is ch
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/quarantine.test.mjs`
 to see the checks by name. Pass: none prints `FAIL`.
 
+### WO-4.12 — A cover seen but not read
+
+- [x] A cover whose code's data is defaced but whose three finder squares are intact comes back
+      `path: 'seen'` with `text` null. A page with no code at all comes back `none`, and a decoded cover
+      keeps `crop` or `deep`.
+      *Evidence: Node, `node tools/tests/read-scan.test.mjs`: "a cover whose code's data is defaced but
+      whose three finder squares are intact comes back seen, with text null" (two defacings: every module
+      but the finder squares rubbed out, and a cross of tape over rows and columns 9–19; paths `crop none
+      seen none crop none`, `{ page: 3, text: null, path: 'seen' }`), the same upside down and shrunk to
+      the field test's landing, and "a decoded cover keeps crop or deep beside a seen one" (`crop none deep
+      none seen none`). `node tools/tests/finders.test.mjs`: three defacings, each checked to be
+      undecodable by the vendored jsQR, are seen; one or two squares, three in a line, at a wide angle,
+      with unequal sides, of mixed sizes, too close or too far apart for any QR version, and seeded pages
+      of handwriting on lined paper are not. Browser, real pdf.js, headless Chrome on
+      http://localhost:5178/spike/pdf-check/: `read-scan-seen` passes, "3 expected: paths 1:crop(K7M3QX)
+      2:none 3:seen 4:none 5:crop(P2X9HD) 6:none".*
+- [x] `seen` is reported only by the deep pass: with `expected` met by the crop, no page is `seen`.
+      *Evidence: Node, "seen is reported only by the deep pass: with expected met by the crop, a defaced
+      cover is none" (expected 2 on the scan above: `crop none none none crop none`, no 200 dpi render;
+      expected 0: `none`). Browser, `read-scan-seen`, the same PDF with 2 expected: "paths 1:crop(K7M3QX)
+      2:none 3:none 4:none 5:crop(P2X9HD) 6:none; deep-read pages []".*
+- [x] `splitPages` starts a `cover_unread` section at a seen page, and the pages after it stay in that
+      section. `classify()` holds it, never ready. The pages still balance: in `quarantine.test.mjs`, every
+      page is in exactly one section and ready + unresolved = scanned. *(Revised 2026-12-22 from
+      "`tally()` still balances", which moved to WO-4.6.)*
+      *Evidence: `split.test.mjs` "a page seen but not read starts a cover_unread section, and the pages
+      after it stay in it" (`[cover, null, {seen}, null, null, cover, null]` → 1–2, 3–5 `cover_unread`,
+      6–7; also on page 1, after leading pages, on the last page, two in a row), and the 2,000 seeded
+      random scans now include seen pages. `quarantine.test.mjs`: the section is `unresolved`, `reasons:
+      ['cover_unread']`, whatever the roster and prints; a class of 30 with one cover seen gives 29 ready
+      and the seen section held, the student before it not long. **`tally()` does not exist yet**: it is
+      WO-4.6's. In its place `quarantine.test.mjs`'s `balances()` checks what WO-4.6 says `tally()` will:
+      every page in exactly one section, and ready + unresolved = scanned (6 + 2 = 8 on the small scan,
+      87 + 3 = 90 on the class of 30). Left unticked for the verifier to judge whether that stands in for
+      `tally()`.*
+- [x] 🙋 On the field-test scan, the work pages give no `seen`, or each one that does is listed in
+      `TESTING.md` with what the page shows.
+      *2026-12-22, the implementer, headless Chrome on the laptop, the panel below with Covers expected
+      31, so the deep pass read every page the crop found nothing on. Only counts and page numbers were
+      read back, no code and no image:*
+      - *`data/scan_wtoomey_2026-12-16-08-11-54.pdf`: "✓ Read 62 pages: 30 of 31 covers (crop 30, deep
+        0), 0 seen, not read." · seen 0 · nothing 32 · 69.3 s.*
+      - *`data/scan_wtoomey_2026-12-16-08-31-22.pdf`: "✓ Read 62 pages: 30 of 31 covers (crop 30, deep
+        0), 0 seen, not read." · seen 0 · nothing 32 · 63.5 s.*
+      - *And the other way round, to show the detector works on real paper: every page of both scans
+        rendered at 200 dpi, Otsu, then `seesCode()` (a scratch script outside the repo). On each scan
+        the 30 covers (all decodable) were all seen, and the 32 work pages none; `seesCode()` took 13–14
+        ms a page on average, 44 ms at most.*
+      *For the owner to confirm at the desk (steps below).*
+      *2026-12-22, Claude at the owner's request, on the laptop, Playwright's Chrome, the steps below
+      (the checks took a while on the first load; after one reload "✓ All 33 passed"). Covers expected 31.
+      Only counts were read back, no code, name or image:*
+      - *`…08-11-54.pdf`: "✓ Read 62 pages: 30 of 31 covers (crop 30, deep 0), 0 seen, not read." ·
+        "seen, not read: 0 · nothing on any path: 32" · no ⚠ badge.*
+      - *`…08-31-22.pdf`: the same, 0 seen, no ⚠ badge, 34.9 s.*
+- [x] `node tools/test.mjs` passes, and the seam check passes.
+      *Evidence: `node tools/test.mjs` → `check-core.mjs: 15 file(s) under app/core/` (finders.js is the
+      new one), every test file `ok`, `finders.test.mjs`, `read-scan.test.mjs`, `split.test.mjs`,
+      `quarantine.test.mjs` and `sw.test.mjs` among them, `all passed`, exit 0. Conformance
+      (`--skip design/`): `0 violations · 1 warning` (the old `mockups/interface.html:96`), `PASS`.*
+
+*2026-12-22, the implementer, on the laptop. The detector is `app/core/pdf/finders.js`, no library: each
+row's runs searched for 1 : 1 : 3 : 1 : 1, confirmed down the column and across again, two rows to a
+square, three squares in an L (modules within 1.5 ×, sides within 1.3 ×, a corner within about 15° of
+square, sides 12–180 modules, which is every QR version). It runs only on a deep-pass page that decoded
+nothing, on the Otsu pixels the deep pass already has: no render, canvas or jsQR call is added (a Node
+check counts them), and it costs about 7–16 ms on a 1700 × 2200 page in Node. The browser checks, 33, all
+pass, with no console error. Mutations in Node, each file restored after and checked with `diff`:
+`seesCode()` always false failed 7 checks in finders.test.mjs and 4 in read-scan.test.mjs; no
+right-angle test, 1; the reader dropping `seen` for `none`, 4; a seen page starting nothing, 4 in
+split.test.mjs and 2 in quarantine.test.mjs; quarantine.js not knowing `cover_unread`, 3. A quorum of 1
+row in place of 2 failed none: no drawn case tells them apart.*
+
+**At the desk (🙋), on the laptop, about 5 minutes:**
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/serve.mjs`. In Chrome open
+   http://localhost:5178/spike/pdf-check/ and wait for the checks to finish ("✓ All N passed";
+   `read-scan-seen` is among them). If a check fails on the first load, reload once: the old service
+   worker may still be serving the previous `read-scan.js`.
+2. Scroll to **Read a scan end to end: the crop, then the deep pass**. Set **Covers expected in this
+   scan** to **31**, one more than the field test printed, so the deep pass reads every page without a
+   code, which is where a `seen` could come from.
+3. In **The scanned PDF**, choose `data/scan_wtoomey_2026-12-16-08-11-54.pdf`.
+4. Wait (about a minute) for "✓ Read 62 pages: 30 of 31 covers (crop 30, deep 0), S seen, not read."
+   The second line under it reads "Read on the crop: 30 · on the deep pass: 0 · seen, not read: S ·
+   nothing on any path: N".
+5. Pass: **S is 0**. If it is not, each seen page has a yellow "⚠ seen, not read" badge in the list
+   below; look at that page of the scan and add it here as "page n: what the page shows" (a drawing, a
+   grid, a printed figure), never whose it is.
+6. Optionally the same with `data/scan_wtoomey_2026-12-16-08-31-22.pdf`.
+7. Nothing to clean up: the file is read in the tab and never kept.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/finders.test.mjs`,
+`read-scan.test.mjs`, `split.test.mjs` and `quarantine.test.mjs` to see the checks by name. In a browser,
+the row `read-scan-seen` on `/spike/pdf-check/`.
+
 ## Phase 5 — File to Drive
 
 ### WO-5.1 — A save the core can wait for, and the run's open uploads

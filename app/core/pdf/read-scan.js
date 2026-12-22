@@ -29,7 +29,14 @@
                  readPayload(), and what it does to a section is split.js's, never this file's
           path   'crop'  the crop window read it (read-code.js, unchanged)
                  'deep'  the crop found nothing, and the full page did
-                 'none'  nothing decoded on any path this page was given
+                 'seen'  nothing decoded, but the deep pass saw a QR code's three finder squares
+                         (finders.js, WO-4.12): a cover whose code was defaced. `text` is null. Only
+                         the deep pass reports it, so a scan whose crop found every cover expected
+                         has no `seen` page
+                 'none'  nothing decoded on any path this page was given, and nothing was seen
+
+      For splitPages() (split.js), a page is its text, or { seen: true } when its path is 'seen':
+        results.map((r) => (r.path === 'seen' ? { seen: true } : r.text))
 
   ── THE TWO PASSES (rubricPrint split.mjs; qr-spec.md § 2 rule 1) ──
 
@@ -44,8 +51,11 @@
      none, and falling back on each of them would spend the expensive pass on the large majority of the
      stack (rubricPrint split.mjs, in so many words). A make-up scan always looks short, so its pages
      without a code are all deep-read; it is small, so that costs little.
-  3. A cover still missed after that joins the previous student's section, and the teacher moves it
-     on the review screen (WO-4.8). There is no "Look harder".
+  3. A page the deep pass could not decode is looked at once more, on the pixels it already has: if it
+     shows a QR code's three finder squares in an L, it is marked `seen` (WO-4.12, finders.js), and
+     split.js starts a section there held as `cover_unread`. Nothing is rendered or decoded again.
+  4. A cover still missed after that joins the previous student's section, and the teacher moves it
+     on the review screen (WO-4.8); WO-4.5's length flag is what points at it. There is no "Look harder".
 
   A cover found is a distinct `PF` code (coversFound() below): readPayload() kinds 'ours',
   'unknown_format' and 'unreadable_payload' are covers, a QR that is not ours is a picture, and the
@@ -74,6 +84,7 @@
 import { readPayload } from '../logic/payload.js';
 import { binarize } from '../logic/otsu.js';
 import { readCode } from './read-code.js';
+import { seesCode } from './finders.js';
 
 /* rubricPrint split.mjs: the deep pass renders the whole page at 200 dpi. */
 export const DEEP_DPI = 200;
@@ -93,7 +104,8 @@ function turn(rgba) {
   return rgba;
 }
 
-/* One page, whole, at DEEP_DPI: Otsu, the raw greys, then both turned 180°. The text, or null. */
+/* One page, whole, at DEEP_DPI: Otsu, the raw greys, then both turned 180°. { text, seen }: the text,
+   or null; and when nothing decoded, whether the Otsu pixels show three finder squares (finders.js). */
 async function readDeep(libs, page, canvas, scratch) {
   const viewport = page.getViewport({ scale: DEEP_DPI / 72 });
   const width = Math.ceil(viewport.width);
@@ -112,7 +124,8 @@ async function readDeep(libs, page, canvas, scratch) {
     || libs.jsQR(pixels.data, width, height)
     || libs.jsQR(turn(otsu), width, height)
     || libs.jsQR(turn(pixels.data), width, height);
-  return found ? found.data : null;
+  if (found) return { text: found.data, seen: false };
+  return { text: null, seen: seesCode(otsu, width, height) };
 }
 
 export async function readScan(libs, scanBytes, canvas, { expected, onProgress } = {}) {
@@ -152,13 +165,14 @@ export async function readScan(libs, scanBytes, canvas, { expected, onProgress }
         progress({ pass: 'deep', page: r.page, n: i + 1, of: misses.length });
         if (!deep) deep = new OffscreenCanvas(1, 1);
         const page = await pdf.getPage(r.page);
-        let text;
+        let read;
         try {
-          text = await readDeep(libs, page, deep, scratch);
+          read = await readDeep(libs, page, deep, scratch);
         } finally {
           page.cleanup();
         }
-        if (text !== null) { r.text = text; r.path = 'deep'; }
+        if (read.text !== null) { r.text = read.text; r.path = 'deep'; }
+        else if (read.seen) r.path = 'seen';
       }
     }
 

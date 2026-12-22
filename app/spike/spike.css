@@ -40,6 +40,7 @@ button, input { font-family: inherit; }
 .badge-ok { background: #eafaf1; color: #1a6b3a; }
 .badge-bad { background: #fdeaea; color: #c0392b; }
 .badge-neutral { background: #eef0f4; color: #6b7a8d; }
+.badge-warn { background: #fff3cd; color: #8a6d1a; }
 .log {
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12px; line-height: 1.5;
   background: #f8f9fc; border: 1.5px solid #e0e4f0; border-radius: 10px; padding: 12px 14px;

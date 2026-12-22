@@ -332,6 +332,9 @@ for").
 - [ ] The sum shows on every review, and matches the scan's page count.
 - [ ] After any move, merge, split or assignment (WO-4.8, once built), it is recomputed and still balances.
 - [ ] A test shows `tally()` throws if a page is missing or doubled.
+- [ ] With a `cover_unread` section held (WO-4.12), `tally()` counts its pages as unresolved and still
+      balances. *(Added 2026-12-22, moved from WO-4.12; `tally()` may replace `quarantine.test.mjs`'s
+      `balances()` helper.)*
 - [ ] `node tools/test.mjs` passes.
 
 ---
@@ -525,7 +528,7 @@ the app cannot list the folder (DESIGN.md § Direction; data-model.md § Filings
 
 ## WO-4.12 — A cover seen but not read
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.2 · *opened in WO-4.2 2026-12-16;
+**Ship** 1 · **Status** ✅ DONE — 2026-12-22 · **Size** S · **Depends on** WO-4.2 · *opened in WO-4.2 2026-12-16;
 decided by the owner and split out 2026-12-21*
 **Closes roadmap** Phase 4 → part of "🚩 Quarantine, don't refuse: unreadable code …", with evidence in place
 of a guess.
@@ -563,12 +566,14 @@ this slips, Ship 1 still has the length flag.
 - The confirm step on screen (WO-4.8). Changing the crop window, the deep pass or its resolution (WO-4.2).
 
 **Acceptance**
-- [ ] A cover whose code's data is defaced but whose three finder squares are intact comes back
+- [x] A cover whose code's data is defaced but whose three finder squares are intact comes back
       `path: 'seen'` with `text` null. A page with no code at all comes back `none`, and a decoded cover
       keeps `crop` or `deep`.
-- [ ] `seen` is reported only by the deep pass: with `expected` met by the crop, no page is `seen`.
-- [ ] `splitPages` starts a `cover_unread` section at a seen page, and the pages after it stay in that
-      section. `classify()` holds it, never ready. `tally()` still balances.
-- [ ] 🙋 On the field-test scan, the work pages give no `seen`, or each one that does is listed in
+- [x] `seen` is reported only by the deep pass: with `expected` met by the crop, no page is `seen`.
+- [x] `splitPages` starts a `cover_unread` section at a seen page, and the pages after it stay in that
+      section. `classify()` holds it, never ready. The pages still balance: in `quarantine.test.mjs`, every
+      page is in exactly one section and ready + unresolved = scanned. *(Revised 2026-12-22 from "`tally()`
+      still balances": `tally()` is WO-4.6's, and its Acceptance now carries the `cover_unread` case.)*
+- [x] 🙋 On the field-test scan, the work pages give no `seen`, or each one that does is listed in
       `TESTING.md` with what the page shows.
-- [ ] `node tools/test.mjs` passes, and the seam check passes.
+- [x] `node tools/test.mjs` passes, and the seam check passes.

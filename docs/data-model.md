@@ -129,10 +129,12 @@ Two things are described here:
 - **The scan is not kept.** Its name, size and SHA-256 prove which bytes the run describes; keeping the
   paper and the scan until the filed copies are checked is a desk rule (ROADMAP § The risk).
 - **Reasons are the core's error names** (`leading_pages`, `unknown_format`, `unreadable_payload`,
-  `unknown_student`, `unknown_assignment`, `duplicate_code`, `suspicious_length`, `no_folder`,
-  `upload_refused`), as in rubricPrint §28. All but `upload_refused` are the quarantine's
+  `cover_unread`, `unknown_student`, `unknown_assignment`, `duplicate_code`, `suspicious_length`,
+  `no_folder`, `upload_refused`), as in rubricPrint §28. All but `upload_refused` are the quarantine's
   (`app/core/logic/quarantine.js`, WO-4.5), which says what each means; a section held for several keeps
-  the first in that order as its `reason`.
+  the first in that order as its `reason`. `cover_unread` (WO-4.12) is a page where the reader saw a QR
+  code's finder squares but decoded nothing: a cover whose code was defaced, which the teacher confirms
+  from its name block (WO-4.8).
 
 ### Derived, never stored
 

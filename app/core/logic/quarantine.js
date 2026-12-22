@@ -58,6 +58,10 @@
     leading_pages        the pages before the first code (split.js)
     unknown_format       `from` carries PF + a format this build does not know (split.js)
     unreadable_payload   `from` carries a PF1|… that breaks qr-spec.md § 1 (split.js)
+    cover_unread         `from` is a page the reader saw a QR code's finder squares on but could not
+                         decode: a cover whose code was defaced (WO-4.12, split.js). Held as
+                         unreadable_payload is; its own name because the review shows that page's name
+                         block for the teacher to confirm whose it is (WO-4.8)
     unknown_student      the code's student is not in roster.students at all, dropped included. A
                          student from another year's document is simply not in this year's `students`;
                          there is no separate other-year check and no year in the code.
@@ -70,7 +74,7 @@
                          before printing; it never blocks"). Held, with "set their folder" as the fix, not
                          left to fail at upload. Judged only for a student in the roster.
 
-  The first three come from split.js and leave `code` null, so nothing after them can be judged.
+  The first four come from split.js and leave `code` null, so nothing after them can be judged.
 
   ── LENGTH ──
 
@@ -109,8 +113,9 @@
   It is a flag, not a hold, because from length alone a missed cover and an absent student next to a
   long writer look the same, and an absent student is Tuesday: holding would make the common case cost a
   click on every such run. The review shows the flag and the names, so a real missed cover is split
-  there (WO-4.8). The direct signal, a cover recognised without its code being read, belongs to the
-  reader (WO-4.2), which then makes this guess unneeded. Scoped to the class so that a scan of one block
+  there (WO-4.8). The direct signal, a cover recognised without its code being read, is the reader's
+  (WO-4.12): such a page starts its own `cover_unread` section, held above, so its pages never reach
+  the section before. This guess remains for a cover the reader neither read nor saw. Scoped to the class so that a scan of one block
   is not judged against students of another block who have not handed in yet.
 
   Anything not in these shapes (sections not an array, a section without page numbers, an `issue` split.js
@@ -122,13 +127,13 @@
 
 /* Every reason, in the order the first one wins. */
 export const REASONS = Object.freeze([
-  'leading_pages', 'unknown_format', 'unreadable_payload',
+  'leading_pages', 'unknown_format', 'unreadable_payload', 'cover_unread',
   'unknown_student', 'unknown_assignment', 'duplicate_code',
   'suspicious_length', 'no_folder',
 ]);
 
 /* The issues split.js marks a section with. */
-const SPLIT_ISSUES = new Set(['leading_pages', 'unknown_format', 'unreadable_payload']);
+const SPLIT_ISSUES = new Set(['leading_pages', 'unknown_format', 'unreadable_payload', 'cover_unread']);
 
 const isArray = Array.isArray;
 const pairKey = (studentId, assignmentId) => JSON.stringify([studentId, assignmentId]);

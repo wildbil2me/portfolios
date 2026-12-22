@@ -9,6 +9,14 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### A cover seen but not read — 2026-12-22
+
+- When the deep pass decodes nothing on a page but sees a QR code's three finder squares in an L
+  (`core/pdf/finders.js`, no library), `readScan()` marks the page `seen` (WO-4.12). `splitPages()` takes
+  `{ seen: true }` and starts a section there with the issue `cover_unread`, so a defaced cover's pages no
+  longer join the previous student; `classify()` holds it. `/spike/pdf-check/` counts `seen` beside the
+  other paths and gains `read-scan-seen`. Service worker cache v43.
+
 ### Read every page: the crop first, then the deep pass — 2026-12-22
 
 - Reading a scan (WO-4.2): `core/pdf/read-scan.js` `readScan()` reads every page through the crop window,

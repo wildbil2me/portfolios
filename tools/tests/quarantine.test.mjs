@@ -80,8 +80,8 @@ check('a known student, a known assignment, a folder, the printed pages or more:
 
 /* ── each reason ────────────────────────────────────────────────────────── */
 
-check('leading_pages, unknown_format, unreadable_payload: split.js\'s issues are held, by name', () => {
-  for (const issue of ['leading_pages', 'unknown_format', 'unreadable_payload']) {
+check('leading_pages, unknown_format, unreadable_payload, cover_unread: split.js\'s issues are held, by name', () => {
+  for (const issue of ['leading_pages', 'unknown_format', 'unreadable_payload', 'cover_unread']) {
     const [r] = run([{ from: 1, to: 3, code: null, issue }]);
     assert.equal(r.status, 'unresolved');
     assert.deepEqual(r.reasons, [issue]);
@@ -265,10 +265,71 @@ check('no_folder: a known student with no folder now is held; a null folder and 
   assert.deepEqual(one(sec(1, 2, 'K7M3QX'), PRINTS, blank).reasons, ['no_folder']);
 });
 
+/* ── a cover seen but not read (WO-4.12) ─────────────────────────────────── */
+
+/* The arithmetic WO-4.6's tally() will hold to, checked here by hand until it exists: every page in
+   exactly one section, and the ready pages plus the unresolved pages are the pages scanned. */
+function balances(rs, scanned) {
+  const counted = new Array(scanned + 1).fill(0);
+  for (const r of rs) for (let p = r.from; p <= r.to; p++) counted[p]++;
+  for (let p = 1; p <= scanned; p++) assert.equal(counted[p], 1, `page ${p} is in ${counted[p]} sections`);
+  const ready = rs.filter((r) => r.status === 'ready').reduce((n, r) => n + r.pages, 0);
+  const unresolved = rs.filter((r) => r.status === 'unresolved').reduce((n, r) => n + r.pages, 0);
+  assert.equal(ready + unresolved, scanned, `${ready} ready + ${unresolved} unresolved = ${scanned} scanned`);
+  return { ready, unresolved };
+}
+
+check('a page seen but not read: its section is held as cover_unread, never ready, and the pages balance', () => {
+  const cover = (s) => buildPayload(s, A).payload;
+  const scan = [cover('K7M3QX'), null, { seen: true }, null, cover('J4R8TW'), null, cover('C5D9EF'), null];
+  const rs = run(splitPages(scan));
+  assert.deepEqual(rs.map((r) => [r.from, r.to, r.status, r.reason ?? null]), [
+    [1, 2, 'ready', null],
+    [3, 4, 'unresolved', 'cover_unread'],
+    [5, 6, 'ready', null],
+    [7, 8, 'ready', null],
+  ]);
+  assert.deepEqual(rs[1].reasons, ['cover_unread']);
+  assert.deepEqual([rs[1].code, rs[1].printed, rs[1].norm, rs[1].flags], [null, null, null, []]);
+  assert.deepEqual(balances(rs, scan.length), { ready: 6, unresolved: 2 });
+  // Held whatever the roster, the prints and the assignments say: there is no one to judge it against.
+  for (const [roster, prints] of [[ROSTER, []], [{ classes: [], students: [] }, PRINTS]]) {
+    const r = classify([{ from: 1, to: 9, code: null, issue: 'cover_unread' }], roster, [], prints)[0];
+    assert.equal(r.status, 'unresolved');
+    assert.equal(r.reason, 'cover_unread');
+  }
+});
+
+check('a class of 30 with one cover defaced: the seen page holds its own pages, and the student before is not long', () => {
+  // 30 printed a 3-page assignment; ST0012's cover is defaced. Seen, its pages are its own section,
+  // held. Not seen (null), they join ST0011's, which comes back 6 pages and flagged may_hold_missing.
+  const ids = Array.from({ length: 30 }, (_, i) => `ST${String(i).padStart(4, '0')}`);
+  const roster = { classes: [{ id: CLASS, label: 'Block B', roster: ids }],
+    students: ids.map((id, i) => student(id, `First${i}`, `Last${i}`)) };
+  const prints = [job('pj_30', ids, { pages: 3 })];
+  const cover = (s) => buildPayload(s, A).payload;
+  const scanWith = (unread) => ids.flatMap((id, i) => [i === 12 ? unread : cover(id), null, null]);
+
+  const seen = scanWith({ seen: true });
+  const rs = run(splitPages(seen), prints, roster);
+  assert.equal(rs.length, 30);
+  assert.deepEqual(rs.filter((r) => r.status === 'unresolved').map((r) => [r.from, r.to, r.reason]), [[37, 39, 'cover_unread']]);
+  assert.equal(rs.filter((r) => r.status === 'ready').length, 29);
+  assert.ok(rs.every((r) => r.flags.length === 0), 'nobody long');
+  assert.deepEqual(balances(rs, seen.length), { ready: 87, unresolved: 3 });
+
+  const missed = scanWith(null);
+  const before = run(splitPages(missed), prints, roster);
+  const st11 = before.find((r) => r.code && r.code.studentId === 'ST0011');
+  assert.deepEqual([st11.pages, st11.flags, st11.swallowed], [6, ['longer_than_norm', 'may_hold_missing'], ['ST0012']],
+    'the length flag is what is left when the cover is not seen');
+  balances(before, missed.length);
+});
+
 /* ── more than one reason ───────────────────────────────────────────────── */
 
 check('several reasons: all are kept, in REASONS order, and the first is `reason`', () => {
-  assert.deepEqual(REASONS, ['leading_pages', 'unknown_format', 'unreadable_payload', 'unknown_student',
+  assert.deepEqual(REASONS, ['leading_pages', 'unknown_format', 'unreadable_payload', 'cover_unread', 'unknown_student',
     'unknown_assignment', 'duplicate_code', 'suspicious_length', 'no_folder']);
   // An unknown student, on an unknown assignment, twice, and short of a print that names them.
   const prints = [job('pj_x', ['ZZ9999'], { assignmentId: 'a_nothere00', pages: 4 })];

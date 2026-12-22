@@ -2,10 +2,12 @@
    section, and every page after it belongs to that student until the next code; nothing else is
    inferred (rubricPrint docs/decisions.md §3, docs/qr-spec.md § 2).
 
-   Every case is a hand-made list of what was decoded on each page (a string, or null for nothing), as
+   Every case is a hand-made list of what was decoded on each page (a string, null for nothing, or
+   { seen: true } for a cover seen but not read, WO-4.12), as
    rubricPrint's packets test does: no scan, no rendering. Every result is also put through `holds()`,
    which checks the work order's three rules on it: each section starts at a page with a code or is the
-   leading section; not_ours never starts one and unknown_format / unreadable_payload always do; and
+   leading section; not_ours never starts one and unknown_format / unreadable_payload / a seen page
+   always do; and
    every page is in exactly one section (counted page by page, and summed).
 
    The ids are fictional: the field test's codes and qr-spec.md's examples.
@@ -42,6 +44,7 @@ const PASTED_QR = 'https://example.org/a-video-a-student-linked';   // not_ours:
 const NEWER_SHEET = 'PF2|K7M3QX|a_k3j9x0q2mz';                       // unknown_format
 const BROKEN = 'PF1|K7M3QX|a_k3j9x0q2mz|extra';                       // unreadable_payload, field_count
 const EMPTY_FIELD = 'PF1||a_k3j9x0q2mz';                              // unreadable_payload, empty
+const SEEN = () => ({ seen: true });                                  // cover_unread: finders, no decode
 
 /* The work order's rules, checked on any split. Returns the sections, so a case can assert more. */
 function holds(results) {
@@ -68,6 +71,7 @@ function holds(results) {
   // nothing at all before the first such code; and no page inside a section carries one.
   const starts = (text) => {
     if (text === null) return null;
+    if (typeof text === 'object') return { kind: 'cover_unread' };
     const r = readPayload(text);
     return r.kind === 'not_ours' ? null : r;
   };
@@ -206,6 +210,52 @@ check('an unreadable payload starts a section, marked, and keeps the next pages 
   }
 });
 
+check('a page seen but not read starts a cover_unread section, and the pages after it stay in it (WO-4.12)', () => {
+  const scan = [cover('K7M3QX'), null, SEEN(), null, null, cover('P2X9HD'), null];
+  assert.deepEqual(holds(scan), [
+    { from: 1, to: 2, code: code('K7M3QX') },
+    { from: 3, to: 5, code: null, issue: 'cover_unread' },
+    { from: 6, to: 7, code: code('P2X9HD') },
+  ]);
+  // On page 1 it is not leading pages; after leading pages it is its own; on the last page, one page.
+  assert.deepEqual(holds([SEEN(), null]), [{ from: 1, to: 2, code: null, issue: 'cover_unread' }]);
+  assert.deepEqual(holds([null, SEEN(), null, cover('K7M3QX')]), [
+    { from: 1, to: 1, code: null, issue: 'leading_pages' },
+    { from: 2, to: 3, code: null, issue: 'cover_unread' },
+    { from: 4, to: 4, code: code('K7M3QX') },
+  ]);
+  assert.deepEqual(holds([cover('K7M3QX'), null, SEEN()]), [
+    { from: 1, to: 2, code: code('K7M3QX') },
+    { from: 3, to: 3, code: null, issue: 'cover_unread' },
+  ]);
+  // Two in a row are two sections: each may be a cover, and merging is the teacher's (WO-4.8).
+  assert.deepEqual(holds([cover('K7M3QX'), SEEN(), SEEN(), null]), [
+    { from: 1, to: 1, code: code('K7M3QX') },
+    { from: 2, to: 2, code: null, issue: 'cover_unread' },
+    { from: 3, to: 4, code: null, issue: 'cover_unread' },
+  ]);
+});
+
+check('a seen page is exactly { seen: true }: { seen: false }, a truthy seen, an extra key or an array is a bug, and throws', () => {
+  for (const bad of [{ seen: false }, { seen: 1 }, { seen: 'yes' }, {}, { seen: true, text: 'PF1|K7M3QX|a_k3j9x0q2mz' },
+    { page: 3, seen: true }, [true], { path: 'seen' }]) {
+    assert.throws(() => splitPages([cover('K7M3QX'), bad]), /page 2/, JSON.stringify(bad));
+  }
+});
+
+check('readScan()\'s results map onto splitPages: a seen page is { seen: true }, the rest their text', () => {
+  const pages = [
+    { page: 1, text: cover('K7M3QX'), path: 'crop' }, { page: 2, text: null, path: 'none' },
+    { page: 3, text: null, path: 'seen' }, { page: 4, text: null, path: 'none' },
+    { page: 5, text: cover('P2X9HD'), path: 'deep' },
+  ];
+  assert.deepEqual(holds(pages.map((p) => (p.path === 'seen' ? { seen: true } : p.text))), [
+    { from: 1, to: 2, code: code('K7M3QX') },
+    { from: 3, to: 4, code: null, issue: 'cover_unread' },
+    { from: 5, to: 5, code: code('P2X9HD') },
+  ]);
+});
+
 check('a quarantining code before the first cover is its own section, not part of the leading one', () => {
   assert.deepEqual(holds([null, BROKEN, null, cover('K7M3QX')]), [
     { from: 1, to: 1, code: null, issue: 'leading_pages' },
@@ -260,7 +310,7 @@ check('any scan at all keeps the rules (2,000 random scans of 0–60 pages, seed
   let seed = 20261216;
   const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
   const kinds = [() => null, () => null, () => null, () => cover(STUDENTS[Math.floor(rand() * STUDENTS.length)]),
-    () => PASTED_QR, () => NEWER_SHEET, () => BROKEN, () => ''];
+    () => PASTED_QR, () => NEWER_SHEET, () => BROKEN, () => '', SEEN];
   for (let t = 0; t < 2000; t++) {
     const n = Math.floor(rand() * 61);
     holds(Array.from({ length: n }, () => kinds[Math.floor(rand() * kinds.length)]()));
@@ -276,8 +326,8 @@ check('the input is a list of strings and nulls; anything else is a bug, and thr
 });
 
 check('the scan given is not changed', () => {
-  const scan = [null, cover('K7M3QX'), PASTED_QR, BROKEN];
-  const copy = [...scan];
+  const scan = [null, cover('K7M3QX'), PASTED_QR, BROKEN, { seen: true }];
+  const copy = structuredClone(scan);
   holds(scan);
   assert.deepEqual(scan, copy);
 });

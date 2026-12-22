@@ -98,8 +98,10 @@
    step's markup (index.html, shell/print.js, shell/shell.js, shell/edit-strip.js, shell.css), the snapshot
    kept on I printed it and found again by its SHA-256 (shell/print-export.js, google/snapshots.js). The
    class PDF lives in the page as a blob: address, never in this cache. v42 (WO-4.2): reading a scan, the
-   crop first and then the deep pass, core/pdf/read-scan.js, on the list before any screen imports it. */
-const CACHE = 'portfolios-shell-v42';
+   crop first and then the deep pass, core/pdf/read-scan.js, on the list before any screen imports it. v43
+   (WO-4.12): a cover seen but not read, core/pdf/finders.js and the `seen` path in read-scan.js, and
+   the cover_unread section in core/logic/split.js and quarantine.js. */
+const CACHE = 'portfolios-shell-v43';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -189,6 +191,7 @@ const SHELL = [
   './core/pdf/class-pdf.js',
   './core/pdf/stamp-areas.js',
   './core/pdf/read-scan.js',
+  './core/pdf/finders.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',

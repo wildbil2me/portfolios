@@ -37,7 +37,9 @@
   one row per page (code, never a name). Its checks (read-scan-*) build fictional scans with pdf-lib
   (shrunk as "Fit to printable area" does, saved sideways with a /Rotate, a cover upside down, a code
   moved out of the window, a make-up scan) and read them with the real pdf.js, counting renders,
-  cleanups and canvases made.
+  cleanups and canvases made. WO-4.12 adds the `seen` path: a page the deep pass decoded nothing on but
+  saw a QR code's three finder squares on. The panel counts it beside the other paths, and
+  read-scan-seen reads a fictional cover whose code is taped over, its finder squares left whole.
   WO-3.10's (stamp-areas-clean, -name-line, -corner-image, -page-1-only) run core/pdf/stamp-areas.js on
   three fictional prompts, before stamping: clean, with a "Name:" line at the top left, and with a
   picture in the top-right corner; each detail gives what was found, the verdict the Print screen acts on
