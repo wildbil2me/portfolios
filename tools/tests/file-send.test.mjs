@@ -19,6 +19,9 @@
      - A 401 MID-RUN: auth.js refused() is called (the stand-in), the run stops, the rest not tried, said
        in a danger callout.
      - ONCE FILED, NOT AGAIN from the same scan.
+     - A REFUSAL AND A PAUSE (WO-5.6): a refused section is held on its row with its reason and filed again alone, into
+       a folder picked or as it is; a 401 waits for Sign in and go on, no answer for Try again, which asks Google
+       before it sends anything; Stop filing ends the run; the review is locked meanwhile and the sum balances.
      - A FILE NUMBERED OTHERWISE THAN ITS ROW (WO-5.5), its earlier copy not confirmed, says so, and its row follows.
      - RECORDED (WO-5.4), on the real store (app/shell/store.js, over lib/fake-store.mjs): the run with the
        scan's own size and SHA-256, a filing a section, the page totals on the screen, and nothing outside the
@@ -316,8 +319,9 @@ await check('REFUSED BY GOOGLE: a 403 and a 503 are each named on the screen wit
   await file.fileConfirmed(store, { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN });
   assert.equal(els.fileSendResult.className, 'pf-callout pf-callout-caution');
   const words = els.fileSendResult.textContent;
+  assert.ok(els.scanSum.textContent.endsWith(' unresolved = 60 scanned') && !els.scanSum.textContent.includes(' 3 unresolved'), 'both are unresolved in the review');
   assert.ok(words.includes('Filed 26 of 28 confirmed sections.'), words);
-  assert.ok(/Google refused the file \(403\)\. Check that the folder/.test(words));
+  assert.ok(/’s folder refused the file \(Google’s answer: 403\)\. This Google account may not be able to add files to it\./.test(words), words);
   assert.ok(/Google failed while taking the file \(503\)\. It may or may not be in the folder/.test(words));
   assert.ok(words.includes('53 pages filed + 7 not known to be filed = 60 scanned'));
   const run = holder.doc.portfolios.runs[0];
@@ -344,20 +348,189 @@ await check('WO-5.5: A PAIR WITH THE FIRST NOT CONFIRMED: the second is filed wi
   assert.deepEqual(theirs().map((r) => [r.file, r.fileWhy]), [[second.file, 'Already filed once: this will be (2)'], [plain, 'Filed under this name']]);
 });
 
+/* Waits until the filing of this store's scan is paused, or fails. */
+async function paused(store) {
+  for (let k = 0; k < 400; k++) {
+    const f = file.scanFor(store).filing;
+    if (f && f.paused && !f.paused.asking) return f.paused;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  throw new Error('never paused');
+}
+const inResult = (attr) => els.fileSendResult.querySelectorAll('[' + attr + ']')[0];
+const rowOf = (store, key) => file.paintFile(store).find((r) => r.key === key);
+const onRow = (attr, key) => els.reviewList.querySelectorAll('[' + attr + ']').find((b) => b.getAttribute(attr) === String(key));
+
+await check('WO-5.6: A FOLDER THAT REFUSES: its student named, the rest filed, the row held with both buttons; the same folder picked, then a new one, files it alone', async () => {
+  for (const same of [true, false]) {
+    const year = reviewBackup();
+    const { store, holder } = storeOver(year);
+    await readAndConfirm(store);
+    const row = file.paintFile(store).filter((r) => r.ready)[4];
+    const s = year.students.find((x) => row.title === x.last + ', ' + x.first);
+    let shut = true;
+    const g = driveFor(year, ['fakeFolderIdPICKED'], { on: { upload: async (q) => {
+      const sent = await new Response(q.body).text();
+      return shut && sent.includes(s.folderId) ? reply(403, { error: { code: 403, errors: [{ reason: 'insufficientFilePermissions' }] } }) : undefined;
+    } } });
+    const deps = { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN };
+    await file.fileConfirmed(store, deps);
+    assert.equal(filedIn(g).length, 27);
+    assert.ok(els.fileSendResult.textContent.includes(s.first + ' ' + s.last + '’s folder refused the file (Google’s answer: 403 insufficientFilePermissions).'));
+    const held = rowOf(store, row.key);
+    assert.deepEqual([held.ready, held.flags[0].badge, held.fileAgain, held.pickFolder], [false, 'Refused', true, true]);
+    assert.ok(onRow('data-file-pick-folder', row.key) && onRow('data-file-again', row.key));
+    assert.equal(els.scanSum.textContent, (57 - row.pages) + ' pages ready + ' + (3 + row.pages) + ' unresolved = 60 scanned');
+    assert.equal(els.fileSendBtn.disabled, true, 'nothing else to send');
+
+    /* The Picker is asked for in the tap itself. */
+    let asked = 0;
+    const pick = (answer) => file.pickRefusedFolder(store, row.key, { pickFolders: (o) => { asked++; assert.deepEqual(o, { single: true }); return Promise.resolve(answer); } });
+    const none = pick({ ok: false, reason: 'network' });
+    assert.equal(asked, 1);
+    assert.equal(await none, null);
+    assert.ok(els.reviewList.textContent.includes('its file picker did not open'), 'said on the row');
+    assert.equal(await pick({ ok: false, reason: 'cancelled' }), null);
+    const got = await pick({ ok: true, folders: [{ id: same ? s.folderId : 'fakeFolderIdPICKED', name: 'Picked' }] });
+    assert.deepEqual([got.key, got.studentId, got.same], [row.key, s.id, same]);
+    /* shell.js then saves another folder (after old → new), and files the section again. */
+    if (same) shut = false;
+    else { const next = structuredClone(holder.doc); next.students.find((x) => x.id === s.id).folderId = got.folder.id; holder.doc = next; }
+    const before = g.log.length;
+    const state = await file.fileAgain(store, String(got.key), deps);
+    assert.equal(g.log.length - before, 1, 'that section alone');
+    assert.deepEqual([state.out.filed, filedIn(g).length, filedIn(g).at(-1).parents[0], filedIn(g).at(-1).name], [1, 28, got.folder.id, row.file]);
+    assert.ok(els.fileSendResult.textContent.includes(row.pages + ' pages filed + ' + (57 - row.pages) + ' filed before + 3 not filed = 60 scanned'), els.fileSendResult.textContent);
+    assert.ok(rowOf(store, row.key).filed);
+    assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned');
+    assert.deepEqual(holder.doc.portfolios.runs.map((r) => r.status), ['done', 'done']);
+    assert.equal(await file.fileAgain(store, String(row.key), deps), null, 'and not again');
+  }
+});
+
+await check('WO-5.6: EVERY FOLDER REFUSES: each is named, and one button files them all again; a full Drive offers no folder to pick', async () => {
+  const { store } = storeOver(reviewBackup());
+  await readAndConfirm(store);
+  let full = true;
+  const g = driveFor(reviewBackup(), [], { on: { upload: () => (full ? reply(403, { error: { errors: [{ reason: 'storageQuotaExceeded' }] } }) : undefined) } });
+  const deps = { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN };
+  await file.fileConfirmed(store, deps);
+  assert.equal(els.reviewList.querySelectorAll('[data-file-pick-folder]').length, 0);
+  assert.equal(els.reviewList.querySelectorAll('[data-file-again]').length, 28);
+  assert.ok(/it says this account’s storage is full/.test(els.fileSendResult.textContent));
+  assert.equal(inResult('data-file-again').textContent, 'File all 28 refused sections again');
+  full = false;
+  assert.equal((await file.fileAgain(store, inResult('data-file-again').getAttribute('data-file-again'), deps)).out.filed, 28);
+});
+
+await check('WO-5.6: A 401, THEN SIGN IN AND GO ON: the review is locked meanwhile; a sign-in closed leaves it paused; then the rest file, nothing twice', async () => {
+  const { store, holder } = storeOver(reviewBackup());
+  await readAndConfirm(store);
+  let n = 0;
+  const g = driveFor(reviewBackup(), [], { on: { upload: () => (++n === 4 ? reply(401, {}) : undefined) } });
+  const deps = { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN, refused: () => {} };
+  const going = file.fileConfirmed(store, deps);
+  await paused(store);
+  assert.equal(els.fileSendResult.className, 'pf-callout pf-callout-caution');
+  assert.ok(/^⚠Filing is paused: the Google sign-in has ended\. 3 of 28 filed so far\./.test(els.fileSendResult.textContent), els.fileSendResult.textContent);
+  assert.ok(/: not sent\. Sign in, and filing goes on from there: 25 sections to go\./.test(els.fileSendResult.textContent));
+  assert.equal(inResult('data-file-resume').textContent, 'Sign in and go on');
+  assert.ok(els.reviewList.all().filter((k) => k.tagName === 'button').every((b) => b.disabled) && els.reviewConfirmAll.disabled && els.fileSendBtn.disabled && els.scanFile.disabled);
+  const some = file.paintFile(store).find((r) => r.ready && !r.filed);
+  assert.deepEqual([file.toggleConfirm(store, some.key), file.excludeSection(store, some.key), await file.fileAgain(store, 'all', deps)], [null, null, null]);
+
+  let asked = 0;
+  const closed = file.resumeFiling(store, { ...deps, ensure: () => { asked++; return Promise.resolve({ ok: false, reason: 'popup_closed' }); } });
+  assert.equal(asked, 1, 'asked in the tap, before any await');
+  await closed;
+  assert.ok((await paused(store)) && /The sign-in window closed before it finished/.test(els.fileSendResult.textContent));
+  assert.equal(g.log.length, 4, 'nothing sent');
+  assert.equal(inResult('data-file-resume').disabled, false);
+
+  await file.resumeFiling(store, deps);
+  const state = await going;
+  assert.deepEqual([state.out.filed, filedIn(g).length, new Set(filedIn(g).map((f) => f.name)).size, g.log.length], [28, 28, 28, 29]);
+  assert.deepEqual(holder.doc.portfolios.runs.map((r) => r.status), ['done']);
+  assert.equal(els.fileSendResult.className, 'pf-callout pf-callout-positive');
+});
+
+await check('WO-5.6: NO ANSWER, THEN TRY AGAIN: while Google cannot be reached nothing is sent; then the rest file, and the unknown one is held, not sent again, now or later', async () => {
+  const { store, holder } = storeOver(reviewBackup());
+  await readAndConfirm(store);
+  let down = false;
+  let n = 0;
+  const g = driveFor(reviewBackup());
+  const fetch = (url, init) => { if (init.method === 'POST' && ++n === 4) down = true; return down ? Promise.reject(new TypeError('Failed to fetch')) : g.fetch(url, init); };
+  const deps = { ensure: ok, loadLibs: async () => libs, fetch, token: TOKEN };
+  const going = file.fileConfirmed(store, deps);
+  const p = await paused(store);
+  assert.equal(inResult('data-file-resume').textContent, 'Try again');
+  assert.ok(/may or may not be in the folder, since Google gave no answer\. It is not sent again here\./.test(els.fileSendResult.textContent));
+  assert.ok(/goes on with the 24 sections after it/.test(els.fileSendResult.textContent));
+  for (let k = 0; k < 3; k++) await file.resumeFiling(store, deps);
+  assert.ok(/Google still cannot be reached, so nothing more was sent/.test(els.fileSendResult.textContent));
+  assert.deepEqual([n, holder.doc.portfolios.runs[0].open.length], [4, 1], 'three taps, no second unknown');
+  down = false;
+  await file.resumeFiling(store, deps);
+  const state = await going;
+  assert.deepEqual([state.out.filed, n], [27, 28]);
+  const row = rowOf(store, p.from);
+  assert.deepEqual([row.ready, row.locked, row.fileAgain, row.flags[0].badge], [false, true, false, 'May be filed']);
+  assert.equal(onRow('data-review-exclude', p.from), undefined, 'and nothing on its row changes it');
+  assert.equal(await file.fileAgain(store, 'all', deps), null);
+});
+
+await check('WO-5.6: AFTER A RELOAD, a run cut short says what was filed separately from the same scan, so "file the rest" never means those', async () => {
+  const { store, holder } = storeOver(reviewBackup());
+  await readAndConfirm(store);
+  let n = 0;
+  const g = driveFor(reviewBackup(), [], { on: { upload: () => { n++; return n === 2 ? reply(403, {}) : n === 3 ? reply(503, {}) : undefined; } } });
+  const deps = { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN };
+  await file.fileConfirmed(store, deps);
+  await file.fileAgain(store, 'all', deps);
+  file.paintFile(store);
+  assert.ok(els.fileInterrupted.classes.has('hidden'), 'its rows say it while the scan is here');
+  const again = holder.doc.portfolios.filings.at(-1);
+  file.forgetScans();
+  file.paintFile(store);
+  const words = els.fileInterrupted.textContent;
+  assert.ok(words.includes(again.name + ', filed separately from the same scan'), words);
+  const pages = again.pages[1] - again.pages[0] + 1;
+  assert.ok(new RegExp('53 pages filed \\+ ' + pages + ' filed separately \\+ ' + (7 - pages) + ' not known to be filed = 60 scanned').test(words), words);
+});
+
+await check('WO-5.6: STOPPED, then the rest filed by File N confirmed sections: only what is confirmed and not filed is sent', async () => {
+  const { store } = storeOver(reviewBackup());
+  await readAndConfirm(store);
+  let n = 0;
+  const g = driveFor(reviewBackup(), [], { on: { upload: () => (++n === 4 ? reply(401, {}) : undefined) } });
+  const deps = { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN, refused: () => {} };
+  const going = file.fileConfirmed(store, deps);
+  await paused(store);
+  file.stopFiling(store);
+  await going;
+  assert.deepEqual([els.fileSendBtn.textContent, els.fileSendBtn.disabled], ['File 25 confirmed sections', false]);
+  await file.fileConfirmed(store, deps);
+  assert.deepEqual([filedIn(g).length, new Set(filedIn(g).map((f) => f.name)).size], [28, 28]);
+});
+
 await check('A 401 MID-RUN: the session is dropped once, filing stops, the rest are not tried, and the callout says so', async () => {
   const { store } = storeOver(reviewBackup());
   await readAndConfirm(store);
   let n = 0;
   const g = driveFor(reviewBackup(), [], { on: { upload: () => (++n === 4 ? reply(401, { error: { code: 401 } }) : undefined) } });
   let dropped = 0;
-  const state = await file.fileConfirmed(store, { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN, refused: () => { dropped++; } });
+  const going = file.fileConfirmed(store, { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN, refused: () => { dropped++; } });
+  await paused(store);
+  assert.equal(file.stopFiling(store), true);   // WO-5.6: it waits, until she signs in or stops it
+  const state = await going;
   assert.equal(dropped, 1);
   assert.equal(state.out.stopped, 'not_signed_in');
   assert.equal(filedIn(g).length, 3);
   assert.equal(state.out.sections.filter((a) => a.why === 'not_attempted').length, 24);
   assert.equal(els.fileSendResult.className, 'pf-callout pf-callout-danger');
   assert.ok(els.fileSendResult.textContent.includes('Filed 3 of 28 confirmed sections, then filing stopped.'));
-  assert.ok(/Google turned down the sign-in, so filing stopped here/.test(els.fileSendResult.textContent));
+  assert.ok(/not sent, because the Google sign-in had ended, and filing stopped here/.test(els.fileSendResult.textContent));
 });
 
 /* ── the record (WO-5.4), on the real store ── */

@@ -818,6 +818,14 @@ button, input, select, textarea { font-family: inherit; }
 /* The run's page totals (WO-5.4), in the result callout and in each interrupted run's: the review's sum line
    again, in the callout's own size and colour, 600 with tabular figures (TYPE-04, TYPE-05). Text only. */
 .pf-callout .file-sum { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* A refusal and a pause (WO-5.6). On a refused row, Pick this folder… and File again, outline .class-action-btn like
+   the row's others, a line saying what each does, and across the row's width what the last pick came to (the caution
+   .pf-callout). Under the paused callout's words, Sign in and go on or Try again, the panel's one .primary then
+   (BTN-04), and Stop filing. No new kind of control. */
+/* Five buttons are wider than a phone: held to the row, they wrap instead of running past its edge (WO-5.6). */
+.review-row .row-actions { max-width: 100%; }
+.review-row .review-notice { flex: 1 1 100%; }
+.file-send .pf-callout-actions { margin-top: 8px; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -912,6 +920,8 @@ button, input, select, textarea { font-family: inherit; }
   .review-assignments-other { font-size: 13px; }
   /* WO-4.9: a mixed scan's headings add no control; their counts are read at 13px, as the rows' lines are. */
   .review-group-head .review-group-count { font-size: 13px; }
+  /* WO-5.6: Pick this folder…, File again, Sign in and go on, Try again, Stop filing and File all … again are every
+     one a .class-action-btn, 44px above. */
   /* WO-4.6: the arithmetic adds no control; its line is 14px already, above the 13px the touch pass reads
      the lines around it at. */
 }

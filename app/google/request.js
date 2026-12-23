@@ -4,10 +4,13 @@
   ones (find-filed.js, WO-5.3) send every call through here, so the token's one place (the Authorization header) and the meaning of each status are
   written once. multipart() below builds the one upload body both uploads send.
 
-    request(send, token, method, url, { body, headers, as })
+    request(send, token, method, url, { body, headers, as, detail })
       → { ok: true, status, value }       value: parsed JSON (as 'json', the default), a Uint8Array
                                           (as 'bytes') or null (as 'none', for a 204)
-      → { ok: false, reason, status? }    reason one of REQUEST_REASONS, never thrown
+      → { ok: false, reason, status? }    reason one of REQUEST_REASONS, never thrown. With `detail: true`
+                                          (WO-5.6), `detail` too: Google's own word for a refusal
+                                          ('storageQuotaExceeded'), when its answer holds one. A 403 is not
+                                          always about the file or folder, and only this word says so
 
   `send` is the page's fetch or a test's stand-in; `token` is the string the shell handed in. The address
   is built by the caller from a constant Google API base and, where the API has no other form, a Drive or
@@ -57,6 +60,17 @@ export function multipart(meta, bytes, prefix) {
   return { body: new Blob([head, bytes, `\r\n--${b}--`]), contentType: `multipart/related; boundary=${b}` };
 }
 
+/* Google's word for a refusal: error.errors[0].reason, an identifier and nothing else, or ''. */
+async function wordOf(res) {
+  try {
+    const { error } = await res.json();
+    const word = error.errors[0].reason;
+    return typeof word === 'string' && /^\w{1,60}$/.test(word) ? word : '';
+  } catch {
+    return '';
+  }
+}
+
 export async function request(send, token, method, url, opts = {}) {
   if (typeof token !== 'string' || !token) return { ok: false, reason: 'no_token' };
   const headers = { Authorization: 'Bearer ' + token, ...(opts.headers || {}) };
@@ -68,7 +82,11 @@ export async function request(send, token, method, url, opts = {}) {
   } catch (e) {
     return { ok: false, reason: 'network' };
   }
-  if (!res || !res.ok) return refusalFor(res ? res.status : 0);
+  if (!res || !res.ok) {
+    const out = refusalFor(res ? res.status : 0);
+    const detail = res && opts.detail ? await wordOf(res) : '';
+    return detail ? { ...out, detail } : out;
+  }
   const as = opts.as || 'json';
   try {
     if (as === 'none') return { ok: true, status: res.status, value: null };

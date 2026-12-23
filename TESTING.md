@@ -4494,3 +4494,99 @@ been `(2)`. Looked at at 390 px: no sideways scroll.
 **An upload that may have landed counts.** In Playwright, the first answered with a 503: the second is `(2)`, and the
 first's row says "Already filed once, and an earlier upload of theirs may be in the folder: this will be (3)", which
 is what it is then filed as. Why, and what WO-5.7 has to settle: docs/data-model.md § Filings.
+
+### WO-5.6 — A refused upload fails loudly for that student
+
+**You have 1 thing to run:** one sitting at the desk, below, on real Drive. It answers lines 1 and 4 here, and WO-2.2's
+line 4.
+
+*In Playwright below means: 2026-12-23, http://localhost:5178/ (the v56 files), Google stood in by a script in the page
+(uploads, sign-in and Picker), the fictional review-30 year, `data/review-30-scan.pdf` really read: 28 ready sections of
+60 pages. Once at desktop width, once at 390 px. No real account was used.*
+
+- [ ] A section whose folder refuses (a test folder the account cannot write to) is named with its student, and the
+      other sections file.
+      *Checked with a stand-in, not ticked: a real folder's refusal is step 6 below. In Playwright, a 403 for Birch, Dov, a
+      404 for Linden, Finn and a 503 for a third: each named with its pages and Google's number, the other 25 confirmed
+      sections tried, 24 filed (Hawthorn, Dot's folder had been removed after the review, and she is named too). The
+      refused rows are held: ✕ Refused, "Dov Birch's folder refused the file (Google's answer: 403)…", **Pick this
+      folder…** and **File again**. In IndexedDB both are in the run's `refused`, and the 503 stays in `open`: Google may
+      have kept that file, so it is held as "May be filed" and never sent again here. Node: `file-send.test.mjs`, "WO-5.6: A
+      FOLDER THAT REFUSES…" and "EVERY FOLDER REFUSES…" (one button files them all again).*
+- [x] Pick this folder, then the retry, files that section into the newly picked folder.
+      *In Playwright: a new folder picked for Birch, Dov shows the Roster's own confirmation, now → after; until **Change
+      folder and file** nothing is saved or sent; then his folder is changed and only pages 6–7 are sent, to the new one,
+      as a second run (2 pages filed). At 390 px the same for Larch, Iris. The same folder picked again (Linden, Finn):
+      no dialog, filed at once. Nothing is sent or saved when the picker is cancelled, when something other than a
+      folder is picked, or when the folder is another student's ("already the folder of Larch, Iris"). Node:
+      `file-send.test.mjs`, "WO-5.6: A FOLDER THAT REFUSES…".*
+- [x] A 401 mid-run pauses after the current section; signing in continues from the next one, with nothing filed twice
+      (a test with a fake adapter).
+      *`file-job.test.mjs`, "WO-5.6: A 401 MID-RUN…" and the five after it. The section Google answered 401 was not
+      filed, so it is the first one sent on going on. In Playwright, a 401 on the 10th upload: "Filing is paused: the
+      Google sign-in has ended. 6 of 28 filed so far.", pages 21–22 named as not sent, 19 to go, said in the live
+      region; the review locked. A sign-in window closed: still paused, nothing sent. Signed in: 21–22 first, then the
+      rest; 24 files, 24 different names, one run.*
+- [ ] 🙋 On test folders: removing the app's access in Google account settings mid-run pauses the run with a sign-in
+      request, and signing in again continues it. What Google returned is recorded in `TESTING.md` and DESIGN.md's "still
+      untested" line is replaced with the result. The same run closes WO-2.2's owed line 4 (a Drive call answered 401 ends
+      the session): tick it in `TESTING.md` and set WO-2.2 to `✅ DONE`.
+      *The owner's: the steps are below.*
+- [x] `node tools/test.mjs` passes.
+      *2026-12-23, exit 0, `all passed`. Conformance: `0 violations · 1 warning` (the mockup's, as before), `PASS`.*
+
+**No answer, then Try again.** In Playwright at 390 px, the network gone during the 4th upload: paused, 3 filed, pages 8–9
+(Cedar, Esme) said to be possibly in the folder. **Try again** twice while still down: one small question to Google each
+time, no upload. Back up: the rest filed, and 8–9 not sent again.
+
+**A page closed while paused.** Reloaded: the run is listed as cut short with every file it filed, those filed
+separately from the same scan, and any upload left unknown, whichever run of that scan left it.
+
+**At 390 px:** no sideways scroll, and with the touch rules applied the new buttons are 44px high. Found and fixed there: a
+refused row's five buttons ran past its edge, with Exclude out of reach; they wrap now.
+
+**At the desk (🙋), on the laptop in Chrome, about 25 minutes. Test folders and made-up students only.**
+
+1. **Download a backup of your own year first** (Settings → *Download backup*). The steps replace the open year with the
+   fictional one.
+2. In Google Drive make four empty test folders, *Test portfolio 1* to *4*, shared with nobody. If you have a second
+   Google account, make *Test view only* in it and share that folder with your usual account as **Viewer**. Without one,
+   skip it: the made-up folder ids below are refused too, as folders Google cannot find.
+3. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs`, then `node tools/serve.mjs`. Open
+   http://localhost:5178/ and reload once, so the service worker moves to v56.
+4. Settings → restore `data/samples/portfolios-2024-2025-review-30-backup.json`, and sign in to Google. On the Roster
+   screen of *Sample Review Block* set the folders: **Alder, Bram** *Test portfolio 1*; **Rowan, Cleo** *Test portfolio
+   2*; **Hawthorn, Dot**, the last in the stack, *Test portfolio 3*; and **Birch, Dov** *Test view only*, by its link (or leave his made-up one).
+   Everyone else keeps a made-up folder.
+5. **File a scan**: `data/review-30-scan.pdf`. Confirm only **Alder, Bram** and **Birch, Dov**.
+6. **A real refusal.** Tap **File 2 confirmed sections**. Pass: Alder files, Birch, Dov is named as refused, and his row
+   has **Pick this folder…**. **Write down the number on his row** (403 or 404). If his file was taken instead,
+   write that down.
+7. Tap his **Pick this folder…** and choose *Test portfolio 4*. Pass: a confirmation naming the old and new folder; after
+   **Change folder and file**, his PDF is in *Test portfolio 4*.
+8. **Get ready to remove the access.** In a second window beside the first, open https://myaccount.google.com/connections
+   (Google Account → Security → *Your connections to third-party apps & services*), choose Portfolios, and stop with
+   the last confirming button in view. Google may word these differently.
+9. In the Portfolios window press F12, open **Network**, and set the throttling menu from *No throttling* to *Slow 4G* or
+   slower, so the run is long enough to interrupt.
+10. **Confirm all ready**, then File. The made-up folders are refused one by one: that is expected. Once the line
+    says about "Filing 5 of …", press Google's confirming button in the other window. Note the count at that moment.
+11. **Write down what Google did**, whichever it was:
+    - the run paused, "the Google sign-in has ended": the count when it paused, so how many uploads Google still
+      answered after the removal. In the Network list, click the last red `files?uploadType=multipart` line: its
+      **Status**, and the `message` and `reason` under **Response**. Do not copy the **Headers** tab: it holds the
+      sign-in token;
+    - or it did not pause: the number Google gave on the uploads after the removal, or that they went on being answered
+      as before until the end. That is a result too. Leave line 4 and WO-2.2 open, and stop at step 14.
+12. While it is paused, look in Settings. Pass: it says you are not signed in. This is WO-2.2's line 4. Close Settings.
+13. Set the throttling back to *No throttling*. Tap **Sign in and go on**. Google asks for permission again: leave its
+    Drive box ticked. Pass: filing goes on by itself to the end, and *Test portfolio 1*, *2*, *3* and *4* each hold
+    **exactly one** PDF.
+14. Restore your own year from step 1's backup, sign in again, and delete the test folders and
+    `data/review-30-scan.pdf`.
+
+**What it closes.** Paused at step 11, signed out at step 12 and carried on at step 13: line 4 here, WO-2.2's line 4 (then
+WO-2.2 is `✅ DONE`), and DESIGN.md's "Still untested" line, replaced with what step 11 recorded. Step 6 closes line 1.
+
+*What Google returned:* (to fill in: the status and words, how many uploads it still answered after the removal, and the
+number on Birch, Dov's row in step 6)

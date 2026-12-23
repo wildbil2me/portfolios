@@ -23,6 +23,9 @@
      - REFUSALS: upload_refused goes on to the next section; not_signed_in, network and a thrown adapter
        stop the run, every confirmed section after it not_attempted; a section PDF that cannot be made is
        pdf_failed and nothing is uploaded for it.
+     - A PAUSE (WO-5.6): with onPause, a 401 waits and sends that section first on going on, and no answer goes on
+       with the next; nothing is filed twice, the pages balance however it ends, and a pause never answered is on
+       disk as a run cut short. A section filed again later is a run of its own.
      - TAGGED (WO-5.3): every upload carries filed-tags.js's five, the run's id made once a run and the same on
        every file; the longest legal ids stay inside Drive's 124 bytes a tag.
      - THE RECORD (WO-5.4): the order of the writes, each on disk before the next upload; every field of a
@@ -322,6 +325,118 @@ await check('upload_refused names its section and the run goes on; not_signed_in
   }
 });
 
+/* ── a pause, and filing again (WO-5.6) ── */
+
+/* Every page of the scan in exactly one of the run's four lists, and its totals the sums of them. */
+function balanced(block, run) {
+  const lists = [block.filings.filter((f) => f.run === run.id), run.unresolved || [], run.refused || [], run.open || []];
+  const pages = lists.map((l) => l.flatMap((e) => Array.from({ length: e.pages[1] - e.pages[0] + 1 }, (_, k) => e.pages[0] + k)));
+  assert.deepEqual(pages.flat().sort((a, b) => a - b), Array.from({ length: run.pagesScanned }, (_, k) => k + 1), 'each page in one place');
+  assert.deepEqual([run.pagesFiled, run.pagesUnresolved], [pages[0].length, pages.slice(1).flat().length]);
+}
+/* A run whose adapter answers `answer` and whose pauses are answered by `says`. */
+async function pausing(answer, says, more = {}) {
+  const holder = { current: reviewBackup() };
+  const r = reviewed(holder.current, plan);
+  const adapter = fakeAdapter(answer);
+  const store = more.store || fakeStore(holder);
+  const pauses = [];
+  const ctx = { ...ctxFor(holder, adapter, [], plan.length, store), ...more.ctx,
+    onPause: async (p) => { pauses.push({ ...p, block: clone(store.disk), sent: adapter.calls.length }); return says(p, pauses.length, holder); } };
+  const out = await fileSections(confirmAll(r.sections), ctx);
+  const block = holder.current.portfolios;
+  return { out, block, run: block.runs.at(-1), adapter, pauses, holder, r, names: adapter.calls.map((c) => c.name) };
+}
+
+await check('WO-5.6: A 401 MID-RUN pauses; on going on, the section Google turned away is sent first, then the rest, in the same run, nothing twice', async () => {
+  const p = await pausing((a, n) => (n === 3 ? { ok: false, reason: 'not_signed_in' } : null), () => true);
+  assert.equal(p.pauses.length, 1);
+  const [{ why, left, answers, block, sent }] = p.pauses;
+  assert.deepEqual([why, left, answers.filter((a) => a.status === 'filed').length, sent], ['not_signed_in', 26, 2, 3], 'nothing is sent while it waits');
+  const was = block.runs.at(-1);
+  assert.deepEqual([was.status, was.open, was.refused, block.filings.length], ['filing', undefined, undefined, 2], 'on disk while paused: nothing in doubt');
+  assert.deepEqual([p.out.filed, p.out.stopped, p.run.status, p.block.runs.length], [28, '', 'done', 1]);
+  assert.equal(p.names[2], p.names[3], 'the one turned away, first');
+  assert.equal(new Set(p.names).size, 28);
+  assert.equal(p.adapter.calls.length, 29);
+  assert.equal(new Set(p.block.filings.map((f) => f.pages.join())).size, 28);
+  assert.equal(p.run.refused, undefined);
+  balanced(p.block, p.run);
+});
+
+await check('WO-5.6: a 401 again straight after going on pauses again; the LAST section\'s 401 pauses too, since it is still to be sent', async () => {
+  const p = await pausing((a, n) => (n === 3 || n === 4 ? { ok: false, reason: 'not_signed_in' } : null), () => true);
+  assert.deepEqual([p.pauses.length, p.out.filed], [2, 28]);
+  const last = await pausing((a, n) => (n === 28 ? { ok: false, reason: 'not_signed_in' } : null), () => true);
+  assert.deepEqual([last.pauses[0].left, last.out.filed, last.run.status], [1, 28, 'done']);
+});
+
+await check('WO-5.6: NO ANSWER pauses; on going on, that section is not sent again but left open, and the rest file; as the last one it ends the run', async () => {
+  const p = await pausing((a, n) => (n === 3 ? { ok: false, reason: 'network' } : null), () => true);
+  assert.deepEqual([p.pauses[0].why, p.pauses[0].left], ['network', 25]);
+  assert.equal(p.pauses[0].block.runs.at(-1).open.length, 1);
+  assert.deepEqual([p.out.filed, p.out.stopped, p.adapter.calls.length, new Set(p.names).size], [27, '', 28, 28]);
+  assert.deepEqual([p.run.status, p.run.open.length], ['filing', 1]);
+  balanced(p.block, p.run);
+  const last = await pausing((a, n) => (n === 28 ? { ok: false, reason: 'network' } : null), () => { throw new Error('asked'); });
+  assert.deepEqual([last.pauses.length, last.out.stopped, last.out.filed], [0, 'network', 27]);
+});
+
+await check('WO-5.6: A PAUSE ENDED INSTEAD: the turned-away section is in `refused`, the rest not_attempted, and the pages balance', async () => {
+  for (const why of ['not_signed_in', 'network']) {
+    const p = await pausing((a, n) => (n === 3 ? { ok: false, reason: why } : null), () => false);
+    assert.deepEqual([p.out.stopped, p.out.filed, p.adapter.calls.length], [why, 2, 3]);
+    assert.equal(p.out.sections.filter((a) => a.why === 'not_attempted').length, 25);
+    assert.deepEqual((p.run.refused || []).map((x) => x.why), why === 'network' ? [] : ['not_signed_in']);
+    assert.equal(p.run.status, why === 'network' ? 'filing' : 'done');
+    balanced(p.block, p.run);
+  }
+});
+
+await check('WO-5.6: THE WORLD MOVES WHILE PAUSED: a new folder is the one used; a run that may no longer write sends nothing more', async () => {
+  let who = '';
+  const p = await pausing((a, n) => (n === 3 ? { ok: false, reason: 'not_signed_in' } : null), (pause, n, holder) => {
+    const next = clone(holder.current);
+    who = plan[pause.from - 1].text;
+    const s = next.students.find((x) => who.includes(x.id));
+    s.folderId = 'fakeFolderIdPAUSED';
+    holder.current = next;
+    return true;
+  });
+  assert.deepEqual([p.adapter.calls[3].folderId, p.out.filed], ['fakeFolderIdPAUSED', 28]);
+
+  let open = true;
+  const shut = await pausing((a, n) => (n === 3 ? { ok: false, reason: 'not_signed_in' } : null), () => { open = false; return true; }, { ctx: { canRecord: () => open } });
+  assert.deepEqual([shut.out.stopped, shut.adapter.calls.length, shut.out.recorded], ['record_closed', 3, false]);
+  assert.equal(shut.run.status, 'filing');
+  assert.equal(interruptedRuns(shut.block).length, 1, 'and it is shown as cut short');
+});
+
+await check('WO-5.6: A REFUSAL GOES ON, and that section FILED AGAIN is a run of its own: its pages in `filings` of the second, and nothing the first filed is sent again', async () => {
+  const holder = { current: reviewBackup() };
+  const r = reviewed(holder.current, plan);
+  const adapter = fakeAdapter((a, n) => (n === 2 ? { ok: false, reason: 'upload_refused', status: 403, detail: 'insufficientFilePermissions' } : null));
+  const store = fakeStore(holder);
+  const one = await fileSections(confirmAll(r.sections), ctxFor(holder, adapter, [], plan.length, store));
+  const no = one.sections.find((a) => a.why === 'upload_refused');
+  assert.deepEqual([one.filed, one.stopped, no.googleReason], [27, '', 'insufficientFilePermissions']);
+  const first = clone(holder.current.portfolios.runs.at(-1));
+
+  /* Every section confirmed again: the core itself refuses all but the refused one. */
+  const two = await fileSections(confirmAll(r.sections), { ...ctxFor(holder, adapter, [], plan.length, store), earlierRuns: [one.runId] });
+  assert.deepEqual([two.filed, adapter.calls.length, adapter.calls.at(-1).name], [1, 29, no.name]);
+  assert.equal(two.sections.filter((a) => a.why === 'already_filed').length, 27);
+  const block = holder.current.portfolios;
+  assert.equal(block.runs.length, 2);
+  assert.deepEqual(block.runs[0], first, 'the ended run is not edited');
+  for (const run of block.runs) balanced(block, run);
+
+  const lost = await pausing((a, n) => (n === 1 ? { ok: false, reason: 'network' } : null), () => false);
+  const more = fakeAdapter();
+  const rest = await fileSections(confirmAll(lost.r.sections), { ...ctxFor(lost.holder, more), earlierRuns: [lost.out.runId] });
+  assert.deepEqual([rest.filed, rest.sections.filter((a) => a.why === 'may_be_filed').length], [27, 1], 'one that may have landed is not sent again');
+});
+
 await check('a section PDF that cannot be made is pdf_failed, nothing uploaded for it, and the run goes on', async () => {
   const doc = deepFreeze(reviewBackup());
   const r = reviewed(doc, plan);
@@ -353,7 +468,7 @@ await check('a student gone from the year, and an assignment gone, at upload tim
 });
 
 await check('every why is a named refusal; a caller\'s bug throws, before anything is written or sent', async () => {
-  assert.deepEqual([...FILE_REFUSALS].sort(), ['network', 'no_folder', 'not_attempted', 'not_confirmed', 'not_signed_in',
+  assert.deepEqual([...FILE_REFUSALS].sort(), ['already_filed', 'may_be_filed', 'network', 'no_folder', 'not_attempted', 'not_confirmed', 'not_signed_in',
     'pdf_failed', 'unknown_assignment', 'unknown_student', 'unresolved', 'upload_error', 'upload_refused']);
   const doc = deepFreeze(reviewBackup());
   const r = reviewed(doc, plan);
@@ -509,6 +624,13 @@ await check('A CRASH BETWEEN UPLOAD AND RECORD leaves the entry in `open`, the f
   assert.deepEqual(cut.filings, store.disk.filings, 'its filings intact');
   assert.deepEqual([cut.filed + cut.unfiled, cut.scanned, cut.filed], [60, 60, 2], 'the totals from its filings');
   assert.deepEqual(interruptedRuns((await runOf({ n: 1 })).store.disk), [], 'a run that ended is not one');
+  /* WO-5.6: two runs of one scan cut short. Each says what the OTHER left in doubt, until a run files it. */
+  const later = { ...structuredClone(run), id: 'later' };
+  delete later.open;
+  const both = { ...store.disk, runs: [...store.disk.runs, later] };
+  assert.deepEqual(interruptedRuns(both).map((c) => c.doubtful), [[], run.open], 'the later run names the upload the first left unknown');
+  both.filings = [...both.filings, { ...both.filings[0], run: 'later', pages: run.open[0].pages }];
+  assert.deepEqual(interruptedRuns(both)[1].doubtful, [], 'and not once it is filed');
   assert.deepEqual([interruptedRuns(null), interruptedRuns({}), interruptedRuns({ runs: 'x' })], [[], [], []]);
 });
 

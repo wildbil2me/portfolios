@@ -128,8 +128,12 @@
    shell/file-review.js, shell/shell.js, shell.css). The record goes to IndexedDB, never to this cache.
    v55 (WO-5.5): (2) and (3) counted from the record at each upload (core/logic/file-job.js, naming.js,
    run-record.js), and the rows and the result saying the name filed (shell/file.js, file-review.js,
-   file-send.js). */
-const CACHE = 'portfolios-shell-v55';
+   file-send.js). v56 (WO-5.6): a refused section held in the review and filed again, core/logic/after-filing.js,
+   and a filing that pauses (core/logic/file-job.js, run-record.js, shell/file.js, file-review.js,
+   file-send.js, shell/shell.js, shell/roster.js, shell/edit-strip.js, index.html, shell.css), with
+   google/reach.js, the question Try again asks first, and Google's word for a refusal (google/request.js,
+   upload-pdf.js). */
+const CACHE = 'portfolios-shell-v56';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -207,6 +211,7 @@ const SHELL = [
   './google/snapshots.js',
   './google/upload-pdf.js',
   './google/find-filed.js',
+  './google/reach.js',
   './shell/roster-folders.js',
   './shell/folder-gaps.js',
   './shell/folder-one.js',
@@ -225,6 +230,7 @@ const SHELL = [
   './core/logic/file-job.js',
   './core/logic/run-record.js',
   './core/logic/filed-tags.js',
+  './core/logic/after-filing.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',

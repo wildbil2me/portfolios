@@ -7,12 +7,13 @@
        tags are in the multipart BODY; the token only in the Authorization header.
      - REFUSALS ARE VALUES, never thrown: 401 → not_signed_in, after onTokenRefused (auth.js refused()) is
        called once; no token → not_signed_in with nothing sent; 403, 404, 500 → upload_refused with
-       Google's status; no answer → network; a 2xx with no file id, or cut off → network (it may be there).
+       Google's status, and its own word for it when it gave one (WO-5.6); no answer → network; a 2xx with no file id, or cut off → network (it may be there).
      - A caller's bug (no folder, no name, no bytes) is a TypeError.
 
    Every name and id is made up. Run:  node tools/tests/upload-pdf.test.mjs */
 import assert from 'node:assert/strict';
 import { fakeGoogle, reply, TOKEN } from './lib/fake-google.mjs';
+import { createReachGoogle, REACH_URL } from '../../app/google/reach.js';
 import { createUploadPdf, UPLOAD_URL, uploadMeta } from '../../app/google/upload-pdf.js';
 
 let failures = 0;
@@ -90,6 +91,35 @@ await check('403, 404 (the folder gone) and 500 are upload_refused with Google\'
   const g = drive();
   assert.deepEqual(await createUploadPdf({ token: TOKEN, fetch: g.fetch })({ folderId: 'fakeFolderGone', name: NAME, bytes: BYTES }),
     { ok: false, reason: 'upload_refused', status: 404 });
+});
+
+await check('WO-5.6: Google\'s own word for a refusal comes with it, when it is a word and nothing else', async () => {
+  const say = async (body, status = 403) => {
+    const g = drive({ on: { upload: () => reply(status, body) } });
+    return createUploadPdf({ token: TOKEN, fetch: g.fetch })({ folderId: FOLDER, name: NAME, bytes: BYTES });
+  };
+  assert.deepEqual(await say({ error: { code: 403, errors: [{ domain: 'global', reason: 'storageQuotaExceeded', message: 'x' }] } }),
+    { ok: false, reason: 'upload_refused', status: 403, detail: 'storageQuotaExceeded' });
+  for (const body of [{ error: { errors: [{ reason: '<b>not a word</b>' }] } }, { error: { errors: [] } }, 'not json']) {
+    assert.deepEqual(await say(body), { ok: false, reason: 'upload_refused', status: 403 });
+  }
+});
+
+await check('WO-5.6: reachGoogle() sends one GET that changes nothing: any answer is an answer, but no answer and a 5xx are not; a 401 drops the session', async () => {
+  const ask = async (answer, token = TOKEN) => {
+    const log = [];
+    let dropped = 0;
+    const out = await createReachGoogle({ token, onTokenRefused: () => { dropped++; }, fetch: async (url, init) => { log.push([init.method, url, init.body]); return answer(); } })();
+    return { out, log, dropped };
+  };
+  const good = await ask(() => reply(200, { kind: 'drive#about' }));
+  assert.deepEqual([good.out, good.log], [{ ok: true }, [['GET', REACH_URL, undefined]]]);
+  assert.deepEqual((await ask(() => reply(403, {}))).out, { ok: true });
+  assert.deepEqual((await ask(() => reply(503, {}))).out, { ok: false, reason: 'network' });
+  assert.deepEqual((await ask(() => { throw new TypeError('Failed to fetch'); })).out, { ok: false, reason: 'network' });
+  const old = await ask(() => reply(401, {}));
+  assert.deepEqual([old.out, old.dropped], [{ ok: false, reason: 'not_signed_in' }, 1]);
+  assert.deepEqual((await ask(() => reply(200, {}), null)).log, [], 'no token, nothing sent');
 });
 
 await check('no answer, a 2xx with no file id, and a 2xx cut off are network: the file may or may not be there', async () => {

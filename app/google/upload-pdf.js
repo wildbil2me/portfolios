@@ -5,11 +5,13 @@
     const uploadPdf = createUploadPdf({ token, fetch, onTokenRefused });
     await uploadPdf({ folderId, name, bytes, appProperties })
       → { ok: true, fileId }
-      → { ok: false, reason: 'upload_refused', status }   Google answered, and did not take the file: 403 (the
+      → { ok: false, reason: 'upload_refused', status, detail? }   Google answered, and did not take the file: 403 (the
                                                           folder will not take it), 404 (the folder is gone
                                                           or not visible to the app), 429, a 400. On a
                                                           5xx it may have kept it all the same: the file
-                                                          job says so from the status (WO-5.4)
+                                                          job says so from the status (WO-5.4).
+                                                          `detail` is Google's own word for it, when it
+                                                          gave one: a 403 may be a full Drive (WO-5.6)
       → { ok: false, reason: 'not_signed_in' }            no token was handed in, or Google answered 401;
                                                           on a 401 `onTokenRefused` (the shell's auth.js
                                                           refused(), WO-2.2) is called first, so the
@@ -80,7 +82,7 @@ export function createUploadPdf(opts = {}) {
     const t = token();
     if (typeof t !== 'string' || !t) return { ok: false, reason: 'not_signed_in' };
     const { body, contentType } = multipart(uploadMeta({ folderId, name, appProperties }), bytes, 'pf_file_');
-    const out = await request(send, t, 'POST', UPLOAD_URL, { body, headers: { 'Content-Type': contentType } });
+    const out = await request(send, t, 'POST', UPLOAD_URL, { body, headers: { 'Content-Type': contentType }, detail: true });
 
     if (out.ok) {
       const id = out.value && typeof out.value.id === 'string' ? out.value.id : '';
@@ -94,6 +96,6 @@ export function createUploadPdf(opts = {}) {
     if (out.reason === 'network') return { ok: false, reason: 'network' };
     /* A 2xx whose body was cut off (request.js answers google_error with the 2xx status): uncertain. */
     if (out.status >= 200 && out.status < 300) return { ok: false, reason: 'network' };
-    return { ok: false, reason: 'upload_refused', status: out.status };
+    return { ok: false, reason: 'upload_refused', status: out.status, ...(out.detail ? { detail: out.detail } : {}) };
   };
 }

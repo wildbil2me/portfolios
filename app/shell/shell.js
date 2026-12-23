@@ -122,7 +122,14 @@
                                  WO-5.2), straight from the listener (it may ask for a sign-in):
                                  uploads each confirmed section to its student's folder and
                                  records the run and each filing (WO-5.4), on localhost only. A
-                                 write, so on WRITE_CONTROLS
+                                 write, so on WRITE_CONTROLS, as are WO-5.6's four:
+    data-file-again="<page>"     File again, on a refused section: that one alone, in a run of its own
+                                 (fileAgain()); "all" under the result, for every refused one
+    data-file-pick-folder="<page>"  Pick this folder… beside it: the Picker for one folder
+                                 (pickRefusedFolder()), then that section filed into it (folderPicked())
+    data-file-resume             on a paused filing: Sign in and go on, or Try again (resumeFiling())
+    data-file-stop               on a paused filing: Stop filing (stopFiling()). The first three
+                                 straight from the listener: each may ask for a sign-in
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -224,8 +231,9 @@ import {
   chooseAnotherFile, commitImport, forgetImport, openIdEdit, changeIdInput, commitIdEdit,
   togglePlanbookClass, setUpFolders, toggleFolderTick, chooseFolderByHand, commitFolderSetup,
   paintFolderGaps, openFolderOne, changeFolderOneInput, pickOneFolder, commitFolderOne,
-  openFolderChange, reviewFolderRemove, backToFolderField, confirmFolderOne,
+  openFolderChange, openPickedFolder, reviewFolderRemove, backToFolderField, confirmFolderOne,
 } from './roster.js';
+import { saveFolderChange } from './folder-one.js';
 import { IMPORT_BUTTONS, importClassFor } from './import-route.js';
 import {
   paintPrint, choosePrompt, choosePromptTab, typePromptAssignmentTitle, leavePromptAssignmentTitle,
@@ -236,6 +244,7 @@ import {
   paintFile, chooseScanFile, dropScanFiles, setScanDropActive, toggleConfirm, confirmAllReady,
   toggleSplit, splitHere, toggleAssign, typeReviewSearch, pickStudent, excludeSection, notACover,
   keepBothSections, holdBothSections, chooseAssignment, fileConfirmed,
+  fileAgain, pickRefusedFolder, resumeFiling, stopFiling,
 } from './file.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -528,7 +537,13 @@ document.addEventListener('click', (e) => {
   }
   if (target.closest('[data-folder-one-remove]')) { reviewFolderRemove(store); applyReadOnly(readOnly); return; }
   if (target.closest('[data-folder-one-back]')) { backToFolderField(); return; }
-  if (target.closest('[data-folder-one-confirm]')) { afterFolderChange(confirmFolderOne(store)); return; }
+  if (target.closest('[data-folder-one-confirm]')) {
+    const done = confirmFolderOne(store);
+    afterFolderChange(done);
+    /* After a refused upload (WO-5.6): the section into its new folder, with no await since the tap. */
+    if (done && done.retry !== undefined) fileAgain(store, done.retry);
+    return;
+  }
   /* Choose the prompt… (WO-3.6): Google's Picker on Google Docs only, called straight from this listener
      for Set up folders…'s reason (a sign-in window opens only inside the tap). Not a write. */
   const promptBtn = target.closest('[data-print-doc]');
@@ -572,6 +587,13 @@ document.addEventListener('click', (e) => {
      in's reason: ensureToken() may open Google's sign-in window, and only inside the tap does a browser
      let it through (shell/file-send.js runFiling()). */
   if (target.closest('[data-file-send]')) { fileConfirmed(store); return; }
+  /* A refusal and a pause (WO-5.6), each from this listener for the same reason. */
+  const again = target.closest('[data-file-again]');
+  if (again) { fileAgain(store, again.getAttribute('data-file-again')); return; }
+  const pickFor = target.closest('[data-file-pick-folder]');
+  if (pickFor) { pickRefusedFolder(store, pickFor.getAttribute('data-file-pick-folder')).then(folderPicked); return; }
+  if (target.closest('[data-file-resume]')) { resumeFiling(store); return; }
+  if (target.closest('[data-file-stop]')) { stopFiling(store); return; }
   /* The review's changes (WO-4.8): held in the page too, never saved, so not on WRITE_CONTROLS either. */
   const forAssignment = target.closest('[data-review-assignment]');
   if (forAssignment) { chooseAssignment(store, forAssignment.getAttribute('data-review-assignment'), forAssignment.getAttribute('data-review-assignment-choice')); return; }
@@ -772,6 +794,25 @@ function afterFolderChange(result) {
     .find((b) => !b.closest('.hidden') && !b.disabled) || shown.querySelector('[data-screen-nav] [aria-current]')));
   if (next) next.focus({ preventScroll: true });
   refreshBackupNag(store);
+}
+
+/*
+  Pick this folder… brought a folder back (file.js pickRefusedFolder(), WO-5.6). The student's own folder: nothing
+  about where the file goes has changed, so the section is filed there again at once, and the folder's name is kept
+  if the record had none. Another folder: WO-2.6's confirmation, old → new, and its button saves and files.
+*/
+function folderPicked(got) {
+  if (!got) return;
+  if (!got.same) {
+    const opener = Array.from(document.querySelectorAll('[data-file-pick-folder]'))
+      .find((b) => b.getAttribute('data-file-pick-folder') === String(got.key));
+    openPickedFolder(store, opener, got.studentId, got.folder, got.key);
+    applyReadOnly(readOnly);
+    return;
+  }
+  /* 'same_folder' when there is no new name to keep: nothing to save, and nothing wrong. */
+  if (saveFolderChange(store, got.studentId, { text: got.folder.id, picked: got.folder }).ok) paint();
+  fileAgain(store, got.key);
 }
 
 /* A class was made by the +, or a student added to one (class-fill.js, WO-1.13): the class goes to the

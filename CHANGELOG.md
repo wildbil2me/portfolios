@@ -9,6 +9,20 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: a refused upload is named, held and filed again — 2026-12-23
+
+- WO-5.6: when a student's folder refuses a file, the rest still file. The refused section stays in the review
+  with Google's answer, **Pick this folder…** (the same folder or a new one, with the Roster's confirmation) and
+  **File again**; one button files every refused section again.
+- A sign-in that ends mid-run, or no answer from Google, pauses filing instead of ending it. **Sign in and go
+  on** carries on with the section that was turned away; **Try again** checks that Google answers, then goes on.
+  A file that may have landed is held as "May be filed" and not sent again.
+- A pause that goes on is one run; a section filed again later is a new run of the same scan
+  (docs/data-model.md § Runs).
+- Fixed: a run cut short told you to file "the rest" without naming sections filed separately from the same
+  scan, or an upload another run of it left unknown.
+- Filing is still on at `localhost` only. Service worker cache v56.
+
 ### File a scan: (2) and (3) are counted as each file is sent — 2026-12-23
 
 - WO-5.5: a resubmission's number is counted from the record just before its upload, this run's own filings

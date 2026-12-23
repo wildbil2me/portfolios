@@ -289,7 +289,7 @@ from the record, because the folder cannot be listed (DESIGN.md § Upload).
 
 ## WO-5.6 — A refused upload fails loudly for that student
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-5.4, WO-2.5
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: lines 1 and 4, the owner's desk run on real Drive · **Size** M · 🚩 · **Depends on** WO-5.4, WO-2.5
 **Closes roadmap** Phase 5 → "🚩 **A refused upload fails loudly for that student**, names them, and offers
 "pick this folder"; the rest of the run continues (DESIGN.md § Direction, the caution)."
 
@@ -319,15 +319,15 @@ WO-2.5's single pick; WO-2.2 (`ensureToken()`, `refused()`).
 **Acceptance**
 - [ ] A section whose folder refuses (a test folder the account cannot write to) is named with its student,
       and the other sections file.
-- [ ] Pick this folder, then the retry, files that section into the newly picked folder.
-- [ ] A 401 mid-run pauses after the current section; signing in continues from the next one, with nothing
+- [x] Pick this folder, then the retry, files that section into the newly picked folder.
+- [x] A 401 mid-run pauses after the current section; signing in continues from the next one, with nothing
       filed twice (a test with a fake adapter).
 - [ ] 🙋 On test folders: removing the app's access in Google account settings mid-run pauses the run with a
       sign-in request, and signing in again continues it. What Google returned is recorded in `TESTING.md`
       and DESIGN.md's "still untested" line is replaced with the result. The same run closes WO-2.2's
       owed line 4 (a Drive call answered 401 ends the session): tick it in `TESTING.md` and set WO-2.2 to
       `✅ DONE`.
-- [ ] `node tools/test.mjs` passes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

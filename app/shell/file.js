@@ -35,7 +35,7 @@
   scan is a file the teacher chose, read in the page; reading and reviewing send nothing to Google or
   anywhere else. The one way out of this page is File N confirmed sections (WO-5.2): this file imports
   nothing from app/google/, auth.js or picker.js itself, and reaches Google only through file-send.js,
-  which asks for the token and uploads; its only other loads are the vendored libraries, from this site
+  which asks for the token, opens the Picker and uploads; its only other loads are the vendored libraries, from this site
   (tools/tests/file-review.test.mjs holds both). Filing is the screen's one write (WO-5.4), made by the
   core through file-send.js, and it is on edit-strip.js's WRITE_CONTROLS.
   Confirm and Confirm all ready are held in this page,
@@ -75,7 +75,15 @@
   data-review-keep-both and data-review-hold-both, WO-4.15's data-review-assignment with
   data-review-assignment-choice (clicks) and data-review-search (the search's `input`), and WO-5.2's
   data-file-send (File N confirmed sections, fileConfirmed() below, straight from the listener: it may
-  ask for a sign-in).
+  ask for a sign-in), and WO-5.6's, straight from the listener for the same reason: data-file-again="<first
+  page>" or "all" (fileAgain()), data-file-pick-folder="<first page>" (pickRefusedFolder()), data-file-resume
+  (resumeFiling()) and data-file-stop (stopFiling()).
+
+  WHAT FILING LEFT (WO-5.6). scan.outcomes holds, by first page, what became of each section sent (core/logic/
+  after-filing.js), and every paint lays it over the review. A section filed, or that may be, is locked and never
+  sent again from this reading of the scan; one refused is held and can be. While a run is going on or paused the
+  whole review is locked, so the sections it was handed stay the ones on the screen; ending it unlocks them, and
+  File N confirmed sections then files whatever is confirmed and not filed yet.
 
   WHICH ASSIGNMENT, IN A MIXED SCAN (WO-4.15). A held section with no code of its own, in a scan whose
   codes name two or more assignments, is filed under the assignment the teacher chooses in its panel
@@ -89,12 +97,16 @@ import { loadPdfLibs } from './libs.js';
 import { readScan } from '../core/pdf/read-scan.js';
 import { cropNameBlocks } from '../core/pdf/name-crop.js';
 import { splitAt, merge, assign, exclude, keepBoth, holdBoth } from '../core/logic/review.js';
+import { outcomeOf } from '../core/logic/after-filing.js';
 import { announce } from './live-region.js';
 import {
   pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords,
   assignChoices, paintChoices,
 } from './file-review.js';
-import { runFiling, paintFiling, paintInterrupted, resultWords, startProblemWords, sendWords, hereAllowsFiling } from './file-send.js';
+import {
+  runFiling, resumeCheck, pickOne, paintFiling, paintInterrupted, resultWords, startProblemWords, sendWords, hereAllowsFiling,
+  pausedWords, resumeProblemWords, pickProblemWords,
+} from './file-send.js';
 
 const IDS = Object.freeze({
   body: 'fileBody',
@@ -198,9 +210,10 @@ function callout(message) {
   box.append(sign, p);
 }
 
-/* The review of a read scan, judged against the year as it is now: its rows and its sum (reviewOf()). */
-function reviewFor(store, scan) {
-  return reviewOf(scan.pages, store.getDoc(), scan.split, scan.runs, busyFiling(scan) ? scan.filing.runId : '');
+/* The review of a read scan, judged against the year as it is now: its rows and its sum (reviewOf()).
+   `outcomes` is what filing left on it: all of it, unless a section is being filed again. */
+function reviewFor(store, scan, outcomes = scan.outcomes) {
+  return reviewOf(scan.pages, store.getDoc(), scan.split, scan.runs, busyFiling(scan) ? scan.filing.runId : '', outcomes);
 }
 const rowsOf = (store, scan) => reviewFor(store, scan).rows;
 
@@ -214,7 +227,7 @@ export function paintFile(store) {
   const input = $(IDS.input);
   /* No other scan is read while one is read, or while one is being filed (WO-5.2). */
   if (input) input.disabled = reading || busyFiling(scan);
-  paintInterrupted(INTERRUPTED_ID, store, scan && scan.filing ? scan.filing.runId : undefined);
+  paintInterrupted(INTERRUPTED_ID, store, (scan && scan.runs) || undefined);
   const body = $(IDS.body);
   if (body) body.setAttribute('aria-busy', reading ? 'true' : 'false');
   const box = $(IDS.review);
@@ -234,8 +247,9 @@ export function paintFile(store) {
   if (!done || lost) return null;
 
   const rows = review.rows;
-  /* A confirmation counts only while its section is ready: one that is held now is forgotten. */
-  const ready = new Set(rows.filter((r) => r.ready).map((r) => r.key));
+  /* A confirmation counts only while its section is ready and not filed: one that is held now, or in its folder,
+     is forgotten, so scan.confirmed is what File N confirmed sections would send. */
+  const ready = new Set(rows.filter((r) => r.ready && !r.filed).map((r) => r.key));
   for (const key of [...scan.confirmed]) if (!ready.has(key)) scan.confirmed.delete(key);
   paintReview(IDS, rows, reviewCounts(rows, review.sum), scan.confirmed, scan.thumbs, uiFor(store, scan, review));
   paintSend(store, scan);
@@ -248,7 +262,10 @@ export function paintFile(store) {
   it can be tapped; neither when neither can be.
 */
 function paintSend(store, scan) {
-  const fileFirst = paintFiling(SEND_IDS, scan.confirmed.size, scan.filing || null, filingHere(), editingHere(store));
+  const f = scan.filing || null;
+  const state = f && { ...f, filedAny: [...scan.outcomes.values()].some((o) => o.kind === 'filed'), again: f.status === 'filing' ? 0 : againKeys(store, scan).length,
+    paused: f.paused ? { ...pausedWords(f.paused, f.who), asking: f.paused.asking } : null };
+  const fileFirst = paintFiling(SEND_IDS, scan.confirmed.size, state, filingHere(), editingHere(store));
   const all = $(IDS.all);
   const send = $(SEND_IDS.button);
   const allOpen = !!(all && !all.disabled);
@@ -287,7 +304,8 @@ function uiFor(store, scan, review) {
     const c = choicesFor(scan, review.split, r.index, r.key, doc, searching ? scan.query : '');
     panels.set(r.key, c);
   }
-  return { open: scan.open, query: scan.query, crops: scan.crops, panels };
+  return { open: scan.open, query: scan.query, crops: scan.crops, panels,
+    locked: busyFiling(scan), readOnly: !editingHere(store) || !filingHere(), notice: scan.notice };
 }
 
 /* A held section's choices (assignChoices()), with the assignment chosen for it (WO-4.15), and the ids drawn
@@ -358,6 +376,9 @@ export async function readScanFile(store, classId, file, deps = {}) {
     modified: typeof file.lastModified === 'number' ? file.lastModified : null, filing: null,
     /* WO-5.4: the ids of the runs that filed this scan: a row they filed shows its file's own name (WO-5.5). */
     runs: new Set(),
+    /* WO-5.6: what became of each section sent, by its first page; and what the last Pick this folder… came to,
+       { key, words }, shown on its row. */
+    outcomes: new Map(), notice: null, picking: false,
   };
   scans.set(key, scan);   // replaces the last scan, its thumbnails and confirmations with it
   paintFile(store);
@@ -480,16 +501,16 @@ function focusConfirm(key) {
 */
 export function toggleConfirm(store, key) {
   const scan = scanFor(store);
-  if (!scan || scan.status !== 'done') return null;
+  if (!scan || scan.status !== 'done' || busyFiling(scan)) return null;
   const k = Number(key);
   const rows = rowsOf(store, scan);
   const row = rows.find((r) => r.key === k);
-  if (!row || !row.ready) return null;
+  if (!row || !row.ready || row.filed) return null;
   if (scan.confirmed.has(k)) scan.confirmed.delete(k); else scan.confirmed.add(k);
   const on = scan.confirmed.has(k);
   paintFile(store);
   focusConfirm(k);
-  const ready = rows.filter((r) => r.ready).length;
+  const ready = rows.filter((r) => r.ready && !r.filed).length;
   announce(row.title + ', ' + rangeWords(row.from, row.to).toLowerCase() + (on ? ': confirmed. ' : ': not confirmed. ')
     + scan.confirmed.size + ' of ' + ready + ' ready sections confirmed.');
   return on;
@@ -499,8 +520,8 @@ export function toggleConfirm(store, key) {
    disabled once they all are, so focus goes to the review's line (A11Y-07). */
 export function confirmAllReady(store) {
   const scan = scanFor(store);
-  if (!scan || scan.status !== 'done') return 0;
-  const rows = rowsOf(store, scan).filter((r) => r.ready);
+  if (!scan || scan.status !== 'done' || busyFiling(scan)) return 0;
+  const rows = rowsOf(store, scan).filter((r) => r.ready && !r.filed);
   for (const r of rows) scan.confirmed.add(r.key);
   paintFile(store);
   const status = $(IDS.status);
@@ -519,43 +540,161 @@ const busyFiling = (scan) => !!(scan && scan.filing && scan.filing.status === 'f
   every section of the review as it is now, judged, in page order, the confirmed ready ones marked
   `confirmed: true`: the core files those, records each as it lands, and refuses the rest by page range
   (file-job.js). Only on localhost (file-send.js); never in a read-only window (it writes, WO-5.4); never
-  twice at once; and not again once this scan's filing has filed something (a second tap would upload every
-  section again).
+  twice at once; and never a section this scan's filing has filed already, or may have (WO-5.6).
   `deps` is for the tests, handed on to runFiling(). → the filing state when it ends, or null when
   nothing was started.
 */
 export function fileConfirmed(store, deps = {}) {
+  const scan = canFile(store);
+  return scan ? startFiling(store, scan, reviewFor(store, scan), scan.confirmed, deps) : Promise.resolve(null);
+}
+
+/* The scan, when a filing may start here now; else null. */
+function canFile(store) {
   const scan = scanFor(store);
-  if (!scan || scan.status !== 'done' || !filingHere() || !editingHere(store) || busyFiling(scan)) return Promise.resolve(null);
-  if (scan.filing && scan.filing.status === 'done' && scan.filing.filedAny) return Promise.resolve(null);
-  const review = reviewFor(store, scan);
+  return scan && scan.status === 'done' && filingHere() && editingHere(store) && !busyFiling(scan) ? scan : null;
+}
+
+/* The refused sections with nothing else holding them, by first page. */
+const againKeys = (store, scan) => (scan.outcomes.size ? rowsOf(store, scan).filter((r) => r.fileAgain).map((r) => r.key) : []);
+
+/*
+  File again (`data-file-again`, WO-5.6), straight from the listener: the refused section `which` (its first page), or
+  'all' of them, in a run of its own. The tap is the confirmation: she confirmed it once, and its row says what is
+  sent where. Only what is asked for is sent, whatever else is confirmed.
+*/
+export function fileAgain(store, which, deps = {}) {
+  const scan = canFile(store);
+  if (!scan) return Promise.resolve(null);
+  const keys = new Set(which === 'all' ? againKeys(store, scan) : [Number(which)]);
+  const rest = new Map([...scan.outcomes].filter(([k, o]) => !(keys.has(k) && o.kind === 'refused')));
+  return startFiling(store, scan, reviewFor(store, scan, rest), keys, deps, true);
+}
+
+/*
+  Pick this folder… (`data-file-pick-folder`, WO-5.6), straight from the listener: the Picker opens before any await.
+  → { key, studentId, folder: { id, name }, same } for shell.js, which files into the folder at once when it is the one
+  the student has (`same`: nothing to change, and picking it is what gives the app access: DESIGN.md § Direction, the
+  caution), and otherwise shows old → new first (roster.js openPickedFolder()). null when no folder came back, said
+  on the row. Writes nothing.
+*/
+export function pickRefusedFolder(store, key, deps = {}) {
+  const scan = canFile(store);
+  const k = Number(key);
+  const rowNow = () => rowsOf(store, scan).find((r) => r.key === k && r.pickFolder);
+  if (!scan || scan.picking || !rowNow()) return Promise.resolve(null);
+  const { studentId } = scan.outcomes.get(k);
+  scan.picking = true;
+  scan.notice = null;
+  return pickOne(deps).then((out) => {
+    scan.picking = false;
+    /* The year, the scan or the row may have gone while the Picker was open. */
+    if (canFile(store) !== scan || !rowNow()) return null;
+    const words = pickProblemWords(out);
+    scan.notice = words ? { key: k, words } : null;
+    paintFile(store);
+    focusOn(byHook('data-file-pick-folder', k));
+    if (words) announce(words);
+    if (!out.ok || !out.folders.length) return null;
+    const folder = out.folders[0];
+    const student = store.getDoc().students.find((s) => s.id === studentId);
+    return { key: k, studentId, folder, same: student.folderId === folder.id };
+  });
+}
+
+/* Sign in and go on, or Try again (`data-file-resume`, WO-5.6), on a paused run, straight from the listener:
+   file-send.js resumeCheck() asks for a sign-in before any await. The run goes on, or stays paused saying why. */
+export function resumeFiling(store, deps = {}) {
+  const scan = scanFor(store);
+  const p = scan && scan.filing && scan.filing.paused;
+  if (!p || p.asking || !editingHere(store)) return Promise.resolve(null);
+  const asked = resumeCheck(p.why, deps);
+  p.asking = true;
+  p.problem = '';
+  paintSend(store, scan);
+  focusSend();
+  return asked.then((r) => {
+    p.asking = false;
+    if (scan.filing.paused !== p) return null;
+    if (r.ok && scanFor(store) === scan) {
+      scan.filing.paused = null;
+      paintFile(store);
+      announce('Filing goes on.');
+      p.go(true);
+      return scan.filing;
+    }
+    if (!r.ok) {
+      p.problem = resumeProblemWords(r.reason);
+      if (r.reason === 'not_signed_in') p.why = r.reason;
+    }
+    if (scanFor(store) === scan) { paintSend(store, scan); announce(p.problem + ' Filing is still paused.'); }
+    return scan.filing;
+  });
+}
+
+/* Stop filing (`data-file-stop`, WO-5.6): the paused run ends, recorded, and the review can be changed again. */
+export function stopFiling(store) {
+  const scan = scanFor(store);
+  const p = scan && scan.filing && scan.filing.paused;
+  if (!p || p.asking || !editingHere(store)) return false;
+  scan.filing.paused = null;
+  paintSend(store, scan);
+  focusSend();
+  p.go(false);
+  return true;
+}
+
+/* The line under the button: where focus goes when a tap has disabled or replaced the button (A11Y-07). */
+function focusSend(scroll = false) {
+  const line = $(SEND_IDS.line);
+  if (line && typeof line.focus === 'function') line.focus({ preventScroll: !scroll });
+}
+
+/* One run: `review`'s ready sections whose first page is in `keys`. `fromRow` when the button was on a row, which may
+   be a screen away from the block that says how the run is going. */
+function startFiling(store, scan, review, keys, deps, fromRow = false) {
   if (review.problem) return Promise.resolve(null);
-  const sections = review.sections.map((s) => ({ ...s, confirmed: s.status === 'ready' && scan.confirmed.has(s.from) }));
+  const sections = review.sections.map((s) => ({ ...s, confirmed: s.status === 'ready' && !s.outcome && keys.has(s.from) }));
   const n = sections.filter((s) => s.confirmed).length;
   if (!n) return Promise.resolve(null);
   const titles = new Map(review.rows.map((r) => [r.key, r.title]));
   const who = (from) => titles.get(from) || '';
+  const people = new Map(review.rows.map((r) => [r.key, r.person]));
+  const person = (from) => people.get(from) || '';
+  const keep = (answers) => {
+    for (const a of answers) { const o = outcomeOf(a); if (o) scan.outcomes.set(a.from, o); }
+  };
   /* The names the rows show at the tap: a file numbered otherwise is said in the result (WO-5.5). */
   const names = new Map(review.rows.map((r) => [r.key, r.file || '']));
   const key = yearKeyOf(store);
   const here = () => yearKeyOf(store) === key && scanFor(store) === scan;
 
-  scan.filing = { status: 'filing', progress: null };
+  scan.open = null;
+  scan.query = '';
+  scan.notice = null;
+  scan.filing = { status: 'filing', progress: null, paused: null, who };
   const run = runFiling(store, scan, sections, deps, (p) => {
     scan.filing.progress = { ...p, who: who(p.from) };
     if (here()) paintSend(store, scan);
   }, (runId) => {
     scan.filing.runId = runId;
     scan.runs.add(runId);
-  });
+  }, (p) => new Promise((go) => {
+    keep(p.answers);
+    const filed = p.answers.filter((a) => a.status === 'filed').length;
+    scan.filing.paused = { ...p, unsent: p.why === 'network', filed, of: n, asking: false, problem: '', go };
+    if (here()) paintFile(store);
+    const words = pausedWords(scan.filing.paused, who);
+    announce(words.head + ' ' + words.lines.join(' '));
+  }));
   paintFile(store);
-  const line = $(SEND_IDS.line);
-  if (line && typeof line.focus === 'function') line.focus({ preventScroll: true });
+  focusSend(fromRow);
   announce(sendWords(n).replace(/^File/, 'Filing') + '.');
 
   return run.then((res) => {
+    if (res.ok) keep(res.out.sections);
     scan.filing = res.ok
-      ? { status: 'done', result: resultWords(res.out, who, (from) => names.get(from) || ''), filedAny: res.out.filed > 0, out: res.out, runId: res.out.runId }
+      ? { status: 'done', result: resultWords(res.out, who, (from) => names.get(from) || '', person), out: res.out, runId: res.out.runId }
       : { status: 'failed', problem: startProblemWords(res.reason) };
     if (here()) paintFile(store);
     const said = res.ok ? scan.filing.result : null;
@@ -587,16 +726,18 @@ export function fileConfirmed(store, deps = {}) {
   tap) does nothing.
 */
 
-/* The review as it is now, and section `key`'s place in its sections; null when there is nothing to change. */
+/* The review as it is now, and section `key`'s place in its sections; null when there is nothing to change: no such
+   section, a filing going on or paused, or one that is filed or may be (WO-5.6). */
 function current(store, key) {
   const scan = scanFor(store);
-  if (!scan || scan.status !== 'done') return null;
+  if (!scan || scan.status !== 'done' || busyFiling(scan)) return null;
   const review = reviewFor(store, scan);
   if (review.problem) return null;
   const k = Number(key);
   const i = review.split.findIndex((s) => s.from === k);
-  if (i < 0) return null;
-  return { scan, review, i, key: k, row: review.rows.find((r) => r.key === k) };
+  const row = review.rows.find((r) => r.key === k);
+  if (i < 0 || row.locked) return null;
+  return { scan, review, i, key: k, row };
 }
 
 /* The element with `attr` equal to `value`, found by its attribute, never a selector built from it (A11Y-07). */
@@ -616,7 +757,12 @@ function changed(store, scan, next, touched, words) {
   scan.split = next;
   scan.open = null;
   scan.query = '';
-  for (const k of touched) { scan.confirmed.delete(k); scan.chosen.delete(k); }
+  for (const k of touched) {
+    scan.confirmed.delete(k);
+    scan.chosen.delete(k);
+    /* A refusal was of the section as it was. What is filed, or may be, stays so whatever its copies do. */
+    if (scan.outcomes.has(k) && scan.outcomes.get(k).kind === 'refused') scan.outcomes.delete(k);
+  }
   paintFile(store);
   const review = reviewFor(store, scan);
   if (review.problem) { announce(sumProblemWords(review.problem)); return review; }
@@ -739,7 +885,7 @@ export function excludeSection(store, key) {
    section before it. */
 export function notACover(store, key) {
   const at = current(store, key);
-  if (!at || !at.row.coverUnread || at.i < 1) return null;
+  if (!at || !at.row.coverUnread || !at.row.before) return null;
   const before = at.review.split[at.i - 1];
   const next = merge(at.review.split, at.i);
   const review = changed(store, at.scan, next, [before.from, at.key], 'Page ' + at.row.from + ' is not a cover: '

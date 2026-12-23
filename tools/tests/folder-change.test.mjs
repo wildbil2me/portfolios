@@ -469,6 +469,7 @@ await check('nothing in app/core/ writes `folderId` (core-contract.md § 4: "It 
      returned in the section's answer as where the file went. */
   const CORE_EVIDENCE = {
     'core/logic/file-job.js': 'WO-5.2: the student\'s current folder, read from the snapshot at upload time, as uploadPdf()\'s argument and in each answer as evidence of where the file went; the student is never written',
+    'core/logic/after-filing.js': 'WO-5.6: the folder a refused file was sent to, copied from the file job\'s answer, to tell whether the student has another now; the student is never written',
     'core/logic/run-record.js': 'WO-5.4: a filing\'s `folderId` and a run\'s `open` entry\'s, evidence of where a file went (data-model.md § Filings, § Runs), never a lookup; the student is never written',
   };
   const all = files.flatMap((f) => writesIn(readFileSync(f, 'utf8')).map((w) => ({ file: rel(f), line: w.line, text: w.text })));
@@ -578,7 +579,7 @@ await check('the markup, the writing controls, the routes and the service worker
   const shell = code(read('shell/shell.js'));
   assert.match(shell, /target\.closest\('\[data-folder-change\]'\)/);
   assert.match(shell, /openFolderChange\(store, changeFolder, changeFolder\.getAttribute\('data-folder-change'\)\)/);
-  assert.match(shell, /if \(target\.closest\('\[data-folder-one-confirm\]'\)\) \{ afterFolderChange\(confirmFolderOne\(store\)\); return; \}/);
+  assert.match(shell, /if \(target\.closest\('\[data-folder-one-confirm\]'\)\) \{\s*const done = confirmFolderOne\(store\);\s*afterFolderChange\(done\);\s*if \(done && done\.retry !== undefined\) fileAgain\(store, done\.retry\);\s*return;\s*\}/);
   assert.match(shell, /if \(target\.closest\('\[data-folder-one-back\]'\)\) \{ backToFolderField\(\); return; \}/);
   /* The read-only refusal comes before every route (shell.js: `readOnly && target.closest(WRITE_CONTROLS)`). */
   assert.ok(shell.indexOf('if (readOnly && target.closest(WRITE_CONTROLS))') < shell.indexOf("'[data-folder-change]'"));

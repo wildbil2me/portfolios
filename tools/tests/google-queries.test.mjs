@@ -24,6 +24,7 @@ import * as tabs from '../../app/google/list-tabs.js';
 import * as ex from '../../app/google/export-tab.js';
 import * as snap from '../../app/google/snapshots.js';
 import * as up from '../../app/google/upload-pdf.js';
+import * as reach from '../../app/google/reach.js';
 import * as find from '../../app/google/find-filed.js';
 import { fileSections } from '../../app/core/logic/file-job.js';
 
@@ -77,6 +78,7 @@ const SENT = {
   ],
   'find-filed.js': ["cursor ? LIST_URL + '&pageToken=' + enc(cursor) : LIST_URL"],
   'list-tabs.js': ['u', "DOCS_API + encodeURIComponent(docId) + '?includeTabsContent=true'"],
+  'reach.js': ['REACH_URL'],
   'request.js': ['u', 'url'],   // the page's fetch, wrapped; and request() itself, on its caller's address
   'snapshots.js': [
     "DRIVE_API + '?q=' + enc(FOLDER_QUERY) + '&orderBy=createdTime&pageSize=10&fields=' + enc('files(id)')",
@@ -99,6 +101,7 @@ await check('READ: the constants those addresses are made of are exactly these; 
   assert.equal(tabs.DOCS_API, 'https://docs.googleapis.com/v1/documents/');
   assert.equal(snap.UPLOAD_API, 'https://www.googleapis.com/upload/drive/v3/files');
   assert.equal(up.UPLOAD_URL, snap.UPLOAD_API + '?uploadType=multipart&supportsAllDrives=true&fields=id');
+  assert.equal(reach.REACH_URL, 'https://www.googleapis.com/drive/v3/about?fields=kind');
   assert.equal(ex.SWEEP_QUERY, "appProperties has { key='pfTemp' and value='1' }");
   assert.equal(snap.FOLDER_QUERY, "appProperties has { key='pfRole' and value='snapshots' } and mimeType='application/vnd.google-apps.folder' and trashed=false");
   assert.equal(snap.SAME_BYTES_FIELDS, 'files(id,parents,size)');

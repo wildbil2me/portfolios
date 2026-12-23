@@ -151,8 +151,11 @@ const SINKS = [
   //              made by Google for a search that names only the pf tag, sent straight back to Google and
   //              nowhere else, and is in no answer, message or log. The student and the run asked for are matched
   //              in the page. tools/tests/google-queries.test.mjs proves none reaches any query built here.
+  // WO-5.6 added the question Try again asks before a paused filing goes on (google/reach.js), through the same request():
+  //   reach      GET  REACH_URL = https://www.googleapis.com/drive/v3/about?fields=kind
+  //              A CONSTANT, with nothing added: it asks whether Google answers, about nobody and nothing.
   ['google/request.js', '(u, init) => fetch(u, init)',
-    "the page's fetch, wrapped so it keeps its `this`; request() is handed only the addresses listed in the comment above, each a constant Google API base, a Drive or Docs id of the teacher's Doc, its temporary copy, the snapshots folder or a snapshot in Google's own path (which the API requires, and which goes only to Google), and a query naming a tag (and, for find, the SHA-256 of the teacher's exported prompt); WO-5.2's filing upload, the constant UPLOAD_URL and nothing else; and WO-5.3's list of the filed PDFs, the constant LIST_URL and Google's own page cursor. No student's name or id, and no name of the teacher's (a copy's, folder's, snapshot's or filed PDF's name travels in the request body); the token goes only in the Authorization header"],
+    "the page's fetch, wrapped so it keeps its `this`; request() is handed only the addresses listed in the comment above, each a constant Google API base, a Drive or Docs id of the teacher's Doc, its temporary copy, the snapshots folder or a snapshot in Google's own path (which the API requires, and which goes only to Google), and a query naming a tag (and, for find, the SHA-256 of the teacher's exported prompt); WO-5.2's filing upload, the constant UPLOAD_URL and nothing else; and WO-5.3's list of the filed PDFs, the constant LIST_URL and Google's own page cursor; and WO-5.6's constant REACH_URL. No student's name or id, and no name of the teacher's (a copy's, folder's, snapshot's or filed PDF's name travels in the request body); the token goes only in the Authorization header"],
   // WO-3.12: Open to print (shell/print-confirm.js openPdf())
   ['shell/print-confirm.js', "window.open(url, '_blank')",
     "Open to print: the class PDF in a new tab from its blob: address, made by URL.createObjectURL() from bytes already in the page. A blob: address is the page's origin and a random id, never sent to any server and never logged by the host; it carries no name, id or token, and no part of it is built from one. The PDF it shows holds the students' names, which is the point of printing, and never leaves this browser"],
@@ -234,6 +237,15 @@ check('the filed PDFs\' list (google/find-filed.js): its search is the constant 
   const src = code(readFileSync(join(APP, 'google', 'find-filed.js'), 'utf8'));
   assert.equal([...src.matchAll(/\brequest\s*\(/g)].length, 1, 'one request() call');
   assert.ok(src.includes("cursor ? LIST_URL + '&pageToken=' + enc(cursor) : LIST_URL)"), 'its address');
+});
+
+/* WO-5.6: whether Google answers at all, asked at a constant address. */
+const { REACH_URL } = await import('../../app/google/reach.js');
+check('Try again\'s question (google/reach.js): its one address is the constant REACH_URL', () => {
+  assert.equal(REACH_URL, 'https://www.googleapis.com/drive/v3/about?fields=kind');
+  const src = code(readFileSync(join(APP, 'google', 'reach.js'), 'utf8'));
+  assert.equal([...src.matchAll(/\brequest\s*\(/g)].length, 1, 'one request() call');
+  assert.ok(src.includes("'GET', REACH_URL);"), 'its address, as it is');
 });
 
 check('the sink grep sees what it is for (fixtures, not the repo)', () => {

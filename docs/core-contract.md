@@ -210,6 +210,17 @@ the core. It is shared, but it is not core, because it holds a token and talks t
   `save_failed`, `record_closed` or `record_unreadable`. On `upload_refused` Google's status is
   `googleStatus`.
 
+  *As built (WO-5.6):* the file job is handed two more things, both optional. `ctx.onPause({ why, runId, from, to,
+  left, answers })` is called when the run pauses, on `not_signed_in` or `network`, and answers a promise: `true`
+  goes on with the same run, anything else ends it, and without it a pause is a stop. The shell must ask for the
+  sign-in inside the teacher's tap, before it answers. `ctx.earlierRuns` is the ids of the runs that have already
+  filed from this reading of the scan: a section one of them filed, or may have, is refused as `already_filed` or
+  `may_be_filed`, never sent twice. `upload_refused` may carry `googleReason`, Google's own word (`detail` in the
+  adapter's answer), because a 403 may be a full Drive and not the folder. `core/logic/after-filing.js` lays what
+  became of each section over the review's judgement, and says which may be filed again and for which another folder
+  may help. `app/google/reach.js` `createReachGoogle({ token, fetch, onTokenRefused })` asks whether Google answers
+  at all, with no student in it: the shell asks it before a run paused for no answer goes on.
+
   *As built (WO-5.3):* every upload carries five `appProperties`, `core/logic/filed-tags.js` `filedTags()`:
   `pf: "1"`, `studentId`, `assignmentId`, `runId` and `pages` (`"7-12"`, the scan's range, inclusive). The run's
   id is made once a run from `ctx.newId('rn')` (§ 2f) and is in `fileSections()`'s answer as `runId`.
@@ -235,7 +246,7 @@ core writes itself through `store.update`, so the two shells cannot record a pri
 | **Print** | One PDF (bytes) for the class, a preflight result per student (decoded ✓ / failed, in its rectangle ✓ / not), and the expected page count per student | One **print** record, written only when the teacher confirms printing, not when the PDF is generated. A reprint writes another. |
 | **Split** | Sections: ready or unresolved, each with page range, student, assignment, flags and page count; plus the arithmetic (ready + unresolved = scanned) | Nothing. A split is a proposal (rubricPrint §6). |
 | **Review** | The sections after each move, merge, split or assignment, with the arithmetic recomputed | Nothing |
-| **File** | Per section: filed (file id, name) or refused (why, which student); a run summary | One **run** record at the start, completed at the end, also on a run that files nothing. One **filing** per uploaded file, written as each upload lands, so a dropped connection loses nothing already filed. |
+| **File** | Per section: filed (file id, name) or refused (why, which student); a run summary | One **run** record at the start, completed at the end, also on a run that files nothing. One **filing** per uploaded file, written as each upload lands, so a dropped connection loses nothing already filed. A pause goes on in the same run; a section filed again after the run ended is a new run (data-model.md § Runs). |
 | **Make-up list, assignment totals** | Derived on demand from prints and filings | Nothing |
 
 Record shapes are in [data-model.md](data-model.md).

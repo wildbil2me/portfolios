@@ -40,6 +40,12 @@
                            the shell binds core/pdf/section-pdf.js to the libraries it loaded and to the
                            scan, and hands in the function
                onProgress  optional, ({ n, of, from, to }) before each upload: the n-th upload of `of`
+               onPause     optional, ({ why, runId, from, to, left, answers }) → Promise<boolean>: the run has
+                           PAUSED (below). true goes on, anything else ends the run. Without it a pause is a
+                           stop. `left` is how many confirmed sections are still to be sent, `answers` what
+                           became of every section so far, as in the final answer
+               earlierRuns optional, the ids of the runs that have already filed from THIS reading of the scan:
+                           a section one of them filed, or may have, is refused, never sent twice
 
     → { runId, sections: [ … one per section handed in, in the same order … ], filed, refused, stopped,
         recorded, totals }
@@ -51,7 +57,8 @@
                   filing is not on disk
       refused   { status: 'refused', from, to, pages: [from, to], why, … } with studentId and
                 assignmentId when the section has a code, `reason` (the review's) on an unresolved one,
-                `googleStatus` (403, 404, 503…) on upload_refused, `unsure: true` when the file may be in the folder
+                `googleStatus` (403, 404, 503…) on upload_refused, with `googleReason`, Google's own word for
+                it, when it gave one, `unsure: true` when the file may be in the folder
                 all the same, and `name` and `folderId` once they were known
       filed, refused   the two counts
       stopped   '' when every confirmed section was tried; else what stopped the run: one of the whys
@@ -75,10 +82,26 @@
                         STOPS here
     upload_error        the adapter threw (a bug): the upload's outcome is unknown, and the run STOPS
     not_attempted       a confirmed section after the run stopped: nothing uploaded
+    already_filed       one of ctx.earlierRuns filed it: nothing uploaded
+    may_be_filed        an upload of one of ctx.earlierRuns may have landed: nothing uploaded
 
-  A run stops on the three that will fail for everyone or leave an upload unknown, so a refused sign-in
-  is one line and not thirty. Pausing, signing in and going on is WO-5.6; retries and resume are WO-5.6
-  and WO-5.8.
+  ── GOING ON, PAUSING, STOPPING ── (WO-5.6)
+
+  The run GOES ON after every refusal that is one section's own: upload_refused, no_folder, pdf_failed. It
+  PAUSES on the two that will fail for everyone, so a refused sign-in is one line and not thirty, and waits for
+  ctx.onPause(), for as long as that takes (nothing here is on a timer). It is the SAME RUN when it goes on.
+    not_signed_in   Google made no file, so the section's `open` entry is removed before the pause, and it is
+                    THE FIRST ONE SENT when the run goes on. If the run is ended instead, it is in `refused`
+    network         that upload may have landed, so the section stays in `open` and is NOT SENT AGAIN: the run
+                    goes on with the next one. WO-5.7 asks Drive about it. With no section left there is
+                    nothing to pause for, and the run ends
+  A run paused and never answered (the page closed) is on disk as any run cut short is: "filing", its filings,
+  and in `open` only what may have landed. After a pause everything is read afresh, as before each upload: the
+  folder, the name, and whether this run may still write.
+  It STOPS on upload_error, and on the record's own stops, below.
+
+  A SECTION FILED AGAIN LATER is a NEW RUN of the whole scan with that section alone confirmed, never an edit to
+  a run that has ended (data-model.md § Runs). ctx.earlierRuns keeps the two from filing one section twice.
 
   ── THE RECORD ── (WO-5.4; what each write holds is run-record.js's)
 
@@ -136,17 +159,19 @@ import { filedTags } from './filed-tags.js';
 import { tally } from './tally.js';
 import {
   RUN_ID_PREFIX, FILING_ID_PREFIX, hasRun, blockProblem, startRun, openUpload, recordFiling, refuseUpload,
-  closeUpload, finishRun, openUploads,
+  closeUpload, finishRun, openUploads, earlierOutcome,
 } from './run-record.js';
 
 export const FILE_REFUSALS = Object.freeze(['unresolved', 'not_confirmed', 'unknown_student', 'unknown_assignment',
-  'no_folder', 'pdf_failed', 'upload_refused', 'not_signed_in', 'network', 'upload_error', 'not_attempted']);
+  'no_folder', 'pdf_failed', 'upload_refused', 'not_signed_in', 'network', 'upload_error', 'not_attempted',
+  'already_filed', 'may_be_filed']);
 
 /* What stops a run that is the record's doing, not an upload's. */
 export const RECORD_STOPS = Object.freeze(['save_failed', 'record_closed', 'record_unreadable']);
 
-/* The adapter's answers that stop the run. */
+/* The adapter's answers that stop the run, and the two of them that pause it when the shell can answer a pause. */
 const STOPS = new Set(['not_signed_in', 'network', 'upload_error']);
+const PAUSES = new Set(['not_signed_in', 'network']);
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -231,8 +256,16 @@ export async function fileSections(sections, ctx) {
     if (!isObject(s) || !Number.isInteger(s.from) || !Number.isInteger(s.to)) throw new TypeError(`fileSections: section ${i + 1} has no page range`);
   });
 
-  /* Only a section the review judged ready, with a code, and the teacher confirmed, is filed. */
-  const willFile = (s) => s.status === 'ready' && s.confirmed === true && isObject(s.code) && s.excluded !== true;
+  /* What an earlier run of this scan did with a section: 'already_filed', 'may_be_filed' or ''. Read once, before
+     this run writes anything. */
+  const earlier = new Map();
+  if (Array.isArray(ctx.earlierRuns) && ctx.earlierRuns.length) {
+    let was = null;
+    try { was = ctx.store.read(); } catch { /* no year open: the first save below answers */ }
+    for (const s of sections) earlier.set(s, earlierOutcome(was, s, ctx.earlierRuns));
+  }
+  /* Only a section the review judged ready, with a code, and the teacher confirmed, is filed, and only once. */
+  const willFile = (s) => s.status === 'ready' && s.confirmed === true && isObject(s.code) && s.excluded !== true && !earlier.get(s);
   const of = sections.filter(willFile).length;
 
   const runId = ctx.newId(RUN_ID_PREFIX);
@@ -265,6 +298,14 @@ export async function fileSections(sections, ctx) {
     const folderId = typeof student.folderId === 'string' && student.folderId ? student.folderId : null;
     return folderId ? { name, folderId } : { why: 'no_folder', name };
   }
+  const leftFrom = (i) => sections.slice(i).filter(willFile).length;
+  /* The run paused at section i: does it go on? */
+  async function goesOn(why, i) {
+    if (typeof ctx.onPause !== 'function') return false;
+    const { from, to } = sections[i];
+    const left = leftFrom(why === 'network' ? i + 1 : i);
+    return (await ctx.onPause({ why, runId, from, to, left, answers: answers.map((a) => ({ ...a })) })) === true;
+  }
   const refusedAt = (s, to) => refusal(s, to.why, to.name ? { name: to.name } : {});
 
   /* 1. The run, before anything else. */
@@ -279,7 +320,7 @@ export async function fileSections(sections, ctx) {
   for (let i = 0; i < sections.length; i++) {
     const s = sections[i];
     if (!willFile(s)) {
-      answers.push(s.status === 'ready' && s.excluded !== true && isObject(s.code)
+      answers.push(earlier.get(s) ? refusal(s, earlier.get(s)) : s.status === 'ready' && s.excluded !== true && isObject(s.code)
         ? refusal(s, 'not_confirmed')
         : refusal(s, 'unresolved', typeof s.reason === 'string' ? { reason: s.reason } : s.excluded === true ? { reason: 'excluded' } : {}));
       continue;
@@ -340,9 +381,20 @@ export async function fileSections(sections, ctx) {
     /* A yes with no file id says the upload happened and not which file: as uncertain as no answer. */
     const why = up && up.ok ? 'network' : up && FILE_REFUSALS.includes(up.reason) ? up.reason : 'upload_refused';
     const status = why === 'upload_refused' && up && Number.isInteger(up.status) ? up.status : undefined;
+    const said = why === 'upload_refused' && up && typeof up.detail === 'string' && up.detail ? { googleReason: up.detail } : {};
     const unsure = isUnsure(why, status);
-    answers.push(refusal(s, why, { name, folderId, ...(status === undefined ? {} : { googleStatus: status }), ...(unsure ? { unsure } : {}) }));
-    if (STOPS.has(why)) stopped = why;
+    const answer = refusal(s, why, { name, folderId, ...(status === undefined ? {} : { googleStatus: status }), ...said, ...(unsure ? { unsure } : {}) });
+    if (why === 'not_signed_in' && typeof ctx.onPause === 'function') {
+      /* Certainly no file: its entry goes before the wait, so a page closed while paused leaves nothing unknown. */
+      stopped = (await record.save((b) => closeUpload(b, runId, pages))).stop;
+      if (!stopped && await goesOn(why, i)) { tried.delete(i); n--; i--; continue; }   // the same section, first
+      answers.push(answer);
+      stopped = stopped || why;
+    } else {
+      answers.push(answer);
+      if (unsure && PAUSES.has(why) && leftFrom(i + 1) && await goesOn(why, i)) continue;
+      if (STOPS.has(why)) stopped = why;
+    }
     if (unsure) continue;   // its entry stays in `open`: nobody can say yet that no file was made
     const kept = await record.save((b) => refuseUpload(b, runId, { studentId, assignmentId, pages, why, status }));
     stopped = stopped || kept.stop;

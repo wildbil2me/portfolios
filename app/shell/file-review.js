@@ -41,6 +41,16 @@
   search are that assignment's. The choice is the teacher's, held in the page (file.js), never written. A
   section with its own code, and every section of a scan of one assignment, is as WO-4.8 made it.
 
+  ── AFTER FILING (WO-5.6) ──
+
+  What filing did with a section is laid over its judgement by the core (core/logic/after-filing.js), in reviewOf(),
+  so the rows and the sum still come from one call. A FILED row says ✓ Filed and offers nothing: its pages are in
+  the folder. One that MAY BE FILED is held, says so, and offers nothing either: sending it again could file it
+  twice. A REFUSED one is held with Google's answer and stays changeable like any held row, with File again (that
+  section alone, to the folder the student has now) and, when picking a folder could mend it, Pick this folder….
+  Those two write, so unlike every other button here they are on edit-strip.js's WRITE_CONTROLS. While a filing
+  runs or is paused every row's buttons are disabled: what was confirmed at the tap is what is being filed.
+
   ── WRITES NOTHING ──
 
   It reads the open year's document and never writes it, the store or anything else: a split is a
@@ -106,6 +116,7 @@ import { splitPages } from '../core/logic/split.js';
 import { looksBlank, labelBlanks } from '../core/logic/blank.js';
 import { judge, assignmentFor, assignmentsIn, missingFrom } from '../core/logic/review.js';
 import { fileName, suffixesFor } from '../core/logic/naming.js';
+import { afterFiling, mayFileAgain, folderMayHelp, TOO_FAST } from '../core/logic/after-filing.js';
 import { openUploads, recordedAs } from '../core/logic/run-record.js';
 import { tally } from '../core/logic/tally.js';
 
@@ -187,12 +198,14 @@ export function judgeScan(pages, doc, split = null) {
   `ownRuns` is the ids of the runs that filed THIS scan (WO-5.4) and `goingRun` the one filing it now, or '': a
   section one of them has filed, or is sending, shows the name its FILE got, read from the record (WO-5.5),
   so a row never contradicts the folder.
+  `outcomes` is what filing left on this scan's sections (WO-5.6), a Map by first page of after-filing.js
+  outcomeOf()'s, or null.
   → { split, sections, rows, sum: { scanned, ready, unresolved } | null, problem: '' | words }
      `split` the sections judged, unjudged (what review.js's changes take); `sections` judged
 */
-export function reviewOf(pages, doc, split = null, ownRuns = null, goingRun = '') {
+export function reviewOf(pages, doc, split = null, ownRuns = null, goingRun = '', outcomes = null) {
   const base = split || splitScan(pages);
-  const sections = judgeScan(pages, doc, base);
+  const sections = afterFiling(judgeScan(pages, doc, base), outcomes, rosterSnapshot(doc));
   const rows = reviewRows(sections, doc, ownRuns, goingRun);
   try {
     return { split: base, sections, rows, sum: tally(sections, pages.length), problem: '' };
@@ -229,12 +242,48 @@ export function classNameFor(doc, studentId, assignmentId) {
   return on ? text(on.name) : '';
 }
 
+/* The name as a sentence says it: 'Joy Adeyemi'. */
+const spokenName = (s) => [text(s.first).trim(), text(s.last).trim()].filter(Boolean).join(' ');
+
+/* Google's answer to a refused upload, for whoever has to look it up: '403 insufficientFilePermissions'. */
+const answerWords = (o) => (o.googleStatus ? ' (Google’s answer: ' + o.googleStatus + (o.googleReason ? ' ' + o.googleReason : '') + ')' : '');
+
+/*
+  Why a section was refused (WO-5.6), in one or two sentences, for its row and for the result under the button. `o` is
+  after-filing.js outcomeOf()'s, or file-job.js's answer, which has the same fields; `person` 'Joy Adeyemi', or ''. It
+  says what Google said and what can be done, and guesses no cause it was not told.
+*/
+export function refusedWords(o, person) {
+  const whose = person ? person + '’s' : 'the student’s';
+  const Whose = whose.charAt(0).toUpperCase() + whose.slice(1);
+  if (o.why === 'pdf_failed') return Whose + ' pages could not be copied into a PDF, so nothing was sent.';
+  const answer = answerWords(o);
+  if (o.googleReason === 'storageQuotaExceeded') {
+    return 'Google did not take ' + whose + ' file: it says this account’s storage is full' + answer + '. Free up space, then file it again.';
+  }
+  if (o.googleStatus === 429 || TOO_FAST.includes(o.googleReason)) {
+    return 'Google did not take ' + whose + ' file: it says too much is being sent just now' + answer + '. Wait a while, then file it again.';
+  }
+  if (folderMayHelp({ kind: 'refused', ...o })) {
+    return Whose + ' folder refused the file' + answer + '. ' + (o.googleStatus === 404
+      ? 'It may have been deleted, or this Google account may not be able to open it.'
+      : 'This Google account may not be able to add files to it.');
+  }
+  return 'Google did not take ' + whose + ' file' + answer + '. Nothing was put in the folder.';
+}
+
 const personName = (s) => [text(s.last).trim(), text(s.first).trim()].filter(Boolean).join(', ');
 
 /* The firm flags: every reason a section is held. `s` is the section, `who` the student's name or ''. */
-function reasonWords(reason, s, who) {
+function reasonWords(reason, s, who, person) {
   const first = s.from;
   switch (reason) {
+    case 'upload_refused':
+    case 'pdf_failed':
+      return { badge: 'Refused', text: 'Held: ' + refusedWords(s.outcome, person) };
+    case 'may_be_filed':
+      return { badge: 'May be filed', text: 'Held: this file was sent, and Google ' + (s.outcome.googleStatus ? 'failed while taking it (' + s.outcome.googleStatus + ')' : 'gave no answer')
+        + ', so it may or may not be in ' + (person ? person + '’s' : 'the') + ' folder. Look there. If it is not, choose the scan again and confirm only this section.' };
     case 'leading_pages':
       return { badge: 'No cover', text: 'Held: these pages come before the first cover sheet in the scan, so they are nobody’s yet.' };
     case 'unknown_format':
@@ -304,6 +353,9 @@ export function recordedWords(as) {
   return as.landed ? 'Filed under this name' : 'Sent under this name, and not recorded as filed yet';
 }
 
+/* A section whose pages are in the folder, or may be: not to be changed or sent again (WO-5.6). */
+const isLocked = (s) => !!(s.outcome && s.outcome.kind !== 'refused');
+
 /* A list of names as a sentence: 'A', 'A and B', 'A, B and C'. */
 function nameList(names) {
   if (names.length <= 1) return names.join('');
@@ -316,7 +368,9 @@ function nameList(names) {
   One row per section, in the review's order (the header). `sections` is judgeScan()'s answer, `ownRuns` and
   `goingRun` reviewOf()'s.
   → [{ key, from, to, pages, status, ready, title, line, file, fileWhy, flags: [{ firm, badge, text }],
-       perPage, blanks, group, sort }]
+       perPage, blanks, group, sort, filed, locked, person, fileAgain, pickFolder }]
+     filed    in the folder already (WO-5.6); locked  filed, or may be: nothing on the row can be changed
+     fileAgain, pickFolder   what a refused row offers
      fileWhy  why the file name carries a suffix (suffixWords()), that the file has it (recordedWords()), or ''
      group    the assignment and class the row is grouped under in a mixed scan (WO-4.9):
               { assignmentId, assignment, className }, the assignment's id and title and the class's
@@ -339,6 +393,7 @@ export function reviewRows(sections, doc, ownRuns = null, goingRun = '') {
     const assignmentTitle = s.code && titles.has(s.code.assignmentId) ? titles.get(s.code.assignmentId) : '';
     const className = student ? classNameFor(doc, student.id, s.code.assignmentId) : '';
     const excluded = s.excluded === true;
+    const locked = isLocked(s);
     /* What the section is when nobody's code is on it. An excluded one is named for whose it was, or
        for what it was before it was excluded, so the row still says which pages these are. */
     const kind = excluded ? (s.code ? '' : 'excluded') : s.reason;
@@ -367,12 +422,13 @@ export function reviewRows(sections, doc, ownRuns = null, goingRun = '') {
     let fileWhy = '';
     if (student && assignmentTitle && !excluded) {
       const n = numbers[index];
-      const as = named.get(s);
+      /* One that is filed, or may be, keeps the name it was sent under, whatever the record holds by now. */
+      const as = named.get(s) || (locked && s.outcome.name ? { name: s.outcome.name, landed: s.outcome.kind === 'filed' } : null);
       try { file = as ? as.name : fileName(student, { title: assignmentTitle }, n ? n.suffix : ''); } catch { file = null; }
       if (file) fileWhy = as ? recordedWords(as) : suffixWords(n);
     }
 
-    const flags = s.reasons.map((r) => ({ firm: true, ...reasonWords(r, s, who) }));
+    const flags = s.reasons.map((r) => ({ firm: true, ...reasonWords(r, s, who, student ? spokenName(student) : '') }));
     const missing = (s.swallowed || []).map((id) => (students.get(id) ? personName(students.get(id)) : id) || id);
     for (const f of s.flags) flags.push({ firm: false, ...softWords(f, s, nameList(missing), mixed) });
 
@@ -384,7 +440,11 @@ export function reviewRows(sections, doc, ownRuns = null, goingRun = '') {
       /* WO-4.14: held as one of a duplicate pair (Both are theirs), or kept as theirs by the teacher (Hold again). */
       duplicate: !excluded && s.reasons.includes('duplicate_code'), keptBoth: s.keptBoth === true,
       coverUnread: !excluded && s.reason === 'cover_unread',
-      before: index > 0 ? { from: sections[index - 1].from, to: sections[index - 1].to } : null,
+      filed: !!(s.outcome && s.outcome.kind === 'filed'), locked, person: student ? spokenName(student) : '',
+      fileAgain: mayFileAgain(s), pickFolder: mayFileAgain(s) && folderMayHelp(s.outcome),
+      /* A cover's pages cannot join a section already filed (WO-5.6). */
+      beforeFiled: index > 0 && isLocked(sections[index - 1]),
+      before: index > 0 && !isLocked(sections[index - 1]) ? { from: sections[index - 1].from, to: sections[index - 1].to } : null,
       perPage: (s.perPage || []).map((p) => ({ page: p.page, blank: !!p.blank })),
       group: s.code ? { assignmentId: s.code.assignmentId, assignment: assignmentTitle, className } : null,
       sort: { assignment: assignmentTitle, className, last: student ? text(student.last) : '', first: student ? text(student.first) : '' },
@@ -513,13 +573,15 @@ export function assignChoices(split, index, doc, query, fallback, chosen = null)
   The review's counts. `sum` is tally()'s (WO-4.6): the PAGES, ready + unresolved = scanned, which the
   tiles and the sum line show, every figure in them a page. `ready` and `held` count SECTIONS, and are
   only ever said as sections, in words (reviewStatusWords()), so the two are never side by side as bare
-  numbers to be confused. The shell counts no page itself: the sums are the core's.
-  → { scanned, pagesReady, pagesUnresolved, ready, held, blanks }
+  numbers to be confused. The shell counts no page itself: the sums are the core's. `filed` counts the sections
+  filed from this scan (WO-5.6), which are not in `ready`, since nothing is left to confirm; their pages are in
+  `pagesReady`.
+  → { scanned, pagesReady, pagesUnresolved, ready, held, filed, blanks }
 */
 export function reviewCounts(rows, sum) {
-  let ready = 0, held = 0, blanks = 0;
-  for (const r of rows) { if (r.ready) ready++; else held++; blanks += r.blanks; }
-  return { scanned: sum.scanned, pagesReady: sum.ready, pagesUnresolved: sum.unresolved, ready, held, blanks };
+  let ready = 0, held = 0, filed = 0, blanks = 0;
+  for (const r of rows) { if (r.filed) filed++; else if (r.ready) ready++; else held++; blanks += r.blanks; }
+  return { scanned: sum.scanned, pagesReady: sum.ready, pagesUnresolved: sum.unresolved, ready, held, filed, blanks };
 }
 
 /* The arithmetic as the screen says it (WO-4.6): '64 pages ready + 6 unresolved = 70 scanned'. */
@@ -783,6 +845,9 @@ function assignPanel(row, ui) {
     other.setAttribute('aria-expanded', searching ? 'true' : 'false');
     tail.append(other);
   }
+  if (row.coverUnread && row.beforeFiled) {
+    tail.append(el('span', 'field-hint', 'These pages cannot join the section before: it has been sent to Drive.'));
+  }
   if (row.coverUnread && row.before) {
     tail.append(action('Not a cover', 'data-review-not-cover', row.key, row));
     tail.append(el('span', 'field-hint', 'Not a cover: these pages join the section before, ' + rangeWords(row.before.from, row.before.to).toLowerCase() + '.'));
@@ -824,10 +889,17 @@ function sectionRow(row, confirmed, thumbs, ui) {
   }
   node.append(main);
 
-  node.append(row.ready ? badge('ok', '✓', 'Ready') : row.excluded ? badge('neutral', '–', 'Excluded') : badge('bad', '✕', 'Held'));
+  node.append(row.filed ? badge('ok', '✓', 'Filed') : row.ready ? badge('ok', '✓', 'Ready') : row.excluded ? badge('neutral', '–', 'Excluded') : badge('bad', '✕', 'Held'));
 
   const open = ui && ui.open && ui.open.key === row.key ? ui.open.mode : '';
   const actions = el('div', 'row-actions');
+  if (row.locked) {
+    /* Filed, or it may be: nothing here changes it (WO-5.6). */
+    node.append(thumbStrip(row, thumbs, false));
+    return node;
+  }
+  if (row.pickFolder) actions.append(filingAction('Pick this folder…', 'data-file-pick-folder', row, ui));
+  if (row.fileAgain) actions.append(filingAction('File again', 'data-file-again', row, ui));
   if (row.pages > 1) {
     const split = action('Split…', 'data-review-split-open', row.key, row);
     split.setAttribute('aria-expanded', open === 'split' ? 'true' : 'false');
@@ -851,12 +923,39 @@ function sectionRow(row, confirmed, thumbs, ui) {
     actions.append(t);
   }
   node.append(actions);
+  if (row.pickFolder) {
+    const hint = el('p', 'pf-tab-status review-split-hint', 'Pick this folder… opens Google’s file picker: choose '
+      + (row.person ? row.person + '’s' : 'the student’s') + ' folder, the same one or a new one, and these pages are filed there. File again tries the folder as it is.');
+    node.append(hint);
+  }
+  if (ui && ui.notice && ui.notice.key === row.key) {
+    const note = el('div', 'pf-callout pf-callout-caution review-notice');
+    const sign = el('span', 'pf-callout-glyph', '⚠');
+    sign.setAttribute('aria-hidden', 'true');
+    note.append(sign, el('p', '', ui.notice.words));
+    node.append(note);
+  }
   if (open === 'split') {
     node.append(el('p', 'pf-tab-status review-split-hint', 'Tap the page a new section starts at. The pages from it to the end of this section become a section of their own, held until you assign it.'));
   }
   node.append(thumbStrip(row, thumbs, open === 'split'));
   if (ui && (row.coverUnread || (open === 'assign' && !row.ready))) node.append(assignPanel(row, ui));
   return node;
+}
+
+/* A refused row's button that files (WO-5.6): disabled in a read-only window, as File N confirmed sections is. */
+function filingAction(words, hook, row, ui) {
+  const b = action(words, hook, row.key, row);
+  b.disabled = !!(ui && ui.readOnly);
+  return b;
+}
+
+/* Every control in `node`, disabled in place (BTN-03). */
+function disableAll(node) {
+  for (const k of Array.from(node.children || [])) {
+    if (/^(button|input)$/i.test(k.tagName)) k.disabled = true;
+    disableAll(k);
+  }
 }
 
 function stat(value, label) {
@@ -870,7 +969,9 @@ function stat(value, label) {
   `ids` names the elements (file.js owns them); `confirmed` is the set of confirmed keys; `thumbs` the
   page → canvas map; `ui` (WO-4.8) { open, query, crops, panels }: which row has Split… or Assign… open
   ({ key, mode: 'split' | 'assign' } or null), what is typed in its search, the name-block crops by page and
-  each held row's choices (assignChoices()) by key. → nothing; draws only.
+  each held row's choices (assignChoices()) by key; and (WO-5.6) `locked`, true while this scan is being filed or
+  its filing is paused, when nothing in the review can be changed, `readOnly`, and `notice`, { key, words } or null, what
+  the last Pick this folder… came to on its row. → nothing; draws only.
 */
 export function paintReview(ids, rows, counts, confirmed, thumbs, ui = null) {
   const $ = (id) => document.getElementById(id);
@@ -885,13 +986,14 @@ export function paintReview(ids, rows, counts, confirmed, thumbs, ui = null) {
       stat(counts.pagesUnresolved, pages(counts.pagesUnresolved, 'unresolved')),
       stat(counts.scanned, pages(counts.scanned, 'scanned')), stat(counts.blanks, 'Blank, kept'));
   }
-  const ready = rows.filter((r) => r.ready);
+  const locked = !!(ui && ui.locked);
+  const ready = rows.filter((r) => r.ready && !r.filed);
   const done = ready.reduce((n, r) => n + (confirmed.has(r.key) ? 1 : 0), 0);
   const status = $(ids.status);
   if (status) status.textContent = reviewStatusWords(counts, done);
   const all = $(ids.all);
   if (all) {
-    all.disabled = !ready.length || done === ready.length;
+    all.disabled = locked || !ready.length || done === ready.length;
     all.textContent = 'Confirm all ready';
   }
   const list = $(ids.list);
@@ -932,6 +1034,7 @@ export function paintReview(ids, rows, counts, confirmed, thumbs, ui = null) {
         list.append(node);
       }
     }
+    if (locked) disableAll(list);
   }
 }
 
@@ -954,6 +1057,7 @@ export function reviewStatusWords(counts, done) {
   const held = counts.held
     ? plural(counts.held, 'section is', 'sections are') + ' held, first below: each says why. '
     : 'Nothing is held. ';
-  if (!counts.ready) return held + 'No section is ready to confirm.';
-  return held + plural(counts.ready, 'section is', 'sections are') + ' ready; ' + done + ' of ' + counts.ready + ' confirmed.';
+  const filed = counts.filed ? plural(counts.filed, 'section is', 'sections are') + ' filed. ' : '';
+  if (!counts.ready) return held + filed + (filed ? 'Nothing else is ready to confirm.' : 'No section is ready to confirm.');
+  return held + filed + plural(counts.ready, 'section is', 'sections are') + ' ready; ' + done + ' of ' + counts.ready + ' confirmed.';
 }

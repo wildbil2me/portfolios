@@ -990,21 +990,22 @@ await check('file.js and file-review.js write nothing and send nothing themselve
     assert.ok(!/\.update\s*\(|\bfetch\s*\(|indexedDB|localStorage|sessionStorage|\.(?:src|href)\s*=|innerHTML/.test(src), f + ' writes or sends');
   }
   assert.deepEqual([...code(read('shell/file.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/review.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-review.js', './file-send.js', './libs.js', './live-region.js']);
+    ['../core/logic/after-filing.js', '../core/logic/review.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-review.js', './file-send.js', './libs.js', './live-region.js']);
   /* The one file that sends: the token (auth.js), the upload (google/upload-pdf.js), the file job and the
      section PDF (the core), the run's id (ids.js, WO-5.3), and since WO-5.4 what the record needs: the runs cut
      short (the core), the scan's SHA-256 (snapshots.js sha256Hex() and nothing else of it), the clock and a
-     date's words. Nothing else from Google: no picker, no export, no snapshot kept. */
+     date's words. WO-5.6: the question Try again asks (reach.js), and Google's Picker for one folder, after a refusal.
+     Nothing else from Google: no export, no snapshot kept. */
   assert.deepEqual([...code(read('shell/file-send.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/file-job.js', '../core/logic/run-record.js', '../core/pdf/section-pdf.js', '../google/snapshots.js', '../google/upload-pdf.js',
-      './auth.js', './backup-file.js', './file-review.js', './google-config.js', './ids.js', './libs.js', './year-document.js']);
+    ['../core/logic/file-job.js', '../core/logic/run-record.js', '../core/pdf/section-pdf.js', '../google/reach.js', '../google/snapshots.js', '../google/upload-pdf.js',
+      './auth.js', './backup-file.js', './file-review.js', './google-config.js', './ids.js', './libs.js', './picker.js', './year-document.js']);
   const send = code(read('shell/file-send.js'));
   assert.ok(/import \{ sha256Hex \} from '\.\.\/google\/snapshots\.js'/.test(send));
   assert.ok(!/\bfetch\s*\(|indexedDB|localStorage|sessionStorage|\.(?:src|href)\s*=|innerHTML/.test(send), 'file-send.js builds no address itself');
   /* Its one write is the core's, passed on in recordStore() (WO-5.4). */
   assert.deepEqual(send.match(/[\w.]*\.update\s*\(/g), ['store.core.update(']);
   assert.deepEqual([...code(read('shell/file-review.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/review.js', '../core/logic/run-record.js', '../core/logic/split.js', '../core/logic/tally.js']);
+    ['../core/logic/after-filing.js', '../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/review.js', '../core/logic/run-record.js', '../core/logic/split.js', '../core/logic/tally.js']);
 });
 
 await check('the screen\'s markup, hooks and service worker: every id file.js draws into is there once, the hooks are wired, Confirm is not a writing control', () => {
@@ -1018,13 +1019,14 @@ await check('the screen\'s markup, hooks and service worker: every id file.js dr
   const shell = code(read('shell/shell.js'));
   for (const hook of ['data-review-confirm', 'data-review-confirm-all', 'data-scan-file', 'data-scan-drop',
     'data-review-split-open', 'data-review-split', 'data-review-assign-open', 'data-review-pick', 'data-review-choice',
-    'data-review-exclude', 'data-review-not-cover', 'data-review-search', 'data-review-keep-both', 'data-review-hold-both', 'data-file-send']) assert.ok(shell.includes("'[" + hook + "]'") || shell.includes("'" + hook + "'"), hook);
+    'data-review-exclude', 'data-review-not-cover', 'data-review-search', 'data-review-keep-both', 'data-review-hold-both', 'data-file-send',
+    'data-file-again', 'data-file-pick-folder', 'data-file-resume', 'data-file-stop']) assert.ok(shell.includes("'[" + hook + "]'") || shell.includes("'" + hook + "'"), hook);
   assert.ok(/paintFile\(store\)/.test(shell));
   const edit = code(read('shell/edit-strip.js'));
   assert.ok(!/review-|scan-file|scan-drop/.test(edit), 'not on WRITE_CONTROLS: reading and reviewing write nothing (WO-4.8\'s changes included)');
-  assert.ok(/'\[data-file-send\]'/.test(edit), 'filing writes the record, so it is (WO-5.4)');
+  for (const h of ['send', 'again', 'pick-folder', 'resume', 'stop']) assert.ok(edit.includes("'[data-file-" + h + "]'"), h + ': filing writes the record, so it is (WO-5.4, WO-5.6)');
   const sw = read('sw.js');
-  for (const f of ['./shell/file.js', './shell/file-review.js', './core/logic/naming.js', './core/logic/tally.js', './core/logic/review.js', './core/pdf/name-crop.js']) assert.ok(sw.includes("'" + f + "'"), f);
+  for (const f of ['./shell/file.js', './shell/file-review.js', './core/logic/naming.js', './core/logic/tally.js', './core/logic/review.js', './core/logic/after-filing.js', './google/reach.js', './core/pdf/name-crop.js']) assert.ok(sw.includes("'" + f + "'"), f);
   const css = read('shell/shell.css');
   const coarse = css.slice(css.indexOf('@media (pointer: coarse)'), css.indexOf('@media (max-width: 1024px)'));
   assert.ok(/\.scan-file \{ min-height: 44px/.test(coarse) && /\.scan-file::file-selector-button \{ min-height: 44px/.test(coarse), 'the input at 44px on touch');

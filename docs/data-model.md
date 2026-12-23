@@ -145,6 +145,16 @@ Two things are described here:
   describes and WO-5.7 settles it the same way: whoever settles `open` counts the totals again and sets
   `"done"`. A run cut short by a crash, a lost lock or a failed save has no totals: they are counted from its
   filings (`core/logic/run-record.js` `interruptedRuns()`).
+- **A run that pauses and goes on is one run; a section filed again after its run ended is a new one** (WO-5.6,
+  `core/logic/file-job.js`). A pause (a refused sign-in, or no answer from Google) has not ended the run: going on
+  adds to the same one, and it ends once. On disk a paused run looks like any run still going: `"filing"`, its
+  filings, and in `open` only an upload that may have landed, so if the page closes it is shown as cut short, and
+  truly. **A run that has ended is never edited.** A refused section filed later (**Pick this folder…**, **File
+  again**), or the sections left when filing was stopped, are a **new run of the whole scan**: the same `scan`, every
+  section not sent in `unresolved`, usually as `not_confirmed`, which means not confirmed *for this run*. So its
+  `pagesUnresolved` counts pages an earlier run filed. **What a scan came to is therefore its runs together**,
+  joined by `scan.sha256`; `interruptedRuns()` gives the other runs' filings (`others`) and the uploads they left
+  unknown (`doubtful`) beside the run's own. Editing the first run's `refused` would have lost that Google refused.
 - **A run left `"filing"` with entries in `open` is an interrupted run whose open uploads are unknown**:
   each may or may not be in Drive. WO-5.7 settles them against Drive by their tags (`appProperties`).
   `open` is part of the run, the one record already completed in place, so it adds no new kind of edit.
@@ -154,12 +164,13 @@ Two things are described here:
   paper and the scan until the filed copies are checked is a desk rule (ROADMAP § The risk).
 - **Reasons are the core's error names** (`leading_pages`, `unknown_format`, `unreadable_payload`,
   `cover_unread`, `unknown_student`, `unknown_assignment`, `duplicate_code`, `suspicious_length`,
-  `no_folder`, `split_off`, `excluded`, `not_confirmed`, `pdf_failed`, `not_attempted`, `upload_refused`,
-  `not_signed_in`), as in rubricPrint §28. `split_off` (pages the
+  `no_folder`, `split_off`, `excluded`, `not_confirmed`, `pdf_failed`, `not_attempted`, `already_filed`,
+  `may_be_filed`, `upload_refused`, `not_signed_in`), as in rubricPrint §28. `split_off` (pages the
   teacher split off and has not assigned) and `excluded` (pages the teacher excluded, never filed) are the
   review's (`app/core/logic/review.js`, WO-4.8); filing's (`app/core/logic/file-job.js`, WO-5.4) are
   `not_confirmed` (ready, but the teacher did not confirm it), `pdf_failed` (its pages could not be copied into
-  a PDF) and `not_attempted` (the run stopped first) in `unresolved`, where `unknown_student`,
+  a PDF), `not_attempted` (the run stopped first), and `already_filed` and `may_be_filed` (an earlier run of this
+  scan, on the same page, filed it or may have: WO-5.6) in `unresolved`, where `unknown_student`,
   `unknown_assignment` and `no_folder` may also be filing's own, found at upload time; and `upload_refused`
   and `not_signed_in`, the two `refused.why` can be; the rest are the quarantine's
   (`app/core/logic/quarantine.js`, WO-4.5), which says what each means; a section held for several keeps

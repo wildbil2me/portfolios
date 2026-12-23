@@ -50,9 +50,17 @@
                                what the record already calls a section of this scan: { name, landed: true }
                                for its filing by one of `ownRuns` (a Set of run ids), { name, landed: false }
                                for its entry in the `open` of `goingRun`, the run going on now, or null
-    interruptedRuns(block)     every run left "filing": [{ run, filings, scanned, filed, unfiled }], the page
-                               counts from its filings, since a run cut short never wrote its totals. The
-                               caller leaves out the run it is filing now
+    earlierOutcome(block, section, runIds)
+                               what those runs did with a section of the same scan: 'already_filed' (a filing),
+                               'may_be_filed' (an entry still in `open`), or ''. By its pages and its code
+    interruptedRuns(block)     every run left "filing": [{ run, filings, others, doubtful, scanned, filed, unfiled,
+                               elsewhere }], the page counts from its filings, since a run cut short never
+                               wrote its totals. `others` is what OTHER runs of the same scan (the same SHA-256)
+                               filed of the pages this one did not, a refused section filed again among them
+                               (WO-5.6), and `elsewhere` their pages, which are in `unfiled` too: whoever is told
+                               to file the rest must be told these are not in it. `doubtful` is the uploads
+                               those runs left in `open`, filed by no run since: not safe to file again either.
+                               The caller leaves out the runs it is showing already
 
   Pure: no DOM, storage, network or library. Tested through the file job (tools/tests/file-job.test.mjs).
 */
@@ -157,6 +165,15 @@ export function recordedAs(block, section, ownRuns, goingRun = '') {
   return entry ? { name: entry.name, landed: false } : null;
 }
 
+export function earlierOutcome(block, section, runIds) {
+  if (!isObject(block) || !isObject(section) || !isObject(section.code)) return '';
+  const isIt = (e) => isObject(e) && samePages(e.pages, [section.from, section.to])
+    && e.studentId === section.code.studentId && e.assignmentId === section.code.assignmentId;
+  if (Array.isArray(block.filings) && block.filings.some((f) => isIt(f) && runIds.includes(f.run))) return 'already_filed';
+  return runIds.some((id) => { const r = runIn(block, id); return r && Array.isArray(r.open) && r.open.some(isIt); }) ? 'may_be_filed' : '';
+}
+
+const pagesOf = (e) => (Array.isArray(e.pages) ? Array.from({ length: e.pages[1] - e.pages[0] + 1 }, (_, k) => e.pages[0] + k) : []);
 const pagesIn = (list) => list.reduce((n, e) => n + (Array.isArray(e.pages) ? e.pages[1] - e.pages[0] + 1 : 0), 0);
 
 export function interruptedRuns(block) {
@@ -164,6 +181,18 @@ export function interruptedRuns(block) {
   return block.runs.filter((r) => isObject(r) && r.status === 'filing').map((run) => {
     const filings = filingsOfRun(block, run.id);
     const filed = pagesIn(filings);
-    return { run, filings, scanned: run.pagesScanned, filed, unfiled: run.pagesScanned - filed };
+    const same = new Set(block.runs.filter((r) => isObject(r) && r !== run && r.scan && run.scan && r.scan.sha256 === run.scan.sha256).map((r) => r.id));
+    const seen = new Set(filings.flatMap(pagesOf));
+    const mine = seen.size;
+    const others = (Array.isArray(block.filings) ? block.filings : []).filter((f) => {
+      if (!isObject(f) || !same.has(f.run) || pagesOf(f).every((p) => seen.has(p))) return false;
+      for (const p of pagesOf(f)) seen.add(p);
+      return true;
+    });
+    /* Uploads other runs of this scan left in doubt: not this run's own, and not filed since. */
+    const held = new Set((Array.isArray(run.open) ? run.open : []).filter(isObject).flatMap(pagesOf));
+    const doubtful = block.runs.filter((r) => isObject(r) && same.has(r.id)).flatMap((r) => (Array.isArray(r.open) ? r.open : []))
+      .filter((e) => isObject(e) && pagesOf(e).some((p) => !seen.has(p) && !held.has(p)));
+    return { run, filings, others, doubtful, scanned: run.pagesScanned, filed, unfiled: run.pagesScanned - filed, elsewhere: seen.size - mine };
   });
 }

@@ -29,6 +29,11 @@ searches by the app-wide `pf` tag only and matches the student and the run in th
 is part of a web address. A new search here does the same; `tools/tests/google-queries.test.mjs` reads every
 request this folder builds.
 
+WO-5.6 added `reach.js`: `createReachGoogle({ token, fetch, onTokenRefused })` → `reachGoogle()`, whether Google
+answers at all, asked before a filing paused for no answer goes on, so the test is not a student's file. It reads one
+constant address (`about?fields=kind`, open to `drive.file`) and changes nothing. `upload_refused` also carries
+`detail`, Google's own word for the refusal, from `request.js`.
+
 `export-tab.js` reads the stamper's `LETTER` from `core/pdf/stamp.js`, so there is one copy of the rule.
 The adapter may import the core, which is synced beside it. It never imports the shell.
 Both shells use the same files: this folder is synced into Planbook beside the core and never edited there.

@@ -432,6 +432,11 @@ export function paintFolderGaps(store, classId, known) {
   the confirmation SHOWED, so a folder changed in between (another window) is refused, not overwritten.
   Escape, ✕, Cancel and Back write nothing, in either view.
 
+  AFTER A REFUSED UPLOAD (WO-5.6). The File screen's Pick this folder… has opened the Picker itself; when the folder
+  picked is not the one the student has, openPickedFolder() opens this dialog straight on that confirmation, old →
+  new, and its button, Change folder and file, answers with `retry`, the section to file into it. Same field, same
+  rules, same one write; a folder another student holds is refused on the field, where another can be picked.
+
   A PASTED LINK IS TEXT. It is read by folderFrom() (folder-one.js) and only its folder id is kept;
   nothing here opens, fetches or navigates to it, and the field is never made into a link.
 
@@ -471,7 +476,8 @@ const ONE_CONFIRM_ID = 'folderOneConfirmBtn';
 
 /* The student the dialog is for, from Set folder… or Change folder… until a save or a year change
    (forgetImport()): { mode: 'set' | 'change', studentId, name, picked: { id, name } or null, opener,
-   pending }. `pending` is the plan the confirmation shows (WO-2.6), or null while the field is shown. */
+   pending, retry }. `pending` is the plan the confirmation shows (WO-2.6), or null while the field is shown;
+   `retry` the first page of the refused section to file after a change (WO-5.6), else absent. */
 let folderOne = null;
 /* True from Pick one folder…'s tap until the Picker answers. */
 let folderOnePicking = false;
@@ -594,6 +600,22 @@ export function openFolderChange(store, opener, studentId) {
   return true;
 }
 
+/*
+  The folder `picked` ({ id, name }) for a student whose folder refused a file (WO-5.6): the change mode with the
+  field filled, and the confirmation shown at once; or the field with why it cannot be theirs. `retry` comes back in
+  confirmFolderOne()'s answer. Writes nothing. Returns whether the dialog opened.
+*/
+export function openPickedFolder(store, opener, studentId, picked, retry) {
+  if (!openFolderChange(store, opener, studentId)) return false;
+  folderOne.picked = { id: picked.id, name: picked.name || '' };
+  folderOne.retry = retry;
+  const input = $(ONE_INPUT_ID);
+  if (input) input.value = picked.id;
+  paintPicked();
+  reviewFolderChange(store);
+  return true;
+}
+
 /* As the field is typed or pasted into: the picked name follows the field, and an error already shown
    clears the moment the field would pass (FORM-08). */
 export function changeFolderOneInput(store) {
@@ -699,7 +721,7 @@ const NO_DIALOG = 'The school year this was opened in is no longer open, so noth
 
 /* A save landed: the Roster screen's line, the dialog closed, and the words spoken. Returns { classIds,
    studentId }, every class on the tabs holding the student. */
-function oneSaved(store, out) {
+function oneSaved(store, out, retry) {
   const doc = store.getDoc();
   const classIds = (doc && Array.isArray(doc.classes) ? doc.classes : [])
     .filter((c) => c && !c.archived && Array.isArray(c.roster) && c.roster.includes(out.studentId)).map((c) => c.id);
@@ -708,7 +730,7 @@ function oneSaved(store, out) {
   folderOne = null;
   closeModal(ONE_MODAL_ID);
   announce(message);
-  return { classIds, studentId: out.studentId };
+  return { classIds, studentId: out.studentId, ...(retry === undefined ? {} : { retry }) };
 }
 
 /*
@@ -776,11 +798,11 @@ function showConfirm(plan) {
         + 'a folder again, none of their sheets can be filed.'
       : 'Work already filed stays in the old folder: Portfolios does not move files in Drive. Sheets already '
         + 'printed need nothing: a sheet’s code names the student, not the folder, so the next filing goes to '
-        + 'the new one.';
+        + 'the new one.' + (folderOne.retry === undefined ? '' : ' The pages that were refused are filed there now.');
   }
   const button = $(ONE_CONFIRM_ID);
   if (button) {
-    button.textContent = remove ? 'Remove folder' : 'Change folder';
+    button.textContent = remove ? 'Remove folder' : folderOne.retry === undefined ? 'Change folder' : 'Change folder and file';
     button.className = 'class-action-btn ' + (remove ? 'danger' : 'primary');
   }
   oneNote('', '', ONE_CONFIRM_ERROR_ID);
@@ -830,7 +852,8 @@ export function backToFolderField() {
 /*
   The confirmation's Change folder or Remove folder (WO-2.6): the one write, through folder-one.js
   saveFolderChange() or removeFolderOne(), handed the folder the confirmation showed. Returns
-  { classIds, studentId } or null when nothing was saved, said in the confirmation's callout and the live
+  { classIds, studentId }, with `retry` when a refused section is to be filed into it (WO-5.6), or null when
+  nothing was saved, said in the confirmation's callout and the live
   region.
 */
 export function confirmFolderOne(store) {
@@ -848,7 +871,7 @@ export function confirmFolderOne(store) {
     announce(out.message);
     return null;
   }
-  return oneSaved(store, out);
+  return oneSaved(store, out, plan.folderId ? folderOne.retry : undefined);
 }
 
 /* ── the import dialog ─────────────────────────────────────────────────────── */

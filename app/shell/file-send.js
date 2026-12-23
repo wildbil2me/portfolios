@@ -34,9 +34,24 @@
        totals, "57 pages filed + 3 not filed = 60 scanned". A file whose name is not the one its row
        showed at the tap (an earlier copy was not filed, so no (2)) says so on its line (WO-5.5).
 
-  A 401 drops the session (auth.js refused(), handed to the adapter as onTokenRefused), so the next tap
-  asks for a sign-in. Pausing and going on (WO-5.6), progress per file and resume (WO-5.8) are not here:
-  a run that stops says which sections were not tried, and the line says how far it got while it runs.
+  ── A REFUSAL, AND A PAUSE ── (WO-5.6)
+
+  A folder that refuses its file is that section's own trouble: it is named, and the run goes on. The review
+  holds the section with Google's answer, Pick this folder… and File again (file-review.js, AFTER FILING), and
+  either is a NEW RUN of that section alone, through runFiling() like any other.
+
+  A 401 and no answer will fail for everyone, so the run PAUSES (file-job.js) and this page holds it, scan and
+  all, until a tap: there is no timer. The callout says why, whose file it was and what a tap will do with it:
+    Sign in and go on   after a 401, which drops the session (auth.js refused(), handed to the adapter as
+                        onTokenRefused), or a sign-in that lapsed. The section Google turned away is sent first
+    Try again           after no answer. The section that got none MAY BE in its folder, so it is not sent
+                        again, and the words say so; the run goes on with the next
+    Stop filing         ends the run, recorded, so the review can be changed and the rest filed later
+  resumeCheck() runs before either goes on. It asks for a sign-in first, inside the tap, and after no answer it
+  then asks Google a question that changes nothing (google/reach.js), so a tap made with the network still down
+  sends no file and leaves no second section unknown. A check that fails leaves the run paused, saying why.
+  A page closed while paused leaves a run cut short, as below. Progress per file, and resuming after a reload, are
+  WO-5.8's.
 
   ── THE RECORD ── (WO-5.4)
 
@@ -52,21 +67,23 @@
   editing window shows it, since in a read-only one the run may be going on in the other.
 
   NO STUDENT DATA IN ANY ADDRESS: the only address sent to is google/upload-pdf.js's constant UPLOAD_URL;
-  the file's name, folder and tags go in the request body (tools/tests/addresses.test.mjs lists the call).
+  the file's name, folder and tags go in the request body (tools/tests/addresses.test.mjs lists the call); and reach.js's constant REACH_URL.
 */
 
 import { fileSections } from '../core/logic/file-job.js';
 import { RUN_ID_PREFIX, interruptedRuns } from '../core/logic/run-record.js';
 import { openScan, sectionPdf } from '../core/pdf/section-pdf.js';
 import { createUploadPdf } from '../google/upload-pdf.js';
+import { createReachGoogle } from '../google/reach.js';
 import { sha256Hex } from '../google/snapshots.js';
 import { accessToken, ensureToken, refused } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
+import { pickFolders } from './picker.js';
 import { loadPdfLibs } from './libs.js';
 import { newId } from './ids.js';
 import { localStamp } from './year-document.js';
 import { displayDate } from './backup-file.js';
-import { rosterSnapshot, assignmentsOf, rangeWords } from './file-review.js';
+import { rosterSnapshot, assignmentsOf, rangeWords, refusedWords } from './file-review.js';
 
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
@@ -106,18 +123,19 @@ export function startProblemWords(reason) {
   }
 }
 
-/* One line per refused section that was confirmed, naming it. `who(from)` is its row's title. */
-export function refusalLine(a, who) {
+/* One line per refused section that was confirmed, naming it. `who(from)` is its row's title, `person(from)` the
+   student's name as a sentence says it. */
+export function refusalLine(a, who, person = who) {
   const where = rangeWords(a.from, a.to) + ' (' + (who(a.from) || 'this section') + ')';
   switch (a.why) {
     case 'no_folder': return where + ': no folder now, so it was not sent. Set the folder on the Roster screen.';
     case 'unknown_student': return where + ': the student is no longer in this year, so it was not sent.';
     case 'unknown_assignment': return where + ': the assignment is no longer in this year, so it was not sent.';
-    case 'pdf_failed': return where + ': its pages could not be copied into a PDF, so it was not sent.';
+    case 'pdf_failed': return rangeWords(a.from, a.to) + ': ' + refusedWords(a, person(a.from));
     case 'upload_refused': if (a.unsure) return where + ': Google failed while taking the file' + (a.googleStatus ? ' (' + a.googleStatus + ')' : '') + '. It may or may not be in the folder: look before filing again.';
-      return where + ': Google refused the file' + (a.googleStatus ? ' (' + a.googleStatus + ')' : '') + '. Check that the folder is still there and that you can add files to it.';
-    case 'not_signed_in': return where + ': Google turned down the sign-in, so filing stopped here. Sign in and file again.';
-    case 'network': return where + ': no answer from Google, so filing stopped here. This file may or may not be in the folder: look before filing again.';
+      return rangeWords(a.from, a.to) + ': ' + refusedWords(a, person(a.from));
+    case 'not_signed_in': return where + ': not sent, because the Google sign-in had ended, and filing stopped here.';
+    case 'network': return where + ': no answer from Google. This file may or may not be in the folder: look before filing again.';
     case 'upload_error': return where + ': the upload failed in a way Portfolios did not expect, so filing stopped here. This file may or may not be in the folder: look before filing again.';
     case 'not_attempted': return where + ': not tried, because filing stopped.';
     default: return where + ': not filed.';
@@ -125,10 +143,52 @@ export function refusalLine(a, who) {
 }
 
 /* The run's page totals as the screen says them: '57 pages filed + 3 not filed = 60 scanned'. With an upload
-   whose outcome is unknown, 'not known to be filed', which is all that can be said of its pages. */
-export function filedSumWords(t, unsure) {
-  return plural(t.filed, 'page', 'pages') + ' filed + ' + t.unfiled + (unsure ? ' not known to be filed' : ' not filed')
-    + ' = ' + t.scanned + ' scanned';
+   whose outcome is unknown, 'not known to be filed', which is all that can be said of its pages. `before` is the
+   pages earlier runs of this scan filed (WO-5.6), which this run's own totals count as unfiled:
+   '2 pages filed + 55 filed before + 3 not filed = 60 scanned'. */
+export function filedSumWords(t, unsure, before = 0, when = 'filed before') {
+  return plural(t.filed, 'page', 'pages') + ' filed + ' + (before ? before + ' ' + when + ' + ' : '')
+    + (t.unfiled - before) + (unsure ? ' not known to be filed' : ' not filed') + ' = ' + t.scanned + ' scanned';
+}
+
+/* A pause's callout: { head, lines, resume } (WO-5.6). `p` is file-job.js's onPause()'s, with `filed` and `of`, the
+   run's count so far, and `problem`, why the last tap did not go on. `resume` is the button that goes on. */
+export function pausedWords(p, who) {
+  const where = rangeWords(p.from, p.to) + ' (' + (who(p.from) || 'this section') + ')';
+  const signIn = p.why === 'not_signed_in';
+  const lines = p.problem ? [p.problem] : [];
+  if (p.unsent) lines.push(where + ': may or may not be in the folder, since Google gave no answer. It is not sent again here. Look in the folder.');
+  if (signIn) {
+    lines.push(p.unsent ? plural(p.left, 'section is', 'sections are') + ' still to be filed.'
+      : where + ': not sent. Sign in, and filing goes on from there: ' + plural(p.left, 'section', 'sections') + ' to go.');
+  } else lines.push('Try again goes on with the ' + (p.left === 1 ? 'one section' : p.left + ' sections') + ' after it, once Google answers.');
+  return {
+    head: 'Filing is paused: ' + (signIn ? 'the Google sign-in has ended.' : 'Google gave no answer.') + ' '
+      + p.filed + ' of ' + p.of + ' filed so far.',
+    lines,
+    resume: signIn ? 'Sign in and go on' : 'Try again',
+  };
+}
+
+/* Why a tap of Sign in and go on, or Try again, left the run paused. */
+export function resumeProblemWords(reason) {
+  switch (reason) {
+    case 'network': return 'Google still cannot be reached, so nothing more was sent. Check the network, then try again.';
+    case 'popup_blocked': return 'The sign-in window was blocked. Allow pop-ups for this site, then tap again.';
+    case 'popup_closed': return 'The sign-in window closed before it finished. Tap again when you are ready.';
+    case 'not_signed_in': return 'Google answered, and the sign-in has ended.';
+    default: return 'The sign-in did not finish. Tap again when you are ready.';
+  }
+}
+
+/* What a Pick this folder… that brought no folder back says, or '' for one she closed. */
+export function pickProblemWords(out) {
+  if (out.ok) return out.folders.length ? '' : 'Nothing you chose was a folder. Pick the student’s folder itself.';
+  if (out.reason === 'cancelled') return '';
+  if (out.reason === 'no_key') return 'This copy of Portfolios does not have the Google key its file picker needs. Change folder… on the Roster screen takes a pasted link.';
+  if (out.reason === 'network') return 'Google could not be reached, so its file picker did not open. Check the network, then try again.';
+  if (out.signIn === 'popup_blocked') return 'The sign-in window was blocked. Allow pop-ups for this site, then tap Pick this folder… again.';
+  return 'Picking a folder needs you signed in to Google, and the sign-in did not finish. Tap Pick this folder… again.';
 }
 
 /* Why the record stopped the run (file-job.js RECORD_STOPS), or that its end was not saved; '' otherwise. */
@@ -142,17 +202,20 @@ export function recordStopWords(out) {
   }
 }
 
+/* The whys of a section this run was never going to send: as the review left it, or an earlier run's. */
+const NOT_SENT = ['unresolved', 'not_confirmed', 'already_filed', 'may_be_filed'];
+
 /*
   What a run says when it ends: { tone, head, sum, lines, after }. `out` is fileSections()'s answer; `shown(from)`
-  the name a section's row had at the tap; `sum` the page totals. When the record stopped it, the first line says so.
+  the name a section's row had at the tap; `person(from)` as refusalLine()'s; `sum` the page totals. When the record stopped it, the first line says so.
     positive  every confirmed section filed
     caution   some confirmed sections not sent, the run not stopped (no folder, refused by Google…)
     danger    the run stopped
   Held and unconfirmed sections are one line, by page range: they were never going to be filed.
 */
-export function resultWords(out, who, shown = () => '') {
+export function resultWords(out, who, shown = () => '', person = who) {
   const filed = out.sections.filter((a) => a.status === 'filed');
-  const tried = out.sections.filter((a) => a.status === 'refused' && a.why !== 'unresolved' && a.why !== 'not_confirmed');
+  const tried = out.sections.filter((a) => a.status === 'refused' && !NOT_SENT.includes(a.why));
   const skipped = out.sections.filter((a) => a.why === 'unresolved' || a.why === 'not_confirmed');
   const all = filed.length + tried.length;
   const tone = out.stopped ? 'danger' : tried.length ? 'caution' : 'positive';
@@ -160,7 +223,7 @@ export function resultWords(out, who, shown = () => '') {
     + (out.stopped ? ', then filing stopped.' : '.');
   const why = recordStopWords(out);
   const lines = why ? [why] : [];
-  for (const a of tried) lines.push(refusalLine(a, who));
+  for (const a of tried) lines.push(refusalLine(a, who, person));
   for (const a of filed) {
     const was = shown(a.from);
     lines.push((who(a.from) || rangeWords(a.from, a.to)) + ': ' + a.name
@@ -170,7 +233,8 @@ export function resultWords(out, who, shown = () => '') {
   const after = skipped.length
     ? 'Not filed, as the review left them: ' + skipped.map((a) => rangeWords(a.from, a.to).toLowerCase()).join(', ') + ' (held or not confirmed).'
     : '';
-  const sum = out.totals ? filedSumWords(out.totals, out.sections.some((a) => a.unsure)) : '';
+  const before = out.sections.reduce((n, a) => n + (a.why === 'already_filed' ? a.to - a.from + 1 : 0), 0);
+  const sum = out.totals ? filedSumWords(out.totals, out.sections.some((a) => a.unsure || a.why === 'may_be_filed'), before) : '';
   return { tone, head, sum, lines, after };
 }
 
@@ -186,14 +250,17 @@ export function interruptedWords(item, doc) {
   const { run, filings } = item;
   const students = new Map(rosterSnapshot(doc).students.map((s) => [s.id, s]));
   const who = (id) => studentName(students.get(id)) || 'a student no longer in this year';
-  const open = Array.isArray(run.open) ? run.open : [];
+  const open = (Array.isArray(run.open) ? run.open : []).concat(item.doubtful);
   const name = run.scan && run.scan.name ? run.scan.name : 'a scan';
   return {
     head: 'Filing ' + name + ' was cut short (started ' + displayDate(run.at) + '). '
       + (filings.length ? plural(filings.length, 'file was', 'files were') + ' filed and recorded.' : 'No file is recorded from it.'),
-    sum: filedSumWords(item, true),
+    /* `doubtful` is what another run of the same scan left unknown: unlisted, it would read as safe to file again.
+       With none of either (a run closed while paused for a sign-in) nothing is in doubt. */
+    sum: filedSumWords(item, open.length > 0, item.elsewhere, 'filed separately'),
     lines: open.map((e) => pagesWords(e.pages) + ' (' + who(e.studentId) + '): the upload had started, so the file may or may not be in the folder.')
-      .concat(filings.map((f) => who(f.studentId) + ': ' + f.name)),
+      .concat(filings.map((f) => who(f.studentId) + ': ' + f.name))
+      .concat(item.others.map((f) => who(f.studentId) + ': ' + f.name + ', filed separately from the same scan')),
     after: (open.length ? 'Portfolios cannot check Drive for this yet, so look in the folder first. ' : '')
       + 'To file the rest, choose the scan again and confirm only the sections not listed here: every section you confirm is uploaded, even one filed already.',
   };
@@ -227,12 +294,14 @@ export function recordStore(store) {
   The tap (the header's four steps). `scan` is file.js's: its `file` (the File chosen), `size`,
   `modified` and `pages`. `sections` are the review's, judged, in page order, each confirmed one marked
   `confirmed: true`. `onProgress` is called before each upload with { n, of, from, to }, `onRun` once with
-  the run's id, before anything is recorded.
+  the run's id, before anything is recorded. `onPause` is file-job.js's: the scan's pages are held until it answers.
+  `scan.runs` (the ids of the runs that have filed from this scan) goes to the core, so none files a section twice.
   → { ok: true, out } (fileSections()'s answer) or { ok: false, reason } with nothing sent.
   `deps` is for the tests: { ensure, loadLibs, uploadPdf, fetch, refused }.
 */
-export function runFiling(store, scan, sections, deps = {}, onProgress, onRun) {
+export function runFiling(store, scan, sections, deps = {}, onProgress, onRun, onPause) {
   const record = recordStore(store);
+  const earlierRuns = [...(scan.runs || [])];
   const asked = typeof deps.ensure === 'function' ? deps.ensure() : ensureToken(CLIENT_ID);
   return Promise.resolve(asked).then(async (t) => {
     if (!t || !t.ok) return { ok: false, reason: (t && t.reason) || 'signed_out' };
@@ -265,11 +334,7 @@ export function runFiling(store, scan, sections, deps = {}, onProgress, onRun) {
     /* The year may have been switched, or editing taken over, while the scan was read. */
     if (!record.canRecord()) return { ok: false, reason: record.why() };
 
-    const uploadPdf = deps.uploadPdf || createUploadPdf({
-      token: typeof deps.token === 'string' ? deps.token : () => accessToken(),
-      fetch: deps.fetch,
-      onTokenRefused: typeof deps.refused === 'function' ? deps.refused : refused,
-    });
+    const uploadPdf = deps.uploadPdf || createUploadPdf(googleOpts(deps));
     const out = await fileSections(sections, {
       roster: () => rosterSnapshot(store.getDoc()),
       titleOf: (id) => { const a = assignmentsOf(store.getDoc()).find((x) => x.id === id); return a ? a.title : null; },
@@ -285,9 +350,39 @@ export function runFiling(store, scan, sections, deps = {}, onProgress, onRun) {
         return id;
       },
       onProgress,
+      onPause,
+      earlierRuns,
     });
     return { ok: true, out };
   });
+}
+
+/* What each adapter call is made with: the token read as it is sent, and a 401 dropping the session. */
+function googleOpts(deps) {
+  return {
+    token: typeof deps.token === 'string' ? deps.token : () => accessToken(),
+    fetch: deps.fetch,
+    onTokenRefused: typeof deps.refused === 'function' ? deps.refused : refused,
+  };
+}
+
+/*
+  May a paused run go on? (The header, A REFUSAL, AND A PAUSE.) CALLED STRAIGHT FROM THE TAP: ensureToken() is the
+  first thing it does, before any await. `why` is what paused it. → { ok: true } or { ok: false, reason }: one of
+  auth.js's, or 'network' or 'not_signed_in' from asking Google. `deps` as runFiling()'s.
+*/
+export function resumeCheck(why, deps = {}) {
+  const asked = typeof deps.ensure === 'function' ? deps.ensure() : ensureToken(CLIENT_ID);
+  return Promise.resolve(asked).then((t) => {
+    if (!t || !t.ok) return { ok: false, reason: (t && t.reason) || 'signed_out' };
+    return why === 'network' ? createReachGoogle(googleOpts(deps))() : { ok: true };
+  });
+}
+
+/* One folder from Google's Picker, for a student whose folder refused a file: WO-2.5's single pick. CALLED STRAIGHT
+   FROM THE TAP. → pickFolders()'s answer. */
+export function pickOne(deps = {}) {
+  return (deps.pickFolders || pickFolders)({ single: true });
 }
 
 /* ── the screen ────────────────────────────────────────────────────────────────────────────── */
@@ -307,13 +402,17 @@ function glyph(symbol) {
 /* The line under the button, for the filing state. Pure. */
 export function filingLineWords(state, n, allowed, editing = true) {
   if (!allowed) return '';
+  if (state && state.paused) {
+    return state.paused.asking ? 'Waiting for Google…'
+      : 'Filing is paused. The review can be changed again once filing ends: go on, or stop filing.';
+  }
   if (state && state.status === 'filing') {
     const p = state.progress;
     return p ? 'Filing ' + p.n + ' of ' + p.of + ': ' + rangeWords(p.from, p.to).toLowerCase() + (p.who ? ', ' + p.who : '') + '…'
       : 'Getting the scan’s pages ready to file…';
   }
-  if (state && state.status === 'done' && state.filedAny) {
-    return 'Filed from this scan. To file it again, choose it again: every section you confirm would be uploaded again, as a new file.';
+  if (state && state.filedAny && !n) {
+    return 'Filed from this scan, and nothing else is confirmed. To file it again, choose it again: every section you confirm would be uploaded again, as a new file.';
   }
   if (!editing) return 'Portfolios is open in another window, so this one cannot file.';
   if (!n) return 'Confirm a section to file it.';
@@ -322,17 +421,18 @@ export function filingLineWords(state, n, allowed, editing = true) {
 
 /*
   The filing block, under the review. `ids` names its elements (file.js owns them); `n` is how many ready
-  sections are confirmed; `state` is the scan's filing state, or null: { status: 'filing' | 'done' |
-  'failed', progress, result: resultWords()'s, problem, filedAny }; `allowed` is filingAllowed() here;
+  sections are confirmed and not filed yet; `state` is the scan's filing state, or null: { status: 'filing' | 'done' |
+  'failed', progress, paused, result: resultWords()'s, problem, filedAny, again }: `paused` is pausedWords()'s words,
+  with `asking` while a tap is being answered, and `again` how many refused sections File again would send;
+  `allowed` is filingAllowed() here;
   `editing` false in a read-only window, which starts no run.
   → whether the button is the panel's primary (BTN-04: file.js gives Confirm all ready the other turn).
 */
 export function paintFiling(ids, n, state, allowed, editing = true) {
   const $ = (id) => document.getElementById(id);
   const filing = !!(state && state.status === 'filing');
-  const spent = !!(state && state.status === 'done' && state.filedAny);
   const btn = $(ids.button);
-  const ready = allowed && editing && n > 0 && !filing && !spent;
+  const ready = allowed && editing && n > 0 && !filing;
   if (btn) {
     btn.textContent = sendWords(n);
     btn.disabled = !ready;
@@ -349,15 +449,38 @@ export function paintFiling(ids, n, state, allowed, editing = true) {
   const box = $(ids.result);
   if (box) {
     box.textContent = '';
-    const words = state && state.status === 'failed' ? { tone: 'danger', head: state.problem, lines: [], after: '' }
+    const paused = filing && state.paused ? state.paused : null;
+    const words = paused ? { tone: 'caution', head: paused.head, lines: paused.lines, after: '' }
+      : state && state.status === 'failed' ? { tone: 'danger', head: state.problem, lines: [], after: '' }
       : state && state.status === 'done' ? state.result : null;
     box.className = 'pf-callout ' + (words ? 'pf-callout-' + words.tone : 'hidden');
     if (words) {
       box.append(glyph(words.tone === 'positive' ? '✓' : words.tone === 'caution' ? '⚠' : '✕'), el('p', 'pf-callout-head', words.head));
       calloutBody(box, words);
     }
+    const actions = [];
+    if (paused) {
+      actions.push(actionBtn(paused.resume, 'data-file-resume', editing && !paused.asking, true));
+      actions.push(actionBtn('Stop filing', 'data-file-stop', editing && !paused.asking));
+    } else if (words && state.again > 1) {
+      actions.push(actionBtn('File all ' + state.again + ' refused sections again', 'data-file-again', editing));
+      actions[0].setAttribute('data-file-again', 'all');
+    }
+    if (actions.length) {
+      const bar = el('div', 'pf-callout-actions pf-confirm-actions');
+      bar.append(...actions);
+      box.append(bar);
+    }
   }
   return ready;
+}
+
+function actionBtn(words, hook, on, primary) {
+  const b = el('button', 'class-action-btn' + (primary && on ? ' primary' : ''), words);
+  b.type = 'button';
+  b.setAttribute(hook, '');
+  b.disabled = !on;
+  return b;
 }
 
 /* Under a callout's head: the page totals, the list, and what comes after. */
@@ -373,14 +496,14 @@ function calloutBody(box, words) {
 
 /*
   The runs left "filing" in the open year's record, one caution callout each, into the element `id`; hidden
-  when there is none, and in a read-only window (the header). `going` is the id of the run this page is
-  filing now, or whose result it is showing: that one is not said twice.
+  when there is none, and in a read-only window (the header). `shown` is the ids of the runs of the scan this page
+  is reviewing, a Set: the one going on or paused, and any whose sections its rows show. Those are not said twice.
 */
-export function paintInterrupted(id, store, going) {
+export function paintInterrupted(id, store, shown = new Set()) {
   const box = document.getElementById(id);
   if (!box) return;
   const doc = store.getDoc();
-  const runs = doc && isEditing(store) ? interruptedRuns(doc.portfolios).filter((r) => r.run.id !== going) : [];
+  const runs = doc && isEditing(store) ? interruptedRuns(doc.portfolios).filter((r) => !shown.has(r.run.id)) : [];
   box.textContent = '';
   box.classList.toggle('hidden', !runs.length);
   for (const item of runs) {
