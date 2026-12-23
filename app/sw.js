@@ -125,8 +125,11 @@
    google/find-filed.js, on the list before any screen imports it. v54 (WO-5.4): each filing and its run
    recorded, core/logic/run-record.js (core/logic/file-job.js, shell/file-send.js, shell/store.js,
    shell/edit-strip.js), and an interrupted run shown on the File screen (index.html, shell/file.js,
-   shell/file-review.js, shell/shell.js, shell.css). The record goes to IndexedDB, never to this cache. */
-const CACHE = 'portfolios-shell-v54';
+   shell/file-review.js, shell/shell.js, shell.css). The record goes to IndexedDB, never to this cache.
+   v55 (WO-5.5): (2) and (3) counted from the record at each upload (core/logic/file-job.js, naming.js,
+   run-record.js), and the rows and the result saying the name filed (shell/file.js, file-review.js,
+   file-send.js). */
+const CACHE = 'portfolios-shell-v55';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

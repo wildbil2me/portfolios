@@ -18,7 +18,9 @@ WO-3.9 added three files:
 WO-5.2 added `upload-pdf.js`: `createUploadPdf({ token, fetch, onTokenRefused })` → `uploadPdf({ folderId, name,
 bytes, appProperties })`, one filed PDF into a student's folder, `{ ok: true, fileId }` or a named refusal
 (`upload_refused`, `not_signed_in`, `network`). Its address is a constant; the name and folder go in the
-body, built by `request.js` `multipart()`, which `snapshots.js` uses too.
+body, built by `request.js` `multipart()`, which `snapshots.js` uses too. Every upload is `files.create`: **nothing
+here updates or replaces a file of the teacher's or a filed PDF** (WO-5.5). The only files this folder changes or
+deletes are `export-tab.js`'s own temporary copies; `tools/tests/never-overwrite.test.mjs` lists every write.
 
 WO-5.3 added `find-filed.js`: `createFindFiledFiles({ token, fetch, onTokenRefused })` →
 `findFiledFiles({ studentId, runId })`, every PDF the app filed, from Drive, with its tags, parents and

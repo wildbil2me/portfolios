@@ -19,6 +19,7 @@
      - A 401 MID-RUN: auth.js refused() is called (the stand-in), the run stops, the rest not tried, said
        in a danger callout.
      - ONCE FILED, NOT AGAIN from the same scan.
+     - A FILE NUMBERED OTHERWISE THAN ITS ROW (WO-5.5), its earlier copy not confirmed, says so, and its row follows.
      - RECORDED (WO-5.4), on the real store (app/shell/store.js, over lib/fake-store.mjs): the run with the
        scan's own size and SHA-256, a filing a section, the page totals on the screen, and nothing outside the
        core's block changed. A reload mid-run shows the run cut short, with its filings and its open upload; a
@@ -32,7 +33,7 @@ import { fakeGoogle, reply, TOKEN } from './lib/fake-google.mjs';
 import { createHash } from 'node:crypto';
 import { createFindFiledFiles } from '../../app/google/find-filed.js';
 import { settleAll, openWindow, windows } from './lib/fake-store.mjs';
-import { reviewBackup, reviewScanPlan } from '../make-review-scan.mjs';
+import { reviewBackup, reviewScanPlan, DUPLICATE } from '../make-review-scan.mjs';
 
 let failures = 0;
 const check = async (label, fn) => {
@@ -321,6 +322,26 @@ await check('REFUSED BY GOOGLE: a 403 and a 503 are each named on the screen wit
   assert.ok(words.includes('53 pages filed + 7 not known to be filed = 60 scanned'));
   const run = holder.doc.portfolios.runs[0];
   assert.deepEqual([run.status, run.refused.length, run.open.length], ['filing', 1, 1], 'the 503 is left open, for WO-5.7 to check');
+});
+
+await check('WO-5.5: A PAIR WITH THE FIRST NOT CONFIRMED: the second is filed with no (2), its line says what its row said, and its row then shows the name filed', async () => {
+  const dup = reviewScanPlan(backup, { duplicate: true });
+  const twice = backup.students.find((s) => s.id === backup.portfolios.prints[0].copies[DUPLICATE].studentId);
+  const pages = dup.map((p, i) => ({ page: i + 1, text: p.kind === 'cover' ? p.text : null, path: p.kind === 'cover' ? 'crop' : 'none', histogram: histogram(p.kind === 'work' ? 10 : 200) }));
+  const { store } = storeOver(reviewBackup());
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', fileOf(await scanPdf(dup.length)), { ...readDeps, readScan: async () => pages });
+  const theirs = () => file.paintFile(store).filter((r) => r.title === twice.last + ', ' + twice.first).sort((a, b) => a.from - b.from);
+  file.keepBothSections(store, theirs()[0].key);
+  const [, second] = theirs();
+  assert.ok(second.file.endsWith(' (2).pdf'));
+  file.toggleConfirm(store, second.key);
+  const g = driveFor(reviewBackup());
+  await file.fileConfirmed(store, { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN });
+  const plain = second.file.replace(' (2).pdf', '.pdf');
+  assert.deepEqual(filedIn(g).map((f) => f.name), [plain]);
+  assert.ok(els.fileSendResult.textContent.includes(plain + ' (its row said ' + second.file + '; the name is made from what is on record when the file is sent)'), els.fileSendResult.textContent);
+  assert.deepEqual(theirs().map((r) => [r.file, r.fileWhy]), [[second.file, 'Already filed once: this will be (2)'], [plain, 'Filed under this name']]);
 });
 
 await check('A 401 MID-RUN: the session is dropped once, filing stops, the rest are not tried, and the callout says so', async () => {

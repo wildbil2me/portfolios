@@ -766,7 +766,7 @@ await check('WO-4.11: two sections for one student and assignment in one scan ar
     assert.equal(a.file, 'Unit 3-4 - Sample essay - ' + nameOf(dina) + '.pdf');
     assert.equal(b.file, 'Unit 3-4 - Sample essay - ' + nameOf(dina) + ' (2).pdf');
     assert.equal(a.fileWhy, '');
-    assert.equal(b.fileWhy, 'Another section of theirs for this assignment comes earlier in this scan: this will be (2)');
+    assert.equal(b.fileWhy, 'Another section of theirs for this assignment comes earlier in this scan: this will be (2) if that one is filed too');
     /* On the page: each of the two rows, its file name and the reason lines under it. */
     const drawn = els.reviewList.children.filter((n) => n.byClass('row-name')[0] && n.byClass('row-name')[0].textContent === nameOf(dina))
       .map((n) => [n.byClass('review-file')[0].textContent, n.byClass('row-sub').map((k) => k.textContent).filter((t) => /this will be/.test(t))])
@@ -783,7 +783,7 @@ await check('WO-4.11: two sections for one student and assignment in one scan ar
   assert.deepEqual([a.ready, b.ready], [false, false]);
   assert.ok(a.file.endsWith(' (2).pdf') && b.file.endsWith(' (3).pdf'), a.file + ' / ' + b.file);
   assert.equal(a.fileWhy, 'Already filed once: this will be (2)');
-  assert.equal(b.fileWhy, 'Already filed once, and another section of theirs for this assignment comes earlier in this scan: this will be (3)');
+  assert.equal(b.fileWhy, 'Already filed once, and another section of theirs for this assignment comes earlier in this scan: this will be (3) if that one is filed too');
   /* Excluding the first: the second is now the only one, ready, and numbered from the record alone. */
   file.excludeSection(filedStore, a.key);
   const rs2 = file.paintFile(filedStore);
@@ -868,7 +868,7 @@ await check('WO-4.14: "Both are theirs" on either of two duplicate_code sections
     assert.deepEqual([a.flags, b.flags], [[], []]);
     assert.equal(a.file, BASE + 'Rowan, Cleo.pdf');
     assert.equal(b.file, BASE + 'Rowan, Cleo (2).pdf');
-    assert.deepEqual([a.fileWhy, b.fileWhy], ['', 'Another section of theirs for this assignment comes earlier in this scan: this will be (2)']);
+    assert.deepEqual([a.fileWhy, b.fileWhy], ['', 'Another section of theirs for this assignment comes earlier in this scan: this will be (2) if that one is filed too']);
     assert.match(a.line, / · every copy kept by you$/);
     /* On the page: the file names and the reason line under the second; Hold again on each, Both are theirs gone. */
     const drawn = els.reviewList.children.filter((n) => n.byClass('row-name')[0] && n.byClass('row-name')[0].textContent === nameOf(cleo))
@@ -909,7 +909,7 @@ await check('WO-4.14: in the filed year, where Rowan, Cleo is filed twice, the k
   assert.deepEqual([a.ready, b.ready], [true, true]);
   assert.deepEqual([a.file, b.file], [BASE + 'Rowan, Cleo (3).pdf', BASE + 'Rowan, Cleo (4).pdf']);
   assert.deepEqual([a.fileWhy, b.fileWhy], ['Already filed twice: this will be (3)',
-    'Already filed twice, and another section of theirs for this assignment comes earlier in this scan: this will be (4)']);
+    'Already filed twice, and another section of theirs for this assignment comes earlier in this scan: this will be (4) if that one is filed too']);
   const drawn = els.reviewList.children.filter((n) => n.byClass('row-name')[0] && n.byClass('row-name')[0].textContent === nameOf(cleo))
     .map((n) => [n.byClass('review-file')[0].textContent, n.byClass('row-sub').map((k) => k.textContent).filter((t) => /this will be/.test(t))]);
   assert.deepEqual(drawn, [['File name: ' + a.file, [a.fileWhy]], ['File name: ' + b.file, [b.fileWhy]]]);
@@ -1004,7 +1004,7 @@ await check('file.js and file-review.js write nothing and send nothing themselve
   /* Its one write is the core's, passed on in recordStore() (WO-5.4). */
   assert.deepEqual(send.match(/[\w.]*\.update\s*\(/g), ['store.core.update(']);
   assert.deepEqual([...code(read('shell/file-review.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/review.js', '../core/logic/split.js', '../core/logic/tally.js']);
+    ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/review.js', '../core/logic/run-record.js', '../core/logic/split.js', '../core/logic/tally.js']);
 });
 
 await check('the screen\'s markup, hooks and service worker: every id file.js draws into is there once, the hooks are wired, Confirm is not a writing control', () => {

@@ -9,6 +9,17 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: (2) and (3) are counted as each file is sent — 2026-12-23
+
+- WO-5.5: a resubmission's number is counted from the record just before its upload, this run's own filings
+  included, so two sections of one student are filed with no suffix and `(2)`, and the next run goes on from
+  `(3)`. An upload that may have landed (no answer, or a 5xx) counts too.
+- Fixed: when the first of a student's two sections was refused or not confirmed, the second was still filed as
+  `(2)`, and the first, filed later, would have been a second `(2)`. The review now says "this will be (2) if that
+  one is filed too"; after filing, the row shows the name the file got and the result says if it changed.
+- New `tools/tests/never-overwrite.test.mjs` holds `app/google/` to never updating or replacing the teacher's
+  files or a filed PDF. Service worker cache v55.
+
 ### File a scan: every filing is recorded, and a run cut short is shown — 2026-12-23
 
 - WO-5.4: filing writes the record as it goes. The run is saved before anything is uploaded, with the scan's

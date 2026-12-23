@@ -121,7 +121,7 @@ check('suffixFor and suffixesFor read only what they are handed and change none 
   const record = Object.freeze([Object.freeze(filing('K7M3QX', 'a_sample01', 1))]);
   const sections = Object.freeze([Object.freeze({ from: 1, to: 2, code: Object.freeze({ studentId: 'K7M3QX', assignmentId: 'a_sample01' }) })]);
   assert.equal(suffixFor(record, 'K7M3QX', 'a_sample01'), '(2)');
-  assert.deepEqual(suffixesFor(record, sections), [{ filed: 1, before: 0, suffix: '(2)' }]);
+  assert.deepEqual(suffixesFor(record, sections), [{ filed: 1, unsure: 0, before: 0, suffix: '(2)' }]);
 });
 
 check('suffixesFor: two sections of one student and assignment in one scan, the second numbered after the first, in page order', () => {
@@ -135,15 +135,15 @@ check('suffixesFor: two sections of one student and assignment in one scan, the 
   ];
   assert.deepEqual(suffixesFor([], sections), [
     null,
-    { filed: 0, before: 0, suffix: '' },
-    { filed: 0, before: 0, suffix: '' },
-    { filed: 0, before: 1, suffix: '(2)' },
-    { filed: 0, before: 0, suffix: '' },
+    { filed: 0, unsure: 0, before: 0, suffix: '' },
+    { filed: 0, unsure: 0, before: 0, suffix: '' },
+    { filed: 0, unsure: 0, before: 1, suffix: '(2)' },
+    { filed: 0, unsure: 0, before: 0, suffix: '' },
   ]);
   /* Filed once already: the first in the scan is (2), the second (3). */
   const once = suffixesFor([filing('K7M3QX', 'a_sample01', 1)], sections);
   assert.deepEqual([once[1].suffix, once[3].suffix], ['(2)', '(3)']);
-  assert.deepEqual(once[3], { filed: 1, before: 1, suffix: '(3)' });
+  assert.deepEqual(once[3], { filed: 1, unsure: 0, before: 1, suffix: '(3)' });
 });
 
 check('suffixesFor: an excluded section is never filed, so it has no number and does not count before another', () => {
@@ -152,7 +152,20 @@ check('suffixesFor: an excluded section is never filed, so it has no number and 
     { from: 3, to: 4, code: { studentId: 'K7M3QX', assignmentId: 'a_sample01' } },
     { from: 5, to: 6, code: null, issue: 'split_off' },
   ];
-  assert.deepEqual(suffixesFor([], sections), [null, { filed: 0, before: 0, suffix: '' }, null]);
+  assert.deepEqual(suffixesFor([], sections), [null, { filed: 0, unsure: 0, before: 0, suffix: '' }, null]);
+});
+
+check('WO-5.5: an open upload counts as a filing does, for its own student and assignment only; a section already recorded is not counted twice', () => {
+  const open = [{ studentId: 'K7M3QX', assignmentId: 'a_sample01', pages: [7, 8] }, { studentId: 'H2N5ZC', assignmentId: 'a_sample01', pages: [1, 2] }, null];
+  assert.equal(suffixFor([], 'K7M3QX', 'a_sample01', open), '(2)');
+  assert.equal(suffixFor([filing('K7M3QX', 'a_sample01', 1)], 'K7M3QX', 'a_sample01', open), '(3)');
+  assert.equal(suffixFor([], 'K7M3QX', 'a_other', open), '');
+  const hers = { studentId: 'K7M3QX', assignmentId: 'a_sample01' };
+  const sections = [{ from: 1, to: 2, code: hers }, { from: 3, to: 4, code: hers }, { from: 5, to: 6, code: hers }];
+  assert.deepEqual(suffixesFor([], sections, { unsure: open }).map((n) => n.suffix), ['(2)', '(3)', '(4)']);
+  /* The second is filed: it is in the record, and has its name; the first and third come after it. */
+  assert.deepEqual(suffixesFor([filing('K7M3QX', 'a_sample01', 1)], sections, { recorded: (s) => s.from === 3 }).map((n) => n && n.suffix), ['(2)', null, '(3)']);
+  assert.throws(() => suffixFor([], 'K7M3QX', 'a_sample01', 'open'), TypeError);
 });
 
 check('suffixFor and suffixesFor: a caller\'s bug throws a TypeError', () => {

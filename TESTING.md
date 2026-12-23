@@ -4445,10 +4445,52 @@ all of it. The upload itself is WO-5.2's, already seen on real Drive.
 **What else the tests hold.** The name filed stays the name the review showed as filings land, `(2)` never becoming
 `(3)`, and the rows say the same during and after the run ("THE NAME DOES NOT MOVE"). Another year opened, a backup
 without the run restored, or editing handed to another window stops the run, and nothing is written into the other
-year. No save waits for the store's 800 ms debounce (the test's clock never moves; in Playwright 28 sections and
+year. *(Since WO-5.5 that holds when every earlier section of the pair files; see there for when one does not.)* No save waits for the store's 800 ms debounce (the test's clock never moves; in Playwright 28 sections and
 their 58 saves took about a third of a second, with Google answering at once).
 
 **Still a test on localhost.** `filingAllowed()` in `app/shell/file-send.js` is unchanged.
 
 **To re-run the Node checks**: `node tools/test.mjs`, then `node tools/tests/file-job.test.mjs`,
 `file-send.test.mjs` and `store.test.mjs` to see the checks by name.
+
+### WO-5.5 — `(2)` and `(3)`, never an overwrite
+
+**Nothing for you to run.** The names are the app's own, and the upload call is WO-5.2's, unchanged and already seen
+on real Drive.
+
+*In Playwright below means: 2026-12-23, http://localhost:5178/ (the v55 files, service worker blocked), headless
+Chrome driven by Playwright, Google stood in at the network and its sign-in by a script in the page, the review-30
+year, `data/review-30-scan-duplicate.pdf` read for real, **Both are theirs** tapped on Rowan, Cleo's two sections.*
+
+- [x] The second filing for a student and assignment is named `(2)`, the third `(3)`, from the record.
+      *`tools/tests/file-job.test.mjs`, "WO-5.5: ONE AT A TIME…" (one section filed in three runs: none, `(2)`, `(3)`) and
+      "WO-5.5: THREE RUNS OF ONE STUDENT'S PAIR" (none and `(2)`, `(3)` and `(4)`, `(5)` and `(6)`).
+      `never-overwrite.test.mjs`, "a filed file deleted in Drive still counts". In Playwright: the scan filed, the page
+      reloaded and the scan filed again: "…Rowan, Cleo.pdf", "… (2).pdf", then "… (3).pdf", "… (4).pdf", in the
+      requests and in IndexedDB. Over the filed year (Cleo filed twice): `(3)` and `(4)`.*
+- [x] No code path in `app/google/` updates or replaces an existing file (a grep for update and PATCH calls).
+      *No PATCH or PUT is sent anywhere in the folder, and a filed PDF is one POST to `files.create`. The grep is not
+      empty: `export-tab.js` sends one Docs `:batchUpdate` and two `DELETE`s. All three act only on the app's own
+      temporary copy of the prompt (the copy that export made, or a leftover one carrying the `pfTemp` tag), never the
+      teacher's Doc or a filed PDF. That is the whole claim: those copies are changed and deleted.
+      `tools/tests/never-overwrite.test.mjs` (new) lists every call that is not a GET, so a new one fails until it is
+      read, and runs a second filing and an export against the stand-in Drive: the earlier PDFs and the Doc are the
+      same afterwards.*
+- [x] Two sections for one student in one run file as two files, numbered.
+      *`never-overwrite.test.mjs`, "two sections of one student are two files, numbered". In Playwright: 29 uploads, all
+      POSTs to the one constant address, hers "…Rowan, Cleo.pdf" and "…Rowan, Cleo (2).pdf"; 29 filings; "59 pages
+      filed + 3 not filed = 62 scanned".*
+- [x] `node tools/test.mjs` passes.
+      *2026-12-23, exit 0, `all passed`, `ok    check-core.mjs: 24 file(s) under app/core/`. Conformance:
+      `0 violations · 1 warning` (the mockup's, as before), `PASS`.*
+
+**When the first of a pair is not filed.** The number is counted at each upload, so the row's `(2)` is a forecast, and
+its line now ends "this will be (2) if that one is filed too" (WO-4.11 and WO-4.14 above quote it without those words).
+In Playwright, the first refused with a 403, and again with the first not confirmed: the second is filed with no
+`(2)`; the result says "(its row said … (2).pdf; the name is made from what is on record when the file is sent)"; its
+row then reads "Filed under this name"; and the first, filed later, is `(2)`. Before this work order both would have
+been `(2)`. Looked at at 390 px: no sideways scroll.
+
+**An upload that may have landed counts.** In Playwright, the first answered with a 503: the second is `(2)`, and the
+first's row says "Already filed once, and an earlier upload of theirs may be in the folder: this will be (3)", which
+is what it is then filed as. Why, and what WO-5.7 has to settle: docs/data-model.md § Filings.

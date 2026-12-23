@@ -262,7 +262,7 @@ and `run.open`).
 
 ## WO-5.5 — `(2)` and `(3)`, never an overwrite
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-5.4, WO-4.11
+**Ship** 1 · **Status** ✅ DONE — 2026-12-23 · **Size** S · 🚩 · **Depends on** WO-5.4, WO-4.11
 **Closes roadmap** Phase 5 → "🚩 `(2)`, `(3)` for resubmissions, from the filing record. Never overwrite."
 
 **Why it exists.** A resubmission is evidence of its own, and the first attempt may already be graded. Drive
@@ -279,10 +279,10 @@ from the record, because the folder cannot be listed (DESIGN.md § Upload).
   counts (the record is not edited by deletion; WO-5.7 names it).
 
 **Acceptance**
-- [ ] The second filing for a student and assignment is named `(2)`, the third `(3)`, from the record.
-- [ ] No code path in `app/google/` updates or replaces an existing file (a grep for update and PATCH calls).
-- [ ] Two sections for one student in one run file as two files, numbered.
-- [ ] `node tools/test.mjs` passes.
+- [x] The second filing for a student and assignment is named `(2)`, the third `(3)`, from the record.
+- [x] No code path in `app/google/` updates or replaces an existing file (a grep for update and PATCH calls).
+- [x] Two sections for one student in one run file as two files, numbered.
+- [x] `node tools/test.mjs` passes.
 
 ---
 
@@ -356,6 +356,9 @@ also writes a marker is decided in Phase 5").
   turned in when a check has run, and the record keeps the filing. *(The decision data-model.md left to
   Phase 5: no marker is written, because a file restored from Drive's trash would then need the marker
   removed. data-model.md § Filings is updated to say so.)*
+- **A number already used stays used.** WO-5.5 counts an open upload toward the next `(2)`, `(3)`. Closing one
+  as not uploaded drops that count by one, so a later filing could repeat a name already filed: settle this so
+  it cannot (data-model.md § Filings), with a test. *(Added 2026-12-23, from WO-5.5's verdict.)*
 - Tests for each list, including an interrupted run with one landed and one unlanded upload.
 
 **Acceptance**

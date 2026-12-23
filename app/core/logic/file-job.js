@@ -1,6 +1,6 @@
 /*
   The file job (WO-5.2, WO-5.4): each confirmed section of a reviewed scan uploaded, one at a time, into
-  the folder its student has NOW, under the name the review showed, and each filing recorded as it lands.
+  the folder its student has NOW, under a name numbered from the record NOW, each filing recorded as it lands.
   Core, so both shells file the same way (core-contract.md § 3, File; § 4, "the core never files an
   unconfirmed section").
 
@@ -11,10 +11,8 @@
   sections   the review's sections, judged (review.js judge()), IN PAGE ORDER, every one of them: ready
              and held, confirmed and not. Each is { from, to, pages, status, code, reason?, excluded? },
              with `confirmed: true` on the ones the teacher confirmed. Every section is handed in, not
-             only the confirmed ones, for two reasons: each is answered, so a held one is REFUSED BY PAGE
-             RANGE, never skipped silently (§ 4); and a file's (2) counts the sections of the same
-             student and assignment before it in the scan, held ones included, exactly as the review
-             counted them (naming.js suffixesFor()), so the name filed is the name shown.
+             only the confirmed ones: each is answered, so a held one is REFUSED BY PAGE RANGE, never
+             skipped silently (§ 4), and every page of the scan is in the run's totals.
   ctx        what the core is handed (core-contract.md § 2), never imported:
                roster      the roster snapshot (§ 2a), or a function giving it. READ AGAIN BEFORE EACH
                            UPLOAD: the student's folderId is the one they have at that moment, never one
@@ -22,9 +20,9 @@
                            order's trap). The shell hands a function that builds the snapshot from the
                            year as it is when it is called
                titleOf     (assignmentId) → the assignment's title, or null (§ 2b)
-               store       the record store (§ 2c), { read, update }. read() gives the block's `filings`,
-                           which number a resubmission (2) or (3); the run and its filings are written
-                           with update(), each write awaited (THE RECORD, below)
+               store       the record store (§ 2c), { read, update }. read() gives the block's `filings` and
+                           open uploads, which number a resubmission (2) or (3); the run and its filings
+                           are written with update(), each write awaited (THE RECORD, below)
                canRecord   () → may this run still write where it began? false once another window edits,
                            or another year's document is open. Asked, with no await between, before each
                            write and before each upload: the store alone would throw for the first and
@@ -104,9 +102,20 @@
   WRITTEN INTO THE YEAR IT BEGAN IN, OR NOT AT ALL. Beside canRecord(), every write after the first looks for
   this run in the block first, and none is made to a block without it.
 
-  THE NAME DOES NOT MOVE. A filing recorded during the run is this scan's own section, which
-  naming.js suffixesFor() counts already as the one before it; so the run's own filings are left out of the
-  record's count, or the second of two sections would be (3) where its row said (2).
+  ── (2) AND (3), COUNTED AT EACH UPLOAD ── (WO-5.5)
+
+  Each name is made just before its upload, from the record as it stands then (naming.js suffixFor()): one more
+  than the filings of that student and assignment, THIS RUN'S OWN INCLUDED, plus the uploads that may or may not
+  have landed, in this run or an earlier one (run-record.js openUploads()), less this section's own entry. So
+  two sections of one student in one run are none and (2), and the next run goes on from (3).
+
+  THE REVIEW'S ROW IS A FORECAST. It counts on every earlier section of the pair being filed, and when one is
+  not (refused, not confirmed, no PDF, its folder gone) the file is numbered without it. Numbered as the row
+  had it, the folder would hold a (2) with no first, and the first, filed later, would be a second (2). The
+  row then shows the name the file got, and the result says the name changed (shell/file-send.js).
+
+  NEVER AN OVERWRITE. A resubmission is a new file: this file hands the adapter no file id to write to, and
+  the adapter has no call that updates one (tools/tests/never-overwrite.test.mjs).
 
   ── EVERY UPLOAD IS TAGGED ── (WO-5.3)
 
@@ -122,12 +131,12 @@
   with a stand-in adapter.
 */
 
-import { fileName, suffixesFor } from './naming.js';
+import { fileName, suffixFor } from './naming.js';
 import { filedTags } from './filed-tags.js';
 import { tally } from './tally.js';
 import {
   RUN_ID_PREFIX, FILING_ID_PREFIX, hasRun, blockProblem, startRun, openUpload, recordFiling, refuseUpload,
-  closeUpload, finishRun,
+  closeUpload, finishRun, openUploads,
 } from './run-record.js';
 
 export const FILE_REFUSALS = Object.freeze(['unresolved', 'not_confirmed', 'unknown_student', 'unknown_assignment',
@@ -155,10 +164,11 @@ function snapshotNow(ctx) {
   return isObject(r) && Array.isArray(r.students) ? r : { classes: [], students: [] };
 }
 
-/* The record's filings as they are now, for (2) and (3), less this run's own (THE NAME DOES NOT MOVE). */
-function filingsBefore(ctx, runId) {
+/* The number section `s` files under, from the record as it is now ((2) AND (3), in the header). */
+function suffixNow(ctx, runId, s) {
   const block = ctx.store.read();
-  return isObject(block) && Array.isArray(block.filings) ? block.filings.filter((f) => !(isObject(f) && f.run === runId)) : [];
+  const filings = isObject(block) && Array.isArray(block.filings) ? block.filings : [];
+  return suffixFor(filings, s.code.studentId, s.code.assignmentId, openUploads(block, { runId, pages: [s.from, s.to] }));
 }
 
 /* Might the file be in the folder, though the upload did not say so? */
@@ -248,8 +258,7 @@ export async function fileSections(sections, ctx) {
     if (typeof title !== 'string' || !title.trim()) return { why: 'unknown_assignment' };
     let name;
     try {
-      const number = suffixesFor(filingsBefore(ctx, runId), sections)[i];
-      name = fileName(student, { title }, number ? number.suffix : '');
+      name = fileName(student, { title }, suffixNow(ctx, runId, sections[i]));
     } catch {
       return { why: 'unknown_student' };
     }

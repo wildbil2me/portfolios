@@ -200,7 +200,7 @@ function callout(message) {
 
 /* The review of a read scan, judged against the year as it is now: its rows and its sum (reviewOf()). */
 function reviewFor(store, scan) {
-  return reviewOf(scan.pages, store.getDoc(), scan.split, scan.runs);
+  return reviewOf(scan.pages, store.getDoc(), scan.split, scan.runs, busyFiling(scan) ? scan.filing.runId : '');
 }
 const rowsOf = (store, scan) => reviewFor(store, scan).rows;
 
@@ -356,7 +356,7 @@ export async function readScanFile(store, classId, file, deps = {}) {
        filing's state, null until File is tapped. */
     file, size: typeof file.size === 'number' ? file.size : null,
     modified: typeof file.lastModified === 'number' ? file.lastModified : null, filing: null,
-    /* WO-5.4: the ids of the runs that filed this scan, whose filings do not move its rows' (2)s. */
+    /* WO-5.4: the ids of the runs that filed this scan: a row they filed shows its file's own name (WO-5.5). */
     runs: new Set(),
   };
   scans.set(key, scan);   // replaces the last scan, its thumbnails and confirmations with it
@@ -535,6 +535,8 @@ export function fileConfirmed(store, deps = {}) {
   if (!n) return Promise.resolve(null);
   const titles = new Map(review.rows.map((r) => [r.key, r.title]));
   const who = (from) => titles.get(from) || '';
+  /* The names the rows show at the tap: a file numbered otherwise is said in the result (WO-5.5). */
+  const names = new Map(review.rows.map((r) => [r.key, r.file || '']));
   const key = yearKeyOf(store);
   const here = () => yearKeyOf(store) === key && scanFor(store) === scan;
 
@@ -553,7 +555,7 @@ export function fileConfirmed(store, deps = {}) {
 
   return run.then((res) => {
     scan.filing = res.ok
-      ? { status: 'done', result: resultWords(res.out, who), filedAny: res.out.filed > 0, out: res.out, runId: res.out.runId }
+      ? { status: 'done', result: resultWords(res.out, who, (from) => names.get(from) || ''), filedAny: res.out.filed > 0, out: res.out, runId: res.out.runId }
       : { status: 'failed', problem: startProblemWords(res.reason) };
     if (here()) paintFile(store);
     const said = res.ok ? scan.filing.result : null;

@@ -43,6 +43,13 @@
     blockProblem(block)        '' or 'record_unreadable': `runs` or `filings` is there and is not a list, so
                                nothing may be written over it (as print-record.js does)
     filingsOfRun(block, runId) the run's filings, in the order they landed
+    openUploads(block, but)    every run's `open` entries: the uploads that may or may not be in a folder, which
+                               count toward (2) (naming.js suffixFor()). `but` is { runId, pages }, the one
+                               entry left out: the upload being named
+    recordedAs(block, section, ownRuns, goingRun)
+                               what the record already calls a section of this scan: { name, landed: true }
+                               for its filing by one of `ownRuns` (a Set of run ids), { name, landed: false }
+                               for its entry in the `open` of `goingRun`, the run going on now, or null
     interruptedRuns(block)     every run left "filing": [{ run, filings, scanned, filed, unfiled }], the page
                                counts from its filings, since a run cut short never wrote its totals. The
                                caller leaves out the run it is filing now
@@ -131,6 +138,23 @@ export function finishRun(block, runId, { unresolved, pagesFiled, pagesUnresolve
 
 export function filingsOfRun(block, runId) {
   return isObject(block) && Array.isArray(block.filings) ? block.filings.filter((f) => isObject(f) && f.run === runId) : [];
+}
+
+export function openUploads(block, but = {}) {
+  if (!isObject(block) || !Array.isArray(block.runs)) return [];
+  return block.runs.filter((r) => isObject(r) && Array.isArray(r.open)).flatMap((r) => r.open.filter((e) => isObject(e)
+    && !(r.id === but.runId && samePages(e.pages, but.pages))));
+}
+
+export function recordedAs(block, section, ownRuns, goingRun = '') {
+  if (!isObject(block) || !isObject(section) || !isObject(section.code)) return null;
+  const isIt = (e) => isObject(e) && samePages(e.pages, [section.from, section.to])
+    && e.studentId === section.code.studentId && e.assignmentId === section.code.assignmentId;
+  const filing = ownRuns && Array.isArray(block.filings) ? block.filings.find((f) => isIt(f) && ownRuns.has(f.run)) : null;
+  if (filing) return { name: filing.name, landed: true };
+  const going = goingRun ? runIn(block, goingRun) : null;
+  const entry = going && Array.isArray(going.open) ? going.open.find(isIt) : null;
+  return entry ? { name: entry.name, landed: false } : null;
 }
 
 const pagesIn = (list) => list.reduce((n, e) => n + (Array.isArray(e.pages) ? e.pages[1] - e.pages[0] + 1 : 0), 0);

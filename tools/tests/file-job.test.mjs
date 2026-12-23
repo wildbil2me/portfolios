@@ -16,6 +16,9 @@
        later upload; a folder removed after the review is no_folder, not attempted.
      - NAMED AS THE REVIEW SHOWED: every filed name is its row's file name, (2) from the record's filings
        included (the -filed- fixture), and the second of a kept duplicate numbered after the first.
+     - NUMBERED FROM THE RECORD AT EACH UPLOAD (WO-5.5): (2), (3), (4) over three runs; one of a pair that is
+       not filed does not count, one that may have landed does; a file deleted in Drive still counts; the
+       rows show what was filed.
      - ONE AT A TIME: never two uploads in flight; uploads in page order.
      - REFUSALS: upload_refused goes on to the next section; not_signed_in, network and a thrown adapter
        stop the run, every confirmed section after it not_attempted; a section PDF that cannot be made is
@@ -35,7 +38,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileSections, FILE_REFUSALS, RECORD_STOPS } from '../../app/core/logic/file-job.js';
 import { interruptedRuns } from '../../app/core/logic/run-record.js';
-import { reviewOf, pageOf, rosterSnapshot, assignmentsOf } from '../../app/shell/file-review.js';
+import { reviewOf, splitScan, pageOf, rosterSnapshot, assignmentsOf } from '../../app/shell/file-review.js';
 import { filedTags } from '../../app/core/logic/filed-tags.js';
 import { newId } from '../../app/shell/ids.js';
 import { keepBoth } from '../../app/core/logic/review.js';
@@ -576,15 +579,16 @@ await check('THE NAME DOES NOT MOVE as filings land: a kept duplicate stays (2),
   const first = reviewed(holder.current, dupPlan);
   const split = keepBoth(first.split, first.split.findIndex((s) => s.code && s.code.studentId === order[DUPLICATE]));
   const shown = reviewed(holder.current, dupPlan, split).rows;
-  const nameAt = (rows) => new Map(rows.map((x) => [x.key, [x.file, x.fileWhy]]));
+  const nameAt = (rows) => new Map(rows.map((x) => [x.key, x.file]));
   const mine = new Set();
+  let going = '';
   const during = [];
-  const adapter = fakeAdapter(() => { during.push(nameAt(reviewOf(pagesOf(dupPlan), holder.current, split, mine).rows)); return null; });
+  const adapter = fakeAdapter(() => { during.push(nameAt(reviewOf(pagesOf(dupPlan), holder.current, split, mine, going).rows)); return null; });
   const ctx = ctxFor(holder, adapter, [], dupPlan.length);
-  const out = await fileSections(confirmAll(reviewed(holder.current, dupPlan, split).sections), { ...ctx, newId: (p) => { const id = newId(p); if (p === 'rn') mine.add(id); return id; } });
+  const out = await fileSections(confirmAll(reviewed(holder.current, dupPlan, split).sections), { ...ctx, newId: (p) => { const id = newId(p); if (p === 'rn') { mine.add(id); going = id; } return id; } });
   const theirs = out.sections.filter((a) => a.studentId === order[DUPLICATE]);
   assert.deepEqual(theirs.map((a) => (/ \((\d)\)\.pdf$/.exec(a.name) || [])[1]), [undefined, '2'], 'none, then (2), never (3)');
-  for (const a of out.sections.filter((x) => x.status === 'filed')) assert.equal(a.name, nameAt(shown).get(a.from)[0]);
+  for (const a of out.sections.filter((x) => x.status === 'filed')) assert.equal(a.name, nameAt(shown).get(a.from));
   for (const names of [...during, nameAt(reviewOf(pagesOf(dupPlan), holder.current, split, mine).rows)]) assert.deepEqual(names, nameAt(shown));
   const again = reviewOf(pagesOf(dupPlan), holder.current, split).rows.filter((x) => theirs.some((a) => a.from === x.key)).sort((a, b) => a.from - b.from);
   assert.deepEqual(again.map((x) => (/ \((\d)\)\.pdf$/.exec(x.file) || [])[1]), ['3', '4'], 'the same scan chosen again is another run');
@@ -598,6 +602,109 @@ await check('A FOLDER CHANGED WHILE ITS INTENT WAS SAVED: the entry on disk and 
   assert.equal(adapter.calls[0].folderId, 'fakeFolderIdLATE');
   const before = log.slice(0, log.findIndex((e) => e.upload)).at(-1);
   assert.deepEqual(before.block.runs[0].open.map((e) => e.folderId), ['fakeFolderIdLATE'], 'one entry, corrected before the upload');
+});
+
+/* ── (2) and (3), from the record as it stands at each upload (WO-5.5) ─────────────────────── */
+
+/* The duplicate scan, Dina's two sections kept as hers, everyone else left out: her two are what is filed.
+   `not` is the first pages not confirmed. → { out, adapter, holder, names, rows }, `rows` before the run. */
+const dupPlan = reviewScanPlan(backup, { duplicate: true });
+const TWICE = order[DUPLICATE];
+const endOf = (name) => (/ \((\d+)\)\.pdf$/.exec(name) || [, ''])[1];
+function dupReview(doc, mine = null, going = '') {
+  const first = splitScan(pagesOf(dupPlan));
+  const split = keepBoth(first, first.findIndex((s) => s.code && s.code.studentId === TWICE));
+  return reviewOf(pagesOf(dupPlan), doc, split, mine, going);
+}
+const theirRows = (r) => r.rows.filter((x) => x.group && r.sections[x.index].code.studentId === TWICE).sort((a, b) => a.from - b.from);
+async function pairRun(holder, { answer, only, ctx = {} } = {}) {
+  const r = dupReview(holder.current);
+  const rows = theirRows(r);
+  const sections = r.sections.map((s) => ({ ...s, confirmed: rows.some((x, k) => x.key === s.from && (!only || only.includes(k))) }));
+  const adapter = fakeAdapter(answer);
+  const out = await fileSections(sections, { ...ctxFor(holder, adapter, [], dupPlan.length), ...ctx });
+  return { out, adapter, rows, names: adapter.calls.map((c) => endOf(c.name)) };
+}
+const refuse403 = (a, k) => (k === 1 ? { ok: false, reason: 'upload_refused', status: 403 } : null);
+
+await check('WO-5.5: AN EARLIER SECTION OF THE PAIR THAT DOES NOT FILE does not count: refused, not confirmed, no PDF; the other is the first filing, and the first, filed later, is (2)', async () => {
+  const kinds = [
+    ['refused by Google', { answer: refuse403 }, ['', '']],
+    ['not confirmed', { only: [1] }, ['']],
+    ['no PDF', { ctx: { sectionPdf: async (from) => { if (from === theirRows(dupReview(reviewBackup()))[0].from) throw new Error('no'); return new Uint8Array([1]); } } }, ['']],
+  ];
+  for (const [label, how, sent] of kinds) {
+    const holder = { current: deepFreeze(reviewBackup()) };
+    const one = await pairRun(holder, how);
+    assert.equal(one.out.filed, 1, label);
+    assert.deepEqual(one.names, sent, label + ': nothing of hers was filed, so no (2)');
+    const two = await pairRun(holder, { only: [0] });
+    assert.deepEqual(two.names, ['2'], label + ': her second filing');
+    assert.equal(new Set(holder.current.portfolios.filings.map((f) => f.name)).size, 2, label + ': two names');
+  }
+});
+
+await check('WO-5.5: THREE RUNS OF ONE STUDENT\'S PAIR: none and (2), (3) and (4), (5) and (6), each a name of its own', async () => {
+  const holder = { current: deepFreeze(reviewBackup()) };
+  const sent = [];
+  for (let k = 0; k < 3; k++) {
+    const one = await pairRun(holder);
+    /* What the rows showed is what was sent, when every section files. */
+    assert.deepEqual(one.adapter.calls.map((c) => c.name), one.rows.map((x) => x.file));
+    sent.push(one.names);
+    /* The first run's two filings are in the record the next run counts from. */
+    if (k === 0) assert.equal(holder.current.portfolios.filings.length, 2);
+  }
+  assert.deepEqual(sent, [['', '2'], ['3', '4'], ['5', '6']]);
+});
+
+await check('WO-5.5: ONE AT A TIME, a second submission is (2) and a third (3), each its row\'s name', async () => {
+  const holder = { current: deepFreeze(reviewBackup()) };
+  for (const want of ['', '2', '3']) {
+    const { adapter, r } = await (async () => {
+      const at = reviewed(holder.current, plan);
+      const ada = fakeAdapter();
+      const first = at.sections.find((s) => s.status === 'ready').from;
+      await fileSections(at.sections.map((s) => ({ ...s, confirmed: s.from === first })), ctxFor(holder, ada));
+      return { adapter: ada, r: at.rows.find((x) => x.key === first) };
+    })();
+    assert.deepEqual([adapter.calls.length, endOf(adapter.calls[0].name), adapter.calls[0].name], [1, want, r.file]);
+  }
+});
+
+await check('WO-5.5: AN UPLOAD THAT MAY HAVE LANDED COUNTS: after a 503 the other is (2), and a later run, whose rows say why, is (3)', async () => {
+  const holder = { current: deepFreeze(reviewBackup()) };
+  const one = await pairRun(holder, { answer: (a, k) => (k === 1 ? { ok: false, reason: 'upload_refused', status: 503 } : null) });
+  assert.deepEqual([one.out.filed, one.names], [1, ['', '2']], 'never two files that may both have the plain name');
+  assert.equal(holder.current.portfolios.runs[0].open.length, 1);
+  const next = await pairRun(holder, { only: [0] });
+  assert.deepEqual(next.names, ['3']);
+  assert.equal(next.rows[0].fileWhy, 'Already filed once, and an earlier upload of theirs may be in the folder: this will be (3)');
+  assert.equal(next.adapter.calls[0].name, next.rows[0].file);
+  /* A lost connection stops the run; the next run is (2), and says why. */
+  const lost = { current: deepFreeze(reviewBackup()) };
+  await pairRun(lost, { only: [0], answer: () => ({ ok: false, reason: 'network' }) });
+  const after = await pairRun(lost, { only: [0] });
+  assert.deepEqual([after.names, after.rows[0].fileWhy], [['2'], 'An earlier upload of theirs may be in the folder: this will be (2)']);
+});
+
+await check('WO-5.5: THE ROWS SAY WHAT WAS FILED: the first refused, the second\'s row loses its (2) and the first\'s gains it; the page\'s own upload is not counted before itself', async () => {
+  const holder = { current: deepFreeze(reviewBackup()) };
+  const mine = new Set();
+  let going = '';
+  const during = [];
+  const ends = (g) => theirRows(dupReview(holder.current, mine, g)).map((x) => endOf(x.file));
+  const one = await pairRun(holder, {
+    answer: (a, k) => { during.push(ends(going)); return refuse403(a, k); },
+    ctx: { newId: (p) => { const id = newId(p); if (p === 'rn') { mine.add(id); going = id; } return id; } },
+  });
+  assert.deepEqual(one.rows.map((x) => [endOf(x.file), x.fileWhy]), [['', ''],
+    ['2', 'Another section of theirs for this assignment comes earlier in this scan: this will be (2) if that one is filed too']]);
+  assert.deepEqual(during[0], ['', '2'], 'while the first is sent');
+  assert.equal(during[1][1], '', 'while the second is sent, the name it is sent under');
+  const after = theirRows(dupReview(holder.current, mine));
+  assert.deepEqual(after.map((x) => [endOf(x.file), x.fileWhy]), [['2', 'Already filed once: this will be (2)'], ['', 'Filed under this name']]);
+  assert.equal(after[1].file, one.out.sections.find((a) => a.status === 'filed').name);
 });
 
 /* ── on the real store ── */

@@ -1,7 +1,7 @@
 /*
   File N confirmed sections (WO-5.2): the review's last step. Each confirmed section becomes its own PDF
-  and goes into the folder its student has NOW, under the name its row showed, one at a time, and each is
-  recorded as it lands (WO-5.4). THE ONE
+  and goes into the folder its student has NOW, one at a time, under a name numbered from the record as it is
+  uploaded (WO-5.5), and each is recorded as it lands (WO-5.4). THE ONE
   FILE ON THE FILE SCREEN THAT SENDS ANYTHING: file.js and file-review.js read and review in the page and
   send nothing; this file asks for a token, reads the scan's bytes again, and hands the core's file job
   (core/logic/file-job.js) the adapter's upload (google/upload-pdf.js). tools/tests/file-review.test.mjs
@@ -31,7 +31,8 @@
        the scan's facts, the adapter, the clock, ids.js newId(), and each section's PDF. Every upload
        carries the run's id in its tags (WO-5.3).
     4. One answer per section: filed, or refused by name; said in a callout and aloud, with the run's page
-       totals, "57 pages filed + 3 not filed = 60 scanned".
+       totals, "57 pages filed + 3 not filed = 60 scanned". A file whose name is not the one its row
+       showed at the tap (an earlier copy was not filed, so no (2)) says so on its line (WO-5.5).
 
   A 401 drops the session (auth.js refused(), handed to the adapter as onTokenRefused), so the next tap
   asks for a sign-in. Pausing and going on (WO-5.6), progress per file and resume (WO-5.8) are not here:
@@ -142,14 +143,14 @@ export function recordStopWords(out) {
 }
 
 /*
-  What a run says when it ends: { tone, head, sum, lines, after }. `out` is fileSections()'s answer; `sum`
-  the page totals. When the record stopped it, the first line says so.
+  What a run says when it ends: { tone, head, sum, lines, after }. `out` is fileSections()'s answer; `shown(from)`
+  the name a section's row had at the tap; `sum` the page totals. When the record stopped it, the first line says so.
     positive  every confirmed section filed
     caution   some confirmed sections not sent, the run not stopped (no folder, refused by Google…)
     danger    the run stopped
   Held and unconfirmed sections are one line, by page range: they were never going to be filed.
 */
-export function resultWords(out, who) {
+export function resultWords(out, who, shown = () => '') {
   const filed = out.sections.filter((a) => a.status === 'filed');
   const tried = out.sections.filter((a) => a.status === 'refused' && a.why !== 'unresolved' && a.why !== 'not_confirmed');
   const skipped = out.sections.filter((a) => a.why === 'unresolved' || a.why === 'not_confirmed');
@@ -161,7 +162,9 @@ export function resultWords(out, who) {
   const lines = why ? [why] : [];
   for (const a of tried) lines.push(refusalLine(a, who));
   for (const a of filed) {
+    const was = shown(a.from);
     lines.push((who(a.from) || rangeWords(a.from, a.to)) + ': ' + a.name
+      + (was && was !== a.name ? ' (its row said ' + was + '; the name is made from what is on record when the file is sent)' : '')
       + (a.recorded === false ? '. It is in the folder, but Portfolios could not record it: look before filing these pages again.' : ''));
   }
   const after = skipped.length
@@ -314,7 +317,7 @@ export function filingLineWords(state, n, allowed, editing = true) {
   }
   if (!editing) return 'Portfolios is open in another window, so this one cannot file.';
   if (!n) return 'Confirm a section to file it.';
-  return 'Each confirmed section becomes its own PDF and goes into its student’s folder as it is now, under the name on its row, one at a time.';
+  return 'Each confirmed section becomes its own PDF and goes into its student’s folder as it is now, one at a time, under the name on its row. A (2) or (3) counts what has been filed by then.';
 }
 
 /*

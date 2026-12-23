@@ -44,37 +44,53 @@
 
   ── THE SUFFIX: (2), (3), FROM THE RECORD (WO-4.11) ──
 
-    suffixFor(filings, studentId, assignmentId)
+    suffixFor(filings, studentId, assignmentId, unsure)
 
       filings      the block's `filings` (data-model.md § Filings): [{ studentId, assignmentId, … }]. An
                    entry that is not an object is skipped, as quarantine.js skips a print's empty copy
-      → ''     when the record holds no filing for that student and assignment
-        '(2)'  when it holds one, '(3)' for two, and so on: the count of earlier filings, plus one
+      unsure       optional: the record's uploads that may or may not be in the folder (run-record.js
+                   openUploads()), each counted as a filing is (WO-5.5, below)
+      → ''     when the record holds none for that student and assignment
+        '(2)'  when it holds one, '(3)' for two, and so on: the count of earlier ones, plus one
+
+  THIS IS THE NAME A FILE GETS: file-job.js calls it just before each upload (WO-5.5).
 
   data-model.md § Derived, never stored: "Count of earlier filings for that pair: 0 → none, 1 → (2),
   2 → (3)". COUNTED FROM THE RECORD ONLY, never from the student's folder, which the app cannot list
   (DESIGN.md § Direction; data-model.md § Filings): nothing here, or in the screen that shows it, asks
   Drive. A filing whose file was later deleted in Drive still counts (data-model.md § Filings: it is not
-  removed from the record), so a number is never given twice. Only the two ids are compared, as given.
+  removed from the record), so its number is not given again. Only the two ids are compared, as given.
 
-    suffixesFor(filings, sections)
+  WHY AN OPEN UPLOAD COUNTS (WO-5.5). It got no answer, or a 5xx, so its file may be in the folder. Counting
+  it can leave a gap (a (2) whose first never landed); not counting it can put two files with one name in the
+  folder at once, which nobody can tell apart. WO-5.7 asks Drive, and the entry becomes a filing or goes
+  (data-model.md § Filings says what follows when it goes).
 
+    suffixesFor(filings, sections, { unsure, recorded })
+
+      THE REVIEW'S FORECAST, for a scan's rows: the numbers if every section of the scan that can still be
+      filed is, in page order. The file's own number is suffixFor()'s, counted when it is uploaded.
       sections     the review's sections, judged or not (quarantine.js, review.js): { from, to, code,
                    excluded? }, in page order
-      → one entry per section, in the same order: null for a section with no code or one the teacher
-        excluded (it is never filed); else { filed, before, suffix }
+      unsure       as suffixFor()'s
+      recorded     optional, (section) → true when this scan's own filing has already put the section in
+                   `filings` or `open`, where it is counted, so it is not counted again as `before`
+      → one entry per section, in the same order: null for a section with no code, one the teacher
+        excluded (it is never filed) or one recorded (it has its name); else { filed, unsure, before, suffix }
           filed   the record's filings for the section's student and assignment
-          before  the sections EARLIER IN THIS SCAN for the same student and assignment, not excluded
-          suffix  the suffix of filing number filed + before + 1: '' for the first, '(2)', '(3)', …
+          unsure  its open uploads for them
+          before  the sections EARLIER IN THIS SCAN for the same two, not excluded and not recorded
+          suffix  the suffix of number filed + unsure + before + 1: '' for the first, '(2)', '(3)', …
 
   WHY `before`. Two sections for one student and assignment in one scan are both held as duplicate_code
   (quarantine.js, WO-4.5), because one may be a misread of someone else's code. If the teacher keeps
   both, the second is filed beside the first, never over it, so it is numbered after it (WO-4.11). The
   record cannot say so yet: filings are written as each upload lands (Phase 5), after the review. So the
   sections before it in page order count as filings to come. Every section of the pair that is not
-  excluded counts, held or ready, so the name a held section shows is the one it will have if it is kept;
-  an excluded one never will be, and does not count. Page order, not the order sections are confirmed in,
-  so the number does not move as she ticks.
+  excluded counts, held or ready; an excluded one never will be filed, and does not. Page order, not the
+  order sections are confirmed in, so the number does not move as she ticks. If an earlier one is then not
+  filed (not confirmed, or refused), the later one is numbered without it: a (2) always has a filing, or an
+  upload that may be one, before it (WO-5.5). The row says so ("if that one is filed too").
 
   Pure: no DOM, storage, network or library (tools/check-core.mjs). Tested in tools/tests/naming.test.mjs.
 */
@@ -123,7 +139,7 @@ function suffixAfter(n) {
   return n > 0 ? '(' + (n + 1) + ')' : '';
 }
 
-/* How many of the record's filings are for this student and assignment. */
+/* How many of the record's filings (or open uploads) are for this student and assignment. */
 function filedCount(filings, studentId, assignmentId) {
   let n = 0;
   for (const f of filings) {
@@ -137,16 +153,18 @@ function checkFilings(filings, who) {
 }
 
 /* The suffix for the next filing of this student and assignment, from the record (data-model.md § Derived). */
-export function suffixFor(filings, studentId, assignmentId) {
+export function suffixFor(filings, studentId, assignmentId, unsure = []) {
   checkFilings(filings, 'suffixFor');
+  checkFilings(unsure, 'suffixFor');
   if (typeof studentId !== 'string' || studentId === '') throw new TypeError('suffixFor: a student id is a non-empty string');
   if (typeof assignmentId !== 'string' || assignmentId === '') throw new TypeError('suffixFor: an assignment id is a non-empty string');
-  return suffixAfter(filedCount(filings, studentId, assignmentId));
+  return suffixAfter(filedCount(filings, studentId, assignmentId) + filedCount(unsure, studentId, assignmentId));
 }
 
-/* Every section's suffix in one scan: the record's filings, then the sections of the pair before it here. */
-export function suffixesFor(filings, sections) {
+/* Every section's suffix in one scan, forecast: the record, then the sections of the pair before it here. */
+export function suffixesFor(filings, sections, { unsure = [], recorded = () => false } = {}) {
   checkFilings(filings, 'suffixesFor');
+  checkFilings(unsure, 'suffixesFor');
   if (!Array.isArray(sections)) throw new TypeError(`suffixesFor: sections are an array, not ${typeof sections}`);
   const seen = new Map();
   return sections.map((s, i) => {
@@ -156,10 +174,12 @@ export function suffixesFor(filings, sections) {
     if (typeof studentId !== 'string' || typeof assignmentId !== 'string') {
       throw new TypeError(`suffixesFor: section ${i + 1}'s code is { studentId, assignmentId }`);
     }
+    if (recorded(s)) return null;
     const key = JSON.stringify([studentId, assignmentId]);
     const before = seen.get(key) || 0;
     seen.set(key, before + 1);
     const filed = filedCount(filings, studentId, assignmentId);
-    return { filed, before, suffix: suffixAfter(filed + before) };
+    const sent = filedCount(unsure, studentId, assignmentId);
+    return { filed, unsure: sent, before, suffix: suffixAfter(filed + sent + before) };
   });
 }

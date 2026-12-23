@@ -71,7 +71,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 35 | WO-5.2 Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.1 | Test folders only until row 37. Was WO-2.2 until 2026-12-23: WO-2.2 stays open for its real revoke only. ✅ DONE 2026-12-23, the owner's Drive run |
 | 36 | WO-5.3 Tag every upload | S | | WO-5.2 | ✅ DONE 2026-12-23, the owner's Drive read-back |
 | 37 | WO-5.4 Record each filing, and the run | M | 🚩 | WO-5.1, WO-5.3 | ✅ DONE 2026-12-23 |
-| 38 | WO-5.5 `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 | |
+| 38 | WO-5.5 `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 | ✅ DONE 2026-12-23 |
 | 39 | WO-5.6 A refused upload fails loudly | M | 🚩 | WO-5.4, WO-2.5 | Without WO-2.5, its fix button points to WO-2.4 |
 | 40 | WO-5.7 Rebuild and check the record from Drive | M | | WO-5.4 | |
 | 41 | WO-5.9 The run report | S | | WO-5.4 | ✂ |

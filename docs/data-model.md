@@ -101,9 +101,17 @@ Two things are described here:
   connection keeps what was filed and a resumed run skips it (ROADMAP Phase 5).
 - **`(2)` and `(3)` are counted from here**, never from the folder, which the app cannot list
   (DESIGN.md § Direction). The number of earlier filings for the same `studentId` + `assignmentId` decides
-  the suffix. While a run is filing, its own filings are left out of that count, because the scan's sections
-  are counted already in page order: the name filed is the name the review showed (WO-5.4,
-  `core/logic/file-job.js`; the review's rows do the same for the runs that filed their scan).
+  the suffix, **counted just before each upload, this run's own filings included** (WO-5.5,
+  `core/logic/file-job.js`). So two sections of one student in one run are none and `(2)`, and the next run
+  goes on from `(3)`. The number a review row shows is a forecast, that every earlier section of the pair in the
+  scan is filed too. When one is not (refused, not confirmed), the next is numbered without it, its row and the
+  result then say the name it was filed under, and the one left out, filed later, takes the next number.
+- **An upload in a run's `open` counts toward the suffix as a filing does** (WO-5.5), in this run or an earlier
+  one, except the entry of the section being named. Its file may be in the folder, and two files with one name
+  cannot be told apart; a skipped number does no harm. When WO-5.7 finds it did land, the entry becomes a filing
+  and the count is the same. When it did not, the entry goes and the count drops by one: if another filing
+  was numbered past it meanwhile, the next would take that number again. Whoever settles `open` (WO-5.7) must
+  decide that case; nothing removes an ended run's entry until then.
 - **`folderId` is evidence, not a lookup.** The next filing for that student reads the student's current
   folder (rubricPrint §15). This field records where this file actually went.
 - **A file later deleted in Drive is not removed here.** Phase 5's check against Drive (`appProperties`
@@ -167,7 +175,7 @@ Two things are described here:
 | How many pages should come back, at least? | `pages` of the newest such job |
 | Has it been turned in? | Any `filings` entry for that `studentId` + `assignmentId` |
 | **Make-up list** | Printed minus filed. A student never printed a sheet never owes it. |
-| Suffix for the next filing | Count of earlier filings for that pair: 0 → none, 1 → `(2)`, 2 → `(3)` |
+| Suffix for the next filing | Count of earlier filings for that pair, and of uploads still in a run's `open` (§ Filings): 0 → none, 1 → `(2)`, 2 → `(3)` |
 | Assignment totals per class | Count copies and filings, grouped by the print job's `classId` |
 
 ### Size

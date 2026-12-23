@@ -80,9 +80,10 @@
                     off, not assigned yet' and 'Excluded pages'
     its line        the class, the assignment, the page range and count, and the blank pages, kept
     the file name   fileName()'s, with the suffix naming.js suffixesFor() gives it (WO-4.11): `(2)` for a
-                    student filed once for this assignment, counted from the record's filings only, never
-                    from Drive; and the second of two sections for one student and assignment in this scan
-                    numbered after the first. Under it, why: "Already filed once: this will be (2)"
+                    student filed once for this assignment, counted from the record only, never from
+                    Drive; and the second of two sections for one student and assignment in this scan
+                    numbered after the first, IF the first is filed too (WO-5.5). Under it, why: "Already
+                    filed once: this will be (2)". Once filed, the name its file got
     its flags       one line each, a badge with a glyph and a word (CHIP-02) and a sentence:
                       firm   every reason the section is held, red ✕, and the sentence opens "Held:". A
                              section SHORTER than its print is one of these (suspicious_length)
@@ -105,6 +106,7 @@ import { splitPages } from '../core/logic/split.js';
 import { looksBlank, labelBlanks } from '../core/logic/blank.js';
 import { judge, assignmentFor, assignmentsIn, missingFrom } from '../core/logic/review.js';
 import { fileName, suffixesFor } from '../core/logic/naming.js';
+import { openUploads, recordedAs } from '../core/logic/run-record.js';
 import { tally } from '../core/logic/tally.js';
 
 const isArray = Array.isArray;
@@ -182,16 +184,16 @@ export function judgeScan(pages, doc, split = null) {
   (core-contract.md § 4); it is caught here and handed back as `problem`, its words, for the screen to show
   in place of the review: a page gone missing is never drawn over.
   `split` is the sections as the teacher has changed them (WO-4.8), or null for the sections as read.
-  `ownRuns` is the ids of the runs that filed THIS scan (WO-5.4): their filings are left out of the count a
-  file name's (2) comes from, because this scan's sections are counted already, so a row keeps the name it
-  was filed under when it is drawn again during or after its own filing.
+  `ownRuns` is the ids of the runs that filed THIS scan (WO-5.4) and `goingRun` the one filing it now, or '': a
+  section one of them has filed, or is sending, shows the name its FILE got, read from the record (WO-5.5),
+  so a row never contradicts the folder.
   → { split, sections, rows, sum: { scanned, ready, unresolved } | null, problem: '' | words }
      `split` the sections judged, unjudged (what review.js's changes take); `sections` judged
 */
-export function reviewOf(pages, doc, split = null, ownRuns = null) {
+export function reviewOf(pages, doc, split = null, ownRuns = null, goingRun = '') {
   const base = split || splitScan(pages);
   const sections = judgeScan(pages, doc, base);
-  const rows = reviewRows(sections, doc, ownRuns);
+  const rows = reviewRows(sections, doc, ownRuns, goingRun);
   try {
     return { split: base, sections, rows, sum: tally(sections, pages.length), problem: '' };
   } catch (e) {
@@ -276,20 +278,30 @@ function softWords(flag, s, names, mixed) {
 const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times');
 
 /*
-  Why a file name carries a suffix (WO-4.11), from suffixesFor()'s { filed, before, suffix }: '' when it
-  carries none. The record's filings first, then the sections of the same student and assignment earlier
-  in this scan.
+  Why a file name carries a suffix (WO-4.11), from suffixesFor()'s { filed, unsure, before, suffix }: '' when it
+  carries none. The record's filings first, then its uploads that may have landed (WO-5.5), then the sections
+  of the same student and assignment earlier in this scan. Those are not filed yet, so with one the number
+  is said with an `if`: the file is numbered without it when it is not filed (file-job.js).
     filed 1            'Already filed once: this will be (2)'
-    before 1           'Another section of theirs for this assignment comes earlier in this scan: this will be (2)'
-    filed 1, before 1  'Already filed once, and another section of theirs … earlier in this scan: this will be (3)'
+    unsure 1           'An earlier upload of theirs may be in the folder: this will be (2)'
+    before 1           'Another section of theirs for this assignment comes earlier in this scan: this will be (2) if that one is filed too'
+    filed 1, before 1  'Already filed once, and another section of theirs … earlier in this scan: this will be (3) if …'
 */
 export function suffixWords(n) {
   if (!n || !n.suffix) return '';
-  const here = n.before === 1 ? 'another section of theirs for this assignment comes earlier in this scan'
-    : n.before + ' other sections of theirs for this assignment come earlier in this scan';
-  if (n.filed && n.before) return 'Already filed ' + times(n.filed) + ', and ' + here + ': this will be ' + n.suffix;
-  if (n.filed) return 'Already filed ' + times(n.filed) + ': this will be ' + n.suffix;
-  return here.charAt(0).toUpperCase() + here.slice(1) + ': this will be ' + n.suffix;
+  const why = [];
+  if (n.filed) why.push('already filed ' + times(n.filed));
+  if (n.unsure) why.push(n.unsure === 1 ? 'an earlier upload of theirs may be in the folder' : n.unsure + ' earlier uploads of theirs may be in the folder');
+  if (n.before) why.push(n.before === 1 ? 'another section of theirs for this assignment comes earlier in this scan'
+    : n.before + ' other sections of theirs for this assignment come earlier in this scan');
+  const all = why.join(', and ');
+  return all.charAt(0).toUpperCase() + all.slice(1) + ': this will be ' + n.suffix
+    + (n.before ? ' if ' + (n.before === 1 ? 'that one is' : 'those are') + ' filed too' : '');
+}
+
+/* The same line for a section this scan's own filing has named already, from run-record.js recordedAs(). */
+export function recordedWords(as) {
+  return as.landed ? 'Filed under this name' : 'Sent under this name, and not recorded as filed yet';
 }
 
 /* A list of names as a sentence: 'A', 'A and B', 'A, B and C'. */
@@ -301,22 +313,23 @@ function nameList(names) {
 /* ── the rows ──────────────────────────────────────────────────────────────────────────────── */
 
 /*
-  One row per section, in the review's order (the header). `sections` is judgeScan()'s answer, `ownRuns`
-  reviewOf()'s.
+  One row per section, in the review's order (the header). `sections` is judgeScan()'s answer, `ownRuns` and
+  `goingRun` reviewOf()'s.
   → [{ key, from, to, pages, status, ready, title, line, file, fileWhy, flags: [{ firm, badge, text }],
        perPage, blanks, group, sort }]
-     fileWhy  why the file name carries a suffix (suffixWords()), or ''
+     fileWhy  why the file name carries a suffix (suffixWords()), that the file has it (recordedWords()), or ''
      group    the assignment and class the row is grouped under in a mixed scan (WO-4.9):
               { assignmentId, assignment, className }, the assignment's id and title and the class's
               name ('' for none), or null for a section with no code
 */
-export function reviewRows(sections, doc, ownRuns = null) {
+export function reviewRows(sections, doc, ownRuns = null, goingRun = '') {
   const students = new Map(rosterSnapshot(doc).students.map((s) => [s.id, s]));
   const titles = new Map(assignmentsOf(doc).map((a) => [a.id, a.title]));
-  /* The suffixes, in page order, from the record's filings and this scan (WO-4.11): computed before the
+  /* The suffixes, in page order, from the record and this scan (WO-4.11, WO-5.5): computed before the
      rows are sorted, so "earlier in this scan" means earlier in the stack. */
-  const earlier = filingsOf(doc).filter((f) => !(f && ownRuns && ownRuns.has(f.run)));
-  const numbers = suffixesFor(earlier, sections);
+  const block = doc && doc.portfolios;
+  const named = new Map(sections.map((s) => [s, recordedAs(block, s, ownRuns, goingRun)]));
+  const numbers = suffixesFor(filingsOf(doc), sections, { unsure: openUploads(block), recorded: (s) => named.get(s) !== null });
   /* More than one assignment among the coded sections: the Long flag says its norm is the assignment's. */
   const mixed = new Set(sections.filter((s) => s.code).map((s) => s.code.assignmentId)).size > 1;
 
@@ -354,8 +367,9 @@ export function reviewRows(sections, doc, ownRuns = null) {
     let fileWhy = '';
     if (student && assignmentTitle && !excluded) {
       const n = numbers[index];
-      try { file = fileName(student, { title: assignmentTitle }, n ? n.suffix : ''); } catch { file = null; }
-      if (file) fileWhy = suffixWords(n);
+      const as = named.get(s);
+      try { file = as ? as.name : fileName(student, { title: assignmentTitle }, n ? n.suffix : ''); } catch { file = null; }
+      if (file) fileWhy = as ? recordedWords(as) : suffixWords(n);
     }
 
     const flags = s.reasons.map((r) => ({ firm: true, ...reasonWords(r, s, who) }));
