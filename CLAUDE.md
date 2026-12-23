@@ -13,7 +13,7 @@ portfolio folder.
 - **Standalone** (this repo, portfolios.hwgteach.com): roster from a **CSV**, assignments created in the
   app. **Other teachers will use it** (roadmap Phase 8), so nothing may assume the owner's classes, folders
   or Google account. A Planbook year backup is the second way to import students.
-- **Ship dates**: Jan 3, Feb 3, Mar 3, 2027; reviewed Dec 23, 2026 ([plans/ROADMAP.md](plans/ROADMAP.md)
+- **Ship dates**: Jan 8 (code ready Jan 3), Feb 3, Mar 3, 2027; reviewed Dec 23, 2026 ([plans/ROADMAP.md](plans/ROADMAP.md)
   § Delivery plan).
 - **Planbook module** (`github.com/wildbil2me/planbook`): reads Planbook's live year document, tied to its
   gradebook. Built last, under Planbook's work-order process (roadmap Phase 7).

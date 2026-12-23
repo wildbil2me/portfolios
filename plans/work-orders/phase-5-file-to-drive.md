@@ -50,6 +50,7 @@ ask Drive about any intent left open (WO-5.1, WO-5.3, WO-5.7).
 | 5 | [WO-5.5](#wo-55--2-and-3-never-an-overwrite) `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 |
 | 6 | [WO-5.6](#wo-56--a-refused-upload-fails-loudly-for-that-student) A refused upload fails loudly for that student | M | 🚩 | WO-5.4, WO-2.5 |
 | 7 | [WO-5.7](#wo-57--rebuild-and-check-the-record-from-drive) Rebuild and check the record from Drive | M | | WO-5.4 |
+| 7a | [WO-5.11](#wo-511--filing-switched-on-for-the-live-site) Filing switched on for the live site | S | 🚩 | WO-5.6, WO-5.7 |
 | 8 | [WO-5.8](#wo-58--progress-and-a-dropped-run-resumed) Progress, and a dropped run resumed | M | | WO-5.7 |
 | 9 | [WO-5.9](#wo-59--the-run-report) The run report | S | | WO-5.4 |
 | 10 | [WO-5.10](#wo-510--the-ship-1-run) The Ship 1 run | M | 🚩 | every Phase 2–5 work order |
@@ -368,6 +369,47 @@ also writes a marker is decided in Phase 5").
       filing, and confirming restores them.
 - [ ] A filed file trashed in Drive is named as gone, and nothing in the record is deleted.
 - [ ] The check's only Drive search is by the `pf` tag (WO-5.3's test covers it).
+- [ ] `node tools/test.mjs` passes.
+
+---
+
+## WO-5.11 — Filing switched on for the live site
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-5.6, WO-5.7 · *opened 2026-12-23 at the
+Dec 23 review, by the owner; runs right after WO-5.7, and before WO-5.10*
+**Closes roadmap** (no box — a prerequisite of "🚩 **Ship 1 run**", which is on the live site)
+
+**Why it exists.** Filing has been a test on localhost since WO-5.2, and no work order switched it on, while
+WO-5.10 files a real class on the live site. By this point every filing is tagged and recorded, a refusal names
+its student (WO-5.6), and a run cut short can be checked against Drive (WO-5.7), which is what the switch was
+waiting for.
+
+**Reference.** `app/shell/file-send.js` (`filingAllowed()`, the one place that decides, `TEST_WORDS`,
+`OFF_WORDS`, and the header's "A TEST, ON LOCALHOST ONLY"); `setFilingAllowedForTests()` in
+`app/shell/file.js`; WO-5.4's result, § 4 point 6 (what changes with the switch); ROADMAP § The risk.
+
+**Deliverables**
+- `filingAllowed()` answers yes for `portfolios.hwgteach.com` and `localhost`, by exact match, and no for every
+  other host (a Pages preview address, a LAN address).
+- **The words made true.** On the live site the test callout is gone. On localhost it stays, asking for test
+  folders, but no longer says a run cut short cannot be checked. `OFF_WORDS` stays for any other host and says
+  where filing works. Every other line in `app/` that calls filing a test or not switched on is corrected,
+  code comments included.
+- The "ON THE LIVE SITE" test in `file-send.test.mjs` becomes two: the live host files, any other host does not.
+- The service worker cache version goes up, and `CHANGELOG.md` says filing is live.
+
+**Out of scope**
+- Any change to how a section is filed, named, tagged or recorded.
+- Filing real students' work: that is WO-5.10.
+
+**Acceptance**
+- [ ] `filingAllowed()` is true for `portfolios.hwgteach.com` and `localhost` only: a preview host, a lookalike
+      (`portfolios.hwgteach.com.example.com`), an empty name and none at all are refused (a test).
+- [ ] Only confirmed sections can be sent, as before: the existing tests for it pass unchanged.
+- [ ] No text on the live site calls filing a test or not switched on (a search of `app/`), and localhost still
+      asks for test folders.
+- [ ] 🙋 On the live site after the push, with the test roster and test folders: a confirmed section files, opens
+      from its test folder, and shows as filed.
 - [ ] `node tools/test.mjs` passes.
 
 ---

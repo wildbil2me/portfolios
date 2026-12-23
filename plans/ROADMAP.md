@@ -80,7 +80,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 
 | Ship | By | What must work | Form | Phases |
 |---|---|---|---|---|
-| **Ship 1 — First class filed** 🚩 | **Jan 3, 2027** | One real class, one homework assignment: print the covers, scan the stack, review, file into the real folders, every page accounted for | Standalone | 0–5 |
+| **Ship 1 — First class filed** 🚩 | **Jan 8, 2027** (code ready Jan 3) | One real class, one homework assignment: print the covers, scan the stack, review, file into the real folders, every page accounted for | Standalone | 0–5 |
 | **Ship 2 — The year** | **Feb 3, 2027** | Every class, every assignment: the Assignments screen, make-up list, single-sheet reprints, all-classes view | Standalone | 6 |
 | **Ship 3 — Planbook module** | **Mar 3, 2027** | The same core inside Planbook, reading its classes and tied to its gradebook | Module | 7 |
 | **Ship 4 — Other teachers** | *set at the Dec 23 review* | A stranger sets up the standalone unaided and files a class: verified sign-in, privacy policy, FERPA document, first-run guidance | Standalone | 8 |
@@ -88,6 +88,12 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 Dates set by the owner on 2026-12-13: a month apart from Jan 3. **Revisit on Dec 23, 2026** — about
 halfway to Ship 1 — against this dashboard, and move a date or cut scope then rather than discovering it on
 Jan 2. *(Gate checklists, as Planbook's `work-orders/gates.md` keeps, are written when Phase 1 opens.)*
+
+*(**The Dec 23 review, 2026-12-23, the owner:** Ship 1 moves from Jan 3 to **Jan 8, 2027**. The code is still due
+Jan 3, but the Ship 1 run (WO-5.10) needs a real class to be handed the coded sheets, and the class next meets
+on Jan 4. Nothing more is cut: WO-5.8 (progress and resume) stays in and is the first to go if the code runs
+late. WO-5.11 was added: it switches filing on for the live site, which no work order did. Ships 2 and 3 keep
+their dates. Ship 4's date was not set.)*
 
 **Ship 1 is the tight one.** Phases 0–5 are 68 of the 94 boxes, in three weeks that include the winter
 break — and Phase 0 grew by six on 2026-12-13, two of them 🚩. If the Dec 23 review shows it slipping, the candidates to defer past Ship 1 are the ones without a 🚩:

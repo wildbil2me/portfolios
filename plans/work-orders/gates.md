@@ -13,7 +13,7 @@ manual checks are the point of it.
 
 **Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-1.1 … WO-1.12, WO-1.14, WO-1.15, WO-1.16, WO-1.17, WO-1.18, and every
 Phase 2–5 work order once written
-**Target** Jan 3, 2027 · reviewed Dec 23, 2026
+**Target** Jan 8, 2027 *(moved from Jan 3 at the Dec 23, 2026 review: the class next meets on Jan 4)*
 **Closes roadmap** (no box — it checks the bar in ROADMAP § What "Ship 1" means; Phase 5's "🚩 **Ship 1
 run**" box is closed by its own work order)
 

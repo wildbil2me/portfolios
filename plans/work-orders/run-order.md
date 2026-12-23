@@ -3,7 +3,7 @@
 **Set 2026-12-15, the owner's call.** Phases 2–5 were written together, and their work orders cross phase
 lines (WO-3.12 waits for WO-4.1; WO-5.2 waits for WO-4.7). So until Ship 1 passes its gate, **this list is
 the running order `/wo next` follows**, not each phase file's own table. A phase file's table still gives that
-phase's dependencies; this list puts all forty-four in one line (WO-4.15 added 2026-12-23).
+phase's dependencies; this list puts all forty-five in one line (WO-4.15 and WO-5.11 added 2026-12-23).
 
 **`/wo next` takes the first row here that is `⬜ NOT STARTED` and whose dependencies are all `✅ DONE`.** If
 a row is blocked (say, WO-4.2 waiting for the field test), `next` moves on to the next row that isn't blocked,
@@ -74,6 +74,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 38 | WO-5.5 `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 | ✅ DONE 2026-12-23 |
 | 39 | WO-5.6 A refused upload fails loudly | M | 🚩 | WO-5.4, WO-2.5 | Without WO-2.5, its fix button points to WO-2.4 |
 | 40 | WO-5.7 Rebuild and check the record from Drive | M | | WO-5.4 | |
+| 40a | WO-5.11 Filing switched on for the live site | S | 🚩 | WO-5.6, WO-5.7 | Opened 2026-12-23 at the review. 🙋 one test filing on the live site. Not ✂: WO-5.10 cannot run without it |
 | 41 | WO-5.9 The run report | S | | WO-5.4 | ✂ |
 | 42 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ |
 | 43 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed | 🙋 one real class |
@@ -89,3 +90,14 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
   skips them. WO-4.6's line 2 now closes with WO-4.8 alone, as WO-4.13 said it would if trimmed.
 - *2026-12-23, the owner:* WO-4.15 opened from WO-4.9's verdict and placed in Ship 1 as row 33a, ✂.
 - *2026-12-23, the owner:* WO-2.2 left open (line 4, the real revoke, still owed) and WO-5.2's dependency changed from WO-2.2 to WO-2.1, so Phase 5 can start. Line 4 runs with WO-5.6's 🙋 line, or sooner on the Print screen, whose tab read and export already end the session on a 401.
+- *2026-12-23, the review, the owner:* **Ship 1 moves to Jan 8, 2027; the code (rows 39–42) is still due Jan 3.**
+  The class next meets on Jan 4, so WO-5.10 cannot run before then. The order stands, and WO-5.8 is the first to
+  cut if the code runs late. The dates:
+  - **By Jan 3:** rows 39–42 done; every student in the class has a confirmed folder; backup → clear site data →
+    restore proven on the live site (WO-G1's third line, due before the first real filing).
+  - **Before class on Jan 4:** the covers printed, with WO-4.8's taped-over cover at the same copier visit.
+  - **Jan 4:** the homework handed out. **By Jan 8:** collected, graded, scanned, reviewed, filed and checked in
+    three students' folders (WO-5.10), then WO-G1.
+- *2026-12-23, the owner:* WO-5.11 opened as row 40a, due with the code by Jan 3. Filing is allowed on localhost
+  only (`filingAllowed()` in `app/shell/file-send.js`), WO-5.10 runs on the live site, and no work order
+  switched it on.
