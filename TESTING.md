@@ -4497,16 +4497,18 @@ is what it is then filed as. Why, and what WO-5.7 has to settle: docs/data-model
 
 ### WO-5.6 — A refused upload fails loudly for that student
 
-**You have 1 thing to run:** one sitting at the desk, below, on real Drive. It answers lines 1 and 4 here, and WO-2.2's
-line 4.
+**You have 1 thing to run, deferred:** what Google answers once the app's access is removed (line 4 here, and WO-2.2's
+line 4). Steps 1 to 7 below were run on 2026-12-23 and closed line 1. *Slow 4G* at step 9 is too fast to interrupt.
 
 *In Playwright below means: 2026-12-23, http://localhost:5178/ (the v56 files), Google stood in by a script in the page
 (uploads, sign-in and Picker), the fictional review-30 year, `data/review-30-scan.pdf` really read: 28 ready sections of
 60 pages. Once at desktop width, once at 390 px. No real account was used.*
 
-- [ ] A section whose folder refuses (a test folder the account cannot write to) is named with its student, and the
+- [x] A section whose folder refuses (a test folder the account cannot write to) is named with its student, and the
       other sections file.
-      *Checked with a stand-in, not ticked: a real folder's refusal is step 6 below. In Playwright, a 403 for Birch, Dov, a
+      *Ticked 2026-12-23 on the owner's run on real Drive, at http://localhost:5178: of two confirmed sections, Alder, Bram's
+      filed and Birch, Dov's (pages 6–7) was refused and named, "Google's answer: 403 insufficientParentPermissions"; 2
+      pages filed + 58 not filed = 60 scanned. Before that, with a stand-in: in Playwright, a 403 for Birch, Dov, a
       404 for Linden, Finn and a 503 for a third: each named with its pages and Google's number, the other 25 confirmed
       sections tried, 24 filed (Hawthorn, Dot's folder had been removed after the review, and she is named too). The
       refused rows are held: ✕ Refused, "Dov Birch's folder refused the file (Google's answer: 403)…", **Pick this
@@ -4519,7 +4521,8 @@ line 4.
       as a second run (2 pages filed). At 390 px the same for Larch, Iris. The same folder picked again (Linden, Finn):
       no dialog, filed at once. Nothing is sent or saved when the picker is cancelled, when something other than a
       folder is picked, or when the folder is another student's ("already the folder of Larch, Iris"). Node:
-      `file-send.test.mjs`, "WO-5.6: A FOLDER THAT REFUSES…".*
+      `file-send.test.mjs`, "WO-5.6: A FOLDER THAT REFUSES…". On real Drive, 2026-12-23, the owner: Birch, Dov's PDF arrived in
+      the newly picked test folder.*
 - [x] A 401 mid-run pauses after the current section; signing in continues from the next one, with nothing filed twice
       (a test with a fake adapter).
       *`file-job.test.mjs`, "WO-5.6: A 401 MID-RUN…" and the five after it. The section Google answered 401 was not
@@ -4531,7 +4534,7 @@ line 4.
       request, and signing in again continues it. What Google returned is recorded in `TESTING.md` and DESIGN.md's "still
       untested" line is replaced with the result. The same run closes WO-2.2's owed line 4 (a Drive call answered 401 ends
       the session): tick it in `TESTING.md` and set WO-2.2 to `✅ DONE`.
-      *The owner's: the steps are below.*
+      *⏳ Deferred by the owner, 2026-12-23: the test files upload too fast to remove the access mid-run by hand. Not run.*
 - [x] `node tools/test.mjs` passes.
       *2026-12-23, exit 0, `all passed`. Conformance: `0 violations · 1 warning` (the mockup's, as before), `PASS`.*
 
@@ -4588,5 +4591,11 @@ refused row's five buttons ran past its edge, with Exclude out of reach; they wr
 **What it closes.** Paused at step 11, signed out at step 12 and carried on at step 13: line 4 here, WO-2.2's line 4 (then
 WO-2.2 is `✅ DONE`), and DESIGN.md's "Still untested" line, replaced with what step 11 recorded. Step 6 closes line 1.
 
-*What Google returned:* (to fill in: the status and words, how many uploads it still answered after the removal, and the
-number on Birch, Dov's row in step 6)
+**Without the timing (⏳ deferred, about 5 minutes once steps 1 to 5 are set up).** Signed in, with the scan reviewed and its
+sections confirmed but nothing filing, remove the app's access at https://myaccount.google.com/connections, wait a minute,
+then tap File. If Google answers 401, filing pauses at the first section it refuses that way; go on from step 11. This
+shows what Google returns and closes WO-2.2's line 4. It is not strictly "mid-run", so whether it also closes line 4 here is
+the owner's call.
+
+*What Google returned:* on Birch, Dov's row in step 6, **403 `insufficientParentPermissions`** (2026-12-23). After the app's
+access is removed: not known, deferred.

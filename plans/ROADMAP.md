@@ -66,11 +66,11 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
 | 3 | Print cover sheets | ✅ DONE — 2026-12-21 | 10/10 `[██████████] 100%` |
 | 4 | Split & review a scan | ✅ DONE — 2026-12-23 | 10/10 `[██████████] 100%` |
-| 5 | File to Drive | 🔨 IN PROGRESS | 4/9 `[████░░░░░░] 44%` |
+| 5 | File to Drive | 🔨 IN PROGRESS | 5/9 `[██████░░░░] 56%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **61/94 `[██████░░░░] 65%`** |
+| | | **Overall** | **62/94 `[███████░░░] 66%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -372,7 +372,7 @@ spent.
 
 - [x] 🚩 Upload one PDF per confirmed section into the student's current folder; name from the pattern.
 - [x] 🚩 `(2)`, `(3)` for resubmissions, from the filing record. Never overwrite.
-- [ ] 🚩 **A refused upload fails loudly for that student**, names them, and offers "pick this folder"; the
+- [x] 🚩 **A refused upload fails loudly for that student**, names them, and offers "pick this folder"; the
       rest of the run continues (DESIGN.md § Direction, the caution).
 - [ ] Progress shown per file; a dropped connection mid-run resumes without re-uploading what landed.
 - [x] 🚩 **Record each filing**: Drive file id, student, assignment, folder, file name, pages, run, date.
