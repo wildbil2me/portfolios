@@ -65,7 +65,7 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
 | 3 | Print cover sheets | ✅ DONE — 2026-12-21 | 10/10 `[██████████] 100%` |
-| 4 | Split & review a scan | 🔨 IN PROGRESS | 10/10 `[██████████] 100%` |
+| 4 | Split & review a scan | ✅ DONE — 2026-12-23 | 10/10 `[██████████] 100%` |
 | 5 | File to Drive | 🔨 IN PROGRESS | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |

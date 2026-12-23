@@ -3,7 +3,7 @@
 **Set 2026-12-15, the owner's call.** Phases 2–5 were written together, and their work orders cross phase
 lines (WO-3.12 waits for WO-4.1; WO-5.2 waits for WO-4.7). So until Ship 1 passes its gate, **this list is
 the running order `/wo next` follows**, not each phase file's own table. A phase file's table still gives that
-phase's dependencies; this list puts all forty-three in one line.
+phase's dependencies; this list puts all forty-four in one line (WO-4.15 added 2026-12-23).
 
 **`/wo next` takes the first row here that is `⬜ NOT STARTED` and whose dependencies are all `✅ DONE`.** If
 a row is blocked (say, WO-4.2 waiting for the field test), `next` moves on to the next row that isn't blocked,
@@ -65,6 +65,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 31 | WO-4.14 Keep both copies | S | | WO-4.11 | Opened 2026-12-22 from WO-4.11's verdict; not ✂: the only way round it is a rescan |
 | 32 | WO-4.10 Memory, measured and said | S | | WO-4.2, WO-4.7 | ✂ ⏳ Deferred to Ship 2 by the owner, 2026-12-22 |
 | 33 | WO-4.9 Mixed classes and assignments in one scan | S | | WO-4.7 | ✂ |
+| 33a | WO-4.15 Choose the assignment when a scan holds more than one | S | | WO-4.8, WO-4.9 | ✂ Opened 2026-12-23 from WO-4.9's verdict; Ship 1 by the owner. Runs while WO-5.2 waits on WO-2.2; first to cut if Phase 5 slips |
 | 34 | WO-4.13 Move pages, merge, undo | M | | WO-4.8 | ✂ ⏳ Deferred to Ship 2 by the owner, 2026-12-22 |
 | | **F. File to Drive** | | | | |
 | 35 | WO-5.2 Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.2 | Test folders only until row 37 |
@@ -86,3 +87,4 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 - **Re-cut this list then**, from what is done, and date the change here.
 - *2026-12-22, a day early, the owner:* WO-4.10 and WO-4.13 deferred to Ship 2 (`⏳ DEFERRED`), so `next`
   skips them. WO-4.6's line 2 now closes with WO-4.8 alone, as WO-4.13 said it would if trimmed.
+- *2026-12-23, the owner:* WO-4.15 opened from WO-4.9's verdict and placed in Ship 1 as row 33a, ✂.

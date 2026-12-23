@@ -52,6 +52,7 @@ renders the smallest thing it can, into one reused canvas, and releases each pag
 | 12 | [WO-4.12](#wo-412--a-cover-seen-but-not-read) A cover seen but not read | S | | WO-4.2 |
 | 13 | [WO-4.13](#wo-413--move-pages-merge-undo) Move pages, merge, undo | M | | WO-4.8 |
 | 14 | [WO-4.14](#wo-414--keep-both-copies) Keep both copies | S | | WO-4.11 |
+| 15 | [WO-4.15](#wo-415--choose-the-assignment-when-a-scan-holds-more-than-one) Choose the assignment when a scan holds more than one | S | | WO-4.8, WO-4.9 |
 
 *WO-4.3 and WO-4.5 are pure logic and can be built as soon as WO-3.1 exists, in parallel with Phase 3's
 screens; they are tested on lists of per-page results, with no scan.*
@@ -697,3 +698,50 @@ this slips, Ship 1 still has the length flag.
 - [x] 🙋 On the field-test scan, the work pages give no `seen`, or each one that does is listed in
       `TESTING.md` with what the page shows.
 - [x] `node tools/test.mjs` passes, and the seam check passes.
+
+---
+
+## WO-4.15 — Choose the assignment when a scan holds more than one
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · ✂ · **Depends on** WO-4.8, WO-4.9 · *opened 2026-12-23,
+from WO-4.9's verdict and its desk check*
+**Closes roadmap** (no box): it makes Phase 4's "Mixed classes and mixed assignments in one scan" safe for
+the held sections that "Split a section, assign an unresolved range…" hands to a student.
+
+**Why it exists.** A held section with no code of its own (`cover_unread`, `split_off`, leading pages) is
+assigned under the assignment `assignmentFor()` (WO-4.8, `app/core/logic/review.js`) finds: its own code's,
+else the nearest coded section before it, else after it. In a one-assignment scan that is always right. In a
+mixed scan (WO-4.9), a section at the boundary between two assignments is offered the wrong one, and the
+Assign panel's missing list is that assignment's students. Once assigned, the row's line and file name show
+the assignment, so the teacher sees it before confirming, but nothing lets them change it: the only way out
+is Exclude and a rescan. The boundary rule infers nothing beyond a code starting a section (rubricPrint §3),
+and a guess at the assignment is an inference.
+
+**Reference.** WO-4.8 (`assignmentFor()`, `assign(section, studentId, assignmentId?)`, which already takes an
+assignment; `file-review.js` `assignChoices()`); WO-4.9 (`reviewGroups()`, the mixed fixture and
+`make-review-scan.mjs --mixed`); rubricPrint `docs/decisions.md` §3.
+
+**Deliverables**
+- **When the scan holds more than one assignment** (codes read for two or more), the Assign panel of a held
+  section with no code of its own asks **which assignment** first, with none chosen: the scan's assignments
+  first, then the year's others. Once one is chosen, the missing list and the search are that assignment's,
+  as today, and `assign()` is handed it.
+- A held section that has its own code (an excluded one, an unknown student) keeps its code's assignment, as
+  today; so does every section of a one-assignment scan, whose panel is unchanged.
+- The panel says which assignment the pages will be filed under, by title, before a student is picked.
+- **Tests** (`tools/tests/file-review.test.mjs`, on the mixed fixture): a section split off at the boundary
+  between the two assignments offers no assignment until one is chosen, then the chosen one's missing
+  students; the assigned row's line and file name carry the chosen assignment; a one-assignment scan's panel
+  is as before; `tally()` balances after each step. Extend `make-review-scan.mjs --mixed` or split the
+  fixture in the test, whichever is smaller.
+
+**Out of scope**
+- Changing the assignment of a section already assigned: Exclude, then Assign again (WO-4.8), as today.
+- Guessing the assignment from the cover's name crop or the page count.
+- Any change to the record: a review writes nothing (core-contract.md § 3).
+
+**Acceptance**
+- [ ] In a mixed scan, a held section with no code of its own can be assigned only after an assignment is
+      chosen, and the row's line and file name then carry that assignment.
+- [ ] A section with its own code, and every section of a one-assignment scan, is assigned as before.
+- [ ] `node tools/test.mjs` passes.
