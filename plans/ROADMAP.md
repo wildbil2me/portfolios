@@ -65,12 +65,12 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
 | 3 | Print cover sheets | ✅ DONE — 2026-12-21 | 10/10 `[██████████] 100%` |
-| 4 | Split & review a scan | 🔨 IN PROGRESS | 6/11 `[█████░░░░░] 55%` |
+| 4 | Split & review a scan | 🔨 IN PROGRESS | 7/11 `[██████░░░░] 64%` |
 | 5 | File to Drive | 🔨 IN PROGRESS | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **53/95 `[██████░░░░] 56%`** |
+| | | **Overall** | **54/95 `[██████░░░░] 57%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -352,7 +352,7 @@ spent.
 - [ ] Mixed classes and mixed assignments in one scan.
 - [ ] Memory: one reused canvas, render the crop not the page where possible, release each page. State the
       limit found in the field test in the app's own words.
-- [ ] Students already filed for this assignment marked `(2)` from the record.
+- [x] Students already filed for this assignment marked `(2)` from the record.
 
 ---
 

@@ -542,7 +542,7 @@ and there's no over-size warning.
 
 ## WO-4.11 — Already filed, shown as `(2)`
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.7
+**Ship** 1 · **Status** ✅ DONE — 2026-12-22 · **Size** S · **Depends on** WO-4.7
 **Closes roadmap** Phase 4 → "Students already filed for this assignment marked `(2)` from the record."
 
 **Why it exists.** A resubmission, or a make-up after a first attempt, is filed beside the first, never over
@@ -559,10 +559,10 @@ the app cannot list the folder (DESIGN.md § Direction; data-model.md § Filings
   if the teacher confirms both, the second is numbered after the first.
 
 **Acceptance**
-- [ ] With one earlier filing in the record, the section's file name ends `(2)` and says why.
-- [ ] With none, there is no suffix.
-- [ ] The suffix is computed from the record only; no request goes to Drive (the network panel).
-- [ ] `node tools/test.mjs` passes.
+- [x] With one earlier filing in the record, the section's file name ends `(2)` and says why.
+- [x] With none, there is no suffix.
+- [x] The suffix is computed from the record only; no request goes to Drive (the network panel).
+- [x] `node tools/test.mjs` passes.
 
 ---
 

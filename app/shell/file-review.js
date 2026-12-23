@@ -10,6 +10,7 @@
     labelBlanks()  core/logic/blank.js       a blank page labelled, never dropped (WO-4.4)
     classify()     core/logic/quarantine.js  ready, or unresolved with its reasons; the soft flags (WO-4.5)
     fileName()     core/logic/naming.js      the name each section will be filed under (this work order)
+    suffixesFor()  core/logic/naming.js      its (2) or (3), from the record's filings and this scan (WO-4.11)
     tally()        core/logic/tally.js       the arithmetic: pages ready + pages unresolved = pages scanned
                                              (WO-4.6)
   This file hands them the year's data field by field (the roster snapshot is built here, as
@@ -49,7 +50,10 @@
                     found and not a whole one), and, after the teacher's changes (WO-4.8), 'Pages split
                     off, not assigned yet' and 'Excluded pages'
     its line        the class, the assignment, the page range and count, and the blank pages, kept
-    the file name   fileName()'s, with no suffix yet: the `(2)` for a student already filed is WO-4.11's
+    the file name   fileName()'s, with the suffix naming.js suffixesFor() gives it (WO-4.11): `(2)` for a
+                    student filed once for this assignment, counted from the record's filings only, never
+                    from Drive; and the second of two sections for one student and assignment in this scan
+                    numbered after the first. Under it, why: "Already filed once: this will be (2)"
     its flags       one line each, a badge with a glyph and a word (CHIP-02) and a sentence:
                       firm   every reason the section is held, red ✕, and the sentence opens "Held:". A
                              section SHORTER than its print is one of these (suspicious_length)
@@ -70,7 +74,7 @@
 import { splitPages } from '../core/logic/split.js';
 import { looksBlank, labelBlanks } from '../core/logic/blank.js';
 import { judge, assignmentFor, missingFrom } from '../core/logic/review.js';
-import { fileName } from '../core/logic/naming.js';
+import { fileName, suffixesFor } from '../core/logic/naming.js';
 import { tally } from '../core/logic/tally.js';
 
 const isArray = Array.isArray;
@@ -234,6 +238,26 @@ function softWords(flag, s, names) {
   return { badge: 'Check', text: 'Not held: ' + flag + '.' };
 }
 
+/* How many times, as a person says it: once, twice, 3 times. */
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times');
+
+/*
+  Why a file name carries a suffix (WO-4.11), from suffixesFor()'s { filed, before, suffix }: '' when it
+  carries none. The record's filings first, then the sections of the same student and assignment earlier
+  in this scan.
+    filed 1            'Already filed once: this will be (2)'
+    before 1           'Another section of theirs for this assignment comes earlier in this scan: this will be (2)'
+    filed 1, before 1  'Already filed once, and another section of theirs … earlier in this scan: this will be (3)'
+*/
+export function suffixWords(n) {
+  if (!n || !n.suffix) return '';
+  const here = n.before === 1 ? 'another section of theirs for this assignment comes earlier in this scan'
+    : n.before + ' other sections of theirs for this assignment come earlier in this scan';
+  if (n.filed && n.before) return 'Already filed ' + times(n.filed) + ', and ' + here + ': this will be ' + n.suffix;
+  if (n.filed) return 'Already filed ' + times(n.filed) + ': this will be ' + n.suffix;
+  return here.charAt(0).toUpperCase() + here.slice(1) + ': this will be ' + n.suffix;
+}
+
 /* A list of names as a sentence: 'A', 'A and B', 'A, B and C'. */
 function nameList(names) {
   if (names.length <= 1) return names.join('');
@@ -244,12 +268,16 @@ function nameList(names) {
 
 /*
   One row per section, in the review's order (the header). `sections` is judgeScan()'s answer.
-  → [{ key, from, to, pages, status, ready, title, line, file, flags: [{ firm, badge, text }], perPage,
-       blanks, sort }]
+  → [{ key, from, to, pages, status, ready, title, line, file, fileWhy, flags: [{ firm, badge, text }],
+       perPage, blanks, sort }]
+     fileWhy  why the file name carries a suffix (suffixWords()), or ''
 */
 export function reviewRows(sections, doc) {
   const students = new Map(rosterSnapshot(doc).students.map((s) => [s.id, s]));
   const titles = new Map(assignmentsOf(doc).map((a) => [a.id, a.title]));
+  /* The suffixes, in page order, from the record's filings and this scan (WO-4.11): computed before the
+     rows are sorted, so "earlier in this scan" means earlier in the stack. */
+  const numbers = suffixesFor(filingsOf(doc), sections);
 
   const rows = sections.map((s, index) => {
     const student = s.code ? students.get(s.code.studentId) || null : null;
@@ -281,8 +309,11 @@ export function reviewRows(sections, doc) {
     ].filter(Boolean).join(' · ');
 
     let file = null;
+    let fileWhy = '';
     if (student && assignmentTitle && !excluded) {
-      try { file = fileName(student, { title: assignmentTitle }, ''); } catch { file = null; }
+      const n = numbers[index];
+      try { file = fileName(student, { title: assignmentTitle }, n ? n.suffix : ''); } catch { file = null; }
+      if (file) fileWhy = suffixWords(n);
     }
 
     const flags = s.reasons.map((r) => ({ firm: true, ...reasonWords(r, s, who) }));
@@ -291,7 +322,7 @@ export function reviewRows(sections, doc) {
 
     return {
       key: s.from, from: s.from, to: s.to, pages: s.pages, status: s.status, ready: s.status === 'ready',
-      title, line, file, flags, blanks,
+      title, line, file, fileWhy, flags, blanks,
       /* WO-4.8: where it is in page order, and what can be done to it. */
       index, excluded, assigned: s.assigned === true,
       coverUnread: !excluded && s.reason === 'cover_unread',
@@ -619,6 +650,8 @@ function sectionRow(row, confirmed, thumbs, ui) {
   const file = el('div', 'row-sub review-file', fileWords);
   file.title = fileWords;
   main.append(file);
+  /* Why the name ends (2) (WO-4.11): a line of its own, so the name above keeps its whole width. */
+  if (row.file && row.fileWhy) main.append(el('div', 'row-sub', row.fileWhy));
   if (row.flags.length) {
     const list = el('ul', 'review-flags');
     for (const f of row.flags) {

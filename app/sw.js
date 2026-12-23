@@ -108,8 +108,10 @@
    (WO-4.6): the arithmetic, core/logic/tally.js, and its line on the review (index.html, shell/file.js,
    shell/file-review.js, shell.css). v47 (WO-4.8): split, assign, exclude and Not a cover on the review,
    core/logic/review.js, the name block of a cover seen but not read cut out by core/pdf/name-crop.js, and
-   their controls (shell/file.js, shell/file-review.js, shell/shell.js, shell.css). */
-const CACHE = 'portfolios-shell-v47';
+   their controls (shell/file.js, shell/file-review.js, shell/shell.js, shell.css). v48 (WO-4.11): (2) and
+   (3) from the record, suffixFor() and suffixesFor() in core/logic/naming.js, and the file name and its
+   reason on the review (shell/file-review.js). */
+const CACHE = 'portfolios-shell-v48';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

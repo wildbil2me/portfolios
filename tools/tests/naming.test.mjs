@@ -7,12 +7,17 @@
    trailing dot; a part left empty; and a caller's bug thrown, not named around. Pure: the names are
    fictional.
 
+   suffixFor() and suffixesFor() (WO-4.11): 0 earlier filings give no suffix, 1 gives (2), 2 give (3)
+   (data-model.md § Derived); only the same student AND assignment count; the record is the only source
+   (the functions are handed a list and reach for nothing else); and two sections of one student and
+   assignment in one scan are numbered in page order, an excluded one not counted.
+
    Run:  node tools/tests/naming.test.mjs */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fileName, cleanPart } from '../../app/core/logic/naming.js';
+import { fileName, cleanPart, suffixFor, suffixesFor } from '../../app/core/logic/naming.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -83,6 +88,82 @@ check('a caller\'s bug throws a TypeError: not objects, a suffix that is not a s
   assert.throws(() => fileName(ivy, 'Sample essay'), TypeError);
   assert.throws(() => fileName(ivy, essay, 2), TypeError);
   assert.throws(() => fileName({ first: '', last: '' }, { title: '' }), TypeError);
+});
+
+/* ── the suffix, from the record (WO-4.11) ─────────────────────────────────────────────────────── */
+
+const filing = (studentId, assignmentId, n) => ({ id: 'fl_sample' + n, run: 'rn_sample01', studentId, assignmentId,
+  folderId: 'fakeFolderId0001', fileId: 'fakeFileId000' + n, name: 'Sample essay - Sample, Ivy.pdf', pages: [1, 2] });
+
+check('suffixFor: 0 earlier filings give no suffix, 1 gives (2), 2 give (3), 9 give (10) (data-model.md § Derived)', () => {
+  assert.equal(suffixFor([], 'K7M3QX', 'a_sample01'), '');
+  assert.equal(suffixFor([filing('K7M3QX', 'a_sample01', 1)], 'K7M3QX', 'a_sample01'), '(2)');
+  assert.equal(suffixFor([filing('K7M3QX', 'a_sample01', 1), filing('K7M3QX', 'a_sample01', 2)], 'K7M3QX', 'a_sample01'), '(3)');
+  const nine = Array.from({ length: 9 }, (_, k) => filing('K7M3QX', 'a_sample01', k));
+  assert.equal(suffixFor(nine, 'K7M3QX', 'a_sample01'), '(10)');
+});
+
+check('suffixFor: only the same student AND the same assignment count; an entry that is not an object is skipped', () => {
+  const record = [filing('K7M3QX', 'a_other02', 1), filing('P4R8TW', 'a_sample01', 2), null, 'junk',
+    filing('K7M3QX', 'a_sample01', 3)];
+  assert.equal(suffixFor(record, 'K7M3QX', 'a_sample01'), '(2)', 'one of five is the pair');
+  assert.equal(suffixFor(record, 'H2N5ZC', 'a_sample01'), '', 'a student never filed');
+  /* Ids are compared as given: no case folding, no trimming. */
+  assert.equal(suffixFor(record, 'k7m3qx', 'a_sample01'), '');
+});
+
+check('suffixFor feeds fileName: "Sample essay - Sample, Ivy (2).pdf" with one filing, no suffix with none', () => {
+  assert.equal(fileName(ivy, essay, suffixFor([filing('K7M3QX', 'a_sample01', 1)], ivy.id, essay.id)), 'Sample essay - Sample, Ivy (2).pdf');
+  assert.equal(fileName(ivy, essay, suffixFor([], ivy.id, essay.id)), 'Sample essay - Sample, Ivy.pdf');
+});
+
+check('suffixFor and suffixesFor read only what they are handed and change none of it', () => {
+  const record = Object.freeze([Object.freeze(filing('K7M3QX', 'a_sample01', 1))]);
+  const sections = Object.freeze([Object.freeze({ from: 1, to: 2, code: Object.freeze({ studentId: 'K7M3QX', assignmentId: 'a_sample01' }) })]);
+  assert.equal(suffixFor(record, 'K7M3QX', 'a_sample01'), '(2)');
+  assert.deepEqual(suffixesFor(record, sections), [{ filed: 1, before: 0, suffix: '(2)' }]);
+});
+
+check('suffixesFor: two sections of one student and assignment in one scan, the second numbered after the first, in page order', () => {
+  const code = (studentId, assignmentId = 'a_sample01') => ({ studentId, assignmentId });
+  const sections = [
+    { from: 1, to: 1, code: null, issue: 'leading_pages' },
+    { from: 2, to: 3, code: code('K7M3QX') },
+    { from: 4, to: 5, code: code('P4R8TW') },
+    { from: 6, to: 7, code: code('K7M3QX') },
+    { from: 8, to: 9, code: code('K7M3QX', 'a_other02') },
+  ];
+  assert.deepEqual(suffixesFor([], sections), [
+    null,
+    { filed: 0, before: 0, suffix: '' },
+    { filed: 0, before: 0, suffix: '' },
+    { filed: 0, before: 1, suffix: '(2)' },
+    { filed: 0, before: 0, suffix: '' },
+  ]);
+  /* Filed once already: the first in the scan is (2), the second (3). */
+  const once = suffixesFor([filing('K7M3QX', 'a_sample01', 1)], sections);
+  assert.deepEqual([once[1].suffix, once[3].suffix], ['(2)', '(3)']);
+  assert.deepEqual(once[3], { filed: 1, before: 1, suffix: '(3)' });
+});
+
+check('suffixesFor: an excluded section is never filed, so it has no number and does not count before another', () => {
+  const sections = [
+    { from: 1, to: 2, code: { studentId: 'K7M3QX', assignmentId: 'a_sample01' }, excluded: true },
+    { from: 3, to: 4, code: { studentId: 'K7M3QX', assignmentId: 'a_sample01' } },
+    { from: 5, to: 6, code: null, issue: 'split_off' },
+  ];
+  assert.deepEqual(suffixesFor([], sections), [null, { filed: 0, before: 0, suffix: '' }, null]);
+});
+
+check('suffixFor and suffixesFor: a caller\'s bug throws a TypeError', () => {
+  assert.throws(() => suffixFor(null, 'K7M3QX', 'a_sample01'), TypeError);
+  assert.throws(() => suffixFor({}, 'K7M3QX', 'a_sample01'), TypeError);
+  assert.throws(() => suffixFor([], '', 'a_sample01'), TypeError);
+  assert.throws(() => suffixFor([], 'K7M3QX', undefined), TypeError);
+  assert.throws(() => suffixesFor(undefined, []), TypeError);
+  assert.throws(() => suffixesFor([], 'sections'), TypeError);
+  assert.throws(() => suffixesFor([], [null]), TypeError);
+  assert.throws(() => suffixesFor([], [{ from: 1, to: 1, code: { studentId: 7, assignmentId: 'a' } }]), TypeError);
 });
 
 check('naming.js imports nothing: pure core logic', () => {

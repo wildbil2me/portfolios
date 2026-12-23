@@ -13,6 +13,10 @@
      - CONFIRM and CONFIRM ALL READY: held in the page; only a ready section has one; a section held again
        (its folder removed) loses its confirmation.
      - `expected`: the covers printed and not yet filed, for the class on the tabs or the year.
+     - ALREADY FILED (WO-4.11): from data/samples/portfolios-2024-2025-review-30-filed-backup.json, a
+       student filed once shows "(2)" and "Already filed once: this will be (2)", twice "(3)", the rest no
+       suffix; two sections of one student in one scan are both held, the second numbered after the
+       first; the suffix follows an assigned section; nothing written and nothing sent.
      - THE ARITHMETIC (WO-4.6): "57 pages ready + 3 unresolved = 60 scanned" on every review, the tiles
        in pages, matching the scan's page count, recomputed on every paint (a hold added, a scan read
        again), and the review withheld, the callout in its place, if the pages ever do not add up.
@@ -671,6 +675,125 @@ function scanConfirmed() { return file.scanFor(store).confirmed; }
 function input0() { return els.reviewList.all().find((k) => k.id === 'reviewSearch'); }
 
 /* ── the seams ──────────────────────────────────────────────────────────────────────────────── */
+
+/* ── WO-4.11: already filed, shown as (2) ──────────────────────────────────────────────────── */
+
+/* The same year with three filings in its record: Bram Alder (the 2nd printed) filed once, Cleo Rowan (the
+   3rd) twice. Everything else is the review-30 fixture's, so the same scan PDF fits it. */
+const FILED = join(REPO, 'data', 'samples', 'portfolios-2024-2025-review-30-filed-backup.json');
+const filedDoc = deepFreeze(JSON.parse(readFileSync(FILED, 'utf8')));
+const filedBefore = JSON.stringify(filedDoc);
+const filedStore = storeOf(filedDoc);
+const whyOf = (title) => { const n = rowNode(title); return n ? n.byClass('row-sub').map((k) => k.textContent).filter((t) => /this will be/.test(t)) : null; };
+
+await check('WO-4.11: the filed fixture is the review-30 year with filings added, nothing else changed', () => {
+  const a = JSON.parse(filedBefore);
+  const b = reviewBackup();
+  assert.deepEqual(a.portfolios.filings.map((f) => [f.studentId, f.assignmentId]),
+    [[order[1], 'a_review30'], [order[2], 'a_review30'], [order[2], 'a_review30']]);
+  for (const d of [a, b]) { delete d.rev; delete d.updatedAt; d.portfolios.filings = []; d.portfolios.runs = []; }
+  assert.deepEqual(a, b);
+});
+
+await check('WO-4.11: with one earlier filing in the record, the section\'s file name ends (2) and says why; two, (3); none, no suffix', async () => {
+  file.forgetScans();
+  requests = 0;
+  const seenF = {};
+  await file.readScanFile(filedStore, 'c_review30', pdfFile(), deps(results, seenF));
+  const rs = file.paintFile(filedStore);
+  const base = 'Unit 3-4 - Sample essay - ';
+  const bram = rowOf(rs, nameOf(order[1]));
+  assert.ok(bram.ready);
+  assert.equal(bram.file, base + nameOf(order[1]) + ' (2).pdf');
+  assert.equal(bram.fileWhy, 'Already filed once: this will be (2)');
+  assert.equal(rowNode(nameOf(order[1])).byClass('review-file')[0].textContent, 'File name: ' + base + nameOf(order[1]) + ' (2).pdf');
+  assert.deepEqual(whyOf(nameOf(order[1])), ['Already filed once: this will be (2)'], 'the reason on the page, under the name');
+  const cleo = rowOf(rs, nameOf(order[2]));
+  assert.equal(cleo.file, base + nameOf(order[2]) + ' (3).pdf');
+  assert.deepEqual(whyOf(nameOf(order[2])), ['Already filed twice: this will be (3)']);
+  /* Everyone else: no suffix and no reason line. */
+  const others = rs.filter((r) => r.ready && r !== bram && r !== cleo);
+  assert.equal(others.length, 26);
+  for (const r of others) {
+    assert.ok(/^Unit 3-4 - Sample essay - [^()]+\.pdf$/.test(r.file), r.file);
+    assert.equal(r.fileWhy, '');
+    assert.deepEqual(whyOf(r.title), []);
+  }
+  /* From the record only: nothing written, nothing sent. */
+  assert.equal(JSON.stringify(filedDoc), filedBefore);
+  assert.equal(requests, 0, 'no fetch');
+  assert.equal(seenF.expected, 28, 'the two filed students are not expected again');
+});
+
+await check('WO-4.11: with no filing in the record, no section has a suffix', async () => {
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', pdfFile(), deps(results));
+  const rs = file.paintFile(store);
+  for (const r of rs.filter((x) => x.file)) { assert.ok(!/\(\d+\)\.pdf$/.test(r.file), r.file); assert.equal(r.fileWhy, ''); }
+  assert.equal(els.reviewList.all().filter((k) => /this will be/.test(k.ownText)).length, 0);
+});
+
+await check('WO-4.11: two sections for one student and assignment in one scan are both held duplicate_code, and the second is numbered after the first', async () => {
+  /* The 4th student's cover and page 2 again, at the end of the stack. */
+  const dina = order[3];
+  const twice = plan.concat(plan.filter((p) => p.studentId === dina));
+  {
+    file.forgetScans();
+    await file.readScanFile(store, 'c_review30', pdfFile('Twice.pdf'), deps(resultsOf(twice)));
+    const rs = file.paintFile(store);
+    const both = rs.filter((r) => r.title === nameOf(dina));
+    assert.equal(both.length, 2);
+    assert.ok(both.every((r) => !r.ready && r.flags.some((f) => f.badge === 'Twice')), 'both held as duplicate_code (WO-4.5)');
+    const [a, b] = [...both].sort((x, y) => x.from - y.from);
+    assert.equal(a.file, 'Unit 3-4 - Sample essay - ' + nameOf(dina) + '.pdf');
+    assert.equal(b.file, 'Unit 3-4 - Sample essay - ' + nameOf(dina) + ' (2).pdf');
+    assert.equal(a.fileWhy, '');
+    assert.equal(b.fileWhy, 'Another section of theirs for this assignment comes earlier in this scan: this will be (2)');
+    /* On the page: each of the two rows, its file name and the reason lines under it. */
+    const drawn = els.reviewList.children.filter((n) => n.byClass('row-name')[0] && n.byClass('row-name')[0].textContent === nameOf(dina))
+      .map((n) => [n.byClass('review-file')[0].textContent, n.byClass('row-sub').map((k) => k.textContent).filter((t) => /this will be/.test(t))])
+      .sort((x, y) => x[0].length - y[0].length);
+    assert.deepEqual(drawn, [['File name: ' + a.file, []], ['File name: ' + b.file, [b.fileWhy]]], 'the reason on the second row only');
+    assert.equal(els.scanSum.textContent, '55 pages ready + 7 unresolved = 62 scanned');
+  }
+  /* Bram, filed once already, twice in the scan: (2) then (3). */
+  const twiceBram = plan.concat(plan.filter((p) => p.studentId === order[1]));
+  file.forgetScans();
+  await file.readScanFile(filedStore, 'c_review30', pdfFile('Twice.pdf'), deps(resultsOf(twiceBram)));
+  const rs = file.paintFile(filedStore);
+  const [a, b] = rs.filter((r) => r.title === nameOf(order[1])).sort((x, y) => x.from - y.from);
+  assert.deepEqual([a.ready, b.ready], [false, false]);
+  assert.ok(a.file.endsWith(' (2).pdf') && b.file.endsWith(' (3).pdf'), a.file + ' / ' + b.file);
+  assert.equal(a.fileWhy, 'Already filed once: this will be (2)');
+  assert.equal(b.fileWhy, 'Already filed once, and another section of theirs for this assignment comes earlier in this scan: this will be (3)');
+  /* Excluding the first: the second is now the only one, ready, and numbered from the record alone. */
+  file.excludeSection(filedStore, a.key);
+  const rs2 = file.paintFile(filedStore);
+  const kept = rs2.find((r) => r.from === b.from);
+  assert.deepEqual([kept.ready, kept.file.endsWith(' (2).pdf'), kept.fileWhy], [true, true, 'Already filed once: this will be (2)']);
+  assert.equal(JSON.stringify(filedDoc), filedBefore);
+});
+
+await check('WO-4.11: the suffix follows a section after an assign: excluded, then assigned back to a student filed once, it is (2)', async () => {
+  file.forgetScans();
+  await file.readScanFile(filedStore, 'c_review30', pdfFile(), deps(results));
+  let rs = file.paintFile(filedStore);
+  const bram = rowOf(rs, nameOf(order[1]));
+  file.excludeSection(filedStore, bram.key);
+  rs = file.paintFile(filedStore);
+  assert.deepEqual([rowOf(rs, nameOf(order[1])).file, rowOf(rs, nameOf(order[1])).fileWhy], [null, '']);
+  file.toggleAssign(filedStore, bram.key);
+  input0().value = 'bram';
+  file.typeReviewSearch(filedStore, input0());
+  const hit = els.reviewList.all().find((k) => k.getAttribute('data-review-pick') === String(bram.key) && k.textContent.includes(nameOf(order[1])));
+  file.pickStudent(filedStore, bram.key, hit.getAttribute('data-review-choice'));
+  rs = file.paintFile(filedStore);
+  const back = rowOf(rs, nameOf(order[1]));
+  assert.deepEqual([back.ready, back.assigned, back.file, back.fileWhy],
+    [true, true, 'Unit 3-4 - Sample essay - ' + nameOf(order[1]) + ' (2).pdf', 'Already filed once: this will be (2)']);
+  assert.equal(JSON.stringify(filedDoc), filedBefore);
+  assert.equal(requests, 0);
+});
 
 await check('file.js and file-review.js write nothing and can send nothing: no store write, no Google, no fetch, no address', () => {
   for (const f of ['shell/file.js', 'shell/file-review.js']) {

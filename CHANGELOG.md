@@ -9,6 +9,15 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: already filed, shown as (2) — 2026-12-22
+
+- A student already filed for an assignment gets `(2)`, `(3)` and so on, counted from the record’s filings and
+  never from Drive (WO-4.11). `suffixFor` and `suffixesFor` in `core/logic/naming.js`: a scan’s sections are
+  numbered in page order, so the second of two for one student and assignment comes after the first, and an
+  excluded one never counts. The review shows the suffixed file name with the reason under it ("Already filed
+  once: this will be (2)"). New fictional fixture `data/samples/portfolios-2024-2025-review-30-filed-backup.json`.
+  Service worker v48.
+
 ### File a scan: assign, split, confirm a cover — 2026-12-22
 
 - The review can change a split (WO-4.8). Split a section at a page ("New section from here"), assign a

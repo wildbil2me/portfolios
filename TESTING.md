@@ -3814,6 +3814,74 @@ to printable area prints it.
 `name-crop.test.mjs` and `file-review.test.mjs` to see the checks by name; and `/spike/pdf-check/` on
 localhost for `name-crop-fit-92`.
 
+### WO-4.11 — Already filed, shown as `(2)`
+
+*What a test shows now, and what waits for the owner.* `suffixFor(filings, studentId, assignmentId)` and
+`suffixesFor(filings, sections)` in `app/core/logic/naming.js`, and the review's file name and its reason
+(`app/shell/file-review.js`), were checked in Node (`naming.test.mjs`, 17 `ok`, 7 of them new;
+`file-review.test.mjs`, 28 `ok`, 5 of them new). Then end to end in headless Chrome at
+http://localhost:5178 over the DevTools protocol (the implementer, 2026-12-22, a fresh profile, so service
+worker v48): the new fixture `data/samples/portfolios-2024-2025-review-30-filed-backup.json` restored
+through Settings, and `data/review-30-scan.pdf` (`node tools/make-review-scan.mjs`) chosen on the File
+screen and read by the real pdf.js and jsQR. The fixture is the review-30 year with three made-up filings:
+*Alder, Bram* filed once for *Unit 3/4: Sample essay*, *Rowan, Cleo* twice. Filings are written only by
+Phase 5, so no real record has one yet.
+
+- [x] With one earlier filing in the record, the section's file name ends `(2)` and says why.
+      *Evidence: `file-review.test.mjs`, "WO-4.11: with one earlier filing in the record…": Bram's row is
+      ready, "File name: Unit 3-4 - Sample essay - Alder, Bram (2).pdf", and under it "Already filed once:
+      this will be (2)"; Cleo's "(3).pdf" and "Already filed twice: this will be (3)". In Chrome, the same
+      two rows read exactly so, and they are the only two of 30 file names with a suffix; the sum 57 + 3 =
+      60. `naming.test.mjs`: 0 filings → `''`, 1 → `(2)`, 2 → `(3)`, 9 → `(10)`; only the same student
+      and assignment count. Mutating the rule to start at 2 filings fails 5 naming and 3 file-review
+      checks.*
+- [x] With none, there is no suffix.
+      *Evidence: `file-review.test.mjs`, "WO-4.11: with no filing in the record, no section has a suffix"
+      (the review-30 year, `filings: []`: no file name ends `(n).pdf`, no reason line drawn); and in the
+      filed year, the 26 other ready rows have neither. In Chrome, 28 of 30 file names have no suffix.*
+- [x] The suffix is computed from the record only; no request goes to Drive (the network panel).
+      *Evidence: `suffixFor()` and `suffixesFor()` take the filings as a list and import nothing
+      (`naming.test.mjs`, "naming.js imports nothing"; `tools/check-core.mjs`); file-review.js reads them
+      from the open year's document (`filingsOf(doc)`). `file-review.test.mjs`: a counting `fetch` saw 0
+      calls through the filed review, a duplicate, an exclude and an assign, and the frozen year document is
+      unchanged. In Chrome, from choosing the file to the end, the DevTools protocol's Network domain saw the
+      seven `GET http://localhost:5178/vendor/…` files and nothing else, and the page's resource timing
+      from load to the end names no address outside localhost:5178.* 👤 The owner's own look at the
+      network panel is step 4 below.
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → every file `ok`, `all passed`, exit 0. `node
+      c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` → `0 violations · 1
+      warning` (the mockup's, as before), `PASS`.*
+
+**Two sections for one student in one scan** (the second Deliverable). WO-4.5 already holds both as
+`duplicate_code` (unchanged here). The second is now numbered after the first, in page order:
+`file-review.test.mjs`, "WO-4.11: two sections for one student and assignment…": Dina's cover and page 2
+twice in one stack, both held ✕ Twice, the first "…Dina.pdf", the second "… (2).pdf" with "Another section
+of theirs for this assignment comes earlier in this scan: this will be (2)"; Bram (filed once) twice in a
+stack gives (2) then (3); excluding the first leaves the second ready as (2). An excluded section never
+counts. The suffix follows an assign: Bram excluded, then assigned back, is "(2)". *There is no way yet to
+confirm both*: a duplicate is held, and assigning it to the same student holds it again (WO-4.8); see the
+report.
+
+**At the desk (🙋), on the laptop in Chrome, about 5 minutes:**
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs`, then `node tools/serve.mjs`.
+   Open http://localhost:5178/ in Chrome. Reload once if an older shell shows: the service worker moves to
+   v48.
+2. Settings (the gear) → restore `data/samples/portfolios-2024-2025-review-30-filed-backup.json`. It
+   replaces the 2024-2025 sample year if you have it (the confirmation says *1 print · 3 filings*). Close
+   Settings; choose **Sample Review Block**, then **File a scan**.
+3. Open DevTools → Network, tick *Preserve log*, clear it.
+4. Drop `data/review-30-scan.pdf`. Pass: *Alder, Bram* reads "File name: Unit 3-4 - Sample essay - Alder,
+   Bram (2).pdf" and under it "Already filed once: this will be (2)"; *Rowan, Cleo* "(3).pdf" and "Already
+   filed twice: this will be (3)"; every other name has no `(n)`. The Network panel shows only
+   `localhost:5178/vendor/…` files, nothing from google.com or googleapis.com.
+5. Switch the year back to your own (the year button). To go back to the plain review-30 year, restore
+   `portfolios-2024-2025-review-30-backup.json`. The PDF in `data/` can be deleted.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/naming.test.mjs` and
+`file-review.test.mjs` to see the checks by name.
+
 ## Phase 5 — File to Drive
 
 ### WO-5.1 — A save the core can wait for, and the run's open uploads
