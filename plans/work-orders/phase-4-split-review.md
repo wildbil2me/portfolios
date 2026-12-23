@@ -51,7 +51,7 @@ renders the smallest thing it can, into one reused canvas, and releases each pag
 | 11 | [WO-4.11](#wo-411--already-filed-shown-as-2) Already filed, shown as `(2)` | S | | WO-4.7 |
 | 12 | [WO-4.12](#wo-412--a-cover-seen-but-not-read) A cover seen but not read | S | | WO-4.2 |
 | 13 | [WO-4.13](#wo-413--move-pages-merge-undo) Move pages, merge, undo | M | | WO-4.8 |
-| 14 | [WO-4.14](#wo-414--keep-both-copies) Keep both copies | S | | WO-4.8, WO-4.11 |
+| 14 | [WO-4.14](#wo-414--keep-both-copies) Keep both copies | S | | WO-4.11 |
 
 *WO-4.3 and WO-4.5 are pure logic and can be built as soon as WO-3.1 exists, in parallel with Phase 3's
 screens; they are tested on lists of per-page results, with no scan.*
@@ -383,7 +383,7 @@ app was unsure of, and confirms it.
 
 ## WO-4.8 — Assign, split, confirm a cover
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 4, the name-block crop on a cover printed at 92% (TESTING.md § WO-4.8 step 8) · **Size** M · **Depends on** WO-4.7, WO-4.12 (for the confirm
+**Ship** 1 · **Status** ✅ DONE — 2026-12-22 *(line 4’s paper check deferred by the owner to WO-5.10’s copier visit, 2026-12-22)* · **Size** M · **Depends on** WO-4.7, WO-4.12 (for the confirm
 step, added 2026-12-21)
 **Closes roadmap** Phase 4 → "Move pages between sections, merge, split, assign an unresolved range to a
 student", **with WO-4.13** (split 2026-12-22: this half is the one Ship 1 cannot do without; WO-4.13 has
@@ -422,6 +422,10 @@ rubricPrint never closed this gap (DESIGN.md § Lessons); here it is in the revi
       leaves two sections with the right counts, names and flags, and the sum unchanged.
 - [ ] A `cover_unread` section shows the whole name block, name, class and id, on a cover printed at 92%
       (Fit to printable area), and lists the students missing from the scan before any other.
+      *⏳ The paper check is deferred to WO-5.10 (the owner, 2026-12-22): the simulated 92 % page passes,
+      the padding comes from the field test, and a clipped crop cannot misfile, since the section stays held
+      until the teacher says whose it is. The line's other half, the missing students listed first, is shown
+      (TESTING.md § WO-4.8).*
 - [x] "Not a cover" merges a `cover_unread` section into the one before it, and `tally()` balances.
 - [x] `node tools/test.mjs` passes.
 
@@ -572,8 +576,9 @@ screen lets the teacher confirm both (WO-4.11's verdict, 2026-12-22).*
 
 ## WO-4.14 — Keep both copies
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.8, WO-4.11 · *opened 2026-12-22,
-from WO-4.11's verdict*
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.11 · *opened 2026-12-22,
+from WO-4.11's verdict. It builds on WO-4.8's code (`judge()`, `splitAt()`, `assign()`, the held rows), all of
+it in; it does not wait for WO-4.8's paper check.*
 **Closes roadmap** (no box): it makes WO-4.11's second Deliverable reachable ("if the teacher confirms both,
 the second is numbered after the first").
 

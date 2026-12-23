@@ -3799,7 +3799,8 @@ to printable area prints it.
 6. On the cover row, tap **Poplar, Uma**. Pass: ready; **57 + 3 = 60**.
 7. Drop the PDF again (it starts fresh). On the cover row tap **Not a cover**. Pass: the row is gone,
    *Magnolia, Tess* runs on to 4 pages with ⚠ Long, and **57 + 3 = 60**.
-8. **The 92 % print (the fourth line).** Open http://localhost:5178/spike/pdf-check/, wait for the 2-page
+8. **The 92 % print (the fourth line).** *⏳ Deferred by the owner, 2026-12-22, to the copier visit for
+   WO-5.10's run; WO-4.8 is closed without it.* Open http://localhost:5178/spike/pdf-check/, wait for the 2-page
    field-test build to finish, Download it, and print its pages 1–6 (three fictional students' covers and
    page 2s) on the school copier with its default settings, which print at Fit to printable area. Put a
    strip of tape across the middle of the second cover's code, leaving its three corner squares showing.

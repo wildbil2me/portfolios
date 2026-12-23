@@ -435,4 +435,7 @@ page reconciled, the filed PDFs opened and checked in three students' folders."
 - [ ] 🙋 Three students' filed PDFs are opened in their folders and match the paper, page for page.
 - [ ] 🙋 No file landed in a folder other than its student's (each filed file's folder, from the run report,
       matches the student's folder on the Roster screen).
+- [ ] 🙋 At the same copier visit, WO-4.8's deferred check: a fictional cover with its code taped over,
+      printed at the copier's default (Fit to printable area), shows its whole name block on the review
+      screen (TESTING.md § WO-4.8, step 8). Noted in TESTING.md § WO-4.8.
 - [ ] `node tools/test.mjs` passes on the commit the run used.

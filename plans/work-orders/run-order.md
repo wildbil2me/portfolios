@@ -62,7 +62,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 28 | WO-4.6 The arithmetic on screen | S | 🚩 | WO-4.5, WO-4.7 | |
 | 29 | WO-4.8 Assign, split, confirm a cover | M | | WO-4.7, WO-4.12 | Split 2026-12-22: the half Ship 1 needs |
 | 30 | WO-4.11 Already filed, shown as `(2)` | S | | WO-4.7 | |
-| 31 | WO-4.14 Keep both copies | S | | WO-4.8, WO-4.11 | Opened 2026-12-22 from WO-4.11's verdict; not ✂: the only way round it is a rescan |
+| 31 | WO-4.14 Keep both copies | S | | WO-4.11 | Opened 2026-12-22 from WO-4.11's verdict; not ✂: the only way round it is a rescan |
 | 32 | WO-4.10 Memory, measured and said | S | | WO-4.2, WO-4.7 | ✂ Revised from the field test, then cut down, 2026-12-16 |
 | 33 | WO-4.9 Mixed classes and assignments in one scan | S | | WO-4.7 | ✂ |
 | 34 | WO-4.13 Move pages, merge, undo | M | | WO-4.8 | ✂ Split out of WO-4.8, 2026-12-22 |
