@@ -41,8 +41,11 @@ Every run leaves a trail in **`.claude/dispatch/`**, tracked in git: `<id>-brief
 `<id>-result.md` (the implementer's report) and `<id>-verdict.md` (the verifier's). A work order questioned
 months later has all three.
 
-**A tick has to be true.** The implementer may tick lines it genuinely checked. **No agent ever ticks a 👤
-line**: those need a person on a real device, and close when the owner reports running them. The roadmap
+**A tick has to be true.** The implementer may tick lines it genuinely checked. **If Playwright can test it, an agent
+tests it** (the owner, 2026-12-23): screens, click paths, sizes with touch emulated, files dropped in, all
+run on localhost and ticked with what was run. **No agent ever ticks a 👤 line**, and 👤 means only what
+Playwright cannot reach: real hardware (an iPad's Safari, a printer, the copier, paper) or the owner's real
+Google account and Drive. Those close when the owner reports running them. The roadmap
 box, the dashboard, `CHANGELOG.md` and the commit happen only when the owner says go.
 
 **Streamlined from Planbook, on purpose:**
@@ -107,8 +110,8 @@ somebody wants it). Neither counts toward a dashboard.
   is the default** wherever it already solved the problem.
 - **Deliverables.** What exists when it is done.
 - **Out of scope.** What it must not grow into.
-- **Acceptance.** `- [ ]` lines, each one checkable. A line closed by a person rather than a script is
-  marked 👤 and recorded in `TESTING.md` with the device and browser.
+- **Acceptance.** `- [ ]` lines, each one checkable. A line closed by a person rather than a script or a Playwright run
+  is marked 👤 and recorded in `TESTING.md` with the device and browser.
 - **Traps.** What looks like an improvement and is not, or what bit Planbook or rubricPrint.
 
 ## Files

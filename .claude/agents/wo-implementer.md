@@ -1,7 +1,7 @@
 ---
 name: wo-implementer
 description: Builds exactly one Portfolios work order from a brief written by the wo-orchestrator. Spawned by the orchestrator, not invoked directly.
-tools: Read, Grep, Glob, Write, Edit, Bash, WebFetch
+tools: Read, Grep, Glob, Write, Edit, Bash, WebFetch, mcp__playwright__browser_navigate, mcp__playwright__browser_snapshot, mcp__playwright__browser_click, mcp__playwright__browser_press_key, mcp__playwright__browser_type, mcp__playwright__browser_evaluate, mcp__playwright__browser_console_messages, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_resize, mcp__playwright__browser_file_upload, mcp__playwright__browser_emulate_media
 model: opus
 ---
 
@@ -31,12 +31,19 @@ before designing anything. Lifting is the default.
   deliberately and say so in your report.
 - **Write the work order's `TESTING.md` section**, `### WO-x.y — <title>` under its phase: the Acceptance
   lines copied verbatim, each with the evidence you have for it.
+- **If Playwright can test it, test it** (the owner, 2026-12-23). Before leaving any line for the owner,
+  run it on localhost (`node tools/serve.mjs`, http://localhost:5178/) in Playwright: a screen, a click
+  path, a size at 390 px or 1024 px with touch emulated, a file dropped in, a live region read. Record what
+  you ran and what it showed, and tick it. Only what Playwright cannot reach stays the owner's: real
+  hardware (an iPad's Safari, a printer, the copier, paper) and the owner's real Google account and Drive.
+  Where a line is half each, test the half you can and leave only the physical half, said in one clause.
 - Run `node tools/test.mjs` and the conformance check
   (`node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/`) before reporting.
 
 ## Do not
 
-- **Tick a 👤 line.** It needs a person on a real device. Other lines you genuinely checked, you may tick.
+- **Tick a 👤 line.** It needs real hardware, paper or the owner's Google account; a line Playwright can
+  test is not 👤, whatever the work order wrote (see above). Other lines you genuinely checked, you may tick.
   **A tick has to be true**: if you cannot name the evidence, leave it `[ ]` and say why.
 - Touch `ROADMAP.md`, the dashboard or the work order's **Status**. The orchestrator does maintenance after
   the verdict.

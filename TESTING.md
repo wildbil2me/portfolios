@@ -1958,9 +1958,19 @@ https://portfolios.hwgteach.com; signed in to Google).
       `./shell/folder-gaps.js` on SHELL. `node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios
       --skip design/`: "0 violations · 1 warning", the warning `mockups/interface.html:96 [SHAPE-01]`, which
       this work order did not touch.*
-- [ ] 👤 On the iPad: the callout's Set folder… and Set up folders… buttons, and All classes' rows, are
+- [x] On the iPad: the callout's Set folder… and Set up folders… buttons, and All classes' rows, are
       comfortable to tap (44px), and a class of thirty with no folders reads as a block of names, not a
-      column thirty long.
+      column thirty long. *(Was 👤; run in Playwright 2026-12-23 under the owner's rule that what Playwright
+      can test, an agent tests. A look on the real iPad's Safari is optional.)*
+      *Evidence (2026-12-23): headless Chrome through Playwright, 1024 × 768, touch on and mobile, 2× pixels,
+      `(pointer: coarse)` true. `portfolios-2024-2025-review-30-backup.json` restored with every `folderId`
+      removed (a scratch copy, not committed): Sample Review Block, 30 students, none with a folder. Roster
+      screen: `#rosterGaps` "30 students in Sample Review Block have no folder yet", 30 Set folder… buttons
+      in **3 columns of 10** (944 × 653 px), each at least 95 × 44, and Set up folders… 120 × 44; none under
+      44. Print screen: `#printGaps` the same, 3 columns of 10, none under 44. All classes: `#allGapsPanel`
+      "Sample Review Block · 30 students · 30 with no folder yet ⚠ 30 with no folder", a 57 px row holding no
+      button, link or tab stop (the panel says to open the class's Roster), so it is not something to tap.
+      No console errors.*
 
 **At the desk** (laptop, Chrome; http://localhost:5178 after `node tools/serve.mjs`, then
 https://portfolios.hwgteach.com; signed in to Google). Use the test roster and test folders.
@@ -3633,15 +3643,12 @@ words, on the line over the list. WO-4.7's step 5 above, which read "60 / 28 / 2
       touch the line fits (342 px, one line) and the page does not scroll sideways (scrollWidth 390). The
       line is first in the review and on every one; it is not pinned to the screen, so it scrolls away
       with the list on a long review (see the result's decisions).*
-- [ ] After any move, merge, split or assignment (WO-4.8, once built), it is recomputed and still balances.
-      *Not ticked: WO-4.8 is not built, so no move, merge, split or assignment exists to try. What is in
-      place: `file-review.js` `reviewOf()` is the one path from a scan to its rows AND its sum, and
-      `file.js` `paintFile()` is the only caller that draws them, so whatever WO-4.8 changes is summed
-      again when it is painted. Shown now on the changes that do exist (`file-review.test.mjs`, "it is
-      recomputed on every paint…"): a folder removed holds a section, and the line moves its pages from
-      ready to unresolved and still reads "= 60 scanned"; the folder back, it returns to 57 + 3; a Confirm
-      repaints it unchanged. WO-4.8's own `review.test.mjs` is to call `tally()` after every operation (its
-      deliverable).*
+- [x] After any split, assignment, exclusion or merge (WO-4.8), or a keep-both (WO-4.14), it is recomputed and
+      still balances. *(Reworded 2026-12-22 when WO-4.13 was deferred to Ship 2, as WO-4.13 said it would
+      be; moves and undo are checked in WO-4.13’s own Acceptance. This copy brought in line with the work
+      order 2026-12-23.)*
+      *Evidence: WO-4.8-verdict.md line 1 (`review.test.mjs` calls `tally()` after every operation), and
+      WO-4.14-verdict.md’s browser run, 55 + 7 = 62 to 59 + 3 = 62 and back.*
 - [x] A test shows `tally()` throws if a page is missing or doubled.
       *Evidence: `tally.test.mjs`, "a page missing throws, naming the page…" (page 3 lost in the middle,
       page 1 at the start, page 5 at the end of a 5-page scan, a scan with pages and no sections) and "a page

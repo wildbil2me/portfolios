@@ -80,6 +80,10 @@ Report, in this order:
    step gates the verdict comes after, as a note (`Not on the Acceptance list, so PASS stands without it,
    but it is the only test of <what>.`), never as the heading: "none of it is required" reads as
    "nothing to do". Write out each step to run, numbered, not "see TESTING.md".
+   **Only what Playwright cannot reach goes here** (the owner, 2026-12-23): real hardware (an iPad's Safari,
+   a printer, the copier, paper) or the owner's real Google account and Drive. A step an agent could have
+   run in Playwright is sent back to be run, not handed to the owner. Something already tested but worth a
+   glance goes after the checklist as `Optional, to eyeball: …`, never counted in N.
 4. **What landed**: files changed (`git status --short`).
 5. **The maintenance proposal**, applied only on the owner's say-so: the boxes to tick in the work order
    and in `ROADMAP.md` (quote them), the dashboard counts, the `TESTING.md` lines, and a draft
@@ -92,7 +96,7 @@ work order (`<id>-brief-2.md`), dispatched only when the owner says so. Leave th
 
 ## Applying the maintenance (only when the owner says go)
 
-Tick only lines the verifier marked ✅ with a command or a file as evidence. **Never tick a 🙋/👤 line**:
+Tick only lines the verifier marked ✅ with a command, a file or a Playwright run as evidence. **Never tick a 🙋/👤 line**:
 those close when the owner reports running them. Set the status to `✅ DONE — <date>` only when every
 Acceptance line is ticked; otherwise `🔨 IN PROGRESS — <what is owed>`. Tick the roadmap box(es) the work
 order names under **Closes roadmap**, recount the dashboard from the boxes, and add the `CHANGELOG.md`

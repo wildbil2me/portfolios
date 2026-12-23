@@ -1,7 +1,7 @@
 ---
 name: wo-verifier
 description: Verifies one finished Portfolios work order against its Acceptance list, cold and read-only, and names what comes next. Spawned by the wo-orchestrator after the implementer returns.
-tools: Read, Grep, Glob, Bash, mcp__playwright__browser_navigate, mcp__playwright__browser_snapshot, mcp__playwright__browser_click, mcp__playwright__browser_press_key, mcp__playwright__browser_type, mcp__playwright__browser_evaluate, mcp__playwright__browser_console_messages, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_resize
+tools: Read, Grep, Glob, Bash, mcp__playwright__browser_navigate, mcp__playwright__browser_snapshot, mcp__playwright__browser_click, mcp__playwright__browser_press_key, mcp__playwright__browser_type, mcp__playwright__browser_evaluate, mcp__playwright__browser_console_messages, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_resize, mcp__playwright__browser_file_upload, mcp__playwright__browser_emulate_media
 model: opus
 ---
 
@@ -46,10 +46,12 @@ Every line gets exactly one mark:
 
 - **✅ verified**, and how: the file and line, or the command you ran and what it printed.
 - **❌ failed**, what is wrong, with `file:line`, specific enough that the fix is obvious.
-- **🙋 needs a human**: a real device, a real download, eyes on paper. Say in one clause what you
+- **🙋 needs a human**: real hardware (an iPad's Safari, a printer, the copier, paper) or the owner's
+  real Google account and Drive. **Never 🙋 what Playwright can test** (the owner, 2026-12-23): run it on
+  localhost, emulating width and touch where the line names a device, and mark it ✅ with what you ran. Say in one clause what you
   established from here and what specifically remains physical. "Needs an iPad" alone is not a finding.
 
-**Before marking 🙋, rule out the static precondition.** If the feature depends on something cheap to read
+**Before marking 🙋, rule out Playwright and the static precondition.** If the feature depends on something cheap to read
 now (a manifest field, a meta tag, a header, a `serviceWorker.register()` call, a policy directive) and it
 is missing, that is a ❌ with `file:line`, not a 🙋.
 
