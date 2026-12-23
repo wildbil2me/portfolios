@@ -3967,6 +3967,84 @@ localhost:5178.
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/review.test.mjs` and
 `file-review.test.mjs` to see the checks by name.
 
+### WO-4.9 — Mixed classes and assignments in one scan
+
+*What a test shows now, and what waits for the owner.* The class norm was already per assignment
+(`app/core/logic/quarantine.js` `classify()`, the `norms` map keyed by assignment since WO-4.5), so that
+deliverable is a test, not a change. The grouping is new: `reviewGroups()` and `groupCountWords()` in
+`app/shell/file-review.js`, drawn by `paintReview()`, styled in `app/shell/shell.css`, service worker v50.
+Checked in Node (`quarantine.test.mjs`, 1 new check; `file-review.test.mjs`, 8 new checks) on
+`data/samples/portfolios-2024-2025-review-mixed-backup.json` and its stack (`node tools/make-review-scan.mjs
+--mixed`, 39 pages: 14 make-ups, 2 assignments, 3 classes). Then end to end in headless Chrome at
+http://localhost:5178 over the DevTools protocol (the implementer, 2026-12-22, a fresh profile, service
+worker v50): the mixed year restored in Settings, `data/review-mixed-scan.pdf` chosen on the File screen and
+read by the real pdf.js and jsQR.
+
+- [x] A mixed scan shows each assignment and class as its own group, with the right counts.
+      *Evidence: `file-review.test.mjs`, "WO-4.9: a mixed scan shows the held section first, then each
+      assignment and class as its own group, with the right counts": Held, 1 section, 1 page (Sequoia,
+      Wren, ✕ Short); *Unit 3/4: Sample essay*, 8 sections · 17 pages ready, in Sample Block 2 (4 · 8),
+      Block 4 (2 · 5) and Block 10 (2 · 4); *Unit 5: Sample lab report*, 5 sections · 21 pages ready, in
+      Block 2 (2 · 8) and Block 4 (3 · 13). The held pages equal tally()'s unresolved (1) and the
+      assignments' pages its ready (38 = 17 + 21); each assignment's classes add up to it. Cedar, Esme, on
+      two rosters, is under Block 2 for the essay and Block 4 for the lab report (the class that printed
+      it to her last). "…excluded, then assigned to a student of another class…": Willow, Ada's essay
+      excluded leaves Block 2 (3 · 6) for Held (2 · 3); assigned to Teak, Yara it lands in Block 10
+      (3 · 6), 38 + 1 = 39 again. "…drawn as before": the 30-student one-class scan has no group and no
+      heading. "…the screen draws the groups": h3 Held and each assignment, h4 each class, every child of
+      the list a list item, all 14 rows drawn once in the rows' order. In Chrome the same headings,
+      counts and rows, word for word, and "38 pages ready + 1 unresolved = 39 scanned".*
+- [x] The soft length flag compares a section only with others of the same assignment.
+      *Evidence: `quarantine.test.mjs`, "WO-4.9: in a scan of two assignments across three classes…": A
+      sections of 2, 2, 2, 2, 3 and B of 4, 4, 4, 5. The whole scan's upper median would be 3, which would
+      flag every B section and not A's 3; per assignment the norms are 2 and 4, and only A's 3 and B's 5
+      are long. `file-review.test.mjs`, "WO-4.9: the soft length flag…": on the fixture only Pine, Lark
+      (essay, 3 pages) and Spruce, Nell (lab report, 5 pages) are ⚠ Long, "more than the 2 (4) most
+      sections of this assignment have in this scan"; the other four 4-page lab reports carry no flag.
+      Replacing the per-assignment norm with a whole-scan one fails both checks and the WO-4.5 norm
+      check (tried, then put back). In Chrome the same two ⚠ Long lines and no other.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → every file `ok`, `all passed`. `node
+      c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` → `0 violations · 1
+      warning` (the mockup's, as before), `PASS`.*
+
+**Nothing written, nothing sent.** The groups are drawn from the rows on each paint; the frozen year document
+is unchanged in Node. In Chrome, from choosing the PDF to the review, the Network domain saw only the seven
+`GET http://localhost:5178/vendor/…` files.
+
+**At the desk (🙋), on the laptop in Chrome, about 5 minutes:**
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs --mixed`, then `node
+   tools/serve.mjs`. Open http://localhost:5178/ in Chrome. Reload once if an older shell shows: the
+   service worker moves to v50.
+2. Settings (the gear) → restore `data/samples/portfolios-2024-2025-review-mixed-backup.json`. Close
+   Settings; stay on **All classes**, then **File a scan**.
+3. Drop `data/review-mixed-scan.pdf`. Pass: 38 + 1 = 39; a **Held** strip (1 section · 1 page unresolved)
+   over Sequoia, Wren ✕ Short; then **Unit 3/4: Sample essay** (8 sections · 17 pages ready) with SAMPLE
+   BLOCK 2 (4 · 8), SAMPLE BLOCK 4 (2 · 5), SAMPLE BLOCK 10 (2 · 4); then **Unit 5: Sample lab report**
+   (5 sections · 21 pages ready) with SAMPLE BLOCK 2 (2 · 8) and SAMPLE BLOCK 4 (3 · 13). Every row sits
+   under the class its own line names.
+4. Pass: Cedar, Esme appears twice, under Block 2 for the essay and Block 4 for the lab report. Only Pine,
+   Lark (3 pages) and Spruce, Nell (5 pages) say ⚠ Long, each "…of this assignment…"; no 4-page lab report
+   does.
+5. Exclude Willow, Ada (essay, Block 2). Pass: Block 2's essay heading reads 3 sections · 6 pages and the
+   Held strip 2 sections · 3 pages. Then Assign… on her held row → **Teak, Yara** in the missing list.
+   Pass: the row is ✓ Ready under SAMPLE BLOCK 10 (3 · 6) and the sum is 38 + 1 = 39 again.
+6. Narrow the window to phone width (or Chrome's device toolbar): the headings keep to the rows' edge; a
+   long assignment title is cut with an ellipsis and its counts stay whole.
+7. Restore `portfolios-2024-2025-review-30-backup.json` and drop `data/review-30-scan.pdf`. Pass: no
+   heading at all, the list as before (28 ready, 2 held). Then restore your own year. The PDFs in `data/`
+   can be deleted.
+
+**Run 2026-12-23, for the owner, in Playwright's Chrome** (its own profile, not the owner's Chrome; the scan
+generated, not paper): steps 2 to 7 all pass, both files through the real file chooser. Step 6 at 375 px:
+headings and rows both start at x = 39, "Unit 3/4: Sample ess…" cut with its counts whole, no sideways
+scroll. Step 1's reload mattered: the first read, before the reload, drew no headings and the old Long
+wording, because the page still ran the v49 modules while v50 had taken over the cache. Console: no errors.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/quarantine.test.mjs`
+and `file-review.test.mjs` to see the checks by name.
+
 ## Phase 5 — File to Drive
 
 ### WO-5.1 — A save the core can wait for, and the run's open uploads

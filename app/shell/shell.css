@@ -772,6 +772,26 @@ button, input, select, textarea { font-family: inherit; }
 .review-found .field-hint { margin-top: 2px; }
 .review-found .review-choices { margin-top: 4px; }
 .review-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+/* A mixed scan's groups (WO-4.9), drawn only when the ready sections are of more than one assignment and
+   class. Held, then each assignment, is a heading strip on the subdued wash (`#f8f9fc`, as the stat tiles
+   and the held row's panel): its name a title (13px/700, TYPE-04), cut with an ellipsis like a name
+   (LIST-04), then its counts as a row's line is (11px, `#6b7a8d`, tabular, TYPE-05). Each class inside an
+   assignment is the 10px uppercase section label (TYPE-06), name and counts alike, over its rows. The
+   strips line up with the rows' 20px edge, 14px on a phone, and are text only: no control. */
+.review-group-head {
+  display: flex; align-items: baseline; gap: 6px; padding: 8px 20px;
+  background: #f8f9fc; border-top: 1px solid #e0e4f0; border-bottom: 1px solid #f3f4f6;
+  font-size: 13px; font-weight: 700; color: #1a1a2e;
+}
+.review-group:first-child > .review-group-head { border-top: none; }
+.review-class-head {
+  display: flex; align-items: baseline; gap: 6px; padding: 10px 20px 4px;
+  font-size: 10px; font-weight: 700; color: #6b7a8d; letter-spacing: 0.8px; text-transform: uppercase;
+}
+.review-class + .review-class { border-top: 1px solid #f3f4f6; }
+.review-group-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review-group-count { flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.review-group-head .review-group-count { font-size: 11px; font-weight: 600; color: #6b7a8d; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -861,6 +881,8 @@ button, input, select, textarea { font-family: inherit; }
   .review-choice { min-height: 44px; padding: 6px 12px; justify-content: center; }
   .review-choice-name { font-size: 13px; }
   .scan-thumb-cut, .review-choice-line { font-size: 12px; }
+  /* WO-4.9: a mixed scan's headings add no control; their counts are read at 13px, as the rows' lines are. */
+  .review-group-head .review-group-count { font-size: 13px; }
   /* WO-4.6: the arithmetic adds no control; its line is 14px already, above the 13px the touch pass reads
      the lines around it at. */
 }
@@ -896,6 +918,9 @@ button, input, select, textarea { font-family: inherit; }
   /* WO-4.7: the File screen's edges, and Confirm all ready under the label rather than squeezing it. */
   .file-body { padding: 0 14px 14px; }
   .review-head { flex-wrap: wrap; }
+  /* WO-4.9: a mixed scan's headings keep to the rows' phone edge. */
+  .review-group-head { padding: 8px 14px; }
+  .review-class-head { padding: 10px 14px 4px; }
 }
 /* MOTION-04 */
 @media (prefers-reduced-motion: reduce) {

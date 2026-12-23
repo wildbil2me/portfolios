@@ -39,7 +39,18 @@
    Run:  node tools/make-review-scan.mjs            → data/review-30-scan.pdf
          node tools/make-review-scan.mjs --short    → data/review-30-scan-short.pdf
          node tools/make-review-scan.mjs --covers   → data/review-30-scan-covers.pdf
-         node tools/make-review-scan.mjs --duplicate → data/review-30-scan-duplicate.pdf */
+         node tools/make-review-scan.mjs --duplicate → data/review-30-scan-duplicate.pdf
+         node tools/make-review-scan.mjs --mixed    → data/review-mixed-scan.pdf
+
+   THE MIXED SCAN (WO-4.9) is made from data/samples/portfolios-2024-2025-review-mixed-backup.json instead:
+   the same 30 students in three classes (Sample Block 2, 4 and 10; the 5th student on Block 2's roster and
+   Block 4's), two assignments (Unit 3/4: Sample essay, 2 pages, printed to all three; Unit 5: Sample lab
+   report, 4 pages, printed to Blocks 2 and 4), and a stack of 14 make-ups from all of them (MIXED_STACK):
+   9 essays and 5 lab reports, one of each a page long (lined paper), one essay short. 39 pages. The review
+   shows the short essay held first, then 13 ready sections in five groups: the essay in Blocks 2, 4 and
+   10 (4, 2 and 2 sections), the lab report in Blocks 2 and 4 (2 and 3); 38 + 1 = 39. Each long section is
+   long against its own assignment's norm (2 and 4 pages), so no lab report is flagged for being longer
+   than an essay. Restoring that backup replaces the 30-student year (one docId). */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -88,12 +99,64 @@ export function reviewScanPlan(backup, { short = false, duplicate = false } = {}
   return pages;
 }
 
+/* ── the mixed scan (WO-4.9) ──────────────────────────────────────────────────────────────── */
+
+export const MIXED_BACKUP = join(REPO, 'data', 'samples', 'portfolios-2024-2025-review-mixed-backup.json');
+
+/* The mixed year, parsed: the same 30 students in three classes, two assignments, five print jobs. */
+export function mixedBackup() {
+  return JSON.parse(readFileSync(MIXED_BACKUP, 'utf8'));
+}
+
+/*
+  The mixed stack: make-ups from three classes and two assignments in one pile, in the order a teacher
+  might gather them. Each entry is [the student's place in the year's `students` (0-based), the
+  assignment's place in its `assignments`, and what is odd about it]. The ids stay written in the backup
+  only. 'lined' adds a sheet of lined paper (one page longer than printed); 'short' leaves every page after
+  the cover out. The 5th student (place 4) is on Block 2's roster and Block 4's: printed the essay in
+  Block 2 only and the lab report in both, Block 4's last, so the review shows their essay under Block 2
+  and their lab report under Block 4.
+*/
+export const MIXED_STACK = Object.freeze([
+  [0, 0], [5, 1], [10, 0], [20, 0], [4, 1], [1, 0], [12, 1], [11, 0, 'lined'], [21, 0], [6, 1], [2, 0],
+  [13, 1, 'lined'], [22, 0, 'short'], [4, 0],
+]);
+
+/* The newest print job of an assignment with a copy for a student (as the review reads it). */
+function newestJob(prints, studentId, assignmentId) {
+  let best = null;
+  for (const j of prints) {
+    if (j.assignmentId !== assignmentId || !j.copies.some((c) => c.studentId === studentId)) continue;
+    if (!best || Date.parse(j.at) >= Date.parse(best.at)) best = j;
+  }
+  return best;
+}
+
+/*
+  The mixed stack's pages, in order: [{ kind, studentId, assignmentId, part?, text? }], `kind` as
+  reviewScanPlan()'s, `part` the page of the prompt a 'cover' or 'work' page is (1 for the cover).
+*/
+export function mixedScanPlan(backup) {
+  const pages = [];
+  for (const [who, which, odd] of MIXED_STACK) {
+    const studentId = backup.students[who].id;
+    const assignmentId = backup.assignments[which].id;
+    const job = newestJob(backup.portfolios.prints, studentId, assignmentId);
+    if (!job) throw new Error('the mixed stack names a sheet nobody printed: ' + studentId + ', ' + assignmentId);
+    pages.push({ kind: 'cover', studentId, assignmentId, part: 1, text: buildPayload(studentId, assignmentId).payload });
+    if (odd !== 'short') for (let n = 2; n <= job.pages; n++) pages.push({ kind: 'work', studentId, assignmentId, part: n });
+    if (odd === 'lined') pages.push({ kind: 'lined', studentId, assignmentId });
+  }
+  return pages;
+}
+
 /* ── the PDF ───────────────────────────────────────────────────────────────────────────────── */
 
 const IN = 72;
 
-/* The prompt: page 1 a title and a few lines of instructions under the name block, page 2 two lines. */
-async function prompt(PDFLib, title) {
+/* The prompt: page 1 a title and a few lines of instructions under the name block, every later page two
+   lines. Two pages unless told (the mixed scan's lab report has 4). */
+async function prompt(PDFLib, title, pages = 2) {
   const doc = await PDFLib.PDFDocument.create();
   const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
   const bold = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
@@ -106,9 +169,11 @@ async function prompt(PDFLib, title) {
     const y = LETTER.height - (3.6 + k * 0.38) * IN;
     p1.drawLine({ start: { x: 0.75 * IN, y }, end: { x: 7.75 * IN, y }, thickness: 0.5, color: PDFLib.rgb(0.75, 0.78, 0.82) });
   }
-  const p2 = doc.addPage([LETTER.width, LETTER.height]);
-  p2.drawText(title + ', page 2', { x: 0.75 * IN, y: LETTER.height - 0.9 * IN, size: 11, font });
-  p2.drawText('Continue your answer here if you need to.', { x: 0.75 * IN, y: LETTER.height - 1.2 * IN, size: 11, font });
+  for (let n = 2; n <= pages; n++) {
+    const pn = doc.addPage([LETTER.width, LETTER.height]);
+    pn.drawText(title + ', page ' + n, { x: 0.75 * IN, y: LETTER.height - 0.9 * IN, size: 11, font });
+    pn.drawText('Continue your answer here if you need to.', { x: 0.75 * IN, y: LETTER.height - 1.2 * IN, size: 11, font });
+  }
   return doc.save();
 }
 
@@ -194,16 +259,43 @@ export async function makeReviewScan(libs, backup, { short = false, covers = fal
   return covers ? shrink(PDFLib, await out.save(), 0.92) : out.save();
 }
 
+/* The mixed scan (WO-4.9): each print job's class PDF, as the Print screen makes it, then the stack's pages
+   taken from the job that printed each sheet. */
+export async function makeMixedScan(libs, backup) {
+  const { PDFLib } = libs;
+  const students = new Map(backup.students.map((s) => [s.id, s]));
+  const built = new Map();
+  for (const job of backup.portfolios.prints) {
+    const title = backup.assignments.find((a) => a.id === job.assignmentId).title;
+    const label = backup.classes.find((c) => c.id === job.classId).name;
+    const order = job.copies.map((c) => c.studentId);
+    const made = await buildClassPdf(libs, await prompt(PDFLib, title, job.pages), order.map((id) => students.get(id)), label, job.assignmentId);
+    if (!made.ok) throw new Error('the class PDF was refused: ' + JSON.stringify(made.refused));
+    built.set(job.id, { src: await PDFLib.PDFDocument.load(made.bytes), per: made.pages, order });
+  }
+  const out = await PDFLib.PDFDocument.create();
+  for (const p of mixedScanPlan(backup)) {
+    if (p.kind === 'lined') { linedPage(PDFLib, out); continue; }
+    const job = newestJob(backup.portfolios.prints, p.studentId, p.assignmentId);
+    const b = built.get(job.id);
+    const [page] = await out.copyPages(b.src, [b.order.indexOf(p.studentId) * b.per + p.part - 1]);
+    out.addPage(page);
+  }
+  return out.save();
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { loadVendored } = await import('./tests/lib/vendored.mjs');
   const short = process.argv.includes('--short');
   const covers = process.argv.includes('--covers');
   const duplicate = process.argv.includes('--duplicate');
-  const bytes = await makeReviewScan(loadVendored(), reviewBackup(), { short, covers, duplicate });
-  const file = join(REPO, 'data', short ? 'review-30-scan-short.pdf' : covers ? 'review-30-scan-covers.pdf'
+  const mixed = process.argv.includes('--mixed');
+  const bytes = mixed ? await makeMixedScan(loadVendored(), mixedBackup())
+    : await makeReviewScan(loadVendored(), reviewBackup(), { short, covers, duplicate });
+  const file = join(REPO, 'data', mixed ? 'review-mixed-scan.pdf' : short ? 'review-30-scan-short.pdf' : covers ? 'review-30-scan-covers.pdf'
     : duplicate ? 'review-30-scan-duplicate.pdf' : 'review-30-scan.pdf');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, bytes);
-  const pages = reviewScanPlan(reviewBackup(), { short, duplicate }).length;
+  const pages = mixed ? mixedScanPlan(mixedBackup()).length : reviewScanPlan(reviewBackup(), { short, duplicate }).length;
   console.log(`wrote ${file}: ${pages} pages, ${bytes.length} bytes (fictional; data/ is not committed)`);
 }

@@ -44,8 +44,25 @@
   ── THE ORDER (the work order) ──
 
   Unresolved sections first, in page order, since each needs the teacher before anything can be filed;
-  then the ready ones by class and name (class name, last name, first name, as a person reads them, with
-  numbers in order: Block 2 before Block 10), page order breaking a tie.
+  then the ready ones by assignment, class and name (assignment title, class name, last name, first name,
+  as a person reads them, with numbers in order: Block 2 before Block 10), page order breaking a tie. In a
+  scan of one assignment that is the WO-4.7 order, class and name.
+
+  ── A MIXED SCAN (WO-4.9) ──
+
+  The code carries the assignment and the student, not the class (DESIGN.md § QR payload), so one scan can
+  hold make-ups from three classes and two assignments. When the READY sections fall in more than one
+  assignment-and-class, the list is drawn in groups (reviewGroups()): the held sections first, under a
+  Held heading, as before; then one group per assignment, its title over it, and inside it one group per
+  class, its name over it. Each heading carries its counts, sections and pages, and the pages under the
+  headings add up to the sum line: the Held heading's pages are its unresolved pages, the assignments'
+  are its ready pages. The groups are drawn from the rows on every paint, so a section a split, an assign
+  or a keep-both changes (WO-4.8, WO-4.14) is drawn in the group it now belongs to. A held section stays
+  in the held group until it is ready, because it needs the teacher first and may not be anyone's yet.
+  When the ready sections are all of one assignment and one class, nothing changes: no heading, the list
+  as WO-4.7 drew it.
+  The Long flag's norm is the core's, per assignment (quarantine.js); in a scan of more than one
+  assignment its words say so ("most sections of this assignment").
 
   ── WHAT EACH SECTION SAYS ──
 
@@ -68,8 +85,9 @@
                     (WO-4.4). The thumbnails are canvases file.js made while the scan was read, handed in
 
   The class of a student is the class of the newest print job that printed them this assignment, else the
-  first class whose roster they are on, else none. (Grouping a mixed scan by assignment and class is
-  WO-4.9's; this is only the word on the row.)
+  first class whose roster they are on, else none (classNameFor()). It is both the word on the row and
+  the class group a ready row is drawn in, so a student in two classes is grouped under the class that
+  printed them this assignment.
 
   Names and every word are drawn as text (textContent), never markup; a name and a file name are cut with
   an ellipsis, the whole of each in its title (LIST-04). A section is keyed by its first page, a page
@@ -233,9 +251,10 @@ function reasonWords(reason, s, who) {
 }
 
 /* The soft flags: never a hold. */
-function softWords(flag, s, names) {
+function softWords(flag, s, names, mixed) {
   if (flag === 'longer_than_norm') {
-    return { badge: 'Long', text: 'Not held: ' + plural(s.pages, 'page', 'pages') + ', more than the ' + s.norm + ' most sections have in this scan. Usually lined paper; look at the pages before you confirm.' };
+    /* The norm is the section's own assignment's (quarantine.js): said so when the scan holds more than one. */
+    return { badge: 'Long', text: 'Not held: ' + plural(s.pages, 'page', 'pages') + ', more than the ' + s.norm + ' most sections' + (mixed ? ' of this assignment' : '') + ' have in this scan. Usually lined paper; look at the pages before you confirm.' };
   }
   if (flag === 'may_hold_missing') {
     return { badge: 'May hold another', text: 'Not held: long enough to hold the sheets of ' + names + ', printed this assignment and with no section of their own in this scan.' };
@@ -274,8 +293,11 @@ function nameList(names) {
 /*
   One row per section, in the review's order (the header). `sections` is judgeScan()'s answer.
   → [{ key, from, to, pages, status, ready, title, line, file, fileWhy, flags: [{ firm, badge, text }],
-       perPage, blanks, sort }]
+       perPage, blanks, group, sort }]
      fileWhy  why the file name carries a suffix (suffixWords()), or ''
+     group    the assignment and class the row is grouped under in a mixed scan (WO-4.9):
+              { assignmentId, assignment, className }, the assignment's id and title and the class's
+              name ('' for none), or null for a section with no code
 */
 export function reviewRows(sections, doc) {
   const students = new Map(rosterSnapshot(doc).students.map((s) => [s.id, s]));
@@ -283,6 +305,8 @@ export function reviewRows(sections, doc) {
   /* The suffixes, in page order, from the record's filings and this scan (WO-4.11): computed before the
      rows are sorted, so "earlier in this scan" means earlier in the stack. */
   const numbers = suffixesFor(filingsOf(doc), sections);
+  /* More than one assignment among the coded sections: the Long flag says its norm is the assignment's. */
+  const mixed = new Set(sections.filter((s) => s.code).map((s) => s.code.assignmentId)).size > 1;
 
   const rows = sections.map((s, index) => {
     const student = s.code ? students.get(s.code.studentId) || null : null;
@@ -324,7 +348,7 @@ export function reviewRows(sections, doc) {
 
     const flags = s.reasons.map((r) => ({ firm: true, ...reasonWords(r, s, who) }));
     const missing = (s.swallowed || []).map((id) => (students.get(id) ? personName(students.get(id)) : id) || id);
-    for (const f of s.flags) flags.push({ firm: false, ...softWords(f, s, nameList(missing)) });
+    for (const f of s.flags) flags.push({ firm: false, ...softWords(f, s, nameList(missing), mixed) });
 
     return {
       key: s.from, from: s.from, to: s.to, pages: s.pages, status: s.status, ready: s.status === 'ready',
@@ -336,16 +360,59 @@ export function reviewRows(sections, doc) {
       coverUnread: !excluded && s.reason === 'cover_unread',
       before: index > 0 ? { from: sections[index - 1].from, to: sections[index - 1].to } : null,
       perPage: (s.perPage || []).map((p) => ({ page: p.page, blank: !!p.blank })),
-      sort: { className, last: student ? text(student.last) : '', first: student ? text(student.first) : '' },
+      group: s.code ? { assignmentId: s.code.assignmentId, assignment: assignmentTitle, className } : null,
+      sort: { assignment: assignmentTitle, className, last: student ? text(student.last) : '', first: student ? text(student.first) : '' },
     };
   });
 
   const collate = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
   const held = rows.filter((r) => !r.ready);
-  const ready = rows.filter((r) => r.ready).sort((a, b) => collate(a.sort.className, b.sort.className)
+  const ready = rows.filter((r) => r.ready).sort((a, b) => collate(a.sort.assignment, b.sort.assignment)
+    || collate(a.group ? a.group.assignmentId : '', b.group ? b.group.assignmentId : '') || collate(a.sort.className, b.sort.className)
     || collate(a.sort.last, b.sort.last) || collate(a.sort.first, b.sort.first) || a.from - b.from);
   return held.concat(ready);
 }
+
+/*
+  The rows in groups, for a mixed scan (WO-4.9): null when the ready rows are all of one assignment and one
+  class (or there are none), and the list is drawn as it always was. Otherwise
+    → { held: { rows, sections, pages }, assignments: [{ assignmentId, title, sections, pages,
+          classes: [{ className, sections, pages, rows }] }] }
+  in reviewRows()'s order, which is already assignment, then class. `sections` and `pages` count the rows
+  under each heading; every page of a row is counted once, so the held pages are tally()'s unresolved and
+  the assignments' pages add up to its ready (tools/tests/file-review.test.mjs holds both). A ready row
+  always has a code (a section with none is held), so every one has a group.
+*/
+export function reviewGroups(rows) {
+  const ready = rows.filter((r) => r.ready && r.group);
+  const keyOf = (r) => JSON.stringify([r.group.assignmentId, r.group.className]);
+  if (new Set(ready.map(keyOf)).size <= 1) return null;
+  const held = rows.filter((r) => !ready.includes(r));
+  const assignments = [];
+  for (const r of ready) {
+    let a = assignments[assignments.length - 1];
+    if (!a || a.assignmentId !== r.group.assignmentId) {
+      a = { assignmentId: r.group.assignmentId, title: r.group.assignment, sections: 0, pages: 0, classes: [] };
+      assignments.push(a);
+    }
+    let c = a.classes[a.classes.length - 1];
+    if (!c || c.className !== r.group.className) {
+      c = { className: r.group.className, sections: 0, pages: 0, rows: [] };
+      a.classes.push(c);
+    }
+    c.rows.push(r); c.sections++; c.pages += r.pages; a.sections++; a.pages += r.pages;
+  }
+  return { held: { rows: held, sections: held.length, pages: held.reduce((n, r) => n + r.pages, 0) }, assignments };
+}
+
+/* A group's counts as its heading says them: '4 sections · 8 pages', with `tail` after the pages when given
+   ('ready', 'unresolved'), the sum line's own words. */
+export function groupCountWords(g, tail = '') {
+  return plural(g.sections, 'section', 'sections') + ' · ' + plural(g.pages, 'page', 'pages') + (tail ? ' ' + tail : '');
+}
+
+/* What a group's heading is called: the assignment's title or the class's name, and words for neither. */
+export const groupTitle = (title, none) => (text(title).trim() ? text(title) : none);
 
 /* ── whose is it? the choices for a held section (WO-4.8) ──────────────────────────────────── */
 
@@ -751,8 +818,50 @@ export function paintReview(ids, rows, counts, confirmed, thumbs, ui = null) {
       empty.setAttribute('role', 'listitem');
       list.append(empty);
     }
-    for (const r of rows) list.append(sectionRow(r, confirmed.has(r.key), thumbs, ui));
+    const groups = reviewGroups(rows);
+    if (!groups) {
+      for (const r of rows) list.append(sectionRow(r, confirmed.has(r.key), thumbs, ui));
+    } else {
+      /* WO-4.9: a mixed scan, in groups, each a list item with its heading and its own list of rows. */
+      const rowsOf = (rs) => {
+        const inner = el('div', 'row-list');
+        inner.setAttribute('role', 'list');
+        for (const r of rs) inner.append(sectionRow(r, confirmed.has(r.key), thumbs, ui));
+        return inner;
+      };
+      if (groups.held.rows.length) {
+        const held = groupNode('review-group', 'h3', 'review-group-head', 'Held', groupCountWords(groups.held, 'unresolved'));
+        held.append(rowsOf(groups.held.rows));
+        list.append(held);
+      }
+      for (const a of groups.assignments) {
+        const node = groupNode('review-group', 'h3', 'review-group-head', groupTitle(a.title, 'An assignment with no title'), groupCountWords(a, 'ready'));
+        const classes = el('div', 'review-classes');
+        classes.setAttribute('role', 'list');
+        for (const c of a.classes) {
+          const cls = groupNode('review-class', 'h4', 'review-class-head', groupTitle(c.className, 'No class'), groupCountWords(c));
+          cls.append(rowsOf(c.rows));
+          classes.append(cls);
+        }
+        node.append(classes);
+        list.append(node);
+      }
+    }
   }
+}
+
+/* A group (WO-4.9): a list item opening with its heading, the name cut with an ellipsis and whole in its
+   title (LIST-04), then its counts. The caller appends what it holds. */
+function groupNode(className, tag, headClass, name, count) {
+  const node = el('div', className);
+  node.setAttribute('role', 'listitem');
+  const head = el(tag, headClass);
+  const n = el('span', 'review-group-name', name);
+  n.title = name;
+  /* The dot opens the counts, so a class named Block 2 is never read run into its count ("Block 24 sections"). */
+  head.append(n, el('span', 'review-group-count', '· ' + count));
+  node.append(head);
+  return node;
 }
 
 /* The line over the list: what is held, what is ready and how many of those are confirmed. */

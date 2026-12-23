@@ -112,8 +112,9 @@
    (3) from the record, suffixFor() and suffixesFor() in core/logic/naming.js, and the file name and its
    reason on the review (shell/file-review.js). v49 (WO-4.14): Both are theirs and Hold again on a
    duplicate, keepBoth() and holdBoth() in core/logic/review.js, and their controls (shell/file.js,
-   shell/file-review.js, shell/shell.js). */
-const CACHE = 'portfolios-shell-v49';
+   shell/file-review.js, shell/shell.js). v50 (WO-4.9): a mixed scan's review in groups, by assignment
+   then class, with their counts (shell/file-review.js, shell.css). */
+const CACHE = 'portfolios-shell-v50';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

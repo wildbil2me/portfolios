@@ -24,6 +24,12 @@
      - THE ARITHMETIC (WO-4.6): "57 pages ready + 3 unresolved = 60 scanned" on every review, the tiles
        in pages, matching the scan's page count, recomputed on every paint (a hold added, a scan read
        again), and the review withheld, the callout in its place, if the pages ever do not add up.
+     - A MIXED SCAN (WO-4.9): data/samples/portfolios-2024-2025-review-mixed-backup.json and its stack
+       (make-review-scan.mjs mixedScanPlan()), two assignments across three classes: the held section
+       first under Held, then each assignment and class its own group, with its counts, the groups' pages
+       adding up to the sum; a student in two classes under the class that printed them each assignment;
+       the Long flag against the section's own assignment; a section excluded and assigned to a student
+       of another class drawn in its new group; and a one-class scan drawn with no heading, as before.
 
    The pages are not rendered here (Node has no canvas, ARCH-10): readScan() is stood in with what it
    answers for the fixture's pages, and the real one is checked on the fixture PDF in a browser
@@ -34,7 +40,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reviewBackup, reviewScanPlan, MISSING_COVER, UNREADABLE, LONG, SHORT, DUPLICATE } from '../make-review-scan.mjs';
+import { reviewBackup, reviewScanPlan, MISSING_COVER, UNREADABLE, LONG, SHORT, DUPLICATE, mixedBackup, mixedScanPlan, MIXED_STACK } from '../make-review-scan.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const APP = join(REPO, 'app');
@@ -1002,6 +1008,161 @@ await check('the screen\'s markup, hooks and service worker: every id file.js dr
   /* WO-4.8: New section from here is a new tappable class: in both places (BTN-06); the students' buttons keep 44px. */
   assert.ok(grouped.includes('.scan-thumb-split'), 'New section from here in the grouped selector');
   assert.ok(/\.scan-thumb-split \{ min-height: 44px/.test(coarse) && /\.review-choice \{ min-height: 44px/.test(coarse), 'New section from here and each student at 44px on touch');
+});
+
+/* ── a mixed scan: two assignments across three classes (WO-4.9) ───────────────────────────── */
+
+const mixedYear = deepFreeze(mixedBackup());
+const mixedBefore = JSON.stringify(mixedYear);
+const mixedPlan = mixedScanPlan(mixedYear);
+const mixedPages = resultsOf(mixedPlan).map((r) => review.pageOf(r));
+const idAt = (k) => mixedYear.students[k].id;
+const nameAt = (k) => mixedYear.students[k].last + ', ' + mixedYear.students[k].first;
+/* Names in the review's order within a class: last, then first. */
+const byName = (...ks) => ks.map((k) => mixedYear.students[k]).sort((a, b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first))
+  .map((x) => x.last + ', ' + x.first);
+const { exclude, assign } = await import('../../app/core/logic/review.js');
+const ESSAY = 'Unit 3/4: Sample essay';
+const LAB = 'Unit 5: Sample lab report';
+/* The groups as words: [heading, count, [[class, count, [row titles]]]], held first. */
+const groupsInWords = (g) => g.assignments.map((a) => [a.title, review.groupCountWords(a, 'ready'),
+  a.classes.map((c) => [c.className, review.groupCountWords(c), c.rows.map((r) => r.title)])]);
+const MIXED_IDS = { sum: 'scanSum', stats: 'scanStats', status: 'reviewStatus', all: 'reviewConfirmAll', list: 'reviewList' };
+const paintMixed = (out) => review.paintReview(MIXED_IDS, out.rows, review.reviewCounts(out.rows, out.sum), new Set(), new Map(), null);
+const heads = (tag) => els.reviewList.all().filter((k) => k.tagName === tag).map((k) => k.textContent);
+
+await check('WO-4.9: the mixed fixture is two assignments across three classes, 14 make-ups in 39 pages', () => {
+  assert.deepEqual(mixedYear.classes.map((c) => c.name), ['Sample Block 2', 'Sample Block 4', 'Sample Block 10']);
+  assert.deepEqual(mixedYear.assignments.map((a) => a.title), [ESSAY, LAB]);
+  assert.equal(mixedPlan.length, 39);
+  const covers = mixedPlan.filter((p) => p.kind === 'cover');
+  assert.equal(covers.length, MIXED_STACK.length);
+  assert.ok(covers.every((p) => p.text === buildPayload(p.studentId, p.assignmentId).payload), 'every code whole');
+  assert.equal(new Set(covers.map((p) => p.assignmentId)).size, 2);
+  const classesOf = new Set(covers.map((p) => review.classNameFor(mixedYear, p.studentId, p.assignmentId)));
+  assert.deepEqual([...classesOf].sort(), ['Sample Block 10', 'Sample Block 2', 'Sample Block 4']);
+  // The 5th student is on two rosters, and printed the lab report last in Block 4.
+  assert.deepEqual(mixedYear.classes.filter((c) => c.roster.includes(idAt(4))).map((c) => c.name), ['Sample Block 2', 'Sample Block 4']);
+});
+
+await check('WO-4.9: a mixed scan shows the held section first, then each assignment and class as its own group, with the right counts', () => {
+  const out = review.reviewOf(mixedPages, mixedYear);
+  assert.equal(out.problem, '');
+  assert.deepEqual(out.sum, { scanned: 39, ready: 38, unresolved: 1 });
+  const g = review.reviewGroups(out.rows);
+  assert.ok(g, 'a mixed scan is grouped');
+  assert.deepEqual([g.held.rows.map((r) => r.title), g.held.sections, g.held.pages], [[nameAt(22)], 1, 1]);
+  assert.deepEqual(g.held.rows[0].flags.map((f) => f.badge), ['Short']);
+  assert.deepEqual(groupsInWords(g), [
+    [ESSAY, '8 sections · 17 pages ready', [
+      ['Sample Block 2', '4 sections · 8 pages', byName(0, 1, 2, 4)],
+      ['Sample Block 4', '2 sections · 5 pages', byName(10, 11)],
+      ['Sample Block 10', '2 sections · 4 pages', byName(20, 21)],
+    ]],
+    [LAB, '5 sections · 21 pages ready', [
+      ['Sample Block 2', '2 sections · 8 pages', byName(5, 6)],
+      ['Sample Block 4', '3 sections · 13 pages', byName(4, 12, 13)],
+    ]],
+  ]);
+  // The headings add up to the sum line: the held pages are the unresolved, the assignments' the ready.
+  assert.equal(g.held.pages, out.sum.unresolved);
+  assert.equal(g.assignments.reduce((n, a) => n + a.pages, 0), out.sum.ready);
+  for (const a of g.assignments) {
+    assert.equal(a.classes.reduce((n, c) => n + c.pages, 0), a.pages);
+    assert.equal(a.classes.reduce((n, c) => n + c.sections, 0), a.sections);
+  }
+  // Every row is in exactly one place, in the order the rows are drawn.
+  assert.deepEqual(g.held.rows.concat(g.assignments.flatMap((a) => a.classes.flatMap((c) => c.rows))), out.rows);
+  // A student in two classes: their essay under Block 2 (the only class that printed it them), their lab
+  // report under Block 4 (the newest print of it), which the first-roster rule alone would put in Block 2.
+  const fifth = out.rows.filter((r) => r.title === nameAt(4));
+  assert.deepEqual(fifth.map((r) => [r.group.assignment, r.group.className]), [[ESSAY, 'Sample Block 2'], [LAB, 'Sample Block 4']]);
+  assert.deepEqual(fifth.map((r) => r.line.split(' · ')[0]), ['Sample Block 2', 'Sample Block 4'], 'the row says the same class');
+  assert.equal(JSON.stringify(mixedYear), mixedBefore, 'nothing written');
+});
+
+await check('WO-4.9: the soft length flag compares a section only with others of the same assignment, and says so', () => {
+  const out = review.reviewOf(mixedPages, mixedYear);
+  const long = out.rows.filter((r) => r.flags.some((f) => f.badge === 'Long'));
+  assert.deepEqual(long.map((r) => [r.title, r.group.assignment, r.pages]).sort(), [[nameAt(11), ESSAY, 3], [nameAt(13), LAB, 5]].sort());
+  assert.match(long.find((r) => r.group.assignment === ESSAY).flags.find((f) => f.badge === 'Long').text,
+    /^Not held: 3 pages, more than the 2 most sections of this assignment have in this scan\./);
+  assert.match(long.find((r) => r.group.assignment === LAB).flags.find((f) => f.badge === 'Long').text,
+    /^Not held: 5 pages, more than the 4 most sections of this assignment have in this scan\./);
+  // Every other lab report is 4 pages, twice an essay, and carries no flag.
+  const labs = out.rows.filter((r) => r.group && r.group.assignment === LAB && r.title !== nameAt(13));
+  assert.equal(labs.length, 4);
+  assert.ok(labs.every((r) => r.pages === 4 && r.flags.length === 0));
+});
+
+await check('WO-4.9: the screen draws the groups: Held, each assignment (h3) and each class (h4), each a list item with its own list', () => {
+  const out = review.reviewOf(mixedPages, mixedYear);
+  paintMixed(out);
+  assert.deepEqual(heads('h3'), ['Held· 1 section · 1 page unresolved', ESSAY + '· 8 sections · 17 pages ready', LAB + '· 5 sections · 21 pages ready']);
+  assert.deepEqual(heads('h4'), ['Sample Block 2· 4 sections · 8 pages', 'Sample Block 4· 2 sections · 5 pages',
+    'Sample Block 10· 2 sections · 4 pages', 'Sample Block 2· 2 sections · 8 pages', 'Sample Block 4· 3 sections · 13 pages']);
+  assert.ok(els.reviewList.children.every((k) => k.getAttribute('role') === 'listitem'), 'the top list holds list items only');
+  const rowsDrawn = els.reviewList.byClass('review-row');
+  assert.equal(rowsDrawn.length, 14, 'every section drawn once');
+  assert.deepEqual(rowsDrawn.map((n) => n.byClass('row-name')[0].textContent), out.rows.map((r) => r.title));
+  for (const name of els.reviewList.byClass('review-group-name')) assert.equal(name.title, name.textContent, 'the whole name in its title (LIST-04)');
+  assert.equal(els.scanSum.textContent, '38 pages ready + 1 unresolved = 39 scanned');
+});
+
+await check('WO-4.9: a section excluded, then assigned to a student of another class, leaves its group and lands in the new one', () => {
+  const first = review.reviewOf(mixedPages, mixedYear);
+  const at = first.split.findIndex((s) => s.code && s.code.studentId === idAt(0));
+  const excluded = first.split.map((s, k) => (k === at ? exclude(s) : s));
+  const mid = review.reviewOf(mixedPages, mixedYear, excluded);
+  const g1 = review.reviewGroups(mid.rows);
+  assert.deepEqual([g1.held.sections, g1.held.pages], [2, 3]);
+  assert.deepEqual(groupsInWords(g1)[0][2][0].slice(0, 2), ['Sample Block 2', '3 sections · 6 pages']);
+  assert.deepEqual(mid.sum, { scanned: 39, ready: 36, unresolved: 3 });
+  // Assigned to the 25th student, printed the essay in Block 10 and with no section of their own here.
+  const moved = excluded.map((s, k) => (k === at ? assign(s, idAt(24)) : s));
+  const after = review.reviewOf(mixedPages, mixedYear, moved);
+  const g2 = review.reviewGroups(after.rows);
+  assert.deepEqual([g2.held.sections, g2.held.pages], [1, 1]);
+  const essay = groupsInWords(g2)[0];
+  assert.deepEqual(essay[1], '8 sections · 17 pages ready');
+  assert.deepEqual(essay[2].map((c) => [c[0], c[1]]), [['Sample Block 2', '3 sections · 6 pages'],
+    ['Sample Block 4', '2 sections · 5 pages'], ['Sample Block 10', '3 sections · 6 pages']]);
+  assert.ok(essay[2][2][2].includes(nameAt(24)), 'drawn under Block 10');
+  assert.deepEqual(after.sum, { scanned: 39, ready: 38, unresolved: 1 });
+  paintMixed(after);
+  assert.ok(heads('h4').includes('Sample Block 10· 3 sections · 6 pages'));
+});
+
+await check('WO-4.9: a scan of one assignment and one class is drawn as before: no group, no heading, the Long words unchanged', () => {
+  const out = review.reviewOf(resultsOf(plan).map((r) => review.pageOf(r)), doc);
+  assert.equal(review.reviewGroups(out.rows), null);
+  paintMixed(out);
+  assert.deepEqual([heads('h3'), heads('h4')], [[], []]);
+  assert.ok(els.reviewList.children.every((k) => k.classes.has('review-row')), 'the rows straight in the list');
+  const long = out.rows.find((r) => r.flags.some((f) => f.badge === 'Long'));
+  assert.ok(!/of this assignment/.test(long.flags.find((f) => f.badge === 'Long').text));
+});
+
+await check('WO-4.9: one assignment across two classes is grouped; its Long words stay as before', () => {
+  // The essays alone: the stack with every lab report's pages taken out.
+  const essays = mixedPlan.filter((p) => p.assignmentId !== mixedYear.assignments[1].id);
+  const out = review.reviewOf(resultsOf(essays).map((r) => review.pageOf(r)), mixedYear);
+  const g = review.reviewGroups(out.rows);
+  assert.deepEqual(groupsInWords(g).map((a) => [a[0], a[2].map((c) => c[0])]), [[ESSAY, ['Sample Block 2', 'Sample Block 4', 'Sample Block 10']]]);
+  const long = out.rows.find((r) => r.flags.some((f) => f.badge === 'Long'));
+  assert.ok(!/of this assignment/.test(long.flags.find((f) => f.badge === 'Long').text), 'one assignment: the norm needs no naming');
+});
+
+await check('WO-4.9: the groups are text, styled from the style book, and file-review.js still sends nothing', () => {
+  const css = read('shell/shell.css');
+  const base = css.slice(0, css.indexOf('@media (pointer: coarse)'));
+  assert.ok(/\.review-class-head \{[^}]*font-size: 10px; font-weight: 700; color: #6b7a8d; letter-spacing: 0\.8px; text-transform: uppercase;/.test(base), 'the class is the section label (TYPE-06)');
+  assert.ok(/\.review-group-name \{[^}]*text-overflow: ellipsis/.test(base), 'a heading cut like a name (LIST-04)');
+  const phone = css.slice(css.indexOf('@media (max-width: 640px)'));
+  assert.ok(/\.review-group-head \{ padding: 8px 14px; \}/.test(phone) && /\.review-class-head \{ padding: 10px 14px 4px; \}/.test(phone));
+  const src = code(read('shell/file-review.js'));
+  assert.ok(!/fetch\(|google\/|XMLHttpRequest|localStorage/.test(src));
+  assert.equal(JSON.stringify(mixedYear), mixedBefore, 'the mixed year unchanged');
 });
 
 await wait(50);   // live-region.js's 30 ms timers

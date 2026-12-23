@@ -205,6 +205,44 @@ check('the norm: the upper median of the assignment\'s coded sections, from 3 of
   assert.ok(mixed.every((r) => r.status === 'ready' && r.flags.length === 0));
 });
 
+check('WO-4.9: in a scan of two assignments across three classes, a section is long only against its own assignment', () => {
+  // Three classes, each with its own students; A printed (2 pages) to all three, B (4 pages) to two.
+  const ids = ['M1A2B3', 'M2C3D4', 'M3E4F5', 'M4G5H6', 'M5J6K7', 'M6L7M8', 'M7N8P9', 'M8Q9R2', 'M9S2T3'];
+  const roster = {
+    classes: [{ id: 'c_one', label: 'Block 1', roster: ids.slice(0, 3) }, { id: 'c_two', label: 'Block 2', roster: ids.slice(3, 6) },
+      { id: 'c_three', label: 'Block 3', roster: ids.slice(6) }],
+    students: ids.map((id, k) => student(id, 'First' + k, 'Last' + k)),
+  };
+  const prints = [
+    job('pj_a1', ids.slice(0, 3), { classId: 'c_one' }), job('pj_a2', ids.slice(3, 6), { classId: 'c_two' }),
+    job('pj_a3', ids.slice(6), { classId: 'c_three' }),
+    job('pj_b1', ids.slice(0, 3), { assignmentId: B, classId: 'c_one', pages: 4 }),
+    job('pj_b2', ids.slice(3, 6), { assignmentId: B, classId: 'c_two', pages: 4 }),
+  ];
+  // The stack, mixed as make-ups come in: A is 2, 2, 2, 2 and one 3; B is 4, 4, 4 and one 5.
+  const plan = [[ids[0], A, 2], [ids[3], B, 4], [ids[6], A, 2], [ids[1], B, 4], [ids[4], A, 3], [ids[7], A, 2],
+    [ids[2], B, 5], [ids[5], B, 4], [ids[8], A, 2]];
+  let page = 1;
+  const sections = plan.map(([id, a, n]) => { const s = sec(page, page + n - 1, id, a); page += n; return s; });
+  const rs = classify(sections, roster, ASSIGNMENTS, prints);
+  shaped(rs, sections);
+
+  // The lengths are chosen so a whole-scan norm would judge otherwise: its upper median is 3, against
+  // which every B section is long and A's 3 is not.
+  const all = sections.map((s) => s.to - s.from + 1).sort((x, y) => x - y);
+  const whole = all[Math.floor(all.length / 2)];
+  assert.equal(whole, 3);
+  assert.deepEqual(rs.map((r) => r.pages > whole), [false, true, false, true, false, false, true, true, false]);
+
+  // Per assignment: A's norm is 2 and B's is 4, so A's 3 and B's 5 are long, and nothing else.
+  assert.deepEqual(rs.map((r) => r.norm), [2, 4, 2, 4, 2, 2, 4, 4, 2]);
+  assert.deepEqual(rs.map((r) => r.flags), [[], [], [], [], ['longer_than_norm'], [], ['longer_than_norm'], [], []]);
+  // Long is soft, and nobody is short of their own print: every section is ready.
+  assert.ok(rs.every((r) => r.status === 'ready'), rs.map((r) => r.reasons).join(' / '));
+  assert.deepEqual(rs.map((r) => r.printed), [2, 4, 2, 4, 2, 2, 4, 4, 2]);
+  tally(rs, page - 1);
+});
+
 check('may_hold_missing, soft: a section long enough to hold a missing classmate is flagged, naming them, not held', () => {
   // J4R8TW's cover went unread, or J4R8TW is absent and P2X9HD wrote a lot: from length alone the two look
   // the same, so P2X9HD's 6 pages (norm 2) stay ready, flagged, with J4R8TW named for the review.

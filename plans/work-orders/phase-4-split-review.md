@@ -467,7 +467,7 @@ what WO-4.8 does.
 
 ## WO-4.9 — Mixed classes and assignments in one scan
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.7
+**Ship** 1 · **Status** ✅ DONE — 2026-12-23 · **Size** S · **Depends on** WO-4.7
 **Closes roadmap** Phase 4 → "Mixed classes and mixed assignments in one scan."
 
 **Why it exists.** The code carries the assignment and the student, not the class, so one scan can hold a
@@ -482,9 +482,9 @@ it; the screen has to make it readable.
 - Tests: a scan of two assignments across three classes.
 
 **Acceptance**
-- [ ] A mixed scan shows each assignment and class as its own group, with the right counts.
-- [ ] The soft length flag compares a section only with others of the same assignment.
-- [ ] `node tools/test.mjs` passes.
+- [x] A mixed scan shows each assignment and class as its own group, with the right counts.
+- [x] The soft length flag compares a section only with others of the same assignment.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

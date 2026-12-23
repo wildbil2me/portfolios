@@ -65,12 +65,12 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 1 | Shell, store, roster import | ✅ DONE — 2026-12-15 | 16/16 `[██████████] 100%` |
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
 | 3 | Print cover sheets | ✅ DONE — 2026-12-21 | 10/10 `[██████████] 100%` |
-| 4 | Split & review a scan | 🔨 IN PROGRESS | 9/10 `[█████████░] 90%` |
+| 4 | Split & review a scan | 🔨 IN PROGRESS | 10/10 `[██████████] 100%` |
 | 5 | File to Drive | 🔨 IN PROGRESS | 0/9 `[░░░░░░░░░░] 0%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **56/94 `[██████░░░░] 60%`** |
+| | | **Overall** | **57/94 `[██████░░░░] 61%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -351,7 +351,7 @@ spent.
 - [x] Split a section, assign an unresolved range to a student, exclude a section, confirm a cover seen but
       not read. *(Reworded 2026-12-22 from "Move pages between sections, merge, split, assign..." when the
       owner deferred WO-4.13 (move pages, merge any two, undo) to Ship 2; this box is now WO-4.8's.)*
-- [ ] Mixed classes and mixed assignments in one scan.
+- [x] Mixed classes and mixed assignments in one scan. *(WO-4.9, 2026-12-23.)*
 - [ ] Memory: one reused canvas, render the crop not the page where possible, release each page. State the
       limit found in the field test in the app's own words. **⏳ DEFERRED — 2026-12-22** *(to Ship 2, by the
       owner: WO-4.2 already keeps memory flat; WO-4.10's measuring and sentence wait. Not counted on the

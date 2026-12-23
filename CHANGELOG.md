@@ -9,6 +9,17 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: mixed classes and assignments in one scan — 2026-12-23
+
+- WO-4.9: when a scan's ready sections are of more than one assignment or class, the review groups them:
+  held sections first under a **Held** heading, then one group per assignment, and inside it one per class,
+  each heading with its sections and pages (the pages add up to the sum line). A student in two classes is
+  grouped under the class that printed them that assignment. The ⚠ Long flag already compared a section
+  only with its own assignment; a mixed scan's flag now says so, and a test on two assignments across three
+  classes holds it. A one-class scan looks as before. New fictional fixture
+  `data/samples/portfolios-2024-2025-review-mixed-backup.json` and `make-review-scan.mjs --mixed`.
+  Service worker v50.
+
 ### File a scan: keep both copies — 2026-12-22
 
 - WO-4.14: a section held ✕ Twice (two covers for one student and assignment in a scan) now offers
