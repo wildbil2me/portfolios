@@ -1,7 +1,7 @@
 /* The year document store (WO-1.6), in bare Node: app/shell/store.js and app/shell/year-document.js.
 
    Node has no IndexedDB, so the store is built with createStore() over an in-memory backend and a fake
-   clock, both in this file. The backend copies a document on put() synchronously, with
+   clock, both in lib/fake-store.mjs. The backend copies a document on put() synchronously, with
    structuredClone, which is what IndexedDB's put() does, so a function in the document fails here
    with the same DataCloneError it raises in a browser. What this cannot prove is IndexedDB itself
    (indexedDbBackend()) and a real reload: TESTING.md § WO-1.6 does those in a browser.
@@ -17,6 +17,7 @@ import {
   createStore, flushWhenHidden, askBeforeClosing, DEBOUNCE_MS, MAX_WAIT_MS, RETRY_AFTER_MS,
   ASK_WAIT_MS, HANDOVER_HOLD_MS, READ_ONLY, SWITCHING, CONFLICT, conflictError, storedMatches,
 } from '../../app/shell/store.js';
+import { settle, settleAll, fakeClock, memoryBackend, makeStore, openWindow, windows } from './lib/fake-store.mjs';
 import {
   SCHEMA_VERSION, MIGRATIONS, newYearDocument, currentSchoolYear, normalizeYear, nextSchoolYear,
   yearToOffer, yearToOpen, migrateDocument, localStamp,
@@ -30,214 +31,6 @@ const check = async (label, fn) => {
   try { await fn(); results.push(`  ok    ${label}`); }
   catch (e) { failures++; results.push(`  FAIL  ${label}  — ${e.stack || e.message}`); }
 };
-
-/* ── fakes ──────────────────────────────────────────────────────────────── */
-
-const settle = () => new Promise((r) => setImmediate(r));
-
-/* Timers that run only when tick() says so, in due order, with every promise settled between them. */
-function fakeClock(start = new Date(2026, 11, 14, 8, 40, 0)) {
-  let t = start.getTime();
-  let seq = 0;
-  const timers = new Map();
-  return {
-    now: () => new Date(t),
-    setTimer: (fn, ms) => { const id = ++seq; timers.set(id, { at: t + ms, fn, id }); return id; },
-    clearTimer: (id) => { timers.delete(id); },
-    pending: () => timers.size,
-    async tick(ms) {
-      const end = t + ms;
-      await settle();
-      for (;;) {
-        const due = [...timers.values()].filter((x) => x.at <= end)
-          .sort((a, b) => a.at - b.at || a.id - b.id)[0];
-        if (!due) break;
-        timers.delete(due.id);
-        t = due.at;
-        due.fn();
-        await settle();
-      }
-      t = end;
-      await settle();
-    },
-  };
-}
-
-/*
-  IndexedDB's contract, in memory: put() clones synchronously and resolves when "landed". Since
-  WO-1.16 it is also indexedDbBackend()'s backstop: put(doc, expect) reads the stored record and writes
-  in one step (one transaction, in the real one), refusing with conflictError() unless the stored rev
-  is `expect`. And any put() or get() can be HELD OPEN (holdPuts / holdGets): it waits in `heldPuts` /
-  `heldGets` until the test lets it go, which is how a write in flight, a timer firing during it and a
-  switch with an await in the middle are proved. A held put has taken its copy already, as the real one
-  has; its check and its write happen together when it is let go.
-*/
-function memoryBackend() {
-  const records = new Map();
-  const b = {
-    records,
-    puts: 0,
-    failing: 0,
-    holdPuts: 0,
-    holdGets: 0,
-    heldPuts: [],
-    heldGets: [],
-    get(year) {
-      const answer = () => { const r = records.get(year); return r ? structuredClone(r) : undefined; };
-      if (b.holdGets > 0) {
-        b.holdGets--;
-        return new Promise((resolve) => b.heldGets.push(() => resolve(answer())));
-      }
-      return Promise.resolve(answer());
-    },
-    async keys() { return [...records.keys()]; },
-    put(doc, expect) {
-      if (b.failing > 0) { b.failing--; return Promise.reject(new Error('simulated: QuotaExceededError')); }
-      const copy = structuredClone(doc);   // throws DataCloneError on a function, as IndexedDB does
-      const land = () => {
-        const stored = records.get(copy.year);
-        if (!storedMatches(stored, expect)) {
-          throw conflictError(copy.year, stored === undefined ? undefined : stored.rev, expect);
-        }
-        b.puts++;
-        records.set(copy.year, copy);
-      };
-      if (b.holdPuts > 0) {
-        b.holdPuts--;
-        return new Promise((resolve, reject) => b.heldPuts.push((failWith) => {
-          if (failWith) { reject(failWith); return; }
-          try { land(); resolve(); } catch (e) { reject(e); }
-        }));
-      }
-      try { land(); return Promise.resolve(); } catch (e) { return Promise.reject(e); }
-    },
-    /* Let the held write go: it lands, or, handed an error (WO-5.1), fails with it, writing nothing. */
-    releasePut(failWith) { b.heldPuts.shift()(failWith); },
-    releaseGet() { b.heldGets.shift()(); },
-  };
-  return b;
-}
-
-/*
-  Web Locks for one origin, in memory: the semantics the store relies on. A request is granted when
-  the lock is free, else queued in order; `ifAvailable` answers null at once when it is taken; `steal`
-  takes it from the holder at once (the holder's request rejects with an AbortError) and is granted
-  ahead of the queue. A grant is held until the callback's promise settles. closeWindow() is a tab
-  closing: its grant is freed and its queued requests are dropped.
-*/
-function lockHub() {
-  let holder = null;
-  const queue = [];
-  function grant(entry) {
-    holder = entry;
-    let p;
-    try { p = Promise.resolve(entry.cb({ name: 'fake-lock' })); } catch (e) { p = Promise.reject(e); }
-    p.then((v) => { if (holder === entry) { holder = null; next(); } entry.resolve(v); },
-      (e) => { if (holder === entry) { holder = null; next(); } entry.reject(e); });
-  }
-  function next() {
-    while (!holder && queue.length) {
-      const entry = queue.shift();
-      if (!entry.dead) grant(entry);
-    }
-  }
-  const hub = {
-    holderWindow: () => (holder ? holder.win : null),
-    forWindow(win) {
-      return {
-        request(name, options, cb) {
-          if (typeof options === 'function') { cb = options; options = {}; }
-          return new Promise((resolve, reject) => {
-            const entry = { cb, resolve, reject, win };
-            if (options && options.steal) {
-              if (holder) {
-                const old = holder;
-                holder = null;
-                const e = new Error('the lock was stolen'); e.name = 'AbortError';
-                old.reject(e);
-              }
-              grant(entry);
-              return;
-            }
-            if (options && options.ifAvailable && (holder || queue.length)) {
-              Promise.resolve(cb(null)).then(resolve, reject);
-              return;
-            }
-            if (!holder) grant(entry); else queue.push(entry);
-          });
-        },
-      };
-    },
-    closeWindow(win) {
-      for (const e of queue) if (e.win === win) e.dead = true;
-      if (holder && holder.win === win) { holder = null; next(); }
-    },
-  };
-  return hub;
-}
-
-/* BroadcastChannel at one origin, in memory: a message goes to every OTHER member, never back to the
-   sender, a turn later, as a structured clone. A member can be deafened (a frozen background tab, which
-   cannot answer) or closed. */
-function channelHub() {
-  const members = new Set();
-  return {
-    join() {
-      const ch = {
-        listeners: [], deaf: false, closed: false,
-        postMessage(data) {
-          if (ch.closed) return;
-          for (const m of members) {
-            if (m === ch || m.closed || m.deaf) continue;
-            const copy = structuredClone(data);
-            setImmediate(() => { if (!m.closed && !m.deaf) m.listeners.forEach((fn) => fn({ data: copy })); });
-          }
-        },
-        addEventListener(type, fn) { if (type === 'message') ch.listeners.push(fn); },
-        close() { ch.closed = true; members.delete(ch); },
-      };
-      members.add(ch);
-      return ch;
-    },
-  };
-}
-
-let uuidSeq = 0;
-function makeStore(backend, clock, prefs = { year: '' }, extra = {}) {
-  const states = [];
-  const errors = [];
-  const edits = [];
-  const reloads = [];
-  const store = createStore({
-    backend,
-    onSaveState: (s) => states.push(s),
-    rememberYear: (y) => { prefs.year = y; },
-    rememberedYear: () => prefs.year,
-    setTimer: clock.setTimer,
-    clearTimer: clock.clearTimer,
-    now: clock.now,
-    uuid: () => 'test-doc-' + (++uuidSeq),
-    log: { error: (...a) => errors.push(a), info: () => {} },
-    onEditState: (s) => edits.push(s),
-    onReload: (doc) => reloads.push(doc ? structuredClone(doc) : null),
-    ...extra,
-  });
-  return { store, states, errors, prefs, edits, reloads };
-}
-
-/* A window of the app: a store over the shared storage, with its own lock handle and channel. */
-function openWindow(name, { backend, clock, prefs, locks, channels }) {
-  const channel = channels ? channels.join() : undefined;
-  const w = makeStore(backend, clock, prefs, {
-    locks: locks ? locks.forWindow(name) : undefined,
-    channel,
-    windowId: name,
-  });
-  w.name = name;
-  w.channel = channel;
-  w.close = () => { if (channel) channel.close(); if (locks) locks.closeWindow(name); };
-  return w;
-}
 
 const DOC_KEYS = ['assignments', 'classes', 'docId', 'rev', 'schemaVersion', 'students', 'updatedAt', 'year'];
 const LOCAL_STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
@@ -618,7 +411,6 @@ await check('a switch is refused while the open year has a change that will not 
 /* ── the save loop with a write in the air (WO-1.16) ────────────────────── */
 /* The four paths no test reached while the fake backend answered at once: each holds a put() open. */
 
-const settleAll = async (n = 12) => { for (let i = 0; i < n; i++) await settle(); };
 const YEAR = '2026-2027';
 
 await check('in flight 1: an edit made while a write is in the air is saved by the next write', async () => {
@@ -823,10 +615,6 @@ await check('a year started in two windows at once: the second first write finds
 });
 
 /* ── one editing window: the lock and the channel (WO-1.16) ─────────────── */
-
-function windows() {
-  return { backend: memoryBackend(), clock: fakeClock(), prefs: { year: '' }, locks: lockHub(), channels: channelHub() };
-}
 
 await check('a second window opens read-only: update(), createYear and restore throw READ_ONLY and write nothing', async () => {
   const env = windows();
@@ -1172,6 +960,45 @@ await check('WO-5.1: a flush settles it at once; the shell\'s update() still ret
   await settle();
   assert.equal(saved.value, true, 'no debounce to wait out after a flush');
   assert.equal(store.update((d) => { d.testMarker = 'screen'; return 'mutate said'; }), 'mutate said');
+});
+
+await check('WO-5.4: A LOCK STOLEN WHILE A WRITE IS IN THE AIR: that save and the edits made during it are false at once, never a hang', async () => {
+  /* Three ways the held write can end after the steal. The promises have answered before it does. */
+  for (const [ends, letGo] of [
+    ['refused by the rev check, the new editor having saved', async (env, c, d) => {
+      d.store.update((doc) => { doc.testMarker = 'D'; });
+      await env.clock.tick(DEBOUNCE_MS);
+      env.backend.releasePut();
+    }],
+    ['failing', async (env) => { env.backend.releasePut(heldFailure()); }],
+    ['landing all the same', async (env) => { env.backend.releasePut(); }],
+  ]) {
+    const env = windows();
+    const c = openWindow('C', env);
+    await c.store.boot();
+    const d = openWindow('D', env);
+    await d.store.boot();
+    env.backend.holdPuts = 1;
+    const inAir = track(c.store.core.update((blk) => { blk.open = ['in the air']; }));
+    await env.clock.tick(DEBOUNCE_MS);
+    assert.equal(env.backend.heldPuts.length, 1, 'the write is in the air');
+    const during = track(c.store.core.update((blk) => { blk.open.push('during'); }));
+    await settleAll();
+    assert.deepEqual([inAir.value, during.value], [null, null], 'both waiting');
+
+    c.channel.deaf = true;
+    await d.store.editAnyway();   // the steal; no time passes on the clock
+    await settleAll();
+    assert.deepEqual([inAir.value, during.value], [false, false], 'both false, with the write still held: ' + ends);
+    assert.throws(() => c.store.core.update(() => {}), (e) => e.name === READ_ONLY, 'and no other edit is taken');
+
+    await letGo(env, c, d);
+    await settleAll();
+    await env.clock.tick(DEBOUNCE_MS + RETRY_AFTER_MS);
+    assert.deepEqual([inAir.value, during.value], [false, false], 'settled once: ' + ends);
+    const stored = env.backend.records.get(YEAR);
+    assert.ok(!stored.portfolios || !stored.portfolios.open.includes('during'), 'the edit made during it is never written: ' + ends);
+  }
 });
 
 await check('WO-5.1: false, never a hang, when no write is coming: a conflict, and a stolen lock', async () => {

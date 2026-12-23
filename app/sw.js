@@ -122,8 +122,11 @@
    (index.html, shell/file.js, shell/shell.js, shell.css). The scan and every filed PDF go from the page
    to Google's API, never through this worker. v53 (WO-5.3): every upload tagged, core/logic/filed-tags.js
    (core/logic/file-job.js, shell/file-send.js), and the filed PDFs listed by their tag,
-   google/find-filed.js, on the list before any screen imports it. */
-const CACHE = 'portfolios-shell-v53';
+   google/find-filed.js, on the list before any screen imports it. v54 (WO-5.4): each filing and its run
+   recorded, core/logic/run-record.js (core/logic/file-job.js, shell/file-send.js, shell/store.js,
+   shell/edit-strip.js), and an interrupted run shown on the File screen (index.html, shell/file.js,
+   shell/file-review.js, shell/shell.js, shell.css). The record goes to IndexedDB, never to this cache. */
+const CACHE = 'portfolios-shell-v54';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -217,6 +220,7 @@ const SHELL = [
   './core/logic/tally.js',
   './core/logic/review.js',
   './core/logic/file-job.js',
+  './core/logic/run-record.js',
   './core/logic/filed-tags.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',

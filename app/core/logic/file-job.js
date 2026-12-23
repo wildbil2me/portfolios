@@ -1,7 +1,8 @@
 /*
-  The file job (WO-5.2): each confirmed section of a reviewed scan uploaded, one at a time, into the
-  folder its student has NOW, under the name the review showed. Core, so both shells file the same way
-  (core-contract.md § 3, File; § 4, "the core never files an unconfirmed section").
+  The file job (WO-5.2, WO-5.4): each confirmed section of a reviewed scan uploaded, one at a time, into
+  the folder its student has NOW, under the name the review showed, and each filing recorded as it lands.
+  Core, so both shells file the same way (core-contract.md § 3, File; § 4, "the core never files an
+  unconfirmed section").
 
   ── THE CALL ──
 
@@ -21,11 +22,19 @@
                            order's trap). The shell hands a function that builds the snapshot from the
                            year as it is when it is called
                titleOf     (assignmentId) → the assignment's title, or null (§ 2b)
-               store       the record store (§ 2c). Only read() is called, for the block's `filings`,
-                           which number a resubmission (2) or (3). NOTHING IS WRITTEN: the run and
-                           filing records are WO-5.4's
-               newId       (prefix) → a new id (§ 2f). Called ONCE a run, newId('rn'), before anything is
-                           tried: the run's id, on every file it uploads and in its answer
+               store       the record store (§ 2c), { read, update }. read() gives the block's `filings`,
+                           which number a resubmission (2) or (3); the run and its filings are written
+                           with update(), each write awaited (THE RECORD, below)
+               canRecord   () → may this run still write where it began? false once another window edits,
+                           or another year's document is open. Asked, with no await between, before each
+                           write and before each upload: the store alone would throw for the first and
+                           write into the wrong year for the second
+               scan        { name, bytes, sha256, pages }: the scan's name, size, SHA-256 and page count, for
+                           the run's record. The scan itself is not kept
+               now         () → a local timestamp (§ 2f): the run's `at`
+               newId       (prefix) → a new id (§ 2f): newId('rn') ONCE a run, before anything is tried
+                           (the run's id, on every file it uploads, in its record and in its answer), and
+                           newId('fl') for each filing
                google      the adapter (§ 2e): { uploadPdf({ folderId, name, bytes, appProperties }) },
                            answering { ok: true, fileId } or { ok: false, reason, status? }
                sectionPdf  (from, to) → Promise<Uint8Array>: the section's own PDF. THE LIBRARIES REACH
@@ -34,17 +43,23 @@
                            scan, and hands in the function
                onProgress  optional, ({ n, of, from, to }) before each upload: the n-th upload of `of`
 
-    → { runId, sections: [ … one per section handed in, in the same order … ], filed, refused, stopped }
+    → { runId, sections: [ … one per section handed in, in the same order … ], filed, refused, stopped,
+        recorded, totals }
 
-      runId     this run's id, `rn_…`: the one its files are tagged with. WO-5.4 records the run under it
+      runId     this run's id, `rn_…`: the one its files are tagged with and its record is kept under
 
       filed     { status: 'filed', from, to, pages: [from, to], studentId, assignmentId, folderId,
-                  fileId, name }
+                  fileId, name, recorded }: `recorded` false when the file is in the folder and its
+                  filing is not on disk
       refused   { status: 'refused', from, to, pages: [from, to], why, … } with studentId and
                 assignmentId when the section has a code, `reason` (the review's) on an unresolved one,
-                `status` (Google's) on upload_refused, and `name` and `folderId` once they were known
+                `googleStatus` (403, 404, 503…) on upload_refused, `unsure: true` when the file may be in the folder
+                all the same, and `name` and `folderId` once they were known
       filed, refused   the two counts
-      stopped   '' when every confirmed section was tried; else the why that stopped the run
+      stopped   '' when every confirmed section was tried; else what stopped the run: one of the whys
+                below, or one of RECORD_STOPS
+      recorded  the run's last save landed: its totals and all it did are on disk
+      totals    { scanned, filed, unfiled }, in pages: filed + unfiled = scanned, on every run
 
   ── WHY A SECTION IS REFUSED ── (FILE_REFUSALS; each a name, never a thrown error)
 
@@ -54,7 +69,9 @@
     unknown_assignment  its assignment has no title at upload time: nothing uploaded
     no_folder           its student has no folder at upload time: nothing uploaded, not attempted
     pdf_failed          its pages could not be copied into a PDF of their own: nothing uploaded
-    upload_refused      Google answered and made no file (403, 404, 5xx…): `status` says which
+    upload_refused      Google answered and did not take the file: `googleStatus` says which. A 4xx (403, 404…)
+                        made no file. ANY OTHER STATUS (a 5xx) IS UNSURE: Google may have kept the file
+                        and failed afterwards
     not_signed_in       the sign-in was refused (401) or is gone: the run STOPS here
     network             no answer, or one cut off: this upload MAY OR MAY NOT HAVE LANDED, and the run
                         STOPS here
@@ -64,6 +81,32 @@
   A run stops on the three that will fail for everyone or leave an upload unknown, so a refused sign-in
   is one line and not thirty. Pausing, signing in and going on is WO-5.6; retries and resume are WO-5.6
   and WO-5.8.
+
+  ── THE RECORD ── (WO-5.4; what each write holds is run-record.js's)
+
+    1. the run, "filing", with the scan's facts: before anything is made or uploaded;
+    2. before EACH upload, its entry in the run's `open`: an upload never starts unless a trace of it is on
+       disk, so a crash leaves something to check against Drive;
+    3. as each upload LANDS, its filing, with the `open` entry removed in the same save. One Google
+       certainly refused (a 4xx, a 401): into the run's `refused`, its entry removed in the same save. One
+       whose outcome is UNSURE (network, upload_error, a 5xx) is left in `open`, which is the truth;
+    4. the end: the totals and every unresolved range, on a run that filed nothing too. "done", unless an
+       unsure upload is left in `open`: that run stays "filing", interrupted, until WO-5.7 asks Drive.
+
+  Each is awaited. A SAVE THAT FAILS STOPS THE RUN BEFORE THE NEXT UPLOAD: a file whose record cannot be kept
+  must not be followed by another. `stopped` is then one of RECORD_STOPS:
+    save_failed         the store answered that a save did not land
+    record_closed       this run may write no more: another window took over editing, another year was
+                        opened, or a backup without this run was restored over it
+    record_unreadable   the block's `runs` or `filings` is not a list. Nothing was written or uploaded
+  After save_failed the end is still tried once, so a store that has recovered holds the whole run.
+
+  WRITTEN INTO THE YEAR IT BEGAN IN, OR NOT AT ALL. Beside canRecord(), every write after the first looks for
+  this run in the block first, and none is made to a block without it.
+
+  THE NAME DOES NOT MOVE. A filing recorded during the run is this scan's own section, which
+  naming.js suffixesFor() counts already as the one before it; so the run's own filings are left out of the
+  record's count, or the second of two sections would be (3) where its row said (2).
 
   ── EVERY UPLOAD IS TAGGED ── (WO-5.3)
 
@@ -81,12 +124,17 @@
 
 import { fileName, suffixesFor } from './naming.js';
 import { filedTags } from './filed-tags.js';
-
-/* data-model.md § Conventions: a run's ids are `rn_…`. */
-export const RUN_ID_PREFIX = 'rn';
+import { tally } from './tally.js';
+import {
+  RUN_ID_PREFIX, FILING_ID_PREFIX, hasRun, blockProblem, startRun, openUpload, recordFiling, refuseUpload,
+  closeUpload, finishRun,
+} from './run-record.js';
 
 export const FILE_REFUSALS = Object.freeze(['unresolved', 'not_confirmed', 'unknown_student', 'unknown_assignment',
   'no_folder', 'pdf_failed', 'upload_refused', 'not_signed_in', 'network', 'upload_error', 'not_attempted']);
+
+/* What stops a run that is the record's doing, not an upload's. */
+export const RECORD_STOPS = Object.freeze(['save_failed', 'record_closed', 'record_unreadable']);
 
 /* The adapter's answers that stop the run. */
 const STOPS = new Set(['not_signed_in', 'network', 'upload_error']);
@@ -107,10 +155,48 @@ function snapshotNow(ctx) {
   return isObject(r) && Array.isArray(r.students) ? r : { classes: [], students: [] };
 }
 
-/* The record's filings as they are now, for (2) and (3). */
-function filingsNow(ctx) {
-  const block = ctx.store && typeof ctx.store.read === 'function' ? ctx.store.read() : null;
-  return isObject(block) && Array.isArray(block.filings) ? block.filings : [];
+/* The record's filings as they are now, for (2) and (3), less this run's own (THE NAME DOES NOT MOVE). */
+function filingsBefore(ctx, runId) {
+  const block = ctx.store.read();
+  return isObject(block) && Array.isArray(block.filings) ? block.filings.filter((f) => !(isObject(f) && f.run === runId)) : [];
+}
+
+/* Might the file be in the folder, though the upload did not say so? */
+function isUnsure(why, status) {
+  if (why === 'network' || why === 'upload_error') return true;
+  return why === 'upload_refused' && !(status >= 400 && status < 500);
+}
+
+/* Why a section that reached no upload is unresolved, as the run records it (data-model.md § Runs, reasons). */
+const reasonOf = (a) => (a.why === 'unresolved' ? a.reason || 'unresolved' : a.why);
+
+/*
+  This run's writes, one at a time. save(fn) does fn(block) in one update and awaits it
+    → { landed, held, stop }   landed: on disk. held: made in memory, at least. stop: '' or a RECORD_STOPS
+  isOpen() says, at once, whether this run may still write.
+*/
+function recorder(ctx, runId) {
+  let started = false;
+  function isOpen() {
+    if (!ctx.canRecord()) return false;
+    try { return !started || hasRun(ctx.store.read(), runId); } catch { return false; }
+  }
+  async function save(fn) {
+    if (!isOpen()) return { landed: false, held: false, stop: 'record_closed' };
+    let bug = null;
+    let landing;
+    try {
+      landing = ctx.store.update((block) => { try { fn(block); } catch (e) { bug = e; throw e; } });
+    } catch (e) {
+      /* A bug in fn is thrown on. The store's own refusal (read-only, a year being switched) is an answer. */
+      if (bug) throw bug;
+      return { landed: false, held: false, stop: 'record_closed' };
+    }
+    started = true;
+    const landed = (await landing) === true;
+    return { landed, held: true, stop: !isOpen() ? 'record_closed' : landed ? '' : 'save_failed' };
+  }
+  return { isOpen, save };
 }
 
 export async function fileSections(sections, ctx) {
@@ -121,6 +207,16 @@ export async function fileSections(sections, ctx) {
   if (typeof ctx.sectionPdf !== 'function') throw new TypeError('fileSections: ctx.sectionPdf makes a section\'s PDF');
   if (typeof ctx.titleOf !== 'function') throw new TypeError('fileSections: ctx.titleOf is the assignment lookup (§ 2b)');
   if (typeof ctx.newId !== 'function') throw new TypeError('fileSections: ctx.newId makes the run\'s id (§ 2f)');
+  if (!isObject(ctx.store) || typeof ctx.store.read !== 'function' || typeof ctx.store.update !== 'function') {
+    throw new TypeError('fileSections: ctx.store is { read, update } (§ 2c)');
+  }
+  if (typeof ctx.canRecord !== 'function') throw new TypeError('fileSections: ctx.canRecord says whether the run may still write');
+  if (typeof ctx.now !== 'function') throw new TypeError('fileSections: ctx.now is the clock (§ 2f)');
+  const scan = ctx.scan;
+  if (!isObject(scan) || typeof scan.name !== 'string' || !Number.isInteger(scan.bytes) || typeof scan.sha256 !== 'string' || !scan.sha256
+    || !Number.isInteger(scan.pages)) {
+    throw new TypeError('fileSections: ctx.scan is { name, bytes, sha256, pages }');
+  }
   sections.forEach((s, i) => {
     if (!isObject(s) || !Number.isInteger(s.from) || !Number.isInteger(s.to)) throw new TypeError(`fileSections: section ${i + 1} has no page range`);
   });
@@ -132,35 +228,59 @@ export async function fileSections(sections, ctx) {
   const runId = ctx.newId(RUN_ID_PREFIX);
   if (typeof runId !== 'string' || !runId) throw new TypeError('fileSections: ctx.newId gave no id');
 
+  /* Every page of the scan in one section, before anything is written or sent; and at the end the same sum
+     over what became of them. tally() throws when it does not add up, which is a bug (§ 4). */
+  const sums = (isFiled) => tally(sections.map((s, i) => ({ from: s.from, to: s.to, status: isFiled(i) ? 'ready' : 'unresolved' })), scan.pages);
+  sums(() => false);
+
+  const record = recorder(ctx, runId);
   const answers = [];
+  const tried = new Set();   // the sections whose upload was started, by index
   let stopped = '';
   let n = 0;
+
+  /* Where section i goes and what it is called, read NOW: { name, folderId }, or { why } (and the name). */
+  function destination(i) {
+    const { studentId, assignmentId } = sections[i].code;
+    const student = snapshotNow(ctx).students.find((x) => isObject(x) && x.id === studentId);
+    if (!student) return { why: 'unknown_student' };
+    const title = ctx.titleOf(assignmentId);
+    if (typeof title !== 'string' || !title.trim()) return { why: 'unknown_assignment' };
+    let name;
+    try {
+      const number = suffixesFor(filingsBefore(ctx, runId), sections)[i];
+      name = fileName(student, { title }, number ? number.suffix : '');
+    } catch {
+      return { why: 'unknown_student' };
+    }
+    const folderId = typeof student.folderId === 'string' && student.folderId ? student.folderId : null;
+    return folderId ? { name, folderId } : { why: 'no_folder', name };
+  }
+  const refusedAt = (s, to) => refusal(s, to.why, to.name ? { name: to.name } : {});
+
+  /* 1. The run, before anything else. */
+  let block = null;
+  try { block = ctx.canRecord() ? ctx.store.read() : null; } catch { /* no year open: save() below answers */ }
+  if (blockProblem(block)) stopped = 'record_unreadable';
+  else {
+    stopped = (await record.save((b) => startRun(b, { id: runId, at: ctx.now(), scan, pagesScanned: scan.pages }))).stop;
+  }
+
+  /* 2 and 3. Each section, in page order. */
   for (let i = 0; i < sections.length; i++) {
     const s = sections[i];
     if (!willFile(s)) {
       answers.push(s.status === 'ready' && s.excluded !== true && isObject(s.code)
         ? refusal(s, 'not_confirmed')
-        : refusal(s, 'unresolved', typeof s.reason === 'string' ? { reason: s.reason } : {}));
+        : refusal(s, 'unresolved', typeof s.reason === 'string' ? { reason: s.reason } : s.excluded === true ? { reason: 'excluded' } : {}));
       continue;
     }
+    /* Another year open by now is another year's students and folders: looked at before they are. */
+    if (!stopped && !record.isOpen()) stopped = 'record_closed';
     if (stopped) { answers.push(refusal(s, 'not_attempted')); continue; }
 
-    /* Everything about where it goes and what it is called is read NOW, at upload time. */
-    const { studentId, assignmentId } = s.code;
-    const student = snapshotNow(ctx).students.find((x) => isObject(x) && x.id === studentId);
-    if (!student) { answers.push(refusal(s, 'unknown_student')); continue; }
-    const title = ctx.titleOf(assignmentId);
-    if (typeof title !== 'string' || !title.trim()) { answers.push(refusal(s, 'unknown_assignment')); continue; }
-    let name;
-    try {
-      const number = suffixesFor(filingsNow(ctx), sections)[i];
-      name = fileName(student, { title }, number ? number.suffix : '');
-    } catch {
-      answers.push(refusal(s, 'unknown_student'));
-      continue;
-    }
-    const folderId = typeof student.folderId === 'string' && student.folderId ? student.folderId : null;
-    if (!folderId) { answers.push(refusal(s, 'no_folder', { name })); continue; }
+    let to = destination(i);
+    if (to.why) { answers.push(refusedAt(s, to)); continue; }
 
     let bytes;
     try {
@@ -168,9 +288,29 @@ export async function fileSections(sections, ctx) {
     } catch {
       bytes = null;
     }
-    if (!(bytes instanceof Uint8Array) || !bytes.length) { answers.push(refusal(s, 'pdf_failed', { name, folderId })); continue; }
+    if (!(bytes instanceof Uint8Array) || !bytes.length) { answers.push(refusal(s, 'pdf_failed', to)); continue; }
+
+    /* The intent, on disk. Then the destination read again: a folder changed while that was saved is the
+       one used, and the entry says so before the upload starts. */
+    const { studentId, assignmentId } = s.code;
+    const pages = [s.from, s.to];
+    for (;;) {
+      const at = to;
+      stopped = (await record.save((b) => openUpload(b, runId, { studentId, assignmentId, pages, ...at }))).stop;
+      if (stopped) break;
+      to = destination(i);
+      if (to.why || (to.folderId === at.folderId && to.name === at.name)) break;
+    }
+    if (stopped) { answers.push(refusal(s, 'not_attempted')); continue; }
+    if (to.why) {
+      answers.push(refusedAt(s, to));
+      stopped = (await record.save((b) => closeUpload(b, runId, pages))).stop;
+      continue;
+    }
+    const { name, folderId } = to;
 
     n++;
+    tried.add(i);
     if (typeof ctx.onProgress === 'function') ctx.onProgress({ n, of, from: s.from, to: s.to });
     let up;
     try {
@@ -182,15 +322,50 @@ export async function fileSections(sections, ctx) {
     }
     bytes = null;
     if (up && up.ok && typeof up.fileId === 'string' && up.fileId) {
-      answers.push({ status: 'filed', ...base(s), folderId, fileId: up.fileId, name });
+      const fileId = up.fileId;
+      const kept = await record.save((b) => recordFiling(b, runId, { id: ctx.newId(FILING_ID_PREFIX), studentId, assignmentId, folderId, fileId, name, pages }));
+      answers.push({ status: 'filed', ...base(s), folderId, fileId, name, recorded: kept.landed, held: kept.held });
+      stopped = kept.stop;
       continue;
     }
     /* A yes with no file id says the upload happened and not which file: as uncertain as no answer. */
     const why = up && up.ok ? 'network' : up && FILE_REFUSALS.includes(up.reason) ? up.reason : 'upload_refused';
-    answers.push(refusal(s, why, { name, folderId, ...(why === 'upload_refused' && up && Number.isInteger(up.status) ? { status: up.status } : {}) }));
+    const status = why === 'upload_refused' && up && Number.isInteger(up.status) ? up.status : undefined;
+    const unsure = isUnsure(why, status);
+    answers.push(refusal(s, why, { name, folderId, ...(status === undefined ? {} : { googleStatus: status }), ...(unsure ? { unsure } : {}) }));
     if (STOPS.has(why)) stopped = why;
+    if (unsure) continue;   // its entry stays in `open`: nobody can say yet that no file was made
+    const kept = await record.save((b) => refuseUpload(b, runId, { studentId, assignmentId, pages, why, status }));
+    stopped = stopped || kept.stop;
+  }
+
+  /* 4. The end. An upload whose filing could not even be made in memory is still in `open`, so it is counted
+     there. The section's own answer says it is in the folder. */
+  const isHeld = (i) => answers[i].status === 'filed' && answers[i].held;
+  let recorded = false;
+  if (stopped !== 'record_unreadable') {
+    const { ready, unresolved } = sums(isHeld);
+    const end = await record.save((b) => finishRun(b, runId, {
+      pagesFiled: ready,
+      pagesUnresolved: unresolved,
+      unresolved: answers.filter((a, i) => !tried.has(i)).map((a) => ({
+        pages: a.pages, reason: reasonOf(a), ...(a.studentId ? { studentId: a.studentId, assignmentId: a.assignmentId } : {}),
+      })),
+      keepOpen: answers.filter((a) => a.unsure || (a.status === 'filed' && !a.held)).map((a) => a.pages),
+    }));
+    recorded = end.landed;
+    if (!recorded) stopped = stopped || end.stop;
+  }
+  for (const a of answers) {
+    if (a.status !== 'filed') continue;
+    if (recorded && a.held) a.recorded = true;
+    delete a.held;
   }
 
   const filed = answers.filter((a) => a.status === 'filed').length;
-  return { runId, sections: answers, filed, refused: answers.length - filed, stopped };
+  const all = sums((i) => answers[i].status === 'filed');
+  return {
+    runId, sections: answers, filed, refused: answers.length - filed, stopped, recorded,
+    totals: { scanned: all.scanned, filed: all.ready, unfiled: all.unresolved },
+  };
 }

@@ -1,5 +1,7 @@
-/* The file job (WO-5.2): app/core/logic/file-job.js fileSections(sections, ctx), with a stand-in adapter, a
-   stand-in section PDF and a store that can only be read, in bare Node.
+/* The file job (WO-5.2, WO-5.4): app/core/logic/file-job.js fileSections(sections, ctx), and what it writes
+   (core/logic/run-record.js), with a stand-in adapter, a stand-in section PDF and a stand-in store whose
+   saves a test may fail or hold, in bare Node. The last checks run it on the real store
+   (app/shell/store.js, over lib/fake-store.mjs), as file-send.js hands it in.
 
    The sections are the review's own: the 30-student fixture year and its scan plan
    (tools/make-review-scan.mjs, data/samples/portfolios-2024-2025-review-30-backup.json), judged by
@@ -20,19 +22,26 @@
        pdf_failed and nothing is uploaded for it.
      - TAGGED (WO-5.3): every upload carries filed-tags.js's five, the run's id made once a run and the same on
        every file; the longest legal ids stay inside Drive's 124 bytes a tag.
-     - NOTHING WRITTEN: the store has read() only, and the year document is frozen and unchanged.
+     - THE RECORD (WO-5.4): the order of the writes, each on disk before the next upload; every field of a
+       filing; a run that files nothing; the totals on every way a run can end; a crash between upload and
+       record leaves the entry in `open`; a failed save, a closed window, another year, a stolen lock and an
+       older backup restored each stop the run before the next upload, and nothing goes in another year.
+       Nothing outside the block is written.
 
    Every name and id is made up. Run:  node tools/tests/file-job.test.mjs */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fileSections, FILE_REFUSALS } from '../../app/core/logic/file-job.js';
+import { fileSections, FILE_REFUSALS, RECORD_STOPS } from '../../app/core/logic/file-job.js';
+import { interruptedRuns } from '../../app/core/logic/run-record.js';
 import { reviewOf, pageOf, rosterSnapshot, assignmentsOf } from '../../app/shell/file-review.js';
 import { filedTags } from '../../app/core/logic/filed-tags.js';
 import { newId } from '../../app/shell/ids.js';
 import { keepBoth } from '../../app/core/logic/review.js';
 import { reviewBackup, reviewScanPlan, SHORT, DUPLICATE } from '../make-review-scan.mjs';
+import { recordStore } from '../../app/shell/file-send.js';
+import { settleAll, openWindow, windows } from './lib/fake-store.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -81,12 +90,43 @@ function fakeAdapter(answer = () => null) {
   };
 }
 
+/* A stand-in record store over `holder.current`: update() puts the change in memory at once, then "saves" it,
+   `disk` being the block as storage holds it. `answer(n)` is the n-th save's: true (or nothing) lands, false
+   fails, an Error is thrown by update() itself. The document is replaced, never changed, so a frozen one
+   proves nothing outside the block is written. */
+function fakeStore(holder, answer = () => true, log = []) {
+  const at = {
+    saves: 0,
+    disk: null,
+    read: () => (holder.current.portfolios ? clone(holder.current.portfolios) : null),
+    update(fn) {
+      const n = ++at.saves;
+      const says = answer(n);
+      if (says instanceof Error) throw says;
+      const block = clone(holder.current.portfolios || {});
+      fn(block);
+      holder.current = { ...holder.current, portfolios: block };
+      const copy = clone(block);
+      return new Promise((r) => setTimeout(() => {
+        if (says !== false) { at.disk = copy; log.push({ save: n, block: copy }); }
+        r(says !== false);
+      }, 1));
+    },
+  };
+  return at;
+}
+const SCAN = { name: 'Block B scan.pdf', bytes: 48213775, sha256: 'a'.repeat(64) };
+const AT = '2026-12-23T15:30:02-05:00';
+
 /* The ctx the shell hands in, over a document that can be changed between calls (`doc.current`). */
-function ctxFor(holder, adapter, made = []) {
+function ctxFor(holder, adapter, made = [], pages = plan.length, store = fakeStore(holder)) {
   return {
+    canRecord: () => true,
+    now: () => AT,
+    scan: { ...SCAN, pages },
     roster: () => rosterSnapshot(holder.current),
     titleOf: (id) => { const a = assignmentsOf(holder.current).find((x) => x.id === id); return a ? a.title : null; },
-    store: { read: () => (holder.current.portfolios ? clone(holder.current.portfolios) : null) },
+    store,
     google: { uploadPdf: adapter.uploadPdf },
     newId,
     sectionPdf: async (from, to) => { made.push([from, to]); return new TextEncoder().encode('%PDF- pages ' + from + '-' + to); },
@@ -141,7 +181,7 @@ await check('a section handed in unjudged, or ready with no code, or excluded, i
     { from: 1, to: 2, pages: 2, status: 'unresolved', reason: 'split_off', code: null, confirmed: true },
     { from: 3, to: 4, pages: 2, code: { studentId: order[1], assignmentId: 'a_review30' }, confirmed: true },
     { from: 5, to: 6, pages: 2, status: 'ready', code: { studentId: order[2], assignmentId: 'a_review30' }, excluded: true, confirmed: true },
-  ], ctxFor({ current: doc }, adapter));
+  ], ctxFor({ current: doc }, adapter, [], 6));
   assert.deepEqual(out.sections.map((a) => [a.pages, a.why]), [[[1, 2], 'unresolved'], [[3, 4], 'unresolved'], [[5, 6], 'unresolved']]);
   assert.equal(adapter.calls.length, 0);
 });
@@ -208,7 +248,7 @@ await check('NAMED AS THE REVIEW SHOWED: a kept duplicate\'s second copy is file
   const copies = r.rows.filter((x) => x.ready && x.group && r.sections[x.index].code.studentId === order[DUPLICATE]);
   assert.equal(copies.length, 2);
   const adapter = fakeAdapter();
-  const out = await fileSections(confirmAll(r.sections), ctxFor({ current: doc }, adapter));
+  const out = await fileSections(confirmAll(r.sections), ctxFor({ current: doc }, adapter, [], dupPlan.length));
   const names = out.sections.filter((a) => a.studentId === order[DUPLICATE]).map((a) => a.name);
   assert.deepEqual(names, copies.sort((a, b) => a.from - b.from).map((x) => x.file));
   assert.ok(/ \(2\)\.pdf$/.test(names[1]) && !/\(\d\)/.test(names[0]));
@@ -221,7 +261,7 @@ await check('TAGGED: every upload carries the five tags, its own student, assign
   const asked = [];
   const ctx = { ...ctxFor({ current: doc }, adapter), newId: (prefix) => { asked.push(prefix); return newId(prefix); } };
   const out = await fileSections(confirmAll(r.sections), ctx);
-  assert.deepEqual(asked, ['rn'], 'made once');
+  assert.deepEqual(asked, ['rn', ...new Array(28).fill('fl')], 'the run\'s made once, then one a filing');
   assert.ok(/^rn_[0-9a-z]{10}$/.test(out.runId), out.runId);
   const filed = out.sections.filter((a) => a.status === 'filed');
   assert.deepEqual(adapter.calls.map((c) => c.appProperties), filed.map((a) => ({
@@ -231,7 +271,7 @@ await check('TAGGED: every upload carries the five tags, its own student, assign
   const again = await fileSections(confirmAll(r.sections), ctx);
   assert.notEqual(again.runId, out.runId, 'another run is another id');
   const none = await fileSections(r.sections, ctx);
-  assert.ok(none.filed === 0 && /^rn_/.test(none.runId), 'a run that files nothing has one too, for WO-5.4 to record');
+  assert.ok(none.filed === 0 && /^rn_/.test(none.runId), 'a run that files nothing has one too');
 });
 
 await check('TAGGED: the longest ids a code may carry (qr-spec.md § 1) stay inside Drive\'s 124 bytes for a key and its value; all strings', () => {
@@ -261,7 +301,9 @@ await check('upload_refused names its section and the run goes on; not_signed_in
   const a = await fileSections(confirmAll(r.sections), ctxFor({ current: doc }, refusing));
   const refused = a.sections.filter((x) => x.why === 'upload_refused');
   assert.equal(refused.length, 1);
-  assert.equal(refused[0].status, 403);
+  /* WO-5.4: Google's 403 was in `status`, over 'refused', so the screen counted the section as nothing at all. */
+  assert.deepEqual([refused[0].status, refused[0].googleStatus], ['refused', 403]);
+  assert.ok(a.sections.every((x) => x.status === 'filed' || x.status === 'refused'));
   assert.ok(refused[0].studentId && refused[0].name, 'named');
   assert.deepEqual([a.filed, a.stopped, refusing.calls.length], [27, '', 28]);
 
@@ -307,20 +349,344 @@ await check('a student gone from the year, and an assignment gone, at upload tim
   assert.equal(quiet.calls.length, 0);
 });
 
-await check('every why is a named refusal; the store is only read; a caller\'s bug throws', async () => {
+await check('every why is a named refusal; a caller\'s bug throws, before anything is written or sent', async () => {
   assert.deepEqual([...FILE_REFUSALS].sort(), ['network', 'no_folder', 'not_attempted', 'not_confirmed', 'not_signed_in',
     'pdf_failed', 'unknown_assignment', 'unknown_student', 'unresolved', 'upload_error', 'upload_refused']);
   const doc = deepFreeze(reviewBackup());
   const r = reviewed(doc, plan);
-  const ctx = ctxFor({ current: doc }, fakeAdapter());
-  ctx.store = { read: ctx.store.read, update: () => { throw new Error('the file job wrote'); } };
-  const out = await fileSections(confirmAll(r.sections), ctx);
-  assert.equal(out.filed, 28);
+  const adapter = fakeAdapter();
+  const ctx = ctxFor({ current: doc }, adapter);
+  assert.deepEqual([...RECORD_STOPS], ['save_failed', 'record_closed', 'record_unreadable']);
+  for (const missing of ['store', 'canRecord', 'now', 'scan']) await assert.rejects(() => fileSections([], { ...ctx, [missing]: undefined }), TypeError, missing);
+  await assert.rejects(() => fileSections([], { ...ctx, store: { read: ctx.store.read } }), TypeError, 'a store that cannot be written');
+  /* A page in no section: the sum that must balance on every run is checked before the first write. */
+  await assert.rejects(() => fileSections(confirmAll(r.sections).slice(1), ctx), /pages do not add up/);
   await assert.rejects(() => fileSections('no', ctx), TypeError);
   await assert.rejects(() => fileSections([], { ...ctx, google: {} }), TypeError);
   await assert.rejects(() => fileSections([{ from: 'x' }], ctx), TypeError);
   await assert.rejects(() => fileSections([], { ...ctx, newId: undefined }), TypeError);
   await assert.rejects(() => fileSections([], { ...ctx, newId: () => '' }), TypeError);
+  assert.deepEqual([ctx.store.saves, adapter.calls.length], [0, 0]);
+});
+
+/* ── the record (WO-5.4) ───────────────────────────────────────────────────────────────────── */
+
+const pagesOfList = (list) => (list || []).reduce((n, e) => n + e.pages[1] - e.pages[0] + 1, 0);
+
+/* The run on disk balances: its totals, and every page of its scan in exactly one of the four lists. */
+function assertBalances(block, runId, scanned = plan.length) {
+  const run = block.runs.find((x) => x.id === runId);
+  const filings = block.filings.filter((f) => f.run === runId);
+  assert.equal(run.pagesScanned, scanned);
+  assert.equal(run.pagesFiled + run.pagesUnresolved, scanned, 'filed + unresolved = scanned');
+  assert.equal(pagesOfList(filings), run.pagesFiled, 'the filings\' pages');
+  assert.equal(pagesOfList(run.unresolved) + pagesOfList(run.refused) + pagesOfList(run.open), run.pagesUnresolved, 'the rest');
+  const seen = new Set();
+  for (const e of [...filings, ...(run.unresolved || []), ...(run.refused || []), ...(run.open || [])]) {
+    for (let p = e.pages[0]; p <= e.pages[1]; p++) { assert.ok(!seen.has(p), 'page ' + p + ' twice'); seen.add(p); }
+  }
+  assert.equal(seen.size, scanned);
+  return run;
+}
+
+/* A run over the fixture with the first `n` ready sections confirmed: { out, holder, store, adapter, log, r }. */
+async function runOf({ n = 3, answer, save, ctx = {}, doc = reviewBackup() } = {}) {
+  const holder = { current: deepFreeze(clone(doc)) };
+  const r = reviewed(holder.current, plan);
+  const ready = r.sections.filter((s) => s.status === 'ready').slice(0, n).map((s) => s.from);
+  const sections = r.sections.map((s) => ({ ...s, confirmed: ready.includes(s.from) }));
+  const log = [];
+  const store = fakeStore(holder, save, log);
+  const adapter = fakeAdapter((args, k) => { log.push({ upload: k, args }); return answer ? answer(args, k, holder) : null; });
+  const base = ctxFor(holder, adapter, [], plan.length, store);
+  const out = await fileSections(sections, { ...base, ...(typeof ctx === 'function' ? ctx(holder, adapter) : ctx) });
+  return { out, holder, store, adapter, log, r };
+}
+
+await check('THE ORDER: the run on disk first; each upload\'s intent on disk before it starts; its filing on disk, and the intent gone in the same save, before the next; the end last', async () => {
+  const { out, log, holder } = await runOf({ n: 3 });
+  assert.deepEqual(log.map((e) => (e.save ? 'save' : 'upload')), ['save', 'save', 'upload', 'save', 'save', 'upload', 'save', 'save', 'upload', 'save', 'save']);
+  const run = (e) => e.block.runs.find((x) => x.id === out.runId);
+  const mine = (e) => e.block.filings.filter((f) => f.run === out.runId);
+  assert.deepEqual(run(log[0]), { id: out.runId, at: AT, status: 'filing', scan: SCAN, pagesScanned: plan.length });
+  assert.equal(log[0].block.v, 1);
+  for (let k = 0; k < 3; k++) {
+    const [intent, upload, landed] = log.slice(1 + 3 * k, 4 + 3 * k);
+    const a = out.sections.filter((x) => x.status === 'filed')[k];
+    assert.deepEqual(run(intent).open, [{ studentId: a.studentId, assignmentId: a.assignmentId, pages: a.pages, name: a.name, folderId: a.folderId }]);
+    assert.equal(mine(intent).length, k, 'and not filed yet');
+    assert.equal(upload.args.name, a.name);
+    assert.equal('open' in run(landed), false, 'the intent is gone');
+    assert.equal(mine(landed).length, k + 1, 'in the save that holds the filing');
+    assert.equal(run(landed).status, 'filing');
+  }
+  assert.equal(run(log.at(-1)).status, 'done');
+  assert.deepEqual([out.recorded, out.stopped], [true, '']);
+  assert.deepEqual(holder.current.portfolios.prints, reviewBackup().portfolios.prints, 'the prints are untouched');
+});
+
+await check('EACH FILING HOLDS EVERY FIELD data-model.md § Filings names, and nothing else', async () => {
+  const { out, store } = await runOf({ n: 28 });
+  assert.equal(store.disk.filings.length, 28);
+  const filed = out.sections.filter((a) => a.status === 'filed');
+  store.disk.filings.forEach((f, k) => {
+    const a = filed[k];
+    assert.ok(/^fl_[0-9a-z]{10}$/.test(f.id));
+    assert.deepEqual(f, { id: f.id, run: out.runId, studentId: a.studentId, assignmentId: a.assignmentId, folderId: a.folderId,
+      fileId: 'fakeFileId' + (k + 1), name: a.name, pages: [a.from, a.to] });
+    assert.equal(a.recorded, true);
+  });
+  assert.equal(new Set(store.disk.filings.map((f) => f.id)).size, 28);
+  const run = assertBalances(store.disk, out.runId);
+  assert.deepEqual([run.status, run.pagesFiled, run.pagesUnresolved], ['done', 57, 3]);
+  assert.deepEqual(run.unresolved, [{ pages: [1, 1], reason: 'leading_pages' }, { ...run.unresolved[1], reason: 'unreadable_payload' }]);
+  assert.deepEqual(out.totals, { scanned: 60, filed: 57, unfiled: 3 });
+});
+
+await check('A RUN THAT FILES NOTHING is recorded, done, with every range and its reason', async () => {
+  const { out, store, adapter } = await runOf({ n: 0 });
+  assert.equal(adapter.calls.length, 0);
+  const run = assertBalances(store.disk, out.runId);
+  assert.deepEqual([run.status, run.pagesFiled, run.pagesUnresolved, store.disk.filings.length], ['done', 0, 60, 0]);
+  assert.equal(run.unresolved.length, 30);
+  assert.deepEqual(run.unresolved.map((u) => u.reason).sort().filter((x, i, l) => l.indexOf(x) === i), ['leading_pages', 'not_confirmed', 'unreadable_payload']);
+  const one = run.unresolved.find((u) => u.reason === 'not_confirmed');
+  assert.ok(one.studentId && one.assignmentId === 'a_review30', 'whose, when the code says');
+  assert.ok(!('refused' in run) && !('open' in run), 'absent while they hold nothing');
+});
+
+await check('THE TOTALS BALANCE however a run ends: refused by Google, by the app, a 401, a lost connection, a 503, a bug, a PDF that cannot be made', async () => {
+  const kinds = [
+    ['a 403: refused, its intent removed, and the run goes on', { answer: (a, k) => (k === 2 ? { ok: false, reason: 'upload_refused', status: 403 } : null) }, 'done', { refused: ['upload_refused'], filed: 2 }],
+    ['a 401: no file made, so refused; the run ends there', { answer: (a, k) => (k === 2 ? { ok: false, reason: 'not_signed_in' } : null) }, 'done', { refused: ['not_signed_in'], filed: 1, reasons: ['not_attempted'] }],
+    ['no answer: left in open, the run left filing', { answer: (a, k) => (k === 2 ? { ok: false, reason: 'network' } : null) }, 'filing', { open: 1, filed: 1, reasons: ['not_attempted'] }],
+    ['a yes with no file id: as no answer', { answer: (a, k) => (k === 2 ? { ok: true } : null) }, 'filing', { open: 1, filed: 1, reasons: ['not_attempted'] }],
+    ['the adapter throwing: left in open', { answer: (a, k) => (k === 2 ? new Error('a bug') : null) }, 'filing', { open: 1, filed: 1, reasons: ['not_attempted'] }],
+    ['a 503: Google may have kept it, so left in open, and the run goes on', { answer: (a, k) => (k === 2 ? { ok: false, reason: 'upload_refused', status: 503 } : null) }, 'filing', { open: 1, filed: 2 }],
+    ['no folder now', { ctx: (h) => ({ roster: () => { const s = rosterSnapshot(h.current); s.students.find((x) => x.id === order[1]).folderId = null; return s; } }) }, 'done', { filed: 2, reasons: ['no_folder'] }],
+    ['no PDF', { ctx: () => ({ sectionPdf: async (from) => { if (from === 2) throw new Error('no'); return new Uint8Array([1]); } }) }, 'done', { filed: 2, reasons: ['pdf_failed'] }],
+  ];
+  for (const [label, how, status, want] of kinds) {
+    const { out, store } = await runOf({ n: 3, ...how });
+    const run = assertBalances(store.disk, out.runId);
+    assert.equal(run.status, status, label);
+    assert.deepEqual((run.refused || []).map((x) => x.why), want.refused || [], label);
+    assert.equal((run.open || []).length, want.open || 0, label);
+    assert.equal(out.filed, want.filed, label);
+    for (const reason of want.reasons || []) assert.ok(run.unresolved.some((u) => u.reason === reason), label + ': ' + reason);
+    assert.equal(out.totals.filed + out.totals.unfiled, out.totals.scanned, label);
+    assert.equal(out.sections.filter((a) => a.unsure).length, want.open || 0, label);
+    if (want.refused && want.refused[0] === 'upload_refused') {
+      assert.deepEqual(Object.keys(run.refused[0]), ['studentId', 'assignmentId', 'pages', 'why', 'status']);
+      assert.equal(run.refused[0].status, 403);
+    }
+  }
+});
+
+await check('A CRASH BETWEEN UPLOAD AND RECORD leaves the entry in `open`, the filings before it intact, and reads back as an interrupted run', async () => {
+  /* The page dies as the second upload is answered: its filing's save never happens. The run hangs there. */
+  let died;
+  const dead = new Promise((r) => { died = r; });
+  const holder = { current: deepFreeze(reviewBackup()) };
+  const r = reviewed(holder.current, plan);
+  const store = fakeStore(holder);
+  const real = store.update;
+  /* Saves 1 to 4: the run, the first intent and filing, the second intent. */
+  store.update = (fn) => (store.saves === 4 ? (died(), new Promise(() => {})) : real(fn));
+  const adapter = fakeAdapter();
+  fileSections(confirmAll(r.sections), ctxFor(holder, adapter, [], plan.length, store));
+  await dead;
+  assert.equal(adapter.calls.length, 2, 'the second had been uploaded');
+  const run = store.disk.runs[0];
+  assert.equal(run.status, 'filing');
+  assert.equal(store.disk.filings.length, 1);
+  assert.deepEqual(run.open.map((e) => e.name), [adapter.calls[1].name]);
+  const [cut] = interruptedRuns(store.disk);
+  assert.equal(cut.run.id, run.id);
+  assert.deepEqual(cut.filings, store.disk.filings, 'its filings intact');
+  assert.deepEqual([cut.filed + cut.unfiled, cut.scanned, cut.filed], [60, 60, 2], 'the totals from its filings');
+  assert.deepEqual(interruptedRuns((await runOf({ n: 1 })).store.disk), [], 'a run that ended is not one');
+  assert.deepEqual([interruptedRuns(null), interruptedRuns({}), interruptedRuns({ runs: 'x' })], [[], [], []]);
+});
+
+await check('A SAVE THAT FAILS STOPS THE RUN BEFORE THE NEXT UPLOAD, whichever save it is; a store that recovers holds the whole run', async () => {
+  /* save 1 the run, 2 the first intent, 3 the first filing, 4 the second intent … */
+  for (const [failing, uploads, filed] of [[1, 0, 0], [2, 0, 0], [3, 1, 1], [4, 1, 1], [5, 2, 2]]) {
+    const back = await runOf({ n: 3, save: (n) => n !== failing });
+    assert.equal(back.out.stopped, 'save_failed', 'save ' + failing);
+    assert.equal(back.adapter.calls.length, uploads, 'save ' + failing + ': nothing uploaded after it');
+    assert.equal(back.out.filed, filed);
+    assert.equal(back.out.recorded, true, 'the end landed');
+    const run = assertBalances(back.store.disk, back.out.runId);
+    assert.equal(run.status, 'done', 'nothing unknown: an intent whose upload never started is not left open');
+    assert.ok(back.out.sections.every((a) => a.status !== 'filed' || a.recorded));
+
+    const dead = await runOf({ n: 3, save: (n) => n < failing });
+    assert.equal(dead.adapter.calls.length, uploads);
+    assert.deepEqual([dead.out.stopped, dead.out.recorded], ['save_failed', false]);
+    if (failing === 3) {
+      assert.equal(dead.out.sections.find((a) => a.status === 'filed').recorded, false, 'said to be in the folder and not recorded');
+      assert.equal(dead.store.disk.runs[0].open.length, 1, 'and on disk its intent is still there');
+    }
+  }
+  /* The refusal's save failing stops it too. */
+  const refused = await runOf({ n: 3, save: (n) => n !== 3, answer: (a, k) => (k === 1 ? { ok: false, reason: 'upload_refused', status: 404 } : null) });
+  assert.deepEqual([refused.out.stopped, refused.adapter.calls.length], ['save_failed', 1]);
+});
+
+await check('A RECORD CLOSED TO THE RUN (read-only, a year being switched, canRecord() false) stops it before the next upload, and no save is tried', async () => {
+  const thrown = await runOf({ n: 3, save: (n) => (n >= 4 ? Object.assign(new Error('read-only'), { name: 'ReadOnlyError' }) : true) });
+  assert.deepEqual([thrown.out.stopped, thrown.out.recorded, thrown.adapter.calls.length], ['record_closed', false, 1]);
+  /* Closed while the intent was being saved, though that save landed: the upload does not start. */
+  let open = true;
+  const between = await runOf({ n: 3, save: (n) => { if (n === 4) open = false; return true; }, ctx: () => ({ canRecord: () => open }) });
+  assert.deepEqual([between.out.stopped, between.adapter.calls.length, between.store.saves], ['record_closed', 1, 4]);
+  assert.equal(between.store.disk.runs[0].open.length, 1, 'its intent is on disk, for WO-5.7 to find no file for');
+  const never = await runOf({ n: 3, ctx: () => ({ canRecord: () => false }) });
+  assert.deepEqual([never.out.stopped, never.adapter.calls.length, never.store.saves], ['record_closed', 0, 0]);
+});
+
+await check('ANOTHER YEAR, or an older backup restored, under the run: it stops, and nothing is written there', async () => {
+  for (const block of [undefined, { v: 1, prints: [], filings: [], runs: [] }]) {
+    const other = deepFreeze({ ...reviewBackup(), docId: 'another-year', ...(block ? { portfolios: block } : { portfolios: undefined }) });
+    const { out, holder, adapter } = await runOf({ n: 3, answer: (a, k, h) => { if (k === 2) h.current = other; return null; } });
+    assert.equal(adapter.calls.length, 2);
+    assert.equal(holder.current, other, 'the very same document: no update reached it');
+    assert.deepEqual([out.stopped, out.recorded, out.filed], ['record_closed', false, 2]);
+    assert.deepEqual(out.sections.filter((a) => a.status === 'filed').map((a) => a.recorded), [true, false]);
+  }
+});
+
+await check('A RECORD THAT CANNOT BE READ (runs or filings not a list) is never written over, and nothing is filed', async () => {
+  for (const key of ['runs', 'filings']) {
+    const doc = reviewBackup();
+    doc.portfolios[key] = { not: 'a list' };
+    const holder = { current: deepFreeze(doc) };
+    const adapter = fakeAdapter();
+    const store = fakeStore(holder);
+    const sections = confirmAll(reviewed(deepFreeze(reviewBackup()), plan).sections);
+    const out = await fileSections(sections, ctxFor(holder, adapter, [], plan.length, store));
+    assert.deepEqual([out.stopped, out.filed, adapter.calls.length, store.saves], ['record_unreadable', 0, 0, 0]);
+  }
+});
+
+await check('THE NAME DOES NOT MOVE as filings land: a kept duplicate stays (2), and its row, drawn again during and after the run, still says what was filed; a later run counts on', async () => {
+  const dupPlan = reviewScanPlan(backup, { duplicate: true });
+  const holder = { current: deepFreeze(reviewBackup()) };
+  const first = reviewed(holder.current, dupPlan);
+  const split = keepBoth(first.split, first.split.findIndex((s) => s.code && s.code.studentId === order[DUPLICATE]));
+  const shown = reviewed(holder.current, dupPlan, split).rows;
+  const nameAt = (rows) => new Map(rows.map((x) => [x.key, [x.file, x.fileWhy]]));
+  const mine = new Set();
+  const during = [];
+  const adapter = fakeAdapter(() => { during.push(nameAt(reviewOf(pagesOf(dupPlan), holder.current, split, mine).rows)); return null; });
+  const ctx = ctxFor(holder, adapter, [], dupPlan.length);
+  const out = await fileSections(confirmAll(reviewed(holder.current, dupPlan, split).sections), { ...ctx, newId: (p) => { const id = newId(p); if (p === 'rn') mine.add(id); return id; } });
+  const theirs = out.sections.filter((a) => a.studentId === order[DUPLICATE]);
+  assert.deepEqual(theirs.map((a) => (/ \((\d)\)\.pdf$/.exec(a.name) || [])[1]), [undefined, '2'], 'none, then (2), never (3)');
+  for (const a of out.sections.filter((x) => x.status === 'filed')) assert.equal(a.name, nameAt(shown).get(a.from)[0]);
+  for (const names of [...during, nameAt(reviewOf(pagesOf(dupPlan), holder.current, split, mine).rows)]) assert.deepEqual(names, nameAt(shown));
+  const again = reviewOf(pagesOf(dupPlan), holder.current, split).rows.filter((x) => theirs.some((a) => a.from === x.key)).sort((a, b) => a.from - b.from);
+  assert.deepEqual(again.map((x) => (/ \((\d)\)\.pdf$/.exec(x.file) || [])[1]), ['3', '4'], 'the same scan chosen again is another run');
+});
+
+await check('A FOLDER CHANGED WHILE ITS INTENT WAS SAVED: the entry on disk and the upload both have the new one', async () => {
+  const { log, adapter } = await runOf({ n: 1, ctx: (h) => {
+    let reads = 0;
+    return { roster: () => { const s = rosterSnapshot(h.current); if (++reads > 1) s.students.find((x) => x.id === order[1]).folderId = 'fakeFolderIdLATE'; return s; } };
+  } });
+  assert.equal(adapter.calls[0].folderId, 'fakeFolderIdLATE');
+  const before = log.slice(0, log.findIndex((e) => e.upload)).at(-1);
+  assert.deepEqual(before.block.runs[0].open.map((e) => e.folderId), ['fakeFolderIdLATE'], 'one entry, corrected before the upload');
+});
+
+/* ── on the real store ── */
+
+/* The real store in an editing window over the fixture year, its core handed on as file-send.js does it. */
+async function realWindow(env, name) {
+  const w = openWindow(name, env);
+  await w.store.boot();
+  return w;
+}
+async function realRun(answer) {
+  const env = windows();
+  const year = reviewBackup();
+  env.prefs.year = year.year;
+  env.backend.records.set(year.year, clone(year));
+  const a = await realWindow(env, 'A');
+  const adapter = fakeAdapter(answer(env, a));
+  const record = recordStore(a.store);
+  const holder = { get current() { return a.store.getDoc(); } };
+  const sections = confirmAll(reviewed(a.store.getDoc(), plan).sections);
+  const run = fileSections(sections, { ...ctxFor(holder, adapter, [], plan.length, record.store), canRecord: record.canRecord });
+  return { env, a, year, adapter, run, stored: () => env.backend.records.get(year.year) };
+}
+const never = (ms) => new Promise((_, no) => { setTimeout(() => no(new Error('the run hangs')), ms).unref(); });
+
+await check('ON THE REAL STORE: no save waits for the debounce (the clock never moves), and the run is in storage', async () => {
+  const { a, year, adapter, run, stored } = await realRun(() => () => null);
+  const out = await Promise.race([run, never(5000)]);
+  assert.deepEqual([out.filed, out.recorded, adapter.calls.length], [28, true, 28]);
+  assertBalances(stored().portfolios, out.runId);
+  assert.equal(stored().rev, year.rev + 58, 'one save for the run, two a section, one for the end');
+  assert.equal(a.store.hasUnsaved(), false);
+});
+
+await check('A LOCK STOLEN MID-RUN, with a save in the air: the run stops at once, before the next upload, and does not hang', async () => {
+  for (const inAir of ['the filing of upload 2', 'the intent of upload 3']) {
+    let steal;
+    const stealing = new Promise((r) => { steal = r; });
+    const { env, a, adapter, run, stored } = await realRun((e) => (args, k) => {
+      if (k === 2 && inAir.startsWith('the filing')) e.backend.holdPuts = 1;
+      if (k === 2) setTimeout(steal, 5);
+      return null;
+    });
+    if (inAir.startsWith('the intent')) {
+      /* Hold the third upload's intent: the run's own save has gone already, then two for each of two uploads. */
+      const put = env.backend.put;
+      let n = 0;
+      env.backend.put = (doc, expect) => { if (++n === 5) env.backend.holdPuts = 1; return put(doc, expect); };
+    }
+    await stealing;
+    await settleAll();
+    assert.equal(env.backend.heldPuts.length, 1, inAir + ' is in the air');
+    const b = await realWindow(env, 'B');
+    a.channel.deaf = true;
+    await b.store.editAnyway();
+    const out = await Promise.race([run, never(3000)]);
+    assert.equal(env.backend.heldPuts.length, 1, 'it did not wait for that write to end');
+    assert.deepEqual([out.stopped, out.recorded, adapter.calls.length], ['record_closed', false, 2], inAir);
+    assert.equal(out.sections.filter((x) => x.why === 'not_attempted').length, 26);
+    assert.equal(stored().portfolios.runs[0].status, 'filing', 'left as an interrupted run');
+    const known = stored().portfolios;
+    assert.equal(known.filings.length + (known.runs[0].open || []).length, 2, 'both uploads are on disk, filed or open');
+    env.backend.releasePut();
+  }
+});
+
+await check('HANDED OVER MID-RUN (Edit here instead in the other window), and ANOTHER YEAR OPENED mid-run: stopped before the next upload; the other year is untouched', async () => {
+  const handed = await realRun((env) => (args, k) => { if (k === 2) env.ask(); return null; });
+  const b = await realWindow(handed.env, 'B');
+  handed.env.ask = () => { b.store.askToEdit(); };
+  const out = await Promise.race([handed.run, never(3000)]);
+  assert.equal(out.stopped, 'record_closed');
+  assert.ok(handed.adapter.calls.length < 5, 'not on to the end');
+  const known = handed.stored().portfolios;
+  assert.equal(known.filings.length + (known.runs[0].open || []).length >= handed.adapter.calls.length, true, 'every upload made is on disk, filed or open');
+
+  let switched;
+  const moved = await realRun((env, a) => (args, k) => {
+    if (k === 2) switched = a.store.createYear('2027-2028');
+    return null;
+  });
+  const end = await Promise.race([moved.run, never(3000)]);
+  await switched;
+  assert.equal(end.stopped, 'record_closed');
+  assert.ok(moved.adapter.calls.length <= 3);
+  assert.equal(moved.a.store.getDoc().year, '2027-2028');
+  assert.equal('portfolios' in moved.a.store.getDoc(), false, 'the year opened has no block: nothing was written into it');
+  assert.equal(moved.env.backend.records.get('2027-2028').rev, 1);
+  assert.equal(moved.stored().portfolios.runs[0].status, 'filing');
 });
 
 console.log(failures ? `\n${failures} failed` : '\nall passed');

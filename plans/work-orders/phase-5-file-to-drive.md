@@ -153,7 +153,9 @@ spike's upload call in `app/spike/folder-access.js`.
       Bram.pdf` in *Test portfolio 1*, `Unit 3-4 - Sample essay - Rowan, Cleo.pdf` in *Test portfolio 2*,
       `Unit 3-4 - Sample essay - Hazel, Gwen.pdf` in *Test portfolio 3* (none in *Test portfolio 4*); each
       PDF's page count its row's, page 1 the student's cover, then the pages after it in the scan. The
-      optional refusal (a made-up folder) gave the amber "Google refused the file (…)" and "Filed 0 of 1".
+      optional refusal's result is not relied on: this first said it gave the amber "Google refused the file
+      (…)" and "Filed 0 of 1", which the code as committed could not show (it hid the refused file and said
+      "Filed 0 of 0" in green; found and fixed by WO-5.4, corrected 2026-12-23).
       (The checklist first had two students share *Test portfolio 2*; the app rightly refuses a folder
       another student holds, so a fourth folder was used.)*
 - [x] An unresolved or unconfirmed section handed to `fileSections()` is refused by page range, and nothing
@@ -213,7 +215,7 @@ be settled (WO-5.7), from Drive alone.
 
 ## WO-5.4 — Record each filing, and the run
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-5.1, WO-5.3
+**Ship** 1 · **Status** ✅ DONE — 2026-12-23 · **Size** M · 🚩 · **Depends on** WO-5.1, WO-5.3
 **Closes roadmap** Phase 5 → "🚩 **Record each filing**: Drive file id, student, assignment, folder, file
 name, pages, run, date. The file id is the permanent handle: it survives the teacher renaming or moving the
 file."
@@ -247,14 +249,14 @@ and `run.open`).
   verifier judged this from reading `store.js` only; filing is the first code that relies on it.)
 
 **Acceptance**
-- [ ] Each filing record holds every field data-model.md § Filings names, and is written as its upload lands.
-- [ ] A run that files nothing is still recorded, with its unresolved ranges.
-- [ ] The run's page totals balance on every run (a test, and on the File screen).
-- [ ] A save that fails stops the run before the next upload (a test).
-- [ ] A lock stolen while a write is in flight settles that save's promises `false`, never a hang, and stops
+- [x] Each filing record holds every field data-model.md § Filings names, and is written as its upload lands.
+- [x] A run that files nothing is still recorded, with its unresolved ranges.
+- [x] The run's page totals balance on every run (a test, and on the File screen).
+- [x] A save that fails stops the run before the next upload (a test).
+- [x] A lock stolen while a write is in flight settles that save's promises `false`, never a hang, and stops
       the run before the next upload (tests in `store.test.mjs` and `file-job.test.mjs`).
-- [ ] An interrupted run shows on the next load with its filings.
-- [ ] `node tools/test.mjs` passes, and the seam check passes.
+- [x] An interrupted run shows on the next load with its filings.
+- [x] `node tools/test.mjs` passes, and the seam check passes.
 
 ---
 

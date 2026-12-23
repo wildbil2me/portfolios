@@ -182,13 +182,16 @@ export function judgeScan(pages, doc, split = null) {
   (core-contract.md § 4); it is caught here and handed back as `problem`, its words, for the screen to show
   in place of the review: a page gone missing is never drawn over.
   `split` is the sections as the teacher has changed them (WO-4.8), or null for the sections as read.
+  `ownRuns` is the ids of the runs that filed THIS scan (WO-5.4): their filings are left out of the count a
+  file name's (2) comes from, because this scan's sections are counted already, so a row keeps the name it
+  was filed under when it is drawn again during or after its own filing.
   → { split, sections, rows, sum: { scanned, ready, unresolved } | null, problem: '' | words }
      `split` the sections judged, unjudged (what review.js's changes take); `sections` judged
 */
-export function reviewOf(pages, doc, split = null) {
+export function reviewOf(pages, doc, split = null, ownRuns = null) {
   const base = split || splitScan(pages);
   const sections = judgeScan(pages, doc, base);
-  const rows = reviewRows(sections, doc);
+  const rows = reviewRows(sections, doc, ownRuns);
   try {
     return { split: base, sections, rows, sum: tally(sections, pages.length), problem: '' };
   } catch (e) {
@@ -298,7 +301,8 @@ function nameList(names) {
 /* ── the rows ──────────────────────────────────────────────────────────────────────────────── */
 
 /*
-  One row per section, in the review's order (the header). `sections` is judgeScan()'s answer.
+  One row per section, in the review's order (the header). `sections` is judgeScan()'s answer, `ownRuns`
+  reviewOf()'s.
   → [{ key, from, to, pages, status, ready, title, line, file, fileWhy, flags: [{ firm, badge, text }],
        perPage, blanks, group, sort }]
      fileWhy  why the file name carries a suffix (suffixWords()), or ''
@@ -306,12 +310,13 @@ function nameList(names) {
               { assignmentId, assignment, className }, the assignment's id and title and the class's
               name ('' for none), or null for a section with no code
 */
-export function reviewRows(sections, doc) {
+export function reviewRows(sections, doc, ownRuns = null) {
   const students = new Map(rosterSnapshot(doc).students.map((s) => [s.id, s]));
   const titles = new Map(assignmentsOf(doc).map((a) => [a.id, a.title]));
   /* The suffixes, in page order, from the record's filings and this scan (WO-4.11): computed before the
      rows are sorted, so "earlier in this scan" means earlier in the stack. */
-  const numbers = suffixesFor(filingsOf(doc), sections);
+  const earlier = filingsOf(doc).filter((f) => !(f && ownRuns && ownRuns.has(f.run)));
+  const numbers = suffixesFor(earlier, sections);
   /* More than one assignment among the coded sections: the Long flag says its norm is the assignment's. */
   const mixed = new Set(sections.filter((s) => s.code).map((s) => s.code.assignmentId)).size > 1;
 

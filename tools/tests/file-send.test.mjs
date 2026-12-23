@@ -18,13 +18,20 @@
      - BEFORE ANYTHING IS SENT: a refused sign-in, a scan file that changed, sends nothing.
      - A 401 MID-RUN: auth.js refused() is called (the stand-in), the run stops, the rest not tried, said
        in a danger callout.
-     - ONCE FILED, NOT AGAIN from the same scan (nothing records it yet); the year document never written.
+     - ONCE FILED, NOT AGAIN from the same scan.
+     - RECORDED (WO-5.4), on the real store (app/shell/store.js, over lib/fake-store.mjs): the run with the
+       scan's own size and SHA-256, a filing a section, the page totals on the screen, and nothing outside the
+       core's block changed. A reload mid-run shows the run cut short, with its filings and its open upload; a
+       read-only window files nothing and shows no run as cut short; a save that fails and a year switched say
+       so.
 
    Every name and id is made up. Run:  node tools/tests/file-send.test.mjs */
 import assert from 'node:assert/strict';
 import { loadVendored } from './lib/vendored.mjs';
 import { fakeGoogle, reply, TOKEN } from './lib/fake-google.mjs';
+import { createHash } from 'node:crypto';
 import { createFindFiledFiles } from '../../app/google/find-filed.js';
+import { settleAll, openWindow, windows } from './lib/fake-store.mjs';
 import { reviewBackup, reviewScanPlan } from '../make-review-scan.mjs';
 
 let failures = 0;
@@ -66,7 +73,8 @@ class FakeElement {
 }
 
 const IDS = ['fileBody', 'scanDrop', 'scanFile', 'scanStatus', 'scanProblem', 'scanReview', 'scanSum', 'scanStats',
-  'reviewStatus', 'reviewConfirmAll', 'reviewList', 'srLive', 'fileSendTest', 'fileSendBtn', 'fileSendStatus', 'fileSendResult'];
+  'reviewStatus', 'reviewConfirmAll', 'reviewList', 'srLive', 'fileSendTest', 'fileSendBtn', 'fileSendStatus', 'fileSendResult',
+  'fileInterrupted'];
 const els = {};
 for (const id of IDS) els[id] = new FakeElement('div', id);
 els.reviewConfirmAll.classList.add('primary');
@@ -118,8 +126,15 @@ const fileOf = (bytes, name = 'Block B scan.pdf') => ({
 /* A store over a year that the test may change between the review and the tap (`holder.doc`). */
 function storeOver(doc) {
   const holder = { doc };
-  return { holder, store: { getDoc: () => holder.doc } };
+  /* The core's store as store.js gives it, with every save landing at once; the year is replaced, not changed. */
+  const core = {
+    read: () => (holder.doc.portfolios ? structuredClone(holder.doc.portfolios) : null),
+    update(fn) { const next = structuredClone(holder.doc); fn(next.portfolios || (next.portfolios = {})); holder.doc = next; return Promise.resolve(true); },
+  };
+  return { holder, store: { getDoc: () => holder.doc, core, flush: () => Promise.resolve(true), editState: () => ({ editing: true }) } };
 }
+/* The year without the core's block: what filing may never change. */
+const outside = (doc) => JSON.stringify({ ...doc, portfolios: undefined });
 
 /* The stand-in Drive with every student's folder in it, and any extra folders. */
 function driveFor(doc, extra = [], opts) {
@@ -145,8 +160,8 @@ async function readAndConfirm(store, bytes = SCAN, skip = []) {
 await check('EACH CONFIRMED SECTION LANDS AS ONE PDF IN ITS STUDENT\'S FOLDER, named as its row, holding exactly its pages; held and unconfirmed ones send nothing', async () => {
   file.setFilingAllowedForTests(true);
   const year = reviewBackup();
-  const before = JSON.stringify(year);
-  const { store } = storeOver(year);
+  const before = outside(year);
+  const { store, holder } = storeOver(year);
   await readAndConfirm(store);
   const rows = file.paintFile(store);
   const ready = rows.filter((r) => r.ready);
@@ -182,7 +197,9 @@ await check('EACH CONFIRMED SECTION LANDS AS ONE PDF IN ITS STUDENT\'S FOLDER, n
   assert.equal(els.fileSendResult.className, 'pf-callout pf-callout-positive');
   assert.ok(els.fileSendResult.textContent.includes('Filed 27 of 27 confirmed sections.'));
   assert.ok(els.fileSendResult.textContent.includes('Not filed, as the review left them: '), 'the held and unconfirmed, by range');
-  assert.equal(JSON.stringify(year), before, 'the year document is never written');
+  assert.equal(outside(holder.doc), before, 'nothing outside the core\'s block is written');
+  /* Drawn again with this run's filings in the record, every row still says the name it was filed under. */
+  assert.deepEqual(file.paintFile(store).map((r) => r.file), rows.map((r) => r.file));
 });
 
 await check('READ BACK FROM DRIVE: findFiledFiles() lists every PDF the tap filed, each with its five tags, and one student\'s or one run\'s alone', async () => {
@@ -290,6 +307,22 @@ await check('BEFORE ANYTHING IS SENT: a refused sign-in, and a scan file that ch
   assert.equal(g.log.length, 0, 'nothing sent');
 });
 
+await check('REFUSED BY GOOGLE: a 403 and a 503 are each named on the screen with their pages and counted, the 503 as one that may be there; the totals add up', async () => {
+  const { store, holder } = storeOver(reviewBackup());
+  await readAndConfirm(store);
+  let n = 0;
+  const g = driveFor(reviewBackup(), [], { on: { upload: () => { n++; return n === 2 ? reply(403, { error: { code: 403 } }) : n === 3 ? reply(503, { error: { code: 503 } }) : undefined; } } });
+  await file.fileConfirmed(store, { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN });
+  assert.equal(els.fileSendResult.className, 'pf-callout pf-callout-caution');
+  const words = els.fileSendResult.textContent;
+  assert.ok(words.includes('Filed 26 of 28 confirmed sections.'), words);
+  assert.ok(/Google refused the file \(403\)\. Check that the folder/.test(words));
+  assert.ok(/Google failed while taking the file \(503\)\. It may or may not be in the folder/.test(words));
+  assert.ok(words.includes('53 pages filed + 7 not known to be filed = 60 scanned'));
+  const run = holder.doc.portfolios.runs[0];
+  assert.deepEqual([run.status, run.refused.length, run.open.length], ['filing', 1, 1], 'the 503 is left open, for WO-5.7 to check');
+});
+
 await check('A 401 MID-RUN: the session is dropped once, filing stops, the rest are not tried, and the callout says so', async () => {
   const { store } = storeOver(reviewBackup());
   await readAndConfirm(store);
@@ -304,6 +337,125 @@ await check('A 401 MID-RUN: the session is dropped once, filing stops, the rest 
   assert.equal(els.fileSendResult.className, 'pf-callout pf-callout-danger');
   assert.ok(els.fileSendResult.textContent.includes('Filed 3 of 28 confirmed sections, then filing stopped.'));
   assert.ok(/Google turned down the sign-in, so filing stopped here/.test(els.fileSendResult.textContent));
+});
+
+/* ── the record (WO-5.4), on the real store ── */
+
+/* The fixture year in storage, and windows over it. */
+async function envOver(year) {
+  const env = windows();
+  env.prefs.year = year.year;
+  env.backend.records.set(year.year, structuredClone(year));
+  const w = openWindow('A', env);
+  await w.store.boot();
+  return { env, w, stored: () => env.backend.records.get(year.year) };
+}
+const depsFor = (g) => ({ ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN });
+const said = (id) => els[id].textContent;
+
+await check('RECORDED: the run with the scan\'s size and SHA-256, a filing for each file in Drive, and the totals on the screen', async () => {
+  const year = reviewBackup();
+  const { w, stored } = await envOver(year);
+  await readAndConfirm(w.store);
+  const g = driveFor(year);
+  const state = await file.fileConfirmed(w.store, depsFor(g));
+  assert.deepEqual([state.out.filed, state.out.recorded], [28, true]);
+  const block = stored().portfolios;
+  const run = block.runs[0];
+  assert.deepEqual(run.scan, { name: 'Block B scan.pdf', bytes: SCAN.length, sha256: createHash('sha256').update(SCAN).digest('hex') });
+  assert.ok(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(run.at), run.at);
+  assert.deepEqual([run.status, run.pagesScanned, run.pagesFiled, run.pagesUnresolved], ['done', 60, 57, 3]);
+  assert.deepEqual(block.filings.map((f) => [f.fileId, f.name, f.folderId, f.run]), filedIn(g).map((f) => [f.id, f.name, f.parents[0], run.id]));
+  assert.equal(outside({ ...stored(), rev: 0, updatedAt: '' }), outside({ ...year, rev: 0, updatedAt: '' }));
+  assert.ok(said('fileSendResult').includes('57 pages filed + 3 not filed = 60 scanned'));
+  await new Promise((r) => setTimeout(r, 60));   // announce() writes a tick later
+  assert.equal(said('srLive'), 'Filed 28 of 28 confirmed sections. 57 pages filed + 3 not filed = 60 scanned.');
+  assert.ok(els.fileInterrupted.classes.has('hidden'), 'a run that ended is not shown as cut short');
+});
+
+await check('A RELOAD MID-RUN: the next load shows the run cut short, its filings and the open upload, before any scan is read; the run going on is not shown so', async () => {
+  const year = reviewBackup();
+  const { env, w, stored } = await envOver(year);
+  await readAndConfirm(w.store);
+  /* Google never answers the third upload: the page is closed there. */
+  let n = 0;
+  let third;
+  const reached = new Promise((r) => { third = r; });
+  const g = driveFor(year);
+  const deps = { ...depsFor(g), fetch: (...a) => (++n === 3 ? (third(), new Promise(() => {})) : g.fetch(...a)) };
+  file.fileConfirmed(w.store, deps);
+  await reached;
+  file.paintFile(w.store);
+  assert.ok(els.fileInterrupted.classes.has('hidden'), 'this page is filing it now');
+  assert.equal(await file.fileConfirmed(w.store, deps), null, 'and a second tap starts nothing');
+  await file.dropScanFiles(w.store, 'c_review30', [fileOf(SCAN), fileOf(SCAN)]);
+  assert.equal(file.scanFor(w.store).status, 'done', 'two files dropped do not take the scan away from under it');
+
+  w.close();
+  file.forgetScans();
+  const again = openWindow('A2', env);
+  await again.store.boot();
+  file.paintFile(again.store);
+  assert.ok(!els.fileInterrupted.classes.has('hidden'));
+  assert.equal(els.fileInterrupted.children.length, 1);
+  assert.equal(els.fileInterrupted.children[0].className, 'pf-callout pf-callout-caution');
+  const words = said('fileInterrupted');
+  const { filings, runs } = stored().portfolios;
+  assert.equal(filings.length, 2);
+  assert.ok(/Filing Block B scan\.pdf was cut short \(started \w{3} \d+, \d{4}, \d+:\d\d [ap]m\)\. 2 files were filed and recorded\./.test(words), words);
+  assert.ok(words.includes('4 pages filed + 56 not known to be filed = 60 scanned'));
+  for (const f of filings) assert.ok(words.includes(f.name));
+  const [open] = runs[0].open;
+  const s = year.students.find((x) => x.id === open.studentId);
+  assert.ok(words.includes('Pages ' + open.pages.join('–') + ' (' + s.last + ', ' + s.first + '): the upload had started, so the file may or may not be in the folder.'));
+
+  /* A read-only window: the run may be going on in the other one. */
+  const reader = openWindow('B', env);
+  await reader.store.boot();
+  file.paintFile(reader.store);
+  assert.ok(els.fileInterrupted.classes.has('hidden'));
+});
+
+await check('A READ-ONLY WINDOW files nothing: the button disabled, the line saying why, and a tap asks for no sign-in', async () => {
+  const year = reviewBackup();
+  const { env } = await envOver(year);
+  const b = openWindow('B', env);
+  await b.store.boot();
+  await readAndConfirm(b.store);
+  assert.deepEqual([els.fileSendBtn.disabled, els.fileSendBtn.classes.has('primary')], [true, false]);
+  assert.equal(said('fileSendStatus'), 'Portfolios is open in another window, so this one cannot file.');
+  assert.equal(await file.fileConfirmed(b.store, { ensure: () => { throw new Error('asked'); } }), null);
+});
+
+await check('STORAGE FULL MID-RUN: filing stops before the next upload and says why, and that the file is in the folder unrecorded', async () => {
+  const year = reviewBackup();
+  const { env, w } = await envOver(year);
+  await readAndConfirm(w.store);
+  const g = driveFor(year);
+  let n = 0;
+  const state = file.fileConfirmed(w.store, { ...depsFor(g), fetch: (...a) => { if (++n === 2) env.backend.failing = 99; return g.fetch(...a); } });
+  /* Two saves fail, each tried again 400 ms later on the store's clock. */
+  for (let k = 0; k < 200 && els.fileBody && file.scanFor(w.store).filing.status === 'filing'; k++) { await new Promise((r) => setTimeout(r, 5)); await env.clock.tick(400); }
+  const out = (await state).out;
+  assert.deepEqual([out.stopped, out.recorded, filedIn(g).length], ['save_failed', false, 2]);
+  const words = said('fileSendResult');
+  assert.ok(words.includes('Filed 2 of 28 confirmed sections, then filing stopped.'));
+  assert.ok(words.includes('A save to this computer failed, so filing stopped'));
+  assert.ok(words.includes('Free up space before filing again.'));
+  assert.equal(words.split('It is in the folder, but Portfolios could not record it').length, 2, 'said of the one, not of the first');
+});
+
+await check('ANOTHER YEAR OPENED before filing begins: nothing is recorded or sent', async () => {
+  const year = reviewBackup();
+  const { w, stored } = await envOver(year);
+  await readAndConfirm(w.store);
+  const g = driveFor(year);
+  const state = await file.fileConfirmed(w.store, { ...depsFor(g), loadLibs: async () => { await w.store.createYear('2027-2028'); return libs; } });
+  assert.ok(/Another school year was opened before filing began/.test(state.problem));
+  assert.equal(g.log.length, 0);
+  assert.deepEqual(stored().portfolios, year.portfolios, 'the year it was read in is as it was');
+  assert.equal('portfolios' in w.store.getDoc(), false);
+  await settleAll();
 });
 
 file.setFilingAllowedForTests(null);

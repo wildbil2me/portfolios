@@ -118,14 +118,16 @@ a trace to check against Drive rather than nothing. The rules, which both shells
   write, and its promise waits for the next one.
 - **It resolves `false` when that write fails**, and the shell's save indicator already says why. So does
   every promise still waiting then, and any whose write will never come (a window that lost the right to
-  edit, a document replaced under it), because the store does not write again by itself after a failure.
+  edit, a document replaced under it), at once even if its write is in the air (WO-5.4), because the store does not write again by itself after a failure.
   `false` means "not on disk now": the change stays in memory, and a later write may still carry it.
 - **It settles once, and never rejects.** A change that landed is not answered `false` by a later
   failure. A thrown error from `update` itself (no year open, read-only, `fn` returned a promise) is
   still thrown at once, with no promise.
 - **It does not hurry the write.** The change is saved by the shell's ordinary debounced write, so a core
   write nobody awaits (a print record) costs nothing new, and an awaiting caller waits for the debounce
-  (800 ms in the standalone) unless something flushes first.
+  (800 ms in the standalone) unless something flushes first. **Filing's shell flushes** (WO-5.4): the store it
+  hands the file job calls the shell's own `flush()` after each `update`, since a run awaits two saves a
+  section. The core still sees these two functions and this promise.
 - **What `fn` returned is not passed on.** The core reads what it needs inside `fn`.
 
 Callers that do not need the promise ignore it. **The module's store must give the same promise through
@@ -199,6 +201,14 @@ the core. It is shared, but it is not core, because it holds a token and talks t
   the body. The file job, `core/logic/file-job.js` `fileSections(sections, ctx)`, is handed it as
   `ctx.google`, and the libraries as `ctx.sectionPdf(from, to)` (`core/pdf/section-pdf.js` bound by the
   shell), since `core/logic/` touches no library.
+
+  *As built (WO-5.4):* the file job writes the run and each filing itself, awaiting every save
+  (`core/logic/run-record.js` holds what each write is). It is handed four more things: `ctx.store` with
+  `update`; `ctx.scan` `{ name, bytes, sha256, pages }`; `ctx.now`; and `ctx.canRecord()`, whether this run may
+  still write where it began, which the shell answers `false` to once another window edits or another year is
+  open. Its answer gains `recorded` and `totals` `{ scanned, filed, unfiled }`, and `stopped` may be
+  `save_failed`, `record_closed` or `record_unreadable`. On `upload_refused` Google's status is
+  `googleStatus`.
 
   *As built (WO-5.3):* every upload carries five `appProperties`, `core/logic/filed-tags.js` `filedTags()`:
   `pf: "1"`, `studentId`, `assignmentId`, `runId` and `pages` (`"7-12"`, the scan's range, inclusive). The run's

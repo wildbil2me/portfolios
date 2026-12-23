@@ -9,6 +9,21 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: every filing is recorded, and a run cut short is shown — 2026-12-23
+
+- WO-5.4: filing writes the record as it goes. The run is saved before anything is uploaded, with the scan's
+  name, size and SHA-256; each upload's intent is saved before it starts; its filing is saved as it lands, in
+  the same save that removes the intent; and the run ends with its page totals and every unresolved range, also
+  when it filed nothing (`core/logic/file-job.js`, new `core/logic/run-record.js`). A save that fails, another
+  window taking over or another year opened stops the run before the next upload. The File screen shows the
+  totals ("57 pages filed + 3 not filed = 60 scanned"), and on the next load any run that was cut short, with
+  its files and the upload that may or may not have landed. File N confirmed sections is disabled in a
+  read-only window.
+- An upload Google answered with a 5xx is treated as one that may have landed, not as refused.
+- Fixed: a file Google refused was missing from the result, which said "Filed 0 of 0" in green.
+- `store.core.update()`'s promise answers `false` at once when the editing lock is stolen, even with a write in
+  the air. Service worker cache v54. Filing stays a test on localhost.
+
 ### File a scan: every filed PDF is tagged — 2026-12-23
 
 - WO-5.3: each upload carries Drive `appProperties`: `pf: "1"`, `studentId`, `assignmentId`, `runId` (one

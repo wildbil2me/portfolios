@@ -4218,7 +4218,9 @@ to see the checks by name. Pass: none prints `FAIL`.
       Bram.pdf` in *Test portfolio 1*, `Unit 3-4 - Sample essay - Rowan, Cleo.pdf` in *Test portfolio 2*,
       `Unit 3-4 - Sample essay - Hazel, Gwen.pdf` in *Test portfolio 3* (none in *Test portfolio 4*); each
       PDF's page count its row's, page 1 the student's cover, then the pages after it in the scan. The
-      optional refusal (a made-up folder) gave the amber "Google refused the file (…)" and "Filed 0 of 1".
+      optional refusal's result is not relied on: this first said it gave the amber "Google refused the file
+      (…)" and "Filed 0 of 1", which the code as committed could not show (it hid the refused file and said
+      "Filed 0 of 0" in green; found and fixed by WO-5.4, corrected 2026-12-23).
       (The checklist first had two students share *Test portfolio 2*; the app rightly refuses a folder
       another student holds, so a fourth folder was used.)*
       *What the implementer checked without Google, before: `tools/tests/file-send.test.mjs`, "EACH CONFIRMED
@@ -4396,3 +4398,57 @@ refuses the whole list, never part of one; a trashed file is listed as trashed; 
 6. In Drive, move that PDF to the trash, wait a few seconds, and in the console press the up arrow and Enter
    to run it again. Pass: the same row with `trashed` true.
 7. Restore your own year from step 1's backup, and delete the test folder.
+
+### WO-5.4 — Record each filing, and the run
+
+**Nothing for you to run.** Everything here is in the app and its own storage, and Playwright and the tests reach
+all of it. The upload itself is WO-5.2's, already seen on real Drive.
+
+- [x] Each filing record holds every field data-model.md § Filings names, and is written as its upload lands.
+      *`tools/tests/file-job.test.mjs`, "EACH FILING HOLDS EVERY FIELD" (28 filings, each compared whole: `id`,
+      `run`, `studentId`, `assignmentId`, `folderId`, `fileId`, `name`, `pages`) and "THE ORDER" (each upload's
+      intent is on disk before it starts; its filing is on disk, and the intent gone in the same save, before the
+      next). In Playwright, 2026-12-23, http://localhost:5178/ (service worker v54), Google stood in by a script in
+      the page, the review-30 year and `data/review-30-scan.pdf`: File 28 confirmed sections; IndexedDB read at each
+      upload held that upload's pages in `open` and one filing more each time (0, 1, 2…); 28 filings at the end.*
+- [x] A run that files nothing is still recorded, with its unresolved ranges.
+      *`file-job.test.mjs`, "A RUN THAT FILES NOTHING": `done`, 0 + 60 = 60, 30 ranges with their reasons. In
+      Playwright: one section confirmed, a 403 answered → the run in the record `done`, 0 filed, 60 unresolved, the
+      refused section with its pages and 403, the other 29 ranges.*
+- [x] The run's page totals balance on every run (a test, and on the File screen).
+      *`file-job.test.mjs`, "THE TOTALS BALANCE": eight ways a run can end, each with every page of the scan in
+      exactly one of `filings`, `unresolved`, `refused`, `open`. A scan whose sections do not cover its pages is
+      refused before the first write. On the screen, in Playwright: "57 pages filed + 3 not filed = 60 scanned",
+      also read from the live region; "0 pages filed + 60 not filed = 60 scanned"; and, with a connection lost at
+      the third upload, "4 pages filed + 56 not known to be filed = 60 scanned".*
+- [x] A save that fails stops the run before the next upload (a test).
+      *`file-job.test.mjs`, "A SAVE THAT FAILS…": each of a run's first five saves failed in turn, once and for good;
+      and a refusal's save. `file-send.test.mjs`, "STORAGE FULL MID-RUN", on the real store: two uploads, then none,
+      and the callout says why and which file is in its folder unrecorded.*
+- [x] A lock stolen while a write is in flight settles that save's promises `false`, never a hang, and stops
+      the run before the next upload (tests in `store.test.mjs` and `file-job.test.mjs`).
+      *`store.test.mjs`, "WO-5.4: A LOCK STOLEN WHILE A WRITE IS IN THE AIR": the held write's promise and that of an
+      edit made during it are false at once, while the write is still held, whether it is then refused, fails or
+      lands. `file-job.test.mjs`, "A LOCK STOLEN MID-RUN", on the real store: the run stops at two uploads without
+      waiting for that write. In Playwright, the browser's own lock stolen during the second upload: two uploads,
+      "This window can no longer save to the school year…", the button disabled, and that upload left in `open`.*
+- [x] An interrupted run shows on the next load with its filings.
+      *In Playwright: the third upload never answered, the page reloaded: with no scan read, the File screen shows
+      "Filing review-30-scan.pdf was cut short (started Dec 23, 2026, 11:48 am). 2 files were filed and recorded.",
+      "4 pages filed + 56 not known to be filed = 60 scanned", the open upload (pages 6–7, Birch, Dov) and the two
+      files. Looked at on a desktop width and at 390 px: no sideways scroll. `file-send.test.mjs`, "A RELOAD MID-RUN",
+      holds the same, that the run going on is not shown so, and that a read-only window does not claim it.*
+- [x] `node tools/test.mjs` passes, and the seam check passes.
+      *Evidence: 2026-12-23, exit 0, `all passed`; `ok    check-core.mjs: 24 file(s) under app/core/`. Conformance:
+      `0 violations · 1 warning` (the mockup's, as before), `PASS`.*
+
+**What else the tests hold.** The name filed stays the name the review showed as filings land, `(2)` never becoming
+`(3)`, and the rows say the same during and after the run ("THE NAME DOES NOT MOVE"). Another year opened, a backup
+without the run restored, or editing handed to another window stops the run, and nothing is written into the other
+year. No save waits for the store's 800 ms debounce (the test's clock never moves; in Playwright 28 sections and
+their 58 saves took about a third of a second, with Google answering at once).
+
+**Still a test on localhost.** `filingAllowed()` in `app/shell/file-send.js` is unchanged.
+
+**To re-run the Node checks**: `node tools/test.mjs`, then `node tools/tests/file-job.test.mjs`,
+`file-send.test.mjs` and `store.test.mjs` to see the checks by name.

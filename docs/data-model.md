@@ -68,13 +68,14 @@ Two things are described here:
     "status": "filing",                   // "filing" while uploading → "done"; see § Runs
     "scan": { "name": "Block B 12-15.pdf", "bytes": 48213775, "sha256": "…" },  // the scan is not kept
     "pagesScanned": 70,
-    "pagesFiled": 64,                     // completed at the end
-    "pagesUnresolved": 6,                 // pagesFiled + pagesUnresolved = pagesScanned, on every run
+    "pagesFiled": 56,                     // completed at the end
+    "pagesUnresolved": 14,                // pagesFiled + pagesUnresolved = pagesScanned, on every run
     "unresolved": [{ "pages": [1, 2], "reason": "leading_pages" },
                    { "pages": [41, 44], "reason": "unknown_student", "studentId": "2026-0099" }],
-    "refused": [{ "studentId": "…", "assignmentId": "…", "pages": [13, 16], "why": "upload_refused" }],
+    "refused": [{ "studentId": "…", "assignmentId": "…", "pages": [13, 16], "why": "upload_refused", "status": 403 }],
     "open": [{ "studentId": "…", "assignmentId": "…", "pages": [17, 20],   // uploads started and not yet
                "name": "Crucible essay - Adeyemi, Joy.pdf", "folderId": "…" }]  // recorded; see § Runs
+                                          // here 6 unresolved + 4 refused + 4 open = 14, so still "filing"
   }]
 }
 ```
@@ -100,7 +101,9 @@ Two things are described here:
   connection keeps what was filed and a resumed run skips it (ROADMAP Phase 5).
 - **`(2)` and `(3)` are counted from here**, never from the folder, which the app cannot list
   (DESIGN.md § Direction). The number of earlier filings for the same `studentId` + `assignmentId` decides
-  the suffix.
+  the suffix. While a run is filing, its own filings are left out of that count, because the scan's sections
+  are counted already in page order: the name filed is the name the review showed (WO-5.4,
+  `core/logic/file-job.js`; the review's rows do the same for the runs that filed their scan).
 - **`folderId` is evidence, not a lookup.** The next filing for that student reads the student's current
   folder (rubricPrint §15). This field records where this file actually went.
 - **A file later deleted in Drive is not removed here.** Phase 5's check against Drive (`appProperties`
@@ -109,7 +112,7 @@ Two things are described here:
 ### Runs
 
 - **Written at the start, as `"filing"`, and completed at the end** with `"done"`, the page totals and the
-  refusals. Every filing names a run that exists, and a run left at `"filing"` on the next load is shown as
+  unresolved ranges. Every filing names a run that exists, and a run left at `"filing"` on the next load is shown as
   interrupted, with its filings intact. This in-place completion is the one edit the block allows.
 - **`open`: the run's uploads started and not yet recorded** (WO-5.1). A list of
   `{ studentId, assignmentId, pages, name, folderId }`, the same fields a filing will carry, less the
@@ -119,8 +122,21 @@ Two things are described here:
   saying "uploaded" and the filing landing on disk would otherwise leave a file in a student's folder that
   the record does not know, and the next run would file it again. The entry is the trace that the upload
   may have happened.
-  (Not settled here: when the entry of an upload Drive refused is removed. WO-5.4 and WO-5.6 decide it,
-  most likely in the save that writes its `refused` entry.)
+- **An entry leaves `open` only when the outcome is known** (settled by WO-5.4, `core/logic/file-job.js`).
+  Refused by a 4xx, or by the sign-in (401): Drive certainly made no file, so the entry is removed in the save
+  that writes its `refused` entry. No answer, an answer cut off, a 5xx or an error in the app: the file may be
+  in the folder, so the entry stays, and is not in `refused`. An entry whose upload never started (a save
+  failed first, the folder was removed) is removed.
+- **Every page of an ended run is in exactly one place**: `filings`, `unresolved` (a section that reached no
+  upload), `refused` (an upload Drive refused) or `open`. `pagesFiled` is the first's pages, and
+  `pagesUnresolved` the other three's. `unresolved`, `refused` and `open` are absent when empty. Each
+  `unresolved` entry carries `studentId` and `assignmentId` when the section has a code, and a `refused` entry
+  carries Google's `status` when it gave one.
+- **A run ends `"done"` only when `open` is empty.** One that reached its end with an unknown upload stays
+  `"filing"`, with its totals written (the open pages in `pagesUnresolved`), because it is what the next point
+  describes and WO-5.7 settles it the same way: whoever settles `open` counts the totals again and sets
+  `"done"`. A run cut short by a crash, a lost lock or a failed save has no totals: they are counted from its
+  filings (`core/logic/run-record.js` `interruptedRuns()`).
 - **A run left `"filing"` with entries in `open` is an interrupted run whose open uploads are unknown**:
   each may or may not be in Drive. WO-5.7 settles them against Drive by their tags (`appProperties`).
   `open` is part of the run, the one record already completed in place, so it adds no new kind of edit.
@@ -130,9 +146,14 @@ Two things are described here:
   paper and the scan until the filed copies are checked is a desk rule (ROADMAP § The risk).
 - **Reasons are the core's error names** (`leading_pages`, `unknown_format`, `unreadable_payload`,
   `cover_unread`, `unknown_student`, `unknown_assignment`, `duplicate_code`, `suspicious_length`,
-  `no_folder`, `split_off`, `excluded`, `upload_refused`), as in rubricPrint §28. `split_off` (pages the
+  `no_folder`, `split_off`, `excluded`, `not_confirmed`, `pdf_failed`, `not_attempted`, `upload_refused`,
+  `not_signed_in`), as in rubricPrint §28. `split_off` (pages the
   teacher split off and has not assigned) and `excluded` (pages the teacher excluded, never filed) are the
-  review's (`app/core/logic/review.js`, WO-4.8); `upload_refused` is filing's; the rest are the quarantine's
+  review's (`app/core/logic/review.js`, WO-4.8); filing's (`app/core/logic/file-job.js`, WO-5.4) are
+  `not_confirmed` (ready, but the teacher did not confirm it), `pdf_failed` (its pages could not be copied into
+  a PDF) and `not_attempted` (the run stopped first) in `unresolved`, where `unknown_student`,
+  `unknown_assignment` and `no_folder` may also be filing's own, found at upload time; and `upload_refused`
+  and `not_signed_in`, the two `refused.why` can be; the rest are the quarantine's
   (`app/core/logic/quarantine.js`, WO-4.5), which says what each means; a section held for several keeps
   the first in that order as its `reason`. `cover_unread` (WO-4.12) is a page where the reader saw a QR
   code's finder squares but decoded nothing: a cover whose code was defaced, which the teacher confirms
@@ -158,7 +179,7 @@ Planbook budgets its whole year document at 3–6 MB. The block's estimated size
 |---|---|---|---|
 | Print jobs | 150 + ~50 reprints | ~400 B + ~30 B per copy | ~0.25 MB |
 | Filings | 4,500 | ~220 B | ~1.0 MB |
-| Runs | ~200 | ~400 B | ~0.08 MB |
+| Runs | ~200 | ~400 B, more when many sections are left unconfirmed (~110 B each) | ~0.08 MB |
 | **Block** | | | **~1.3 MB** |
 
 The snapshot PDFs are **not** in the block, since they run from tens of KB to a few MB each

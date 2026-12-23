@@ -155,8 +155,11 @@ await check('RUN: every adapter function, handed a student\'s name and id and a 
   assert.ok((await snap.createSnapshots(deps).put(pdf.bytes, { name: NAME })).reused);
 
   const uploadPdf = up.createUploadPdf(deps);
+  const block = {};
   const out = await fileSections([1, 3, 5].map((from) => ({ from, to: from + 1, pages: 2, status: 'ready', confirmed: true, code: { studentId: STUDENT.id, assignmentId: 'a_zqessay001' } })), {
-    roster: { classes: [], students: [STUDENT] }, titleOf: () => 'Sample essay', store: { read: () => null },
+    roster: { classes: [], students: [STUDENT] }, titleOf: () => 'Sample essay', 
+    store: { read: () => block, update: (fn) => { fn(block); return Promise.resolve(true); } }, canRecord: () => true,
+    now: () => '2026-12-23T15:30:02-05:00', scan: { name: NAME, bytes: 1, sha256: 'a'.repeat(64), pages: 6 },
     google: { uploadPdf }, sectionPdf: async () => pdf.bytes, newId: () => RUN,
   });
   assert.deepEqual([out.filed, out.runId], [3, RUN]);

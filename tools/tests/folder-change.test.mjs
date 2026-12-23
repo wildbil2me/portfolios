@@ -462,13 +462,14 @@ await check('the write grep catches every form of write it names, and no read (a
 await check('nothing in app/core/ writes `folderId` (core-contract.md § 4: "It does not set `folderId`")', () => {
   const files = filesUnder(join(APP, 'core'));
   assert.ok(files.length >= 10, 'the core is found: ' + files.length + ' files');
-  /* When Phase 5's filing record arrives, its `folderId` (evidence of where a file went, data-model.md
-     § Filings, never a lookup) is a write by this grep: list it here by name, with that reason.
+  /* Phase 5's filing record: its `folderId` (evidence of where a file went, data-model.md
+     § Filings, never a lookup) is a write by this grep, listed here by name, with that reason (WO-5.4).
      WO-5.2: the file job is the first. Each of its hits is an object key, never a property written on a
      record: the folder read from the snapshot at upload time, handed to the adapter's uploadPdf() and
      returned in the section's answer as where the file went. */
   const CORE_EVIDENCE = {
     'core/logic/file-job.js': 'WO-5.2: the student\'s current folder, read from the snapshot at upload time, as uploadPdf()\'s argument and in each answer as evidence of where the file went; the student is never written',
+    'core/logic/run-record.js': 'WO-5.4: a filing\'s `folderId` and a run\'s `open` entry\'s, evidence of where a file went (data-model.md § Filings, § Runs), never a lookup; the student is never written',
   };
   const all = files.flatMap((f) => writesIn(readFileSync(f, 'utf8')).map((w) => ({ file: rel(f), line: w.line, text: w.text })));
   const hits = all.filter((h) => !CORE_EVIDENCE[h.file]).map((h) => h.file + ':' + h.line + '  ' + h.text);

@@ -120,9 +120,9 @@
                                  every ready section ticked. Not a write
     data-file-send               the review's File N confirmed sections (file.js fileConfirmed(),
                                  WO-5.2), straight from the listener (it may ask for a sign-in):
-                                 uploads each confirmed section to its student's folder, on
-                                 localhost only. It writes nothing to the year yet (the record is
-                                 WO-5.4's, which puts it on WRITE_CONTROLS), so it is not there now
+                                 uploads each confirmed section to its student's folder and
+                                 records the run and each filing (WO-5.4), on localhost only. A
+                                 write, so on WRITE_CONTROLS
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no

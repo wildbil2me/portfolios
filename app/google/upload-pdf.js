@@ -5,9 +5,11 @@
     const uploadPdf = createUploadPdf({ token, fetch, onTokenRefused });
     await uploadPdf({ folderId, name, bytes, appProperties })
       → { ok: true, fileId }
-      → { ok: false, reason: 'upload_refused', status }   Google answered, and no file was made: 403 (the
+      → { ok: false, reason: 'upload_refused', status }   Google answered, and did not take the file: 403 (the
                                                           folder will not take it), 404 (the folder is gone
-                                                          or not visible to the app), 429, a 5xx, a 400
+                                                          or not visible to the app), 429, a 400. On a
+                                                          5xx it may have kept it all the same: the file
+                                                          job says so from the status (WO-5.4)
       → { ok: false, reason: 'not_signed_in' }            no token was handed in, or Google answered 401;
                                                           on a 401 `onTokenRefused` (the shell's auth.js
                                                           refused(), WO-2.2) is called first, so the

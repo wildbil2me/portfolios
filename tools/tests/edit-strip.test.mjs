@@ -84,6 +84,7 @@ check('every control the work order names is disabled while read-only', () => {
     delete: ['[data-class-delete]', '[data-class-delete-confirm]'],
     'new year': ['#yearCreateBtn', '[data-year-create]'],
     restore: ['[data-backup-file]', '[data-backup-confirm]'],
+    'filing (WO-5.4)': ['[data-file-send]'],
   };
   const list = WRITE_CONTROLS.split(',').map((s) => s.trim());
   for (const [what, selectors] of Object.entries(named)) {

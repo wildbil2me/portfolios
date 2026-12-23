@@ -815,6 +815,9 @@ button, input, select, textarea { font-family: inherit; }
 .file-send .pf-callout { margin-top: 8px; margin-bottom: 0; }
 .file-send .pf-confirm-actions { margin-top: 10px; }
 .file-send .pf-tab-status { margin-top: 8px; }
+/* The run's page totals (WO-5.4), in the result callout and in each interrupted run's: the review's sum line
+   again, in the callout's own size and colour, 600 with tabular figures (TYPE-04, TYPE-05). Text only. */
+.pf-callout .file-sum { font-weight: 600; font-variant-numeric: tabular-nums; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }

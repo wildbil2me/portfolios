@@ -301,7 +301,9 @@
            (CHIP-05), the line over the list, Confirm all ready, and one row per section, the held ones
            first, then the ready ones by class and name, each with its file name, its flags, its Confirm
            toggle when it is ready and a strip of its pages. Nothing on this screen is saved or sent:
-           Confirm is held in the page, as the Print screen's ticks are. WO-4.6: the arithmetic, first in
+           Confirm is held in the page, as the Print screen's ticks are; only File N confirmed sections saves
+           and sends (WO-5.4). Over the review, whether or not a scan is read, any run that was cut short
+           (fileInterrupted, drawn by file-send.js). WO-4.6: the arithmetic, first in
            the review and on every one, "64 pages ready + 6 unresolved = 70 scanned" (scanSum), recomputed
            on every paint; the tiles under it are pages too, in the sum's order. WO-4.8: each row's Split…,
            Assign… (on a held one) and Exclude, before Confirm; Split… turns the row's pages after its first
@@ -315,6 +317,9 @@
         </div>
         <p class="pf-tab-status scan-status" id="scanStatus" tabindex="-1"></p>
         <div class="pf-callout pf-callout-danger hidden" id="scanProblem"></div>
+        <!-- WO-5.4: one caution callout for each run left "filing" in the record: what it filed, and each
+             upload that may or may not have landed. -->
+        <div class="hidden" id="fileInterrupted"></div>
         <div class="scan-review hidden" id="scanReview">
           <p class="review-sum" id="scanSum"></p>
           <div class="pf-stats" id="scanStats"></div>
@@ -328,7 +333,7 @@
                only, under a caution callout saying it is a test (fileSendTest); on the live site the
                button stays, disabled, and that callout is a line saying why (BTN-03). The line under the
                button says what a tap does, then how far a run has got; the callout under it what was
-               filed and what was not, each section by name. The button is the panel's .primary only once
+               filed and what was not, each section by name, and the run's page totals (WO-5.4). The button is the panel's .primary only once
                every ready section is confirmed (BTN-04: Confirm all ready has it until then). -->
           <div class="file-send">
             <div class="pf-section-label" id="fileSendLabel">File to Drive</div>
@@ -340,7 +345,7 @@
             <div class="pf-callout hidden" id="fileSendResult"></div>
           </div>
         </div>
-        <p class="pf-note">Nothing on this screen is saved, and nothing is sent anywhere until you file: the scan is read on this computer, and what you confirm is kept on this page only. Next, not built yet: moving pages between sections in one step, undoing a change, and filing for real: for now filing runs only as a test.</p>
+        <p class="pf-note">Nothing on this screen is saved or sent anywhere until you file: the scan is read on this computer, and what you confirm is kept on this page only. Filing records each file it makes in this school year. The scan itself is not kept. Next, not built yet: moving pages between sections in one step, undoing a change, checking a filing that was cut short against Drive, and filing for real: for now filing runs only as a test.</p>
       </div>
     </div>
   </section>

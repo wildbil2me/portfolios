@@ -66,11 +66,11 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
 | 3 | Print cover sheets | ✅ DONE — 2026-12-21 | 10/10 `[██████████] 100%` |
 | 4 | Split & review a scan | ✅ DONE — 2026-12-23 | 10/10 `[██████████] 100%` |
-| 5 | File to Drive | 🔨 IN PROGRESS | 2/9 `[██░░░░░░░░] 22%` |
+| 5 | File to Drive | 🔨 IN PROGRESS | 3/9 `[███░░░░░░░] 33%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **59/94 `[██████░░░░] 63%`** |
+| | | **Overall** | **60/94 `[██████░░░░] 64%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -369,7 +369,7 @@ spent.
 - [ ] 🚩 **A refused upload fails loudly for that student**, names them, and offers "pick this folder"; the
       rest of the run continues (DESIGN.md § Direction, the caution).
 - [ ] Progress shown per file; a dropped connection mid-run resumes without re-uploading what landed.
-- [ ] 🚩 **Record each filing**: Drive file id, student, assignment, folder, file name, pages, run, date.
+- [x] 🚩 **Record each filing**: Drive file id, student, assignment, folder, file name, pages, run, date.
       The file id is the permanent handle: it survives the teacher renaming or moving the file.
       *(Phase 1 review, 2026-12-14: the core cannot yet wait for a write to land — `update()` only starts
       the store's 800 ms debounce — so a filing made just before the app is killed is lost and uploaded
@@ -377,6 +377,7 @@ spent.
       *(2026-12-15, Phase 2's decisions: a confirmed section whose student has no folder is held as
       unresolved with the reason `no_folder`, not attempted and refused: in review by WO-4.5, which adds the
       reason to data-model.md § Runs, and again at upload by WO-5.6. The awaitable write is WO-5.1.)*
+      *(2026-12-23: done by WO-5.4 on WO-5.1's awaited write. The date is the run's `at`.)*
 - [x] **Tag every upload** with Drive `appProperties` (`studentId`, `assignmentId`, `runId`), as Planbook tags
       its synced document with `appProperties.docId`. The files then describe themselves, in Drive.
 - [ ] **Rebuild and check the record from Drive**: list this app's own files by their tags — `drive.file`

@@ -60,12 +60,16 @@
     - A change that landed is never answered false by a later failure: each promise settles once, with
       the first write that decides it.
     - It also resolves false when no write is coming: a window that lost the lock or met a conflict,
-      and a document replaced under it (a reload). It never rejects, and never waits forever.
+      and a document replaced under it (a reload). A LOCK STOLEN WHILE A WRITE IS IN THE AIR settles
+      false at once, for that write's edits and any made during it (WO-5.4): the write may still land,
+      and false then errs on the side a caller can recover from. It never rejects, and never waits
+      forever.
     - IT DOES NOT HURRY THE WRITE. The change is scheduled like any other, and the promise settles when
       the debounced write lands (DEBOUNCE_MS after the last edit, MAX_WAIT_MS at most) or sooner when
       something flushes. So a core write nobody awaits (a print record) costs no extra write of the
       whole year document, and a burst of edits is still one save. A caller that awaits waits up to
-      DEBOUNCE_MS for that; whether filing wants it sooner is WO-5.4's to decide, not this store's.
+      DEBOUNCE_MS for that, unless it flushes. Filing does (WO-5.4, file-send.js recordStore()): it
+      awaits two saves a section, which the debounce would make a minute for a class of thirty.
 
   The shell's own update() is unchanged: it returns what `mutate` returned, and the screens ignore saves.
 
@@ -626,8 +630,10 @@ export function createStore(deps) {
     editing = false;
     stopped = true;
     notify();
-    /* No write will be made for what is waiting. A write already in the air settles its own. */
-    if (!saving) settleWaiting(false);
+    /* Whatever is waiting answers false NOW, a write in the air included (WO-5.4): it is not on disk yet,
+       the new editor's save may refuse it, and nothing this window does next can depend on it. Filing
+       awaits these, and must stop at once rather than when that write settles. */
+    settleWaiting(false);
     if (hadEdits) {
       onSaveState('conflict');
       log.error('store: another window took over editing, and the last change here was not saved.');
