@@ -18,6 +18,8 @@
      - REFUSALS: upload_refused goes on to the next section; not_signed_in, network and a thrown adapter
        stop the run, every confirmed section after it not_attempted; a section PDF that cannot be made is
        pdf_failed and nothing is uploaded for it.
+     - TAGGED (WO-5.3): every upload carries filed-tags.js's five, the run's id made once a run and the same on
+       every file; the longest legal ids stay inside Drive's 124 bytes a tag.
      - NOTHING WRITTEN: the store has read() only, and the year document is frozen and unchanged.
 
    Every name and id is made up. Run:  node tools/tests/file-job.test.mjs */
@@ -27,6 +29,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileSections, FILE_REFUSALS } from '../../app/core/logic/file-job.js';
 import { reviewOf, pageOf, rosterSnapshot, assignmentsOf } from '../../app/shell/file-review.js';
+import { filedTags } from '../../app/core/logic/filed-tags.js';
+import { newId } from '../../app/shell/ids.js';
 import { keepBoth } from '../../app/core/logic/review.js';
 import { reviewBackup, reviewScanPlan, SHORT, DUPLICATE } from '../make-review-scan.mjs';
 
@@ -84,6 +88,7 @@ function ctxFor(holder, adapter, made = []) {
     titleOf: (id) => { const a = assignmentsOf(holder.current).find((x) => x.id === id); return a ? a.title : null; },
     store: { read: () => (holder.current.portfolios ? clone(holder.current.portfolios) : null) },
     google: { uploadPdf: adapter.uploadPdf },
+    newId,
     sectionPdf: async (from, to) => { made.push([from, to]); return new TextEncoder().encode('%PDF- pages ' + from + '-' + to); },
   };
 }
@@ -209,6 +214,33 @@ await check('NAMED AS THE REVIEW SHOWED: a kept duplicate\'s second copy is file
   assert.ok(/ \(2\)\.pdf$/.test(names[1]) && !/\(\d\)/.test(names[0]));
 });
 
+await check('TAGGED: every upload carries the five tags, its own student, assignment and pages, and one run id for the run', async () => {
+  const doc = deepFreeze(reviewBackup());
+  const r = reviewed(doc, plan);
+  const adapter = fakeAdapter();
+  const asked = [];
+  const ctx = { ...ctxFor({ current: doc }, adapter), newId: (prefix) => { asked.push(prefix); return newId(prefix); } };
+  const out = await fileSections(confirmAll(r.sections), ctx);
+  assert.deepEqual(asked, ['rn'], 'made once');
+  assert.ok(/^rn_[0-9a-z]{10}$/.test(out.runId), out.runId);
+  const filed = out.sections.filter((a) => a.status === 'filed');
+  assert.deepEqual(adapter.calls.map((c) => c.appProperties), filed.map((a) => ({
+    pf: '1', studentId: a.studentId, assignmentId: a.assignmentId, runId: out.runId, pages: a.from + '-' + a.to,
+  })));
+  assert.equal(adapter.calls.length, 28);
+  const again = await fileSections(confirmAll(r.sections), ctx);
+  assert.notEqual(again.runId, out.runId, 'another run is another id');
+  const none = await fileSections(r.sections, ctx);
+  assert.ok(none.filed === 0 && /^rn_/.test(none.runId), 'a run that files nothing has one too, for WO-5.4 to record');
+});
+
+await check('TAGGED: the longest ids a code may carry (qr-spec.md § 1) stay inside Drive\'s 124 bytes for a key and its value; all strings', () => {
+  const tags = filedTags({ studentId: 'S'.repeat(24), assignmentId: 'A'.repeat(12), runId: newId('rn'), from: 1000, to: 1200 });
+  assert.deepEqual(Object.keys(tags), ['pf', 'studentId', 'assignmentId', 'runId', 'pages']);
+  for (const [k, v] of Object.entries(tags)) assert.ok(typeof v === 'string' && Buffer.byteLength(k + v) <= 124, k);
+  assert.equal(filedTags({ from: 7, to: 7 }).pages, '7-7');
+});
+
 await check('ONE AT A TIME, in page order', async () => {
   const doc = deepFreeze(reviewBackup());
   const r = reviewed(doc, plan);
@@ -287,6 +319,8 @@ await check('every why is a named refusal; the store is only read; a caller\'s b
   await assert.rejects(() => fileSections('no', ctx), TypeError);
   await assert.rejects(() => fileSections([], { ...ctx, google: {} }), TypeError);
   await assert.rejects(() => fileSections([{ from: 'x' }], ctx), TypeError);
+  await assert.rejects(() => fileSections([], { ...ctx, newId: undefined }), TypeError);
+  await assert.rejects(() => fileSections([], { ...ctx, newId: () => '' }), TypeError);
 });
 
 console.log(failures ? `\n${failures} failed` : '\nall passed');

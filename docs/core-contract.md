@@ -200,6 +200,15 @@ the core. It is shared, but it is not core, because it holds a token and talks t
   `ctx.google`, and the libraries as `ctx.sectionPdf(from, to)` (`core/pdf/section-pdf.js` bound by the
   shell), since `core/logic/` touches no library.
 
+  *As built (WO-5.3):* every upload carries five `appProperties`, `core/logic/filed-tags.js` `filedTags()`:
+  `pf: "1"`, `studentId`, `assignmentId`, `runId` and `pages` (`"7-12"`, the scan's range, inclusive). The run's
+  id is made once a run from `ctx.newId('rn')` (§ 2f) and is in `fileSections()`'s answer as `runId`.
+  `app/google/find-filed.js` `createFindFiledFiles({ token, fetch, onTokenRefused })` gives
+  `findFiledFiles({ studentId, runId })` → `{ ok: true, files: [{ id, name, parents, trashed, appProperties }] }`
+  or `{ ok: false, reason }` (`list_refused` with Google's `status`, `not_signed_in`, `network`). It searches by
+  `pf` alone, reads every page, and matches the student and the run in the page, never in the query; if any
+  page is refused the whole list is, so a missing file is never a page that failed.
+
 ### 2f · The clock and ids
 
 `now()` returns a local ISO timestamp with its offset (Planbook's `localStamp()` form, never a `Z`).

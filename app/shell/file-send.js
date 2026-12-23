@@ -8,9 +8,9 @@
 
   ── A TEST, ON LOCALHOST ONLY ──
 
-  Until each filing is recorded (WO-5.4) and every upload tagged (WO-5.3), a filed PDF is a file the app
-  does not know it filed: filing the same scan twice uploads every section twice, and nothing can find
-  them again. So filing is switched on only at http://localhost (filingAllowed()), the screen says it is
+  Until each filing is recorded (WO-5.4), the app does not know what it filed: filing the same scan twice
+  uploads every section twice. Every upload is tagged (WO-5.3), so the files can be found again
+  (google/find-filed.js), but no screen looks yet. So filing is switched on only at http://localhost (filingAllowed()), the screen says it is
   a test and asks for test folders set for made-up students, and on the live site the button is there,
   disabled, with the reason (BTN-03: a control that vanishes is one the teacher hunts for). The work
   order's Out of scope; phase-5-file-to-drive.md: "Until WO-5.4 lands, nothing uploads into a real
@@ -26,7 +26,8 @@
     3. The scan parsed once (core/pdf/section-pdf.js openScan()), then the core's fileSections(), handed
        the roster snapshot AS A FUNCTION (rosterSnapshot() of the year as it is when it is called, so
        each upload reads the student's folder at that moment: a folder changed after the review is the
-       one used), the assignment titles, the store (read only), the adapter, and each section's PDF.
+       one used), the assignment titles, the store (read only), the adapter, ids.js newId() for
+       the run's id, and each section's PDF. Every upload carries that id in its tags (WO-5.3).
     4. One answer per section: filed, or refused by name; said in a callout and aloud.
 
   A 401 drops the session (auth.js refused(), handed to the adapter as onTokenRefused), so the next tap
@@ -37,7 +38,7 @@
   not on edit-strip.js's WRITE_CONTROLS yet; WO-5.4, which makes filing a write, puts it there.
 
   NO STUDENT DATA IN ANY ADDRESS: the only address sent to is google/upload-pdf.js's constant UPLOAD_URL;
-  the file's name and folder go in the request body (tools/tests/addresses.test.mjs lists the call).
+  the file's name, folder and tags go in the request body (tools/tests/addresses.test.mjs lists the call).
 */
 
 import { fileSections } from '../core/logic/file-job.js';
@@ -46,11 +47,12 @@ import { createUploadPdf } from '../google/upload-pdf.js';
 import { accessToken, ensureToken, refused } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
 import { loadPdfLibs } from './libs.js';
+import { newId } from './ids.js';
 import { rosterSnapshot, assignmentsOf, rangeWords } from './file-review.js';
 
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
-/* Filing is switched on only here, until it is recorded and tagged (the header). Pure. */
+/* Filing is switched on only here, until it is recorded (the header). Pure. */
 export function filingAllowed(hostname) {
   return hostname === 'localhost';
 }
@@ -179,6 +181,7 @@ export function runFiling(store, scan, sections, deps = {}, onProgress) {
       store: readerOf(store),
       google: { uploadPdf },
       sectionPdf: (from, to) => sectionPdf(libs, opened, from, to),
+      newId: (prefix) => newId(prefix),
       onProgress,
     });
     return { ok: true, out };

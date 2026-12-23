@@ -143,8 +143,16 @@ const SINKS = [
   //              (parents) and any appProperties travel in the multipart BODY (request.js multipart()); the
   //              token only in the Authorization header. The check 'the filing upload' below holds the address
   //              to the constant, and tools/tests/upload-pdf.test.mjs reads every address a run sends.
+  // WO-5.3 added the list of the filed PDFs (google/find-filed.js findFiledFiles()), through the same request():
+  //   filed      GET  LIST_URL = DRIVE_API?q=<FILED_QUERY, the pf tag alone>&corpora=user&supportsAllDrives=true
+  //                   &includeItemsFromAllDrives=true&orderBy=createdTime&pageSize=1000&fields=<constant>
+  //              GET  LIST_URL&pageToken=<the cursor in Google's last answer>
+  //              A CONSTANT, but for the cursor: files.list is a GET and has no other place for it. It is opaque,
+  //              made by Google for a search that names only the pf tag, sent straight back to Google and
+  //              nowhere else, and is in no answer, message or log. The student and the run asked for are matched
+  //              in the page. tools/tests/google-queries.test.mjs proves none reaches any query built here.
   ['google/request.js', '(u, init) => fetch(u, init)',
-    "the page's fetch, wrapped so it keeps its `this`; request() is handed only the addresses listed in the comment above, each a constant Google API base, a Drive or Docs id of the teacher's Doc, its temporary copy, the snapshots folder or a snapshot in Google's own path (which the API requires, and which goes only to Google), and a query naming a tag (and, for find, the SHA-256 of the teacher's exported prompt); and WO-5.2's filing upload, the constant UPLOAD_URL and nothing else. No student's name or id, and no name of the teacher's (a copy's, folder's, snapshot's or filed PDF's name travels in the request body); the token goes only in the Authorization header"],
+    "the page's fetch, wrapped so it keeps its `this`; request() is handed only the addresses listed in the comment above, each a constant Google API base, a Drive or Docs id of the teacher's Doc, its temporary copy, the snapshots folder or a snapshot in Google's own path (which the API requires, and which goes only to Google), and a query naming a tag (and, for find, the SHA-256 of the teacher's exported prompt); WO-5.2's filing upload, the constant UPLOAD_URL and nothing else; and WO-5.3's list of the filed PDFs, the constant LIST_URL and Google's own page cursor. No student's name or id, and no name of the teacher's (a copy's, folder's, snapshot's or filed PDF's name travels in the request body); the token goes only in the Authorization header"],
   // WO-3.12: Open to print (shell/print-confirm.js openPdf())
   ['shell/print-confirm.js', "window.open(url, '_blank')",
     "Open to print: the class PDF in a new tab from its blob: address, made by URL.createObjectURL() from bytes already in the page. A blob: address is the page's origin and a random id, never sent to any server and never logged by the host; it carries no name, id or token, and no part of it is built from one. The PDF it shows holds the students' names, which is the point of printing, and never leaves this browser"],
@@ -216,6 +224,16 @@ check('the filing upload (google/upload-pdf.js): its one address is the constant
   assert.ok(/^send, t, 'POST', UPLOAD_URL, \{/.test(calls[0].trim()), 'its address is UPLOAD_URL, as it is: ' + calls[0]);
   assert.ok(/export const UPLOAD_URL = UPLOAD_API \+ '[^'+`$]*';/.test(src), 'UPLOAD_URL is UPLOAD_API and a literal, nothing else');
   assert.ok(/multipart\(uploadMeta\(/.test(src), 'the metadata (name, parents, appProperties) is the multipart body');
+});
+
+/* WO-5.3: the list of filed PDFs is listed. Its search is a constant naming the pf tag alone. */
+const { LIST_URL, FILED_QUERY } = await import('../../app/google/find-filed.js');
+check('the filed PDFs\' list (google/find-filed.js): its search is the constant pf tag, and only Google\'s page cursor is ever added', () => {
+  assert.equal(FILED_QUERY, "appProperties has { key='pf' and value='1' }");
+  assert.equal(new URL(LIST_URL).searchParams.get('q'), FILED_QUERY);
+  const src = code(readFileSync(join(APP, 'google', 'find-filed.js'), 'utf8'));
+  assert.equal([...src.matchAll(/\brequest\s*\(/g)].length, 1, 'one request() call');
+  assert.ok(src.includes("cursor ? LIST_URL + '&pageToken=' + enc(cursor) : LIST_URL)"), 'its address');
 });
 
 check('the sink grep sees what it is for (fixtures, not the repo)', () => {

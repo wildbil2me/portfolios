@@ -4328,3 +4328,71 @@ not match.
 **To re-run the Node checks** (any computer with Node): `node tools/test.mjs`, then `node
 tools/tests/file-job.test.mjs`, `file-send.test.mjs`, `upload-pdf.test.mjs` and `section-pdf.test.mjs` to
 see the checks by name. Pass: none prints `FAIL`.
+
+### WO-5.3 — Tag every upload
+
+- [x] A filed PDF shows the five properties (read back with `findFiledFiles()`).
+      *Evidence: 2026-12-23, the owner, in Chrome at http://localhost:5178/ (service worker v53), signed in to
+      Google, by the steps in TESTING.md § WO-5.3. `findFiledFiles()` in the console, on real Drive, gave one
+      row: `Unit 3-4 - Sample essay - Alder, Bram.pdf`, `trashed` false, `pf` 1, `studentId` RV02RA,
+      `assignmentId` a_review30, `runId` rn_9zfqpalgdz, `pages` 2-3. The PDF moved to the trash and the list
+      read again: the same row, `trashed` true.*
+      *Checked without real Drive, before: `tools/tests/file-send.test.mjs`,
+      "READ BACK FROM DRIVE": the whole tap run twice against the stand-in Drive, 56 PDFs, each read back by
+      `findFiledFiles()` with exactly `pf: "1"`, its `studentId`, `assignmentId`, its run's `runId` and
+      `pages`; one run's 28 and one student's 2 picked out. And in Playwright, 2026-12-23, at
+      http://localhost:5178/ (service worker v53), with a stand-in for Google's sign-in and Drive put in the
+      page: the review-30 year, `data/review-30-scan.pdf` dropped in, Alder, Bram, Rowan, Cleo and Hazel, Gwen
+      confirmed, **File 3 confirmed sections** tapped → "Filed 3 of 3 confirmed sections."; then the code in
+      step 5 below listed the three, with `pages` 2-3, 4-5 and 12-14, and one `runId`, `rn_rz8okc3glb`. No
+      console error, and nothing refused by the Content Security Policy.*
+- [x] Every Drive search names only app-wide tags (and, for snapshots, the prompt's SHA-256), and the
+      filed-PDF search names only `pf`; the test proves no student id, name or run id can reach a query
+      string.
+      *`tools/tests/google-queries.test.mjs` (new): READ, every address `app/google/`
+      sends to is read out of the source and held to a list, and each constant to its exact text, so a new or
+      changed one fails; RUN, every adapter function is run with a made-up student's name and id and a run id
+      given wherever it takes one, and no address sent (11 kinds of call, later pages included) holds any of
+      them. The verifier put a student id into the address in a scratch copy, and three test files
+      failed. **Reworded by the owner, 2026-12-23**: the line said every search holds only `pf`. The new search
+      names `pf` alone. The older ones name other app-wide tags: `pfTemp` (WO-3.9's sweep), `pfRole` (the
+      snapshots folder) and `pfRole` with `pfSha256` (WO-3.12, the fingerprint of the
+      blank prompt that CLAUDE.md allows). None can hold a student or a run. Also: reading a second page sends
+      Google's own `pageToken` back to it, in the address.*
+- [x] `node tools/test.mjs` passes, including `addresses.test.mjs`.
+      *Evidence: 2026-12-23, exit 0, 66 lines `ok` (the two new files among them), `all passed`; `ok
+      check-core.mjs: 23 file(s) under app/core/`; `ok    tools/tests/addresses.test.mjs`, which lists the new
+      list call and its page cursor. Conformance: `0 violations`, `PASS` (the mockup's one warning, as before).*
+
+**What else the tests hold.** `tools/tests/find-filed.test.mjs` (new): the filter is in the page (the address is
+the same whatever is asked); every page is read; a page refused, cut off, malformed, incomplete or repeated
+refuses the whole list, never part of one; a trashed file is listed as trashed; a 401 drops the session once.
+`file-job.test.mjs`, "TAGGED": 28 uploads, one run id, made once; the longest legal ids stay inside Google's
+124 bytes a tag.
+
+**At the desk (🙋), on the laptop in Chrome, about 5 minutes. A test folder and a made-up student only.**
+
+1. **Download a backup of your own year** (Settings → *Download backup*). In Drive, make one empty test
+   folder, shared with nobody.
+2. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs`, then `node tools/serve.mjs`. Open
+   http://localhost:5178/ in Chrome and reload once.
+3. Settings → restore `data/samples/portfolios-2024-2025-review-30-backup.json`, and sign in to Google. On the
+   Roster screen of *Sample Review Block*, set **Alder, Bram**'s folder to the test folder.
+4. **File a scan**: drop `data/review-30-scan.pdf`, confirm **Alder, Bram** only, and tap **File 1 confirmed
+   section**. Pass: "Filed 1 of 1 confirmed section."
+5. In the same tab, without reloading (the sign-in is kept only in the page), press F12, open **Console**,
+   paste this and press Enter. (Chrome may first ask you to type `allow pasting`.)
+
+   ```js
+   const { createFindFiledFiles } = await import('/google/find-filed.js');
+   const { accessToken } = await import('/shell/auth.js');
+   const out = await createFindFiledFiles({ token: accessToken })();
+   console.table(out.ok ? out.files.map((f) => ({ name: f.name, trashed: f.trashed, ...f.appProperties })) : [out]);
+   ```
+
+   Pass: one row, `Unit 3-4 - Sample essay - Alder, Bram.pdf`, `trashed` false, `pf` 1, `studentId` RV02RA,
+   `assignmentId` a_review30, `runId` starting `rn_`, `pages` 2-3. (The files WO-5.2's run made carry no tags,
+   so they are not listed.)
+6. In Drive, move that PDF to the trash, wait a few seconds, and in the console press the up arrow and Enter
+   to run it again. Pass: the same row with `trashed` true.
+7. Restore your own year from step 1's backup, and delete the test folder.

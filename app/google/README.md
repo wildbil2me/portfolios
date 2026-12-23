@@ -20,6 +20,13 @@ bytes, appProperties })`, one filed PDF into a student's folder, `{ ok: true, fi
 (`upload_refused`, `not_signed_in`, `network`). Its address is a constant; the name and folder go in the
 body, built by `request.js` `multipart()`, which `snapshots.js` uses too.
 
+WO-5.3 added `find-filed.js`: `createFindFiledFiles({ token, fetch, onTokenRefused })` →
+`findFiledFiles({ studentId, runId })`, every PDF the app filed, from Drive, with its tags, parents and
+`trashed` state, or a named refusal (`list_refused`, `not_signed_in`, `network`), never part of a list. **It
+searches by the app-wide `pf` tag only and matches the student and the run in the page**: a search's query
+is part of a web address. A new search here does the same; `tools/tests/google-queries.test.mjs` reads every
+request this folder builds.
+
 `export-tab.js` reads the stamper's `LETTER` from `core/pdf/stamp.js`, so there is one copy of the rule.
 The adapter may import the core, which is synced beside it. It never imports the shell.
 Both shells use the same files: this folder is synced into Planbook beside the core and never edited there.

@@ -2,7 +2,7 @@
   The File screen (WO-4.7): drop a scanned PDF, or choose it; every page is read, with the page being read
   said as it goes; then the review (file-review.js), where every section shows whose it is, what it will be
   called and what the app was unsure of, and each ready one is confirmed; then File N confirmed sections
-  (WO-5.2, file-send.js), on localhost only and said to be a test until filing is recorded and tagged.
+  (WO-5.2, file-send.js), on localhost only and said to be a test until filing is recorded (WO-5.4).
 
   ── READING ──
 

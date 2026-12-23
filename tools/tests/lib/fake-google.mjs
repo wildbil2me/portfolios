@@ -8,8 +8,11 @@
    made with the vendored pdf-lib, one page per tab left in the copy, on that tab's page size.
 
    files.list honours every `appProperties has { key=… and value=… }` clause of the query, the mimeType
-   and trashed=false clauses, orders by createdTime, and answers id, parents and size (WO-3.12's search
-   for a snapshot of the same bytes reads all three).
+   and trashed=false clauses, orders by createdTime, and answers only the file fields its `fields` names,
+   as Drive does (id, name, parents, size, trashed, appProperties), so a search that forgets to ask for one
+   does not get it. It pages (WO-5.3): at most `pageSize` files (100 when not said, or `listPage` when that is
+   smaller, as Drive may give fewer), then a nextPageToken when `fields` names it. A pageToken it did not
+   give is a 400.
 
    The Doc is data/samples/docs-tabs-nested.json, fictional. No real token: TOKEN, 'not-a-real-token'. */
 import { readFileSync } from 'node:fs';
@@ -71,14 +74,16 @@ async function readMultipart(body, contentType) {
 /*
   A stand-in for Drive and Docs. `files` by id: { id, name, mimeType, appProperties, parents, trashed,
   createdTime, doc (a Docs answer, for a Google Doc), bytes (for a PDF) }. `log` is every request.
-  `opts`: copyNewIds (the copy's tab ids differ from the original's), pagesPerTab, and `on`, a map from a
+  `opts`: copyNewIds (the copy's tab ids differ from the original's), pagesPerTab, listPage (the most files
+  one files.list answers), and `on`, a map from a
   step ('sweep', 'copy', 'tabs', 'trim', 'export', 'delete', 'folder', 'upload', 'get') to a function
   (req) => a reply, a thrown error, or undefined to answer normally. 'find' is WO-3.12's search for a
-  snapshot of the same bytes.
+  snapshot of the same bytes, 'filed' WO-5.3's list of the filed PDFs. `pageTokens` is every cursor given.
 */
 export function fakeGoogle(opts = {}) {
   const files = new Map();
   const log = [];
+  const pageTokens = [];
   let n = 0;
   let clock = 0;
   const add = (f) => { const id = f.id || `file${++n}`; files.set(id, { appProperties: {}, parents: [], trashed: false, createdTime: ++clock, ...f, id }); return id; };
@@ -118,7 +123,23 @@ export function fakeGoogle(opts = {}) {
         if (/mimeType='([^']+)'/.test(q)) hits = hits.filter((f) => f.mimeType === /mimeType='([^']+)'/.exec(q)[1]);
         if (/trashed=false/.test(q)) hits = hits.filter((f) => !f.trashed);
         hits.sort((a, b) => a.createdTime - b.createdTime);
-        return reply(200, { files: hits.map((f) => ({ id: f.id, parents: f.parents, ...(f.bytes ? { size: String(f.bytes.length) } : {}) })) });
+        const fields = u.searchParams.get('fields') || '';
+        const asked = (/files\(([^)]*)\)/.exec(fields) || ['', ''])[1].split(',');
+        const cursor = u.searchParams.get('pageToken');
+        const from = cursor === null ? 0 : (pageTokens.find((t) => t.token === cursor) || { at: -1 }).at;
+        if (from < 0) return reply(400, { error: { code: 400 } });
+        const to = from + Math.min(Number(u.searchParams.get('pageSize')) || 100, opts.listPage || Infinity);
+        const answer = { files: hits.slice(from, to).map((f) => {
+          const all = { id: f.id, name: f.name, parents: f.parents, trashed: f.trashed, appProperties: f.appProperties,
+            ...(f.bytes ? { size: String(f.bytes.length) } : {}) };
+          return Object.fromEntries(Object.entries(all).filter(([k]) => asked.includes(k)));
+        }) };
+        if (to < hits.length && /\bnextPageToken\b/.test(fields)) {
+          /* Opaque, and with characters an address must encode. */
+          pageTokens.push({ token: `~!!~cursor/+=${pageTokens.length + 1}`, at: to });
+          answer.nextPageToken = pageTokens.at(-1).token;
+        }
+        return reply(200, answer);
       }
       if (!id && method === 'POST') {
         const meta = JSON.parse(init.body);
@@ -165,9 +186,10 @@ export function fakeGoogle(opts = {}) {
     const q = u.searchParams.get('q') || '';
     if (q.includes('pfTemp')) return 'sweep';
     if (q.includes('pfSha256')) return 'find';
+    if (q.includes("key='pf'")) return 'filed';
     return 'folder';
   }
 
   const tagged = () => [...files.values()].filter((f) => f.appProperties.pfTemp === '1');
-  return { fetch, files, log, add, tagged };
+  return { fetch, files, log, add, tagged, pageTokens };
 }

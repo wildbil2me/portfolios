@@ -172,7 +172,7 @@ spike's upload call in `app/spike/folder-access.js`.
 
 ## WO-5.3 — Tag every upload
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-5.2
+**Ship** 1 · **Status** ✅ DONE — 2026-12-23 · **Size** S · **Depends on** WO-5.2
 **Closes roadmap** Phase 5 → "**Tag every upload** with Drive `appProperties` (`studentId`, `assignmentId`,
 `runId`), as Planbook tags its synced document with `appProperties.docId`. The files then describe
 themselves, in Drive."
@@ -192,10 +192,18 @@ be settled (WO-5.7), from Drive alone.
 - A test that every query string `app/google/` builds contains no student id, name or run id.
 
 **Acceptance**
-- [ ] A filed PDF shows the five properties (read back with `findFiledFiles()`).
-- [ ] Every Drive search's address holds only the `pf` tag; the test proves no student id, name or run id
-      can reach a query string.
-- [ ] `node tools/test.mjs` passes, including `addresses.test.mjs`.
+- [x] A filed PDF shows the five properties (read back with `findFiledFiles()`).
+      *Evidence: 2026-12-23, the owner, in Chrome at http://localhost:5178/ (service worker v53), signed in to
+      Google, by the steps in TESTING.md § WO-5.3. `findFiledFiles()` in the console, on real Drive, gave one
+      row: `Unit 3-4 - Sample essay - Alder, Bram.pdf`, `trashed` false, `pf` 1, `studentId` RV02RA,
+      `assignmentId` a_review30, `runId` rn_9zfqpalgdz, `pages` 2-3. The PDF moved to the trash and the list
+      read again: the same row, `trashed` true.*
+- [x] Every Drive search names only app-wide tags (and, for snapshots, the prompt's SHA-256), and the
+      filed-PDF search names only `pf`; the test proves no student id, name or run id can reach a query
+      string.
+      *(Reworded by the owner, 2026-12-23: it said every search holds only `pf`, which the earlier searches,
+      `pfTemp`, `pfRole` and `pfSha256`, already did not.)*
+- [x] `node tools/test.mjs` passes, including `addresses.test.mjs`.
 
 **Traps**
 - **`files.list?q=…studentId…`** is the natural query and it puts a student id in an address. Search by

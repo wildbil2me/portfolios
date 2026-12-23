@@ -50,11 +50,13 @@ commit a real scan or a filled roster. Develop against the fictional sample in
 **No student data in any web address** (WO-1.5): **no name, id or token in a path, query string or
 fragment.** The host logs addresses, and the site sends Cloudflare its failed-request reports, which
 include them. Ids travel in request bodies, headers or the store; the Google token only in the
-`Authorization` header. An address may carry only two things, and only in a call to Google's own API, so
+`Authorization` header. An address may carry only three things, and only in a call to Google's own API, so
 they go only to Google: a Google resource id (a Drive file or folder id) in the path, which has no other
-form; and the SHA-256 of the teacher's own exported prompt, in a Drive search's query string, used to find a
+form; the SHA-256 of the teacher's own exported prompt, in a Drive search's query string, used to find a
 snapshot already kept (WO-3.12, `app/google/snapshots.js`). It is a fingerprint of a blank prompt with no
-student on it; never a student's name or the record's student id. `Referrer-Policy: strict-origin` sends other sites only our
+student on it; never a student's name or the record's student id. The third is the page cursor Google
+itself issued (`pageToken`), sent back only to Google to read the next page of a list (WO-5.3,
+`app/google/find-filed.js`). `Referrer-Policy: strict-origin` sends other sites only our
 origin, never a path, query string or fragment. `tools/tests/addresses.test.mjs` lists every place in `app/` that sends or
 navigates to an address, with why it carries none; a new one fails the tests until it is read and listed.
 

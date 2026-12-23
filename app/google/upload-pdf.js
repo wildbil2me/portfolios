@@ -35,7 +35,8 @@
   files.create, never an update, so nothing is overwritten (WO-5.5).
 
   `appProperties` are handed in by the caller and written as given (string values only, as Drive takes
-  them); WO-5.3 decides what every filed PDF carries. None is sent when none is given.
+  them). The file job hands the five every filed PDF carries (core/logic/filed-tags.js, WO-5.3), and
+  find-filed.js finds the files by the first. None is sent when none is given.
 
   Imports request.js and nothing else: no shell, no core (app/google/README.md).
 */

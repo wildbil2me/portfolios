@@ -11,6 +11,7 @@
 
      - EACH CONFIRMED SECTION LANDS AS ONE PDF IN ITS STUDENT'S FOLDER, named as its row, holding exactly
        its pages (read back by width); held and unconfirmed sections send nothing.
+     - READ BACK FROM DRIVE (WO-5.3) with google/find-filed.js: each filed PDF shows its five tags.
      - A FOLDER CHANGED AFTER THE REVIEW, before the tap: the file goes to the new folder.
      - THE BUTTON: 'File 28 confirmed sections', the panel's .primary only once every ready section is
        confirmed (BTN-04); on the live site disabled, saying why, and a tap sends nothing.
@@ -23,6 +24,7 @@
 import assert from 'node:assert/strict';
 import { loadVendored } from './lib/vendored.mjs';
 import { fakeGoogle, reply, TOKEN } from './lib/fake-google.mjs';
+import { createFindFiledFiles } from '../../app/google/find-filed.js';
 import { reviewBackup, reviewScanPlan } from '../make-review-scan.mjs';
 
 let failures = 0;
@@ -181,6 +183,29 @@ await check('EACH CONFIRMED SECTION LANDS AS ONE PDF IN ITS STUDENT\'S FOLDER, n
   assert.ok(els.fileSendResult.textContent.includes('Filed 27 of 27 confirmed sections.'));
   assert.ok(els.fileSendResult.textContent.includes('Not filed, as the review left them: '), 'the held and unconfirmed, by range');
   assert.equal(JSON.stringify(year), before, 'the year document is never written');
+});
+
+await check('READ BACK FROM DRIVE: findFiledFiles() lists every PDF the tap filed, each with its five tags, and one student\'s or one run\'s alone', async () => {
+  const year = reviewBackup();
+  const g = driveFor(year, [], { listPage: 10 });
+  const runs = [];
+  for (let k = 0; k < 2; k++) {
+    const { store } = storeOver(year);
+    await readAndConfirm(store);
+    runs.push((await file.fileConfirmed(store, { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN })).out);
+  }
+  const findFiledFiles = createFindFiledFiles({ token: TOKEN, fetch: g.fetch });
+  const all = await findFiledFiles();
+  const filed = runs.flatMap((out) => out.sections.filter((a) => a.status === 'filed').map((a) => ({
+    id: a.fileId, name: a.name, parents: [a.folderId], trashed: false,
+    appProperties: { pf: '1', studentId: a.studentId, assignmentId: a.assignmentId, runId: out.runId, pages: a.from + '-' + a.to },
+  })));
+  assert.equal(filed.length, 56);
+  assert.deepEqual(all.files, filed);
+  assert.notEqual(runs[0].runId, runs[1].runId);
+  assert.deepEqual((await findFiledFiles({ runId: runs[1].runId })).files, filed.slice(28));
+  const one = filed[3].appProperties.studentId;
+  assert.deepEqual((await findFiledFiles({ studentId: one })).files, [filed[3], filed[31]]);
 });
 
 await check('ONCE FILED, NOT AGAIN from the same scan: the button is disabled and says why, and a tap sends nothing', async () => {

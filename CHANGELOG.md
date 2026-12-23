@@ -9,6 +9,16 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: every filed PDF is tagged — 2026-12-23
+
+- WO-5.3: each upload carries Drive `appProperties`: `pf: "1"`, `studentId`, `assignmentId`, `runId` (one
+  `rn_…` id per run, made by `fileSections()` and returned) and `pages` (`"7-12"`), from
+  `core/logic/filed-tags.js`. `google/find-filed.js` `findFiledFiles({ studentId, runId })` lists them back
+  with their parents and trashed state. It searches by `pf` alone, reads every page, and matches the
+  student and run in the page, so neither is ever in an address; a list that cannot be read whole is
+  refused. No screen uses it yet (WO-5.7). New `tools/tests/google-queries.test.mjs` holds every address
+  `app/google/` builds. Filing stays a test on localhost until WO-5.4. Service worker cache v53.
+
 ### File a scan: file confirmed sections to Drive, as a test on localhost — 2026-12-23
 - **File N confirmed sections** on the review (WO-5.2): each confirmed section becomes its own PDF (its pages
   copied out of the scan with pdf-lib, `core/pdf/section-pdf.js`) and is uploaded, one at a time, into the

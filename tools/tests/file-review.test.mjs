@@ -992,9 +992,9 @@ await check('file.js and file-review.js write nothing and send nothing themselve
   assert.deepEqual([...code(read('shell/file.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
     ['../core/logic/review.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-review.js', './file-send.js', './libs.js', './live-region.js']);
   /* The one file that sends: the token (auth.js), the upload (google/upload-pdf.js), the file job and the
-     section PDF (the core), and nothing else from Google: no picker, no export, no snapshots. */
+     section PDF (the core), the run's id (ids.js, WO-5.3), and nothing else from Google: no picker, no export, no snapshots. */
   assert.deepEqual([...code(read('shell/file-send.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/file-job.js', '../core/pdf/section-pdf.js', '../google/upload-pdf.js', './auth.js', './file-review.js', './google-config.js', './libs.js']);
+    ['../core/logic/file-job.js', '../core/pdf/section-pdf.js', '../google/upload-pdf.js', './auth.js', './file-review.js', './google-config.js', './ids.js', './libs.js']);
   assert.ok(!/\.update\s*\(|\bfetch\s*\(|indexedDB|localStorage|sessionStorage|\.(?:src|href)\s*=|innerHTML/.test(code(read('shell/file-send.js'))), 'file-send.js writes nothing and builds no address itself');
   assert.deepEqual([...code(read('shell/file-review.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
     ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/review.js', '../core/logic/split.js', '../core/logic/tally.js']);

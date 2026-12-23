@@ -1,7 +1,7 @@
 /*
   One request to a Google API, answered as a value (WO-3.9). The adapter's export (export-tab.js), its
-  snapshot store (snapshots.js) and its upload of a filed PDF (upload-pdf.js, WO-5.2) send every call
-  through here, so the token's one place (the Authorization header) and the meaning of each status are
+  snapshot store (snapshots.js), its upload of a filed PDF (upload-pdf.js, WO-5.2) and its list of the filed
+  ones (find-filed.js, WO-5.3) send every call through here, so the token's one place (the Authorization header) and the meaning of each status are
   written once. multipart() below builds the one upload body both uploads send.
 
     request(send, token, method, url, { body, headers, as })

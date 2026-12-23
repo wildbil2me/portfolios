@@ -23,7 +23,9 @@
                titleOf     (assignmentId) → the assignment's title, or null (§ 2b)
                store       the record store (§ 2c). Only read() is called, for the block's `filings`,
                            which number a resubmission (2) or (3). NOTHING IS WRITTEN: the run and
-                           filing records are WO-5.4's, the tags WO-5.3's
+                           filing records are WO-5.4's
+               newId       (prefix) → a new id (§ 2f). Called ONCE a run, newId('rn'), before anything is
+                           tried: the run's id, on every file it uploads and in its answer
                google      the adapter (§ 2e): { uploadPdf({ folderId, name, bytes, appProperties }) },
                            answering { ok: true, fileId } or { ok: false, reason, status? }
                sectionPdf  (from, to) → Promise<Uint8Array>: the section's own PDF. THE LIBRARIES REACH
@@ -32,7 +34,9 @@
                            scan, and hands in the function
                onProgress  optional, ({ n, of, from, to }) before each upload: the n-th upload of `of`
 
-    → { sections: [ … one per section handed in, in the same order … ], filed, refused, stopped }
+    → { runId, sections: [ … one per section handed in, in the same order … ], filed, refused, stopped }
+
+      runId     this run's id, `rn_…`: the one its files are tagged with. WO-5.4 records the run under it
 
       filed     { status: 'filed', from, to, pages: [from, to], studentId, assignmentId, folderId,
                   fileId, name }
@@ -61,6 +65,11 @@
   is one line and not thirty. Pausing, signing in and going on is WO-5.6; retries and resume are WO-5.6
   and WO-5.8.
 
+  ── EVERY UPLOAD IS TAGGED ── (WO-5.3)
+
+  With filed-tags.js filedTags(): the app-wide `pf`, the student, the assignment, the run and the section's
+  pages, as Drive `appProperties`, which the adapter sends in the request body.
+
   ── ONE AT A TIME ── (the work order's trap)
 
   Each upload is awaited before the next starts. Thirty uploads of a few hundred KB each is not slow, and
@@ -71,6 +80,10 @@
 */
 
 import { fileName, suffixesFor } from './naming.js';
+import { filedTags } from './filed-tags.js';
+
+/* data-model.md § Conventions: a run's ids are `rn_…`. */
+export const RUN_ID_PREFIX = 'rn';
 
 export const FILE_REFUSALS = Object.freeze(['unresolved', 'not_confirmed', 'unknown_student', 'unknown_assignment',
   'no_folder', 'pdf_failed', 'upload_refused', 'not_signed_in', 'network', 'upload_error', 'not_attempted']);
@@ -107,6 +120,7 @@ export async function fileSections(sections, ctx) {
   }
   if (typeof ctx.sectionPdf !== 'function') throw new TypeError('fileSections: ctx.sectionPdf makes a section\'s PDF');
   if (typeof ctx.titleOf !== 'function') throw new TypeError('fileSections: ctx.titleOf is the assignment lookup (§ 2b)');
+  if (typeof ctx.newId !== 'function') throw new TypeError('fileSections: ctx.newId makes the run\'s id (§ 2f)');
   sections.forEach((s, i) => {
     if (!isObject(s) || !Number.isInteger(s.from) || !Number.isInteger(s.to)) throw new TypeError(`fileSections: section ${i + 1} has no page range`);
   });
@@ -114,6 +128,9 @@ export async function fileSections(sections, ctx) {
   /* Only a section the review judged ready, with a code, and the teacher confirmed, is filed. */
   const willFile = (s) => s.status === 'ready' && s.confirmed === true && isObject(s.code) && s.excluded !== true;
   const of = sections.filter(willFile).length;
+
+  const runId = ctx.newId(RUN_ID_PREFIX);
+  if (typeof runId !== 'string' || !runId) throw new TypeError('fileSections: ctx.newId gave no id');
 
   const answers = [];
   let stopped = '';
@@ -157,7 +174,9 @@ export async function fileSections(sections, ctx) {
     if (typeof ctx.onProgress === 'function') ctx.onProgress({ n, of, from: s.from, to: s.to });
     let up;
     try {
-      up = await ctx.google.uploadPdf({ folderId, name, bytes });
+      up = await ctx.google.uploadPdf({
+        folderId, name, bytes, appProperties: filedTags({ studentId, assignmentId, runId, from: s.from, to: s.to }),
+      });
     } catch {
       up = { ok: false, reason: 'upload_error' };
     }
@@ -173,5 +192,5 @@ export async function fileSections(sections, ctx) {
   }
 
   const filed = answers.filter((a) => a.status === 'filed').length;
-  return { sections: answers, filed, refused: answers.length - filed, stopped };
+  return { runId, sections: answers, filed, refused: answers.length - filed, stopped };
 }
