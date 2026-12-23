@@ -52,7 +52,7 @@ await check('AN UPLOADED FILE IS READ BACK with its five tags, name, parents and
   const up = await createUploadPdf({ token: TOKEN, fetch: g.fetch })({ folderId: FOLDER, name: 'Sample essay - Willow, Ada.pdf', bytes: BYTES, appProperties: tags });
   const out = await finder(g)();
   assert.deepEqual(out, { ok: true, files: [{
-    id: up.fileId, name: 'Sample essay - Willow, Ada.pdf', parents: [FOLDER], trashed: false,
+    id: up.fileId, name: 'Sample essay - Willow, Ada.pdf', parents: [FOLDER], trashed: false, createdTime: g.createdOf(up.fileId),
     appProperties: { pf: '1', studentId: 'RV07QZ', assignmentId: 'a_sample0001', runId: RUN_A, pages: '7-7' },
   }] });
 });

@@ -4599,3 +4599,81 @@ the owner's call.
 
 *What Google returned:* on Birch, Dov's row in step 6, **403 `insufficientParentPermissions`** (2026-12-23). After the app's
 access is removed: not known, deferred.
+
+### WO-5.7 — Rebuild and check the record from Drive
+
+**You have 1 thing to run:** the check on your real Drive, about 15 minutes ("At the desk", below). No Acceptance line waits on
+it; it shows what a stand-in cannot, that Google's own list says what the app expects.
+
+*In Playwright below means: 2026-12-23, http://localhost:5178/ (the v57 files), Google stood in by a script in the page
+(uploads, sign-in and the list), the fictional review-30 year, `data/review-30-scan.pdf` really read, and IndexedDB read
+before and after each step. The page's clock was put six minutes on where the five-minute wait is meant. No real
+account was used. Node: `tools/tests/reconcile-drive.test.mjs` (the rules) and the "WO-5.7:" checks of
+`file-send.test.mjs` (the screen, on the real store).*
+
+- [x] An interrupted run's open upload that landed becomes a filing after the check; one that did not is
+      closed and its section can be filed again.
+      *In Playwright: a run closed during its 5th upload, with two uploads open, one whose file was in Drive (pages 6–7, Birch,
+      Dov) and one whose was not (10–11, Linden, Finn). On the next load the callout offered the check, and nothing was asked
+      of Google until the tap. After **Record 2 changes**: 6–7 a filing, 10–11 out of `open` and in `unresolved` as
+      `not_uploaded`, "8 pages filed + 52 not filed = 60 scanned". The scan chosen again, 10–11 alone filed, under the same
+      name. With the scan still on the screen (two 503s): "May be filed" became ✓ Filed for one and ready to confirm
+      for the other, the run ended at 55 + 5 = 60, and the second was filed. Node: "AN INTERRUPTED RUN…", "CUT
+      SHORT, AND IT LANDED…", "…IT DID NOT LAND…", "WITH THE SCAN STILL ON SCREEN…".*
+- [x] With the record's filings removed (a restored older backup), the check proposes every tagged file as a
+      filing, and confirming restores them.
+      *In Playwright: filings and runs emptied, 27 files in Drive, all 27 offered by student and name, 0 filings on disk
+      until **Record 27 changes**; then 27, each with the file id, name, pages, student and folder it had before. Three
+      runs as "restored", dated from Drive. A check after that had nothing to add. Another year's file was shown and
+      left alone. Node: "A RECORD LOST…" (both files).*
+- [x] A filed file trashed in Drive is named as gone, and nothing in the record is deleted.
+      *In Playwright: one file in the trash, one deleted for good: "in Drive's trash" and "no longer listed", no button
+      to record anything, the record the same byte for byte. Node: "GONE…" (both files); put back, it is no longer gone.*
+- [x] The check's only Drive search is by the `pf` tag (WO-5.3's test covers it).
+      *In Playwright the check sent one address, `files.list` with `appProperties has { key='pf' and value='1' }`. It now asks for
+      `createdTime` too. `google-queries.test.mjs` holds the whole address and `addresses.test.mjs` the call.*
+- [x] `node tools/test.mjs` passes.
+      *2026-12-23: every line ok, "all passed", exit 0. The first full run failed one check, folder-change (a list of the core files that may name `folderId`); `reconcile-drive.js` was read and listed there with its reason, and the suite was run again. Conformance: 0 violations, 1 warning, in mockups/interface.html, which this work order did not touch.*
+
+**What was tried and changed nothing** (Playwright, the record compared before and after): the sign-in window closed, and
+blocked; no network; Google answering 500; an empty list, as from another account (it says so, and calls nothing gone);
+an upload a few seconds old and not listed ("Check again in five minutes"); **Leave the record as it is**.
+While filing, the button is off and says why. In Node only: a 401, anything recorded between the list and the confirmation, a
+read-only window, a paused run, a run settled from another window while it was paused.
+
+**An upload stamped in the future waits** (the clock was set back after it started). Node: "AN UPLOAD STAMPED IN THE FUTURE":
+not listed, it is never offered as not uploaded until the clock is five minutes past its stamp; listed, it is offered as filed.
+On the screen ("CUT SHORT, AND IT DID NOT LAND", `file-send.test.mjs`): it says the start time is ahead of this computer's
+clock, and there is nothing to record. In Playwright, 2026-12-23, at 390 px, the check drawn from a made-up record and list
+in the page (nothing stored): stamped 12:10 and checked at 12:01, those words and no Record button; at 12:15, offered as not
+uploaded; listed, offered as filed.
+
+**A number already used stays used.** Node: "AN UPLOAD CLOSED AS NOT UPLOADED after a later file was numbered past it"
+and "ONLY SOME FILINGS RESTORED": the next is `(4)`, in the row and in the file's own name.
+
+**At 390 px and 1024 px:** no sideways scroll at 390; with the touch rules applied by script, each of the check's buttons is
+44px high.
+
+**At the desk (🙋), on the laptop in Chrome, about 15 minutes. Test folders and made-up students only.**
+
+1. **Download a backup of your own year first** (Settings → *Download backup*).
+2. In Google Drive make two empty test folders, *Test portfolio 1* and *2*, shared with nobody.
+3. In `c:\dev\portfolios`: `node tools/make-review-scan.mjs`, then `node tools/serve.mjs`. Open http://localhost:5178/ and
+   reload once, so the service worker moves to v57.
+4. Settings → restore `data/samples/portfolios-2024-2025-review-30-backup.json`, and sign in to Google. On the Roster screen
+   of *Sample Review Block* set **Alder, Bram** to *Test portfolio 1* and **Rowan, Cleo** to *Test portfolio 2*.
+5. **File a scan**: `data/review-30-scan.pdf`. Confirm only **Alder, Bram** and **Rowan, Cleo**, and file them.
+6. At the foot of the screen tap **Check against Drive**. Pass: the record and Drive agree. PDFs from earlier tests may be
+   listed as not on the record: read them, and **do not** record them. If one of the two just filed is "no longer listed",
+   write down the time and check again each minute: how long Google takes is worth knowing.
+7. **An upload with no answer.** Press F12 → **Network** → set *No throttling* to *Offline*. Confirm **Birch, Dov** and file.
+   His row says "May be filed". Set the menu back to *No throttling*. Check at once: his upload cannot be settled yet.
+   Six minutes later, check again. Pass: it is offered as not uploaded.
+8. **Gone.** In Drive move Alder's PDF to the trash; delete Rowan's and then delete it from the trash too, for good.
+   Check again. Pass: Alder's is "in Drive's trash", Rowan's "no longer listed". Put Alder's back from the trash.
+9. **The record rebuilt.** Settings → restore the same fictional backup as in step 4, which has no filings. Check. Pass:
+   Alder's PDF is offered. Tap the **Record** button, and check once more. Pass: it is not offered again. (Older test files offered with
+   it are of the same fictional year, so recording them here does no harm.)
+10. Restore your own year from step 1's backup. Delete the test folders and `data/review-30-scan.pdf`.
+
+*What Google did:* step 6, how soon both were listed: … Step 7: … Step 8: … Step 9: …

@@ -826,6 +826,11 @@ button, input, select, textarea { font-family: inherit; }
 .review-row .row-actions { max-width: 100%; }
 .review-row .review-notice { flex: 1 1 100%; }
 .file-send .pf-callout-actions { margin-top: 8px; }
+/* Check against Drive (WO-5.7) is a second .file-send block, at the foot of the screen: its label, an outline
+   .class-action-btn, its line and its callout, each list in it under a .file-sum line. The same outline button is in the
+   callout of a run cut short. No new kind of control. */
+.pf-callout-list + .file-sum { margin-top: 10px; }
+.file-body .file-send + .pf-note { margin-top: 16px; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -921,7 +926,7 @@ button, input, select, textarea { font-family: inherit; }
   /* WO-4.9: a mixed scan's headings add no control; their counts are read at 13px, as the rows' lines are. */
   .review-group-head .review-group-count { font-size: 13px; }
   /* WO-5.6: Pick this folder…, File again, Sign in and go on, Try again, Stop filing and File all … again are every
-     one a .class-action-btn, 44px above. */
+     one a .class-action-btn, 44px above. WO-5.7: so are Check against Drive, Record N changes and Leave the record as it is. */
   /* WO-4.6: the arithmetic adds no control; its line is 14px already, above the 13px the touch pass reads
      the lines around it at. */
 }

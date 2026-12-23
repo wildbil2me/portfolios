@@ -347,7 +347,18 @@
             <div class="pf-callout hidden" id="fileSendResult"></div>
           </div>
         </div>
-        <p class="pf-note">Nothing on this screen is saved or sent anywhere until you file: the scan is read on this computer, and what you confirm is kept on this page only. Filing records each file it makes in this school year. The scan itself is not kept. Next, not built yet: moving pages between sections in one step, undoing a change, checking a filing that was cut short against Drive, and filing for real: for now filing runs only as a test.</p>
+        <!-- WO-5.7: Check against Drive, drawn by shell/file-check.js paintCheck(), scan or no scan: the line says what
+             it does or why it cannot, and the callout what the record and Drive disagree about, with the buttons that
+             record it or leave it. A run cut short (fileInterrupted) has the same button in its callout. -->
+        <div class="file-send" id="driveCheck">
+          <div class="pf-section-label">Check against Drive</div>
+          <div class="pf-confirm-actions">
+            <button class="class-action-btn" type="button" id="driveCheckBtn" data-drive-check disabled>Check against Drive</button>
+          </div>
+          <p class="pf-tab-status" id="driveCheckStatus" tabindex="-1"></p>
+          <div class="pf-callout hidden" id="driveCheckResult"></div>
+        </div>
+        <p class="pf-note">Nothing on this screen is saved or sent anywhere until you file: the scan is read on this computer, and what you confirm is kept on this page only. Filing records each file it makes in this school year. The scan itself is not kept. Next, not built yet: moving pages between sections in one step, undoing a change, and filing for real: for now filing runs only as a test.</p>
       </div>
     </div>
   </section>

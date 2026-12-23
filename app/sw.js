@@ -132,8 +132,10 @@
    and a filing that pauses (core/logic/file-job.js, run-record.js, shell/file.js, file-review.js,
    file-send.js, shell/shell.js, shell/roster.js, shell/edit-strip.js, index.html, shell.css), with
    google/reach.js, the question Try again asks first, and Google's word for a refusal (google/request.js,
-   upload-pdf.js). */
-const CACHE = 'portfolios-shell-v56';
+   upload-pdf.js). v57 (WO-5.7): the record checked against Drive, core/logic/reconcile-drive.js and
+   shell/file-check.js (core/logic/run-record.js, file-job.js, naming.js, after-filing.js, google/find-filed.js,
+   shell/file.js, file-send.js, file-review.js, edit-strip.js, shell.js, index.html, shell.css). */
+const CACHE = 'portfolios-shell-v57';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -205,6 +207,7 @@ const SHELL = [
   './shell/file.js',
   './shell/file-review.js',
   './shell/file-send.js',
+  './shell/file-check.js',
   './google/list-tabs.js',
   './google/request.js',
   './google/export-tab.js',
@@ -231,6 +234,7 @@ const SHELL = [
   './core/logic/run-record.js',
   './core/logic/filed-tags.js',
   './core/logic/after-filing.js',
+  './core/logic/reconcile-drive.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',

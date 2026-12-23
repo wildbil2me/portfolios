@@ -2,15 +2,15 @@
   File N confirmed sections (WO-5.2): the review's last step. Each confirmed section becomes its own PDF
   and goes into the folder its student has NOW, one at a time, under a name numbered from the record as it is
   uploaded (WO-5.5), and each is recorded as it lands (WO-5.4). THE ONE
-  FILE ON THE FILE SCREEN THAT SENDS ANYTHING: file.js and file-review.js read and review in the page and
-  send nothing; this file asks for a token, reads the scan's bytes again, and hands the core's file job
+  FILE ON THE FILE SCREEN THAT UPLOADS ANYTHING: file.js and file-review.js read and review in the page and
+  send nothing, and file-check.js (WO-5.7) only asks Google for a list; this file asks for a token, reads the scan's bytes again, and hands the core's file job
   (core/logic/file-job.js) the adapter's upload (google/upload-pdf.js). tools/tests/file-review.test.mjs
-  holds that file.js reaches Google only through here.
+  holds that file.js reaches Google only through these two.
 
   ── A TEST, ON LOCALHOST ONLY ──
 
-  Every filing is tagged (WO-5.3) and recorded (WO-5.4) now, but a run cut short cannot be checked against
-  Drive yet (WO-5.7), and switching filing on is the owner's call. So it is on only at http://localhost
+  Every filing is tagged (WO-5.3) and recorded (WO-5.4), and a run cut short can be checked against Drive
+  (WO-5.7, file-check.js); switching filing on is the owner's call (WO-5.11). So it is on only at http://localhost
   (filingAllowed(), the one place that decides), the screen says it is a test and asks for test folders set
   for made-up students, and on the live site the button is there, disabled, with the reason (BTN-03: a
   control that vanishes is one the teacher hunts for).
@@ -63,7 +63,8 @@
     - canRecord() is false once another window edits, or the year open is not the one the tap was made in:
       the run then stops before its next write or upload, and never writes into another year.
   A RUN LEFT "filing" is shown over the review, scan or no scan (paintInterrupted()): what it filed, and
-  each upload that may or may not have landed. It is shown, not settled: WO-5.7 asks Drive. Only the
+  each upload that may or may not have landed, with Check against Drive in it when there is one (WO-5.7,
+  file-check.js): offered, never run without a tap. Only the
   editing window shows it, since in a read-only one the run may be going on in the other.
 
   NO STUDENT DATA IN ANY ADDRESS: the only address sent to is google/upload-pdf.js's constant UPLOAD_URL;
@@ -104,7 +105,7 @@ export function sendWords(n) {
 
 /* The test callout's words (localhost), and the line in its place on the live site. */
 export const TEST_WORDS = 'Test only. Filing uploads each confirmed section to its student’s Drive folder and '
-  + 'records it in this school year. If filing is cut short, Portfolios cannot check yet which file landed. '
+  + 'records it in this school year. If filing is cut short, Check against Drive finds out which files landed. '
   + 'Use test folders set for made-up students, never a real student’s folder.';
 export const OFF_WORDS = 'Filing to Drive is not switched on here yet: it is being tested. Confirming '
   + 'sections now changes nothing in Drive.';
@@ -261,7 +262,7 @@ export function interruptedWords(item, doc) {
     lines: open.map((e) => pagesWords(e.pages) + ' (' + who(e.studentId) + '): the upload had started, so the file may or may not be in the folder.')
       .concat(filings.map((f) => who(f.studentId) + ': ' + f.name))
       .concat(item.others.map((f) => who(f.studentId) + ': ' + f.name + ', filed separately from the same scan')),
-    after: (open.length ? 'Portfolios cannot check Drive for this yet, so look in the folder first. ' : '')
+    after: (open.length ? 'Check against Drive finds out what landed: do that first. ' : '')
       + 'To file the rest, choose the scan again and confirm only the sections not listed here: every section you confirm is uploaded, even one filed already.',
   };
 }
@@ -358,7 +359,7 @@ export function runFiling(store, scan, sections, deps = {}, onProgress, onRun, o
 }
 
 /* What each adapter call is made with: the token read as it is sent, and a 401 dropping the session. */
-function googleOpts(deps) {
+export function googleOpts(deps) {
   return {
     token: typeof deps.token === 'string' ? deps.token : () => accessToken(),
     fetch: deps.fetch,
@@ -498,8 +499,9 @@ function calloutBody(box, words) {
   The runs left "filing" in the open year's record, one caution callout each, into the element `id`; hidden
   when there is none, and in a read-only window (the header). `shown` is the ids of the runs of the scan this page
   is reviewing, a Set: the one going on or paused, and any whose sections its rows show. Those are not said twice.
+  `checkBtn()` makes the Check against Drive button (WO-5.7) for one with an upload nobody can answer for.
 */
-export function paintInterrupted(id, store, shown = new Set()) {
+export function paintInterrupted(id, store, shown = new Set(), checkBtn = null) {
   const box = document.getElementById(id);
   if (!box) return;
   const doc = store.getDoc();
@@ -511,6 +513,11 @@ export function paintInterrupted(id, store, shown = new Set()) {
     const one = el('div', 'pf-callout pf-callout-caution');
     one.append(glyph('⚠'), el('p', 'pf-callout-head', words.head));
     calloutBody(one, words);
+    if (checkBtn && ((item.run.open || []).length || item.doubtful.length)) {
+      const bar = el('div', 'pf-callout-actions pf-confirm-actions');
+      bar.append(checkBtn());
+      one.append(bar);
+    }
     box.append(one);
   }
 }

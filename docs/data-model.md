@@ -59,13 +59,14 @@ Two things are described here:
     "folderId": "…",                      // where it actually went: the mapping at filing time, as evidence
     "fileId": "…",                        // Drive's id: the permanent handle, survives a rename or move
     "name": "Crucible essay - Adeyemi, Joy (2).pdf",   // the name it was given
-    "pages": [7, 12]                      // the scan's page range, inclusive, after review
+    "pages": [7, 12],                     // the scan's page range, inclusive, after review
+    "restored": "2027-01-08T09:00:00-05:00"  // absent, unless a check against Drive restored it then (§ Filings)
   }],
 
   "runs": [{
     "id": "rn_…",
     "at": "2026-12-15T15:30:02-05:00",
-    "status": "filing",                   // "filing" while uploading → "done"; see § Runs
+    "status": "filing",                   // "filing" while uploading → "done"; or "restored"; see § Runs
     "scan": { "name": "Block B 12-15.pdf", "bytes": 48213775, "sha256": "…" },  // the scan is not kept
     "pagesScanned": 70,
     "pagesFiled": 56,                     // completed at the end
@@ -74,7 +75,7 @@ Two things are described here:
                    { "pages": [41, 44], "reason": "unknown_student", "studentId": "2026-0099" }],
     "refused": [{ "studentId": "…", "assignmentId": "…", "pages": [13, 16], "why": "upload_refused", "status": 403 }],
     "open": [{ "studentId": "…", "assignmentId": "…", "pages": [17, 20],   // uploads started and not yet
-               "name": "Crucible essay - Adeyemi, Joy.pdf", "folderId": "…" }]  // recorded; see § Runs
+               "name": "Crucible essay - Adeyemi, Joy.pdf", "folderId": "…", "at": "…" }]  // recorded; see § Runs
                                           // here 6 unresolved + 4 refused + 4 open = 14, so still "filing"
   }]
 }
@@ -108,14 +109,24 @@ Two things are described here:
   result then say the name it was filed under, and the one left out, filed later, takes the next number.
 - **An upload in a run's `open` counts toward the suffix as a filing does** (WO-5.5), in this run or an earlier
   one, except the entry of the section being named. Its file may be in the folder, and two files with one name
-  cannot be told apart; a skipped number does no harm. When WO-5.7 finds it did land, the entry becomes a filing
-  and the count is the same. When it did not, the entry goes and the count drops by one: if another filing
-  was numbered past it meanwhile, the next would take that number again. Whoever settles `open` (WO-5.7) must
-  decide that case; nothing removes an ended run's entry until then.
+  cannot be told apart; a skipped number does no harm. When a check against Drive finds it did land, the entry becomes
+  a filing and the count is the same. When it did not, the entry goes and the count drops by one.
+- **A number already used stays used** (WO-5.7, `core/logic/naming.js`). The count alone can fall behind the names:
+  an upload closed after a `(3)` was numbered past it, or a rebuilt record holding the plain file and the `(3)`.
+  So the next number is one more than the count **or than the highest number in the names on record for the pair,
+  whichever is higher**. The forecast and the upload's own number share that one rule. *Limit:* a file renamed in Drive before
+  its filing was restored, or left in the trash and so not restored, is known by neither.
 - **`folderId` is evidence, not a lookup.** The next filing for that student reads the student's current
   folder (rubricPrint §15). This field records where this file actually went.
-- **A file later deleted in Drive is not removed here.** Phase 5's check against Drive (`appProperties`
-  tags) names it at check time. Whether that check also writes a marker is decided in Phase 5.
+- **A file later deleted in Drive is not removed here, and no marker is written** (settled by WO-5.7). The check
+  against Drive names it as gone, in the trash or no longer listed, each time it is run: a file put back from the trash
+  would need a marker taken off again. What was turned in is counted without the gone ones when a check has run in
+  this page (`shell/file-check.js` `goneFilings()`), and from the record alone when none has.
+- **A filing can be restored from Drive** (WO-5.7, `core/logic/reconcile-drive.js`): a tagged file with no filing here
+  is offered, and written only when the teacher confirms. It is this year's when its run is on record or its assignment
+  is one of the year's; it needs a student and an assignment the year has, and pages no other filing of its run has.
+  `restored` says when. Its `name` and `folderId` are then Drive's at that time, not the ones it was given, and
+  `folderId` is absent when Drive did not say.
 
 ### Runs
 
@@ -123,8 +134,8 @@ Two things are described here:
   unresolved ranges. Every filing names a run that exists, and a run left at `"filing"` on the next load is shown as
   interrupted, with its filings intact. This in-place completion is the one edit the block allows.
 - **`open`: the run's uploads started and not yet recorded** (WO-5.1). A list of
-  `{ studentId, assignmentId, pages, name, folderId }`, the same fields a filing will carry, less the
-  `fileId` Drive has not given yet. One entry is added, **and its save awaited** (core-contract.md § 2c),
+  `{ studentId, assignmentId, pages, name, folderId, at }`, the same fields a filing will carry, less the
+  `fileId` Drive has not given yet, and when the upload was about to start (WO-5.7). One entry is added, **and its save awaited** (core-contract.md § 2c),
   **before** each upload starts, and removed **in the same save that writes that upload's filing**, so on
   disk an upload that may have landed is always in `open` or in `filings`. *Why:* a crash between Drive
   saying "uploaded" and the filing landing on disk would otherwise leave a file in a student's folder that
@@ -142,7 +153,8 @@ Two things are described here:
   carries Google's `status` when it gave one.
 - **A run ends `"done"` only when `open` is empty.** One that reached its end with an unknown upload stays
   `"filing"`, with its totals written (the open pages in `pagesUnresolved`), because it is what the next point
-  describes and WO-5.7 settles it the same way: whoever settles `open` counts the totals again and sets
+  describes, and a check against Drive settles it: an upload that landed moves its pages from `pagesUnresolved` to
+  `pagesFiled`, one that did not moves from `open` to `unresolved` as `not_uploaded`, and with `open` empty the run is
   `"done"`. A run cut short by a crash, a lost lock or a failed save has no totals: they are counted from its
   filings (`core/logic/run-record.js` `interruptedRuns()`).
 - **A run that pauses and goes on is one run; a section filed again after its run ended is a new one** (WO-5.6,
@@ -156,20 +168,32 @@ Two things are described here:
   joined by `scan.sha256`; `interruptedRuns()` gives the other runs' filings (`others`) and the uploads they left
   unknown (`doubtful`) beside the run's own. Editing the first run's `refused` would have lost that Google refused.
 - **A run left `"filing"` with entries in `open` is an interrupted run whose open uploads are unknown**:
-  each may or may not be in Drive. WO-5.7 settles them against Drive by their tags (`appProperties`).
+  each may or may not be in Drive. WO-5.7 settles them against Drive by their tags (`appProperties`), on the teacher's
+  confirmation. A file with the entry's run, student, assignment and pages is its filing, in the trash or not. With no
+  file, the entry is closed **only when the list can be believed**: it holds a file of that run (or, when that run filed
+  nothing else, of any on record), so it is not another Google account's, and the upload started five minutes or
+  more before, since Google gives no figure for how soon a new file is listed. One stamped later than the
+  computer's clock waits until the clock is five minutes past its stamp. Until then it stays in `open`.
   `open` is part of the run, the one record already completed in place, so it adds no new kind of edit.
+- **A run cut short stays `"filing"` once its `open` is settled**, unless every page is filed (WO-5.7): it never
+  wrote its `unresolved`, so its other pages are in no list, and ending it would hide them. It is still shown as cut
+  short, and WO-5.8 can go on with it.
+- **`"restored"`: a run the record lost** (WO-5.7), written so that a restored filing names a run that exists. It holds
+  `id`, `at` and `status` only. `at` is when the first of its files reached Drive (`createdTime`). Its scan and its
+  page totals are not known, so they are absent, not guessed; the three totals above are of runs filed here.
 - **Written on every run, including one that filed nothing** (rubricPrint §17: the refused run is the one
   somebody needs to reconstruct).
 - **The scan is not kept.** Its name, size and SHA-256 prove which bytes the run describes; keeping the
   paper and the scan until the filed copies are checked is a desk rule (ROADMAP § The risk).
 - **Reasons are the core's error names** (`leading_pages`, `unknown_format`, `unreadable_payload`,
   `cover_unread`, `unknown_student`, `unknown_assignment`, `duplicate_code`, `suspicious_length`,
-  `no_folder`, `split_off`, `excluded`, `not_confirmed`, `pdf_failed`, `not_attempted`, `already_filed`,
-  `may_be_filed`, `upload_refused`, `not_signed_in`), as in rubricPrint §28. `split_off` (pages the
+  `no_folder`, `split_off`, `excluded`, `not_confirmed`, `pdf_failed`, `not_attempted`, `not_uploaded`,
+  `already_filed`, `may_be_filed`, `upload_refused`, `not_signed_in`), as in rubricPrint §28. `split_off` (pages the
   teacher split off and has not assigned) and `excluded` (pages the teacher excluded, never filed) are the
   review's (`app/core/logic/review.js`, WO-4.8); filing's (`app/core/logic/file-job.js`, WO-5.4) are
   `not_confirmed` (ready, but the teacher did not confirm it), `pdf_failed` (its pages could not be copied into
-  a PDF), `not_attempted` (the run stopped first), and `already_filed` and `may_be_filed` (an earlier run of this
+  a PDF), `not_attempted` (the run stopped first), `not_uploaded` (the upload was cut short, and a check
+  found no file in Drive: WO-5.7, `app/core/logic/reconcile-drive.js`), and `already_filed` and `may_be_filed` (an earlier run of this
   scan, on the same page, filed it or may have: WO-5.6) in `unresolved`, where `unknown_student`,
   `unknown_assignment` and `no_folder` may also be filing's own, found at upload time; and `upload_refused`
   and `not_signed_in`, the two `refused.why` can be; the rest are the quarantine's
@@ -184,9 +208,9 @@ Two things are described here:
 |---|---|
 | Was this student printed this assignment? | A `prints` copy with their `studentId`, on a job with that `assignmentId` |
 | How many pages should come back, at least? | `pages` of the newest such job |
-| Has it been turned in? | Any `filings` entry for that `studentId` + `assignmentId` |
+| Has it been turned in? | Any `filings` entry for that `studentId` + `assignmentId`, less those a check against Drive found gone, when one has run (§ Filings) |
 | **Make-up list** | Printed minus filed. A student never printed a sheet never owes it. |
-| Suffix for the next filing | Count of earlier filings for that pair, and of uploads still in a run's `open` (§ Filings): 0 → none, 1 → `(2)`, 2 → `(3)` |
+| Suffix for the next filing | Count of earlier filings for that pair, and of uploads still in a run's `open`: 0 → none, 1 → `(2)`, 2 → `(3)`; past the highest number in their names, when that is higher (§ Filings) |
 | Assignment totals per class | Count copies and filings, grouped by the print job's `classId` |
 
 ### Size

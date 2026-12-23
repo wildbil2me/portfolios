@@ -51,7 +51,8 @@
       unsure       optional: the record's uploads that may or may not be in the folder (run-record.js
                    openUploads()), each counted as a filing is (WO-5.5, below)
       → ''     when the record holds none for that student and assignment
-        '(2)'  when it holds one, '(3)' for two, and so on: the count of earlier ones, plus one
+        '(2)'  when it holds one, '(3)' for two, and so on: the count of earlier ones, plus one; or one more than
+               the highest number already in their names, when that is higher (below)
 
   THIS IS THE NAME A FILE GETS: file-job.js calls it just before each upload (WO-5.5).
 
@@ -63,8 +64,14 @@
 
   WHY AN OPEN UPLOAD COUNTS (WO-5.5). It got no answer, or a 5xx, so its file may be in the folder. Counting
   it can leave a gap (a (2) whose first never landed); not counting it can put two files with one name in the
-  folder at once, which nobody can tell apart. WO-5.7 asks Drive, and the entry becomes a filing or goes
-  (data-model.md § Filings says what follows when it goes).
+  folder at once, which nobody can tell apart. WO-5.7 asks Drive, and the entry becomes a filing or goes.
+
+  A NUMBER ALREADY USED STAYS USED (WO-5.7). The count alone can fall behind the numbers given: an upload that never
+  landed is closed after a (3) was numbered past it, or a record rebuilt from Drive has the plain file and the (3) and
+  no (2). Counted, the next would be (3) again. So the `name` of each filing and open upload is read for its number
+  (numberIn()), and the next is past the highest. Both numbers here, the forecast and the file's own, come from
+  usedSoFar(), so they cannot differ. A filing with no name, or one renamed in Drive before the record was
+  rebuilt, has only the count. A number skipped does no harm.
 
     suffixesFor(filings, sections, { unsure, recorded })
 
@@ -76,11 +83,12 @@
       recorded     optional, (section) → true when this scan's own filing has already put the section in
                    `filings` or `open`, where it is counted, so it is not counted again as `before`
       → one entry per section, in the same order: null for a section with no code, one the teacher
-        excluded (it is never filed) or one recorded (it has its name); else { filed, unsure, before, suffix }
+        excluded (it is never filed) or one recorded (it has its name); else { filed, unsure, used?, before, suffix }
           filed   the record's filings for the section's student and assignment
           unsure  its open uploads for them
+          used    the highest number already given, when it is past filed + unsure; else absent
           before  the sections EARLIER IN THIS SCAN for the same two, not excluded and not recorded
-          suffix  the suffix of number filed + unsure + before + 1: '' for the first, '(2)', '(3)', …
+          suffix  the suffix of the number after those: '' for the first, '(2)', '(3)', …
 
   WHY `before`. Two sections for one student and assignment in one scan are both held as duplicate_code
   (quarantine.js, WO-4.5), because one may be a misread of someone else's code. If the teacher keeps
@@ -148,6 +156,25 @@ function filedCount(filings, studentId, assignmentId) {
   return n;
 }
 
+/* The number in a filed name: 3 for '… (3).pdf', 1 for one with none, 0 for no name. Two digits at most, so a
+   title or a name that ends in a year is not read as one. */
+function numberIn(name) {
+  if (typeof name !== 'string' || !name) return 0;
+  const m = / \(([2-9]|[1-9]\d)\)\.pdf$/.exec(name);
+  return m ? Number(m[1]) : 1;
+}
+
+/* What the record has used for this student and assignment: { filed, unsure, used?, n }, `n` the last number taken. */
+function usedSoFar(filings, unsure, studentId, assignmentId) {
+  const filed = filedCount(filings, studentId, assignmentId);
+  const sent = filedCount(unsure, studentId, assignmentId);
+  let top = 0;
+  for (const f of [...filings, ...unsure]) {
+    if (isObject(f) && f.studentId === studentId && f.assignmentId === assignmentId) top = Math.max(top, numberIn(f.name));
+  }
+  return { filed, unsure: sent, ...(top > filed + sent ? { used: top } : {}), n: Math.max(filed + sent, top) };
+}
+
 function checkFilings(filings, who) {
   if (!Array.isArray(filings)) throw new TypeError(`${who}: filings are the record's list, an array, not ${typeof filings}`);
 }
@@ -158,7 +185,7 @@ export function suffixFor(filings, studentId, assignmentId, unsure = []) {
   checkFilings(unsure, 'suffixFor');
   if (typeof studentId !== 'string' || studentId === '') throw new TypeError('suffixFor: a student id is a non-empty string');
   if (typeof assignmentId !== 'string' || assignmentId === '') throw new TypeError('suffixFor: an assignment id is a non-empty string');
-  return suffixAfter(filedCount(filings, studentId, assignmentId) + filedCount(unsure, studentId, assignmentId));
+  return suffixAfter(usedSoFar(filings, unsure, studentId, assignmentId).n);
 }
 
 /* Every section's suffix in one scan, forecast: the record, then the sections of the pair before it here. */
@@ -178,8 +205,7 @@ export function suffixesFor(filings, sections, { unsure = [], recorded = () => f
     const key = JSON.stringify([studentId, assignmentId]);
     const before = seen.get(key) || 0;
     seen.set(key, before + 1);
-    const filed = filedCount(filings, studentId, assignmentId);
-    const sent = filedCount(unsure, studentId, assignmentId);
-    return { filed, unsure: sent, before, suffix: suffixAfter(filed + sent + before) };
+    const { n, ...counts } = usedSoFar(filings, unsure, studentId, assignmentId);
+    return { ...counts, before, suffix: suffixAfter(n + before) };
   });
 }

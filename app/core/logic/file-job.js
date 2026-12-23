@@ -117,8 +117,9 @@
   Each is awaited. A SAVE THAT FAILS STOPS THE RUN BEFORE THE NEXT UPLOAD: a file whose record cannot be kept
   must not be followed by another. `stopped` is then one of RECORD_STOPS:
     save_failed         the store answered that a save did not land
-    record_closed       this run may write no more: another window took over editing, another year was
-                        opened, or a backup without this run was restored over it
+    record_closed       this run may write no more: another window took over editing (or did, and ended this run
+                        by a check against Drive, WO-5.7), another year was opened, or a backup without this
+                        run was restored over it
     record_unreadable   the block's `runs` or `filings` is not a list. Nothing was written or uploaded
   After save_failed the end is still tried once, so a store that has recovered holds the whole run.
 
@@ -158,7 +159,7 @@ import { fileName, suffixFor } from './naming.js';
 import { filedTags } from './filed-tags.js';
 import { tally } from './tally.js';
 import {
-  RUN_ID_PREFIX, FILING_ID_PREFIX, hasRun, blockProblem, startRun, openUpload, recordFiling, refuseUpload,
+  RUN_ID_PREFIX, FILING_ID_PREFIX, hasRun, isGoing, blockProblem, startRun, openUpload, recordFiling, refuseUpload,
   closeUpload, finishRun, openUploads, earlierOutcome,
 } from './run-record.js';
 
@@ -208,13 +209,14 @@ const reasonOf = (a) => (a.why === 'unresolved' ? a.reason || 'unresolved' : a.w
 /*
   This run's writes, one at a time. save(fn) does fn(block) in one update and awaits it
     → { landed, held, stop }   landed: on disk. held: made in memory, at least. stop: '' or a RECORD_STOPS
-  isOpen() says, at once, whether this run may still write.
+  isOpen() says, at once, whether this run may still write: into its own year, and while it has not been ended by a
+  check against Drive in another window (WO-5.7).
 */
 function recorder(ctx, runId) {
   let started = false;
-  function isOpen() {
+  function isOpen(there = isGoing) {
     if (!ctx.canRecord()) return false;
-    try { return !started || hasRun(ctx.store.read(), runId); } catch { return false; }
+    try { return !started || there(ctx.store.read(), runId); } catch { return false; }
   }
   async function save(fn) {
     if (!isOpen()) return { landed: false, held: false, stop: 'record_closed' };
@@ -229,7 +231,8 @@ function recorder(ctx, runId) {
     }
     started = true;
     const landed = (await landing) === true;
-    return { landed, held: true, stop: !isOpen() ? 'record_closed' : landed ? '' : 'save_failed' };
+    /* hasRun(): the save that ends the run has ended it. */
+    return { landed, held: true, stop: !isOpen(hasRun) ? 'record_closed' : landed ? '' : 'save_failed' };
   }
   return { isOpen, save };
 }
@@ -346,7 +349,7 @@ export async function fileSections(sections, ctx) {
     const pages = [s.from, s.to];
     for (;;) {
       const at = to;
-      stopped = (await record.save((b) => openUpload(b, runId, { studentId, assignmentId, pages, ...at }))).stop;
+      stopped = (await record.save((b) => openUpload(b, runId, { studentId, assignmentId, pages, ...at, at: ctx.now() }))).stop;
       if (stopped) break;
       to = destination(i);
       if (to.why || (to.folderId === at.folderId && to.name === at.name)) break;
@@ -405,10 +408,8 @@ export async function fileSections(sections, ctx) {
   const isHeld = (i) => answers[i].status === 'filed' && answers[i].held;
   let recorded = false;
   if (stopped !== 'record_unreadable') {
-    const { ready, unresolved } = sums(isHeld);
+    sums(isHeld);
     const end = await record.save((b) => finishRun(b, runId, {
-      pagesFiled: ready,
-      pagesUnresolved: unresolved,
       unresolved: answers.filter((a, i) => !tried.has(i)).map((a) => ({
         pages: a.pages, reason: reasonOf(a), ...(a.studentId ? { studentId: a.studentId, assignmentId: a.assignmentId } : {}),
       })),

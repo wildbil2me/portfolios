@@ -108,7 +108,7 @@ await check('READ: the constants those addresses are made of are exactly these; 
   assert.equal(find.FILED_QUERY, "appProperties has { key='pf' and value='1' }");
   assert.equal(decodeURIComponent(find.LIST_URL), ex.DRIVE_API + "?q=appProperties has { key='pf' and value='1' }"
     + '&corpora=user&supportsAllDrives=true&includeItemsFromAllDrives=true&orderBy=createdTime&pageSize=1000'
-    + '&fields=nextPageToken,incompleteSearch,files(id,name,parents,trashed,appProperties)');
+    + '&fields=nextPageToken,incompleteSearch,files(id,name,parents,trashed,createdTime,appProperties)');
 });
 
 await check('READ: the two query values that are not constant: a SHA-256, checked to be one, and Google\'s own page cursor', () => {

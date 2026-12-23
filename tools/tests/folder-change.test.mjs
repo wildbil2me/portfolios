@@ -471,6 +471,7 @@ await check('nothing in app/core/ writes `folderId` (core-contract.md § 4: "It 
     'core/logic/file-job.js': 'WO-5.2: the student\'s current folder, read from the snapshot at upload time, as uploadPdf()\'s argument and in each answer as evidence of where the file went; the student is never written',
     'core/logic/after-filing.js': 'WO-5.6: the folder a refused file was sent to, copied from the file job\'s answer, to tell whether the student has another now; the student is never written',
     'core/logic/run-record.js': 'WO-5.4: a filing\'s `folderId` and a run\'s `open` entry\'s, evidence of where a file went (data-model.md § Filings, § Runs), never a lookup; the student is never written',
+    'core/logic/reconcile-drive.js': 'WO-5.7: a filing\'s `folderId`, handed to recordFiling(): the `open` entry\'s, or the folder Drive lists the file in when a lost filing is restored; evidence, never a lookup; the student is never written',
   };
   const all = files.flatMap((f) => writesIn(readFileSync(f, 'utf8')).map((w) => ({ file: rel(f), line: w.line, text: w.text })));
   const hits = all.filter((h) => !CORE_EVIDENCE[h.file]).map((h) => h.file + ':' + h.line + '  ' + h.text);

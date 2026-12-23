@@ -3,7 +3,8 @@
   said as it goes; then the review (file-review.js), where every section shows whose it is, what it will be
   called and what the app was unsure of, and each ready one is confirmed; then File N confirmed sections
   (WO-5.2, file-send.js), on localhost only and said to be a test. Each filing is recorded as it lands
-  (WO-5.4), and a run cut short is shown here on the next load, scan or no scan.
+  (WO-5.4), and a run cut short is shown here on the next load, scan or no scan. At the foot of the screen, Check
+  against Drive (WO-5.7, file-check.js) compares the record with the files themselves.
 
   ── READING ──
 
@@ -35,9 +36,9 @@
   scan is a file the teacher chose, read in the page; reading and reviewing send nothing to Google or
   anywhere else. The one way out of this page is File N confirmed sections (WO-5.2): this file imports
   nothing from app/google/, auth.js or picker.js itself, and reaches Google only through file-send.js,
-  which asks for the token, opens the Picker and uploads; its only other loads are the vendored libraries, from this site
-  (tools/tests/file-review.test.mjs holds both). Filing is the screen's one write (WO-5.4), made by the
-  core through file-send.js, and it is on edit-strip.js's WRITE_CONTROLS.
+  which asks for the token, opens the Picker and uploads, and file-check.js, which lists what was filed; its only other loads are the vendored libraries, from this site
+  (tools/tests/file-review.test.mjs holds both). Filing (WO-5.4) and recording what a check found (WO-5.7) are the
+  screen's two writes, made by the core through those two files, and both are on edit-strip.js's WRITE_CONTROLS.
   Confirm and Confirm all ready are held in this page,
   as the Print screen's ticks are: not written, so not on edit-strip.js's WRITE_CONTROLS, and a read-only
   window may use them. A reload forgets the scan and every confirmation.
@@ -77,7 +78,8 @@
   data-file-send (File N confirmed sections, fileConfirmed() below, straight from the listener: it may
   ask for a sign-in), and WO-5.6's, straight from the listener for the same reason: data-file-again="<first
   page>" or "all" (fileAgain()), data-file-pick-folder="<first page>" (pickRefusedFolder()), data-file-resume
-  (resumeFiling()) and data-file-stop (stopFiling()).
+  (resumeFiling()) and data-file-stop (stopFiling()); and WO-5.7's data-drive-check (checkDrive(), straight from the
+  listener too), data-drive-record (recordDriveCheck()) and data-drive-close (closeDriveCheck()).
 
   WHAT FILING LEFT (WO-5.6). scan.outcomes holds, by first page, what became of each section sent (core/logic/
   after-filing.js), and every paint lays it over the review. A section filed, or that may be, is locked and never
@@ -97,7 +99,7 @@ import { loadPdfLibs } from './libs.js';
 import { readScan } from '../core/pdf/read-scan.js';
 import { cropNameBlocks } from '../core/pdf/name-crop.js';
 import { splitAt, merge, assign, exclude, keepBoth, holdBoth } from '../core/logic/review.js';
-import { outcomeOf } from '../core/logic/after-filing.js';
+import { outcomeOf, settleOutcomes } from '../core/logic/after-filing.js';
 import { announce } from './live-region.js';
 import {
   pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords,
@@ -107,6 +109,7 @@ import {
   runFiling, resumeCheck, pickOne, paintFiling, paintInterrupted, resultWords, startProblemWords, sendWords, hereAllowsFiling,
   pausedWords, resumeProblemWords, pickProblemWords,
 } from './file-send.js';
+import { askDrive, recordCheck, closeCheck, paintCheck, checkBtn } from './file-check.js';
 
 const IDS = Object.freeze({
   body: 'fileBody',
@@ -132,6 +135,9 @@ const SEND_IDS = Object.freeze({
 
 /* The runs cut short (WO-5.4), drawn by file-send.js paintInterrupted(). */
 const INTERRUPTED_ID = 'fileInterrupted';
+
+/* Check against Drive (WO-5.7), drawn by file-check.js paintCheck(). */
+const CHECK_IDS = Object.freeze({ button: 'driveCheckBtn', line: 'driveCheckStatus', result: 'driveCheckResult' });
 
 /* A thumbnail's width in canvas pixels: twice the 40 px it is shown at, for a sharp screen. */
 export const THUMB_PX = 80;
@@ -216,6 +222,7 @@ function reviewFor(store, scan, outcomes = scan.outcomes) {
   return reviewOf(scan.pages, store.getDoc(), scan.split, scan.runs, busyFiling(scan) ? scan.filing.runId : '', outcomes);
 }
 const rowsOf = (store, scan) => reviewFor(store, scan).rows;
+const blockNow = (store) => { const doc = store.getDoc(); return (doc && doc.portfolios) || null; };
 
 /*
   The screen, for the open year. Called on every paint of shell.js. `classId` is not needed to draw: the
@@ -227,7 +234,11 @@ export function paintFile(store) {
   const input = $(IDS.input);
   /* No other scan is read while one is read, or while one is being filed (WO-5.2). */
   if (input) input.disabled = reading || busyFiling(scan);
-  paintInterrupted(INTERRUPTED_ID, store, (scan && scan.runs) || undefined);
+  paintCheck(CHECK_IDS, store, { allowed: filingHere(), editing: editingHere(store), busy: busyFiling(scan) });
+  /* A section held as "may be filed" follows the record once a check has settled it (WO-5.7). */
+  if (scan && scan.outcomes) scan.outcomes = settleOutcomes(scan.outcomes, blockNow(store), scan.runs);
+  paintInterrupted(INTERRUPTED_ID, store, (scan && scan.runs) || undefined,
+    () => checkBtn('Check against Drive', 'data-drive-check', !($(CHECK_IDS.button) || {}).disabled));
   const body = $(IDS.body);
   if (body) body.setAttribute('aria-busy', reading ? 'true' : 'false');
   const box = $(IDS.review);
@@ -707,6 +718,49 @@ function startFiling(store, scan, review, keys, deps, fromRow = false) {
     announce(scan.filing.problem);
     return scan.filing;
   });
+}
+
+/* ── checking against Drive (WO-5.7) ───────────────────────────────────────────────────────────── */
+
+const busyHere = (store) => () => busyFiling(scanFor(store));
+function focusCheck() {
+  const line = $(CHECK_IDS.line);
+  if (line && typeof line.focus === 'function') line.focus();
+}
+
+/* Check against Drive (`data-drive-check`), from shell.js, STRAIGHT FROM THE CLICK LISTENER: file-check.js askDrive()
+   asks for the token before any await. Its button is at the foot of the screen, and in the callout of a run cut short,
+   so the line there takes the focus and is brought into view. Never while a filing goes on or is paused here. */
+export function checkDrive(store, deps = {}) {
+  if (!filingHere()) return Promise.resolve(null);
+  const asked = askDrive(store, busyHere(store), () => paintFile(store), deps);
+  focusCheck();
+  return asked;
+}
+
+/* Record N changes (`data-drive-record`): what the lists show, in one save, or nothing. A result under File that
+   still says one of those uploads may or may not have landed is no longer true, and goes. */
+export function recordDriveCheck(store, deps = {}) {
+  if (!filingHere()) return Promise.resolve(null);
+  const saved = recordCheck(store, busyHere(store), () => paintFile(store), deps);
+  focusCheck();
+  return saved.then((out) => {
+    const scan = scanFor(store);
+    if (out && out.runs && scan && scan.filing && !busyFiling(scan) && out.runs.some((id) => scan.runs.has(id))) {
+      scan.filing = null;
+      paintFile(store);
+    }
+    return out;
+  });
+}
+
+/* Leave the record as it is, or Close this check (`data-drive-close`). */
+export function closeDriveCheck(store) {
+  if (!closeCheck(store)) return false;
+  paintFile(store);
+  focusCheck();
+  announce('The check is closed. Nothing was recorded by closing it.');
+  return true;
 }
 
 /* ── the review's changes (WO-4.8) ────────────────────────────────────────────────────────── */

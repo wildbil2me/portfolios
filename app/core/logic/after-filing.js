@@ -21,6 +21,12 @@
                       where the file would go, so it is dropped and the section is judged as if never sent
       so tally() (WO-4.6) counts a refused section with the unresolved, in the same sum as the rows.
 
+    settleOutcomes(outcomes, block, runIds)   (WO-5.7)
+      The outcomes brought into step with the record: one that MAY BE FILED is 'filed' once a filing by one of
+      `runIds` (the runs of this reading of the scan) says so, and is forgotten once a check against Drive has closed it
+      as not uploaded, so its section is judged afresh and can be filed. While an entry for it is still in `open`, or
+      the record says nothing of it (another year, an older backup), it stays held. → the same Map, or a new one
+
     mayFileAgain(section)  is a refusal the only thing that holds it? Then it may be sent again, alone.
     folderMayHelp(outcome) could picking the folder mend this refusal? A 404, and a 403 unless Google's own word
                            for it is one that another folder, or another look at this one, cannot change: storage
@@ -63,6 +69,23 @@ export function afterFiling(sections, outcomes, roster) {
     const reason = o.kind === 'refused' ? o.why : 'may_be_filed';
     return { ...s, status: 'unresolved', reason, reasons: [reason, ...s.reasons], outcome: o };
   });
+}
+
+export function settleOutcomes(outcomes, block, runIds) {
+  if (![...outcomes.values()].some((o) => o.kind === 'may_be_filed') || !isObject(block)) return outcomes;
+  const list = (v) => (Array.isArray(v) ? v.filter(isObject) : []);
+  const own = new Set(runIds);
+  const runs = list(block.runs).filter((r) => own.has(r.id));
+  const out = new Map();
+  for (const [from, o] of outcomes) {
+    const isIt = (e) => Array.isArray(e.pages) && e.pages[0] === from && e.studentId === o.studentId && e.assignmentId === o.assignmentId;
+    const filing = o.kind === 'may_be_filed' ? list(block.filings).find((f) => own.has(f.run) && isIt(f)) : null;
+    if (filing) { out.set(from, { ...o, kind: 'filed', why: '', name: filing.name }); continue; }
+    const closed = o.kind === 'may_be_filed' && !runs.some((r) => list(r.open).some(isIt))
+      && runs.some((r) => list(r.unresolved).some((u) => u.reason === 'not_uploaded' && isIt(u)));
+    if (!closed) out.set(from, o);
+  }
+  return out;
 }
 
 export const mayFileAgain = (s) => !!(s.outcome && s.outcome.kind === 'refused' && s.reasons.length === 1);

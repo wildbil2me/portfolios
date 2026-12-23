@@ -9,7 +9,7 @@
 
    files.list honours every `appProperties has { key=… and value=… }` clause of the query, the mimeType
    and trashed=false clauses, orders by createdTime, and answers only the file fields its `fields` names,
-   as Drive does (id, name, parents, size, trashed, appProperties), so a search that forgets to ask for one
+   as Drive does (id, name, parents, size, trashed, createdTime, appProperties), so a search that forgets to ask for one
    does not get it. It pages (WO-5.3): at most `pageSize` files (100 when not said, or `listPage` when that is
    smaller, as Drive may give fewer), then a nextPageToken when `fields` names it. A pageToken it did not
    give is a 400.
@@ -89,6 +89,8 @@ export function fakeGoogle(opts = {}) {
   const add = (f) => { const id = f.id || `file${++n}`; files.set(id, { appProperties: {}, parents: [], trashed: false, createdTime: ++clock, ...f, id }); return id; };
   add({ id: 'fakeDocId0001', name: 'Sample Essay Prompt (fictional)', mimeType: 'application/vnd.google-apps.document', doc: clone(FIXTURE) });
 
+  /* Drive's own form of the date a file was made: one second apart, in the order they were. */
+  const createdOf = (id) => new Date(Date.UTC(2026, 11, 14, 13, 0, files.get(id).createdTime)).toISOString();
   const tagsOf = (q) => [...q.matchAll(/appProperties has \{ key='(\w+)' and value='(\w+)' \}/g)].map((m) => [m[1], m[2]]);
 
   async function fetch(url, init = {}) {
@@ -131,6 +133,7 @@ export function fakeGoogle(opts = {}) {
         const to = from + Math.min(Number(u.searchParams.get('pageSize')) || 100, opts.listPage || Infinity);
         const answer = { files: hits.slice(from, to).map((f) => {
           const all = { id: f.id, name: f.name, parents: f.parents, trashed: f.trashed, appProperties: f.appProperties,
+            createdTime: createdOf(f.id),
             ...(f.bytes ? { size: String(f.bytes.length) } : {}) };
           return Object.fromEntries(Object.entries(all).filter(([k]) => asked.includes(k)));
         }) };
@@ -191,5 +194,5 @@ export function fakeGoogle(opts = {}) {
   }
 
   const tagged = () => [...files.values()].filter((f) => f.appProperties.pfTemp === '1');
-  return { fetch, files, log, add, tagged, pageTokens };
+  return { fetch, files, log, add, tagged, pageTokens, createdOf };
 }

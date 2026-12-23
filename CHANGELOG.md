@@ -9,6 +9,21 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: the record can be checked against Drive — 2026-12-23
+
+- WO-5.7: when a run was cut short, **Check against Drive** on the File screen asks Google for the files this
+  app filed and compares them with the record. An upload that landed becomes a filing; one that did not is
+  closed, and its section can be filed again. Nothing is recorded until you tap **Record**.
+- After an older backup is restored, the check offers this year's filed PDFs that the record lacks. Files it
+  cannot place in this year are shown, not offered.
+- A filed PDF now in Drive's trash, or no longer listed, is named; its filing stays on the record.
+- An upload is called "not uploaded" only when the list is plainly this record's and at least five minutes have
+  passed. An upload whose start time is ahead of the computer's clock waits, and the screen says why.
+- Changed: `(2)` and `(3)` go on from the highest number on record, not only the count, so a number already
+  used is not given again.
+- Data model: `open` entries carry `at`; a run can be `"restored"`; restored filings carry `restored`.
+- Filing and the check are still on at `localhost` only. Service worker cache v57.
+
 ### File a scan: a refused upload is named, held and filed again — 2026-12-23
 
 - WO-5.6: when a student's folder refuses a file, the rest still file. The refused section stays in the review

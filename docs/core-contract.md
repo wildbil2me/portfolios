@@ -225,10 +225,16 @@ the core. It is shared, but it is not core, because it holds a token and talks t
   `pf: "1"`, `studentId`, `assignmentId`, `runId` and `pages` (`"7-12"`, the scan's range, inclusive). The run's
   id is made once a run from `ctx.newId('rn')` (§ 2f) and is in `fileSections()`'s answer as `runId`.
   `app/google/find-filed.js` `createFindFiledFiles({ token, fetch, onTokenRefused })` gives
-  `findFiledFiles({ studentId, runId })` → `{ ok: true, files: [{ id, name, parents, trashed, appProperties }] }`
+  `findFiledFiles({ studentId, runId })` → `{ ok: true, files: [{ id, name, parents, trashed, createdTime, appProperties }] }`
   or `{ ok: false, reason }` (`list_refused` with Google's `status`, `not_signed_in`, `network`). It searches by
   `pf` alone, reads every page, and matches the student and the run in the page, never in the query; if any
   page is refused the whole list is, so a missing file is never a page that failed.
+
+  *As built (WO-5.7):* `core/logic/reconcile-drive.js` `compare(block, files, { now, students, assignments })` →
+  `{ settled, missing, gone, waiting, unplaced, unseen }` is handed that list and writes nothing. The shell shows it, and
+  on the teacher's confirmation compares again and calls `applyCheck(block, result, { newId, stampOf, now })` inside one
+  `store.update(fn)`. `stampOf(ms)` gives § 2f's timestamp for a time Drive gave. The shell keeps the check off while a
+  run is going on or paused: that run's `open` entry is live.
 
 ### 2f · The clock and ids
 
@@ -247,6 +253,7 @@ core writes itself through `store.update`, so the two shells cannot record a pri
 | **Split** | Sections: ready or unresolved, each with page range, student, assignment, flags and page count; plus the arithmetic (ready + unresolved = scanned) | Nothing. A split is a proposal (rubricPrint §6). |
 | **Review** | The sections after each move, merge, split or assignment, with the arithmetic recomputed | Nothing |
 | **File** | Per section: filed (file id, name) or refused (why, which student); a run summary | One **run** record at the start, completed at the end, also on a run that files nothing. One **filing** per uploaded file, written as each upload lands, so a dropped connection loses nothing already filed. A pause goes on in the same run; a section filed again after the run ended is a new run (data-model.md § Runs). |
+| **Check against Drive** | What the record and Drive's list disagree about: open uploads settled, files to restore, files gone | Nothing until the teacher confirms; then, in one save, the settled uploads and the restored filings. Gone is never written. |
 | **Make-up list, assignment totals** | Derived on demand from prints and filings | Nothing |
 
 Record shapes are in [data-model.md](data-model.md).

@@ -23,6 +23,10 @@
        a folder picked or as it is; a 401 waits for Sign in and go on, no answer for Try again, which asks Google
        before it sends anything; Stop filing ends the run; the review is locked meanwhile and the sum balances.
      - A FILE NUMBERED OTHERWISE THAN ITS ROW (WO-5.5), its earlier copy not confirmed, says so, and its row follows.
+     - CHECKED AGAINST DRIVE (WO-5.7), on the real store: a run cut short with one upload landed and one not, settled and
+       its section filed again; a record rebuilt from the list; a file in the trash and one deleted, shown and not
+       written; another account's empty list; each refusal; a check gone stale. Nothing is written before the tap that
+       records it, and nothing twice.
      - RECORDED (WO-5.4), on the real store (app/shell/store.js, over lib/fake-store.mjs): the run with the
        scan's own size and SHA-256, a filing a section, the page totals on the screen, and nothing outside the
        core's block changed. A reload mid-run shows the run cut short, with its filings and its open upload; a
@@ -78,7 +82,7 @@ class FakeElement {
 
 const IDS = ['fileBody', 'scanDrop', 'scanFile', 'scanStatus', 'scanProblem', 'scanReview', 'scanSum', 'scanStats',
   'reviewStatus', 'reviewConfirmAll', 'reviewList', 'srLive', 'fileSendTest', 'fileSendBtn', 'fileSendStatus', 'fileSendResult',
-  'fileInterrupted'];
+  'fileInterrupted', 'driveCheckBtn', 'driveCheckStatus', 'driveCheckResult'];
 const els = {};
 for (const id of IDS) els[id] = new FakeElement('div', id);
 els.reviewConfirmAll.classList.add('primary');
@@ -97,6 +101,7 @@ globalThis.document = {
 globalThis.fetch = async () => { throw new Error('a request went to the page\'s fetch'); };
 
 const file = await import('../../app/shell/file.js');
+const { goneFilings, forgetChecks } = await import('../../app/shell/file-check.js');
 
 /* ── the scan, the year, the stand-in Drive ────────────────────────────────────────────────── */
 
@@ -218,7 +223,7 @@ await check('READ BACK FROM DRIVE: findFiledFiles() lists every PDF the tap file
   const findFiledFiles = createFindFiledFiles({ token: TOKEN, fetch: g.fetch });
   const all = await findFiledFiles();
   const filed = runs.flatMap((out) => out.sections.filter((a) => a.status === 'filed').map((a) => ({
-    id: a.fileId, name: a.name, parents: [a.folderId], trashed: false,
+    id: a.fileId, name: a.name, parents: [a.folderId], trashed: false, createdTime: g.createdOf(a.fileId),
     appProperties: { pf: '1', studentId: a.studentId, assignmentId: a.assignmentId, runId: out.runId, pages: a.from + '-' + a.to },
   })));
   assert.equal(filed.length, 56);
@@ -650,6 +655,269 @@ await check('ANOTHER YEAR OPENED before filing begins: nothing is recorded or se
   assert.deepEqual(stored().portfolios, year.portfolios, 'the year it was read in is as it was');
   assert.equal('portfolios' in w.store.getDoc(), false);
   await settleAll();
+});
+
+/* ── checked against Drive (WO-5.7), on the real store ── */
+
+const LATER = () => '2027-01-08T09:00:00-05:00';   // long after any upload here, so the list is believed
+const checkDeps = (g, more = {}) => ({ ensure: ok, fetch: g.fetch, token: TOKEN, now: LATER, ...more });
+const pressed = (id, hook) => els[id].querySelectorAll('[' + hook + ']').filter((b) => !b.disabled);
+
+/* A run cut short in window A: upload 2 made its file and the page closed before Google's answer came (`lands`), or
+   the page closed before it made one. Then a new window on the same year. */
+async function cutShort(year, g, lands) {
+  const { env, w, stored } = await envOver(year);
+  await readAndConfirm(w.store);
+  let n = 0;
+  let reach;
+  const reached = new Promise((r) => { reach = r; });
+  file.fileConfirmed(w.store, { ...depsFor(g), fetch: async (...a) => {
+    if (++n !== 2) return g.fetch(...a);
+    if (lands) await g.fetch(...a);
+    reach();
+    return new Promise(() => {});
+  } });
+  await reached;
+  await settleAll();
+  w.close();
+  file.forgetScans();
+  forgetChecks();
+  const again = openWindow('A2', env);
+  await again.store.boot();
+  file.paintFile(again.store);
+  return { store: again.store, stored, env };
+}
+
+await check('WO-5.7: CUT SHORT, AND IT LANDED: offered in the callout, nothing asked or written without a tap; recorded, it is a filing, once', async () => {
+  const year = reviewBackup();
+  const g = driveFor(year);
+  const { store, stored } = await cutShort(year, g, true);
+  assert.equal(pressed('fileInterrupted', 'data-drive-check').length, 1, 'offered');
+  assert.ok(said('fileInterrupted').includes('Check against Drive finds out what landed'));
+  const sent = g.log.length;
+  const before = JSON.stringify(stored());
+  await settleAll();
+  assert.equal(g.log.length, sent, 'and not run by itself');
+
+  await file.checkDrive(store, checkDeps(g));
+  assert.equal(g.log.length, sent + 1);
+  const open = stored().portfolios.runs[0].open[0];
+  assert.ok(said('driveCheckResult').includes('1 upload cut short did land. To record as filed:'));
+  assert.ok(said('driveCheckResult').includes(open.name));
+  assert.equal(JSON.stringify(stored()), before, 'looking writes nothing');
+
+  /* Left as it is, then checked again and recorded. */
+  assert.equal(file.closeDriveCheck(store), true);
+  assert.ok(els.driveCheckResult.classes.has('hidden'));
+  assert.equal(await file.recordDriveCheck(store), null, 'nothing shown, nothing to record');
+  assert.equal(JSON.stringify(stored()), before);
+  await file.checkDrive(store, checkDeps(g));
+  const rev = stored().rev;
+  assert.equal((await file.recordDriveCheck(store)).ok, true);
+  assert.equal(stored().rev, rev + 1, 'one save');
+  const { filings, runs } = stored().portfolios;
+  assert.equal(filings.length, 2);
+  const landed = [...g.files.values()].find((f) => f.name === open.name);
+  assert.deepEqual({ ...filings[1], id: '' }, { id: '', run: runs[0].id, studentId: open.studentId, assignmentId: open.assignmentId,
+    folderId: open.folderId, fileId: landed.id, name: open.name, pages: open.pages });
+  assert.deepEqual([runs[0].open, runs[0].status], [undefined, 'filing'], 'its other pages are in no list, so it is still cut short');
+  assert.ok(said('fileInterrupted').includes('4 pages filed + 56 not filed = 60 scanned'));
+  assert.equal(pressed('fileInterrupted', 'data-drive-check').length, 0, 'nothing in doubt any more');
+  assert.ok(said('driveCheckResult').includes('Recorded: 1 upload as filed.') && said('driveCheckResult').includes('The record and Drive agree.'));
+  assert.equal(await file.recordDriveCheck(store), null, 'a second tap has nothing to add');
+  assert.equal(stored().portfolios.filings.length, 2);
+  assert.equal(outside(stored()).replace(/"rev":\d+,"updatedAt":"[^"]*"/, ''), outside(JSON.parse(before)).replace(/"rev":\d+,"updatedAt":"[^"]*"/, ''), 'nothing outside the block');
+});
+
+await check('WO-5.7: CUT SHORT, AND IT DID NOT LAND: closed as not uploaded, then its section filed again from the scan, under the same name', async () => {
+  const year = reviewBackup();
+  const g = driveFor(year);
+  const { store, stored } = await cutShort(year, g, false);
+  const open = stored().portfolios.runs[0].open[0];
+  await file.checkDrive(store, checkDeps(g, { now: () => open.at }));
+  assert.ok(said('driveCheckResult').includes('started only a few minutes ago'), 'too soon to say');
+  assert.equal(pressed('driveCheckResult', 'data-drive-record').length, 0);
+  /* The clock was set back an hour since: still nothing to record, and not "a few minutes ago". */
+  const hourBefore = new Date(Date.parse(open.at) - 60 * 60 * 1000).toISOString();
+  await file.checkDrive(store, checkDeps(g, { now: () => hourBefore }));
+  assert.ok(said('driveCheckResult').includes('is ahead of this computer’s clock'));
+  assert.ok(!/a few minutes ago|in five minutes/.test(said('driveCheckResult')));
+  assert.equal(pressed('driveCheckResult', 'data-drive-record').length, 0);
+  await file.checkDrive(store, checkDeps(g));
+  assert.ok(said('driveCheckResult').includes('1 upload cut short is not in Drive. To record as not uploaded'));
+  assert.equal((await file.recordDriveCheck(store)).ok, true);
+  const run = stored().portfolios.runs[0];
+  assert.deepEqual([run.open, run.unresolved], [undefined, [{ pages: open.pages, reason: 'not_uploaded', studentId: open.studentId, assignmentId: open.assignmentId }]]);
+
+  await readAndConfirm(store);
+  for (const k of [...file.scanFor(store).confirmed]) if (k !== open.pages[0]) file.toggleConfirm(store, k);
+  const state = await file.fileConfirmed(store, depsFor(g));
+  assert.equal(state.out.filed, 1);
+  assert.equal(state.out.sections.find((a) => a.status === 'filed').name, open.name);
+  assert.equal([...g.files.values()].filter((f) => f.name === open.name).length, 1);
+});
+
+await check('WO-5.7: WITH THE SCAN STILL ON SCREEN: a "May be filed" row follows the record, filed when it landed, ready to confirm when it did not', async () => {
+  for (const lands of [true, false]) {
+    const year = reviewBackup();
+    const { w, stored } = await envOver(year);
+    const g = driveFor(year);
+    await readAndConfirm(w.store);
+    forgetChecks();
+    let n = 0;
+    await file.fileConfirmed(w.store, { ...depsFor(g), fetch: async (...a) => {
+      if (++n !== 4) return g.fetch(...a);
+      if (lands) await g.fetch(...a);
+      return reply(503, {});
+    } });
+    const open = stored().portfolios.runs[0].open[0];
+    const row = () => file.paintFile(w.store).find((r) => r.key === open.pages[0]);
+    assert.ok(row().flags.some((f) => f.badge === 'May be filed'));
+    await file.checkDrive(w.store, checkDeps(g));
+    await file.recordDriveCheck(w.store);
+    const run = stored().portfolios.runs[0];
+    assert.deepEqual([run.status, run.open], ['done', undefined], 'it had reached its end');
+    assert.equal(run.pagesFiled + run.pagesUnresolved, run.pagesScanned);
+    assert.equal(run.pagesFiled, stored().portfolios.filings.reduce((k, f) => k + f.pages[1] - f.pages[0] + 1, 0));
+    assert.ok(els.fileSendResult.classes.has('hidden'), 'the result that said it may or may not be there is gone');
+    if (lands) { assert.deepEqual([row().filed, row().file], [true, open.name]); continue; }
+    assert.deepEqual([row().ready, row().filed, row().file], [true, false, open.name]);
+    file.toggleConfirm(w.store, open.pages[0]);
+    const state = await file.fileConfirmed(w.store, depsFor(g));
+    assert.equal(state.out.filed, 1);
+    assert.equal(row().filed, true);
+  }
+});
+
+await check('WO-5.7: A RECORD LOST: every tagged file is offered, and confirming restores them; another year\'s are shown and left', async () => {
+  const year = reviewBackup();
+  const { w } = await envOver(year);
+  const g = driveFor(year);
+  await readAndConfirm(w.store);
+  await file.fileConfirmed(w.store, depsFor(g));
+  g.add({ name: 'Last year - Someone, Else.pdf', mimeType: 'application/pdf', appProperties: { pf: '1', studentId: 'RV99ZZ', assignmentId: 'a_lastyear01', runId: 'rn_lastyear01', pages: '1-2' } });
+  file.forgetScans();
+  forgetChecks();
+
+  const { w: b, stored } = await envOver(reviewBackup());   // the backup from before any filing
+  await file.checkDrive(b.store, checkDeps(g));
+  const words = said('driveCheckResult');
+  assert.ok(words.includes('28 filed PDFs are in Drive and not on this year’s record.'));
+  assert.ok(words.includes('Last year - Someone, Else.pdf: filed for an assignment this year does not have'));
+  assert.equal(stored().portfolios.filings.length, 0, 'looking restores nothing');
+  await file.recordDriveCheck(b.store);
+  const { filings, runs } = stored().portfolios;
+  assert.equal(filings.length, 28);
+  assert.deepEqual(new Set(filings.map((f) => f.fileId)), new Set(filedIn(g).filter((f) => !/Last year/.test(f.name)).map((f) => f.id)));
+  assert.ok(filings.every((f) => f.run === runs[0].id && f.restored === LATER() && f.folderId));
+  assert.deepEqual([runs.length, runs[0].status, Object.keys(runs[0]).sort()], [1, 'restored', ['at', 'id', 'status']]);
+  assert.ok(els.fileInterrupted.classes.has('hidden'), 'and it is no run cut short');
+  await file.checkDrive(b.store, checkDeps(g));
+  assert.equal(pressed('driveCheckResult', 'data-drive-record').length, 0);
+});
+
+await check('WO-5.7: GONE: a file in the trash and one deleted are named and nothing is written; goneFilings() has them, and forgets a file put back', async () => {
+  const year = reviewBackup();
+  const { w, stored } = await envOver(year);
+  const g = driveFor(year);
+  await readAndConfirm(w.store);
+  await file.fileConfirmed(w.store, depsFor(g));
+  forgetChecks();
+  assert.equal(goneFilings(w.store), null, 'no check has run');
+  const [a, b] = stored().portfolios.filings;
+  g.files.get(a.fileId).trashed = true;
+  const kept = g.files.get(b.fileId);
+  g.files.delete(b.fileId);
+  const before = JSON.stringify(stored());
+  await file.checkDrive(w.store, checkDeps(g));
+  const words = said('driveCheckResult');
+  assert.ok(words.includes(a.name + ', in Drive’s trash') && words.includes(b.name + ', no longer listed'));
+  assert.equal(pressed('driveCheckResult', 'data-drive-record').length, 0, 'nothing to record');
+  assert.deepEqual(goneFilings(w.store), new Set([a.id, b.id]));
+  g.files.get(a.fileId).trashed = false;
+  g.files.set(b.fileId, kept);
+  await file.checkDrive(w.store, checkDeps(g));
+  assert.deepEqual(goneFilings(w.store), new Set());
+  assert.equal(JSON.stringify(stored()), before);
+});
+
+await check('WO-5.7: ANOTHER ACCOUNT, an empty list: nothing is called gone, no upload is closed, and the screen says why', async () => {
+  const year = reviewBackup();
+  const { store, stored } = await cutShort(year, driveFor(year), false);
+  const before = JSON.stringify(stored());
+  await file.checkDrive(store, checkDeps(driveFor(year)));
+  const words = said('driveCheckResult');
+  assert.ok(words.includes('The one file on this year’s record is not in Google’s list.') && words.includes('another Google account'), words);
+  assert.ok(words.includes('1 upload cannot be settled yet'));
+  assert.equal(pressed('driveCheckResult', 'data-drive-record').length, 0);
+  assert.equal(goneFilings(store).size, 0);
+  assert.equal(JSON.stringify(stored()), before);
+});
+
+await check('WO-5.7: EACH REFUSAL says so and changes nothing; ensureToken() is asked before anything is awaited', async () => {
+  const year = reviewBackup();
+  const { store, stored } = await cutShort(year, driveFor(year), true);
+  const before = JSON.stringify(stored());
+  const said1 = async (deps) => { await file.checkDrive(store, deps); assert.equal(els.driveCheckResult.className, 'pf-callout pf-callout-danger'); return said('driveCheckResult'); };
+  let asked = 0;
+  const g = driveFor(year);
+  const pending = file.checkDrive(store, checkDeps(g, { ensure: () => { asked++; return { ok: false, reason: 'popup_closed' }; } }));
+  assert.equal(asked, 1, 'inside the tap');
+  await pending;
+  assert.deepEqual([g.log.length, /closed before it finished, so nothing was checked and nothing has changed/.test(said('driveCheckResult'))], [0, true]);
+  let dropped = 0;
+  const down = () => { throw new TypeError('Failed to fetch'); };
+  assert.ok((await said1(checkDeps(driveFor(year, [], { on: { filed: () => reply(401, {}) } }), { refused: () => { dropped++; } }))).includes('not signed in to Google'));
+  assert.equal(dropped, 1);
+  assert.ok((await said1(checkDeps(driveFor(year, [], { on: { filed: down } })))).includes('Google could not be reached'));
+  assert.ok((await said1(checkDeps(driveFor(year, [], { on: { filed: () => reply(500, {}) } })))).includes('(its answer: 500)'));
+  assert.equal(goneFilings(store), null, 'a check refused is no check');
+  assert.equal(JSON.stringify(stored()), before);
+});
+
+await check('WO-5.7: STALE: anything recorded since the list was asked for, or a read-only window, and nothing of the check is written', async () => {
+  const year = reviewBackup();
+  const g = driveFor(year);
+  const { store, stored } = await cutShort(year, g, true);
+  await file.checkDrive(store, checkDeps(g));
+  const put = (fn) => { const saved = store.core.update(fn); store.flush(); return saved; };
+  await put((b) => { b.filings.push({ id: 'fl_other', run: b.runs[0].id, studentId: 'x', assignmentId: 'y', fileId: 'another', name: 'z.pdf', pages: [59, 60] }); });
+  file.paintFile(store);
+  assert.ok(said('driveCheckResult').includes('The record has changed since this check'));
+  assert.equal(pressed('driveCheckResult', 'data-drive-record').length, 0);
+  const before = JSON.stringify(stored().portfolios);
+  assert.deepEqual(await file.recordDriveCheck(store), { ok: false, reason: 'changed' });
+  assert.equal(JSON.stringify(stored().portfolios), before);
+
+  /* Recorded while Google was answering. */
+  await file.checkDrive(store, checkDeps(g, { fetch: async (...a) => { await put((b) => { b.filings.pop(); }); return g.fetch(...a); } }));
+  assert.ok(said('driveCheckResult').includes('Check against Drive again'));
+
+  /* A read-only window asks nothing. */
+  const reader = { ...store, editState: () => ({ editing: false }) };
+  const n = g.log.length;
+  assert.equal(await file.checkDrive(reader, checkDeps(g)), null);
+  assert.equal(g.log.length, n);
+  file.paintFile(reader);
+  assert.equal(els.driveCheckBtn.disabled, true);
+});
+
+await check('WO-5.7: WHILE A RUN GOES ON OR IS PAUSED nothing is checked: its open upload is live', async () => {
+  const year = reviewBackup();
+  const { w } = await envOver(year);
+  await readAndConfirm(w.store);
+  forgetChecks();
+  let n = 0;
+  const g = driveFor(year);
+  const run = file.fileConfirmed(w.store, { ...depsFor(g), fetch: (...a) => { if (++n === 2) throw new TypeError('Failed to fetch'); return g.fetch(...a); } });
+  while (!(file.scanFor(w.store).filing || {}).paused) await settleAll();
+  const sent = g.log.length;
+  assert.equal(await file.checkDrive(w.store, checkDeps(g)), null);
+  assert.deepEqual([g.log.length, els.driveCheckBtn.disabled], [sent, true]);
+  assert.ok(said('driveCheckStatus').includes('Wait until filing ends'));
+  file.stopFiling(w.store);
+  await run;
+  assert.equal(els.driveCheckBtn.disabled, false);
 });
 
 file.setFilingAllowedForTests(null);

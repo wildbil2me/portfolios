@@ -283,7 +283,7 @@ function reasonWords(reason, s, who, person) {
       return { badge: 'Refused', text: 'Held: ' + refusedWords(s.outcome, person) };
     case 'may_be_filed':
       return { badge: 'May be filed', text: 'Held: this file was sent, and Google ' + (s.outcome.googleStatus ? 'failed while taking it (' + s.outcome.googleStatus + ')' : 'gave no answer')
-        + ', so it may or may not be in ' + (person ? person + '’s' : 'the') + ' folder. Look there. If it is not, choose the scan again and confirm only this section.' };
+        + ', so it may or may not be in ' + (person ? person + '’s' : 'the') + ' folder. Check against Drive, at the foot of this screen, finds out.' };
     case 'leading_pages':
       return { badge: 'No cover', text: 'Held: these pages come before the first cover sheet in the scan, so they are nobody’s yet.' };
     case 'unknown_format':
@@ -327,12 +327,13 @@ function softWords(flag, s, names, mixed) {
 const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times');
 
 /*
-  Why a file name carries a suffix (WO-4.11), from suffixesFor()'s { filed, unsure, before, suffix }: '' when it
+  Why a file name carries a suffix (WO-4.11), from suffixesFor()'s { filed, unsure, used?, before, suffix }: '' when it
   carries none. The record's filings first, then its uploads that may have landed (WO-5.5), then the sections
   of the same student and assignment earlier in this scan. Those are not filed yet, so with one the number
   is said with an `if`: the file is numbered without it when it is not filed (file-job.js).
     filed 1            'Already filed once: this will be (2)'
     unsure 1           'An earlier upload of theirs may be in the folder: this will be (2)'
+    used 3             'Already filed twice, and a (3) is used already: this will be (4)' (WO-5.7, naming.js)
     before 1           'Another section of theirs for this assignment comes earlier in this scan: this will be (2) if that one is filed too'
     filed 1, before 1  'Already filed once, and another section of theirs … earlier in this scan: this will be (3) if …'
 */
@@ -341,6 +342,7 @@ export function suffixWords(n) {
   const why = [];
   if (n.filed) why.push('already filed ' + times(n.filed));
   if (n.unsure) why.push(n.unsure === 1 ? 'an earlier upload of theirs may be in the folder' : n.unsure + ' earlier uploads of theirs may be in the folder');
+  if (n.used) why.push('a (' + n.used + ') is used already');
   if (n.before) why.push(n.before === 1 ? 'another section of theirs for this assignment comes earlier in this scan'
     : n.before + ' other sections of theirs for this assignment come earlier in this scan');
   const all = why.join(', and ');

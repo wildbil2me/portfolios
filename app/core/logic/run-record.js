@@ -10,24 +10,42 @@
                                  the run, "filing", appended; the block's `v` and lists when it has none
     openUpload(block, runId, entry)
                                  an upload about to start, in the run's `open`:
-                                 { studentId, assignmentId, pages, name, folderId }. One entry a section: a
-                                 second for the same pages replaces the first
+                                 { studentId, assignmentId, pages, name, folderId, at }, `at` when it was about to
+                                 start (WO-5.7 waits a little before it believes no file was made). One entry a
+                                 section: a second for the same pages replaces the first
     recordFiling(block, runId, filing)
                                  the filing appended to `filings`, and the section's `open` entry removed:
-                                 ONE update, so on disk an upload that may have landed is in one or the other
+                                 ONE update, so on disk an upload that may have landed is in one or the other.
+                                 `restored` (WO-5.7) when it is written from Drive's list, and `folderId` left
+                                 out when Drive did not say. A `not_uploaded` entry for its pages goes too: it did
+                                 land after all. The totals of a run that has ended follow
     refuseUpload(block, runId, refusal)
                                  { studentId, assignmentId, pages, why, status? } appended to the run's
                                  `refused`, and its `open` entry removed. ONLY FOR AN UPLOAD THAT CERTAINLY MADE
                                  NO FILE (file-job.js says which those are)
     closeUpload(block, runId, pages)
                                  the `open` entry removed, for an upload that never started
-    finishRun(block, runId, { unresolved, pagesFiled, pagesUnresolved, keepOpen })
-                                 the run's end: its totals and unresolved ranges. `open` keeps only the
+    finishRun(block, runId, { unresolved, keepOpen })
+                                 the run's end: its unresolved ranges, and its totals, counted from its filings.
+                                 `open` keeps only the
                                  entries whose pages are in `keepOpen`, the uploads nobody can answer for.
                                  "done" when none is left; "filing" when one is, for WO-5.7 to settle
 
-  Filings and runs are history: appended, never edited, but for the run's own completion in place
-  (data-model.md § Conventions). A run's `refused`, `unresolved` and `open` are absent while they hold
+  Checking against Drive (WO-5.7, core/logic/reconcile-drive.js) does three more:
+
+    notUploaded(block, runId, entry)
+                                 an `open` entry Drive has no file for: out of `open`, into the run's
+                                 `unresolved` as 'not_uploaded', so its pages stay in one place
+    settleRun(block, runId)      a run left "filing" whose last open upload has been settled: "done" when it had
+                                 reached its end, or when every page is filed. A run CUT SHORT with pages in no list
+                                 STAYS "filing": it is still shown as cut short, and WO-5.8 can go on with it
+    restoreRun(block, { id, at })
+                                 a run the record lost, for the filings restored to it: "restored", with `at`
+                                 when its first file reached Drive. No scan and no page totals: Drive does not know
+                                 them, and nothing here makes them up
+
+  Filings and runs are history: appended, never edited, but for the run's own completion in place, which settling
+  its open uploads is part of (data-model.md § Conventions, § Runs). A run's `refused`, `unresolved` and `open` are absent while they hold
   nothing (§ Conventions, "Absent is the default"). A write to a run the block does not hold throws: the
   file job looks first (hasRun()), because that block is another year's, or an older backup's.
 
@@ -40,6 +58,8 @@
   ── READING IT BACK ──
 
     hasRun(block, runId)       is the run in this block?
+    isGoing(block, runId)      is it there and not ended? The file job writes to no other: a run settled from
+                               another window while this one was paused has ended (WO-5.7)
     blockProblem(block)        '' or 'record_unreadable': `runs` or `filings` is there and is not a list, so
                                nothing may be written over it (as print-record.js does)
     filingsOfRun(block, runId) the run's filings, in the order they landed
@@ -83,6 +103,10 @@ function theRun(block, runId) {
 }
 
 export const hasRun = (block, runId) => runIn(block, runId) !== null;
+export function isGoing(block, runId) {
+  const run = runIn(block, runId);
+  return run !== null && run.status === 'filing';
+}
 
 export function blockProblem(block) {
   if (!isObject(block)) return '';
@@ -105,18 +129,35 @@ function dropOpen(run, pages) {
   if (!run.open.length) delete run.open;
 }
 
-export function openUpload(block, runId, { studentId, assignmentId, pages, name, folderId }) {
+export function openUpload(block, runId, { studentId, assignmentId, pages, name, folderId, at }) {
   const run = theRun(block, runId);
   dropOpen(run, pages);
   if (!Array.isArray(run.open)) run.open = [];
-  run.open.push({ studentId, assignmentId, pages: [...pages], name, folderId });
+  run.open.push({ studentId, assignmentId, pages: [...pages], name, folderId, ...(at ? { at } : {}) });
 }
 
-export function recordFiling(block, runId, { id, studentId, assignmentId, folderId, fileId, name, pages }) {
+const isNotUploaded = (u) => isObject(u) && u.reason === 'not_uploaded';
+/* Has the run reached its end, and written its totals? One cut short has not. */
+const hasTotals = (run) => Number.isInteger(run.pagesFiled) && Number.isInteger(run.pagesUnresolved);
+
+export function recordFiling(block, runId, { id, studentId, assignmentId, folderId, fileId, name, pages, restored }) {
   const run = theRun(block, runId);
   if (!Array.isArray(block.filings)) block.filings = [];
-  block.filings.push({ id, run: runId, studentId, assignmentId, folderId, fileId, name, pages: [...pages] });
+  block.filings.push({ id, run: runId, studentId, assignmentId, ...(folderId ? { folderId } : {}), fileId, name, pages: [...pages],
+    ...(restored ? { restored } : {}) });
+  const isIt = (e) => isObject(e) && samePages(e.pages, pages);
+  const unfiled = (Array.isArray(run.open) && run.open.some(isIt))
+    || (Array.isArray(run.unresolved) && run.unresolved.some((u) => isNotUploaded(u) && isIt(u)));
   dropOpen(run, pages);
+  if (Array.isArray(run.unresolved)) {
+    run.unresolved = run.unresolved.filter((u) => !(isNotUploaded(u) && isIt(u)));
+    if (!run.unresolved.length) delete run.unresolved;
+  }
+  if (unfiled && hasTotals(run)) {
+    const n = pages[1] - pages[0] + 1;
+    run.pagesFiled += n;
+    run.pagesUnresolved -= n;
+  }
 }
 
 export function refuseUpload(block, runId, { studentId, assignmentId, pages, why, status }) {
@@ -130,15 +171,43 @@ export function closeUpload(block, runId, pages) {
   dropOpen(theRun(block, runId), pages);
 }
 
-export function finishRun(block, runId, { unresolved, pagesFiled, pagesUnresolved, keepOpen }) {
+export function notUploaded(block, runId, { studentId, assignmentId, pages }) {
+  const run = theRun(block, runId);
+  dropOpen(run, pages);
+  if (!Array.isArray(run.unresolved)) run.unresolved = [];
+  run.unresolved.push({ pages: [...pages], reason: 'not_uploaded', studentId, assignmentId });
+}
+
+export function settleRun(block, runId) {
+  const run = theRun(block, runId);
+  if (run.status !== 'filing' || run.open) return;
+  if (!hasTotals(run)) {
+    if (pagesIn(filingsOfRun(block, runId)) !== run.pagesScanned) return;
+    run.pagesFiled = run.pagesScanned;
+    run.pagesUnresolved = 0;
+  }
+  run.status = 'done';
+}
+
+export function restoreRun(block, { id, at }) {
+  if (block.v === undefined) block.v = BLOCK_VERSION;
+  if (!Array.isArray(block.filings)) block.filings = [];
+  if (!Array.isArray(block.runs)) block.runs = [];
+  block.runs.push({ id, at, status: 'restored' });
+}
+
+export function finishRun(block, runId, { unresolved, keepOpen }) {
   const run = theRun(block, runId);
   if (Array.isArray(run.open)) {
     run.open = run.open.filter((e) => isObject(e) && keepOpen.some((p) => samePages(e.pages, p)));
     if (!run.open.length) delete run.open;
   }
-  run.pagesFiled = pagesFiled;
-  run.pagesUnresolved = pagesUnresolved;
-  if (unresolved.length) run.unresolved = unresolved.map((u) => ({ ...u, pages: [...u.pages] }));
+  /* From the record, not the job's own count: an upload settled from another window while this run was paused is in
+     `filings` or 'not_uploaded' already (WO-5.7). */
+  run.pagesFiled = pagesIn(filingsOfRun(block, runId));
+  run.pagesUnresolved = run.pagesScanned - run.pagesFiled;
+  const all = (Array.isArray(run.unresolved) ? run.unresolved : []).concat(unresolved.map((u) => ({ ...u, pages: [...u.pages] })));
+  if (all.length) run.unresolved = all;
   run.status = run.open ? 'filing' : 'done';
 }
 

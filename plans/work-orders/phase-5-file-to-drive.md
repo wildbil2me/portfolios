@@ -335,7 +335,7 @@ WO-2.5's single pick; WO-2.2 (`ensureToken()`, `refused()`).
 
 ## WO-5.7 — Rebuild and check the record from Drive
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-5.4
+**Ship** 1 · **Status** ✅ DONE — 2026-12-23 *(the desk run against real Drive, TESTING.md § WO-5.7, is not an Acceptance line and is still owed)* · **Size** M · **Depends on** WO-5.4
 **Closes roadmap** Phase 5 → "**Rebuild and check the record from Drive**: list this app's own files by their
 tags — `drive.file` can always see files the app created — to restore a lost filing record, and to name any
 filed file since deleted or trashed rather than counting it as turned in."
@@ -365,13 +365,13 @@ also writes a marker is decided in Phase 5").
 - Tests for each list, including an interrupted run with one landed and one unlanded upload.
 
 **Acceptance**
-- [ ] An interrupted run's open upload that landed becomes a filing after the check; one that did not is
+- [x] An interrupted run's open upload that landed becomes a filing after the check; one that did not is
       closed and its section can be filed again.
-- [ ] With the record's filings removed (a restored older backup), the check proposes every tagged file as a
+- [x] With the record's filings removed (a restored older backup), the check proposes every tagged file as a
       filing, and confirming restores them.
-- [ ] A filed file trashed in Drive is named as gone, and nothing in the record is deleted.
-- [ ] The check's only Drive search is by the `pf` tag (WO-5.3's test covers it).
-- [ ] `node tools/test.mjs` passes.
+- [x] A filed file trashed in Drive is named as gone, and nothing in the record is deleted.
+- [x] The check's only Drive search is by the `pf` tag (WO-5.3's test covers it).
+- [x] `node tools/test.mjs` passes.
 
 ---
 

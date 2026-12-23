@@ -23,8 +23,8 @@ here updates or replaces a file of the teacher's or a filed PDF** (WO-5.5). The 
 deletes are `export-tab.js`'s own temporary copies; `tools/tests/never-overwrite.test.mjs` lists every write.
 
 WO-5.3 added `find-filed.js`: `createFindFiledFiles({ token, fetch, onTokenRefused })` →
-`findFiledFiles({ studentId, runId })`, every PDF the app filed, from Drive, with its tags, parents and
-`trashed` state, or a named refusal (`list_refused`, `not_signed_in`, `network`), never part of a list. **It
+`findFiledFiles({ studentId, runId })`, every PDF the app filed, from Drive, with its tags, parents,
+`createdTime` (WO-5.7) and `trashed` state, or a named refusal (`list_refused`, `not_signed_in`, `network`), never part of a list. **It
 searches by the app-wide `pf` tag only and matches the student and the run in the page**: a search's query
 is part of a web address. A new search here does the same; `tools/tests/google-queries.test.mjs` reads every
 request this folder builds.

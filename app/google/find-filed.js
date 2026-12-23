@@ -1,10 +1,13 @@
 /*
   The PDFs this app has filed, listed from Drive by their tag (WO-5.3; core-contract.md § 2e), so the record
-  can be checked against Drive and rebuilt from it (WO-5.7). No screen calls it yet.
+  can be checked against Drive and rebuilt from it (WO-5.7: shell/file-check.js calls it, on a tap).
 
     const findFiledFiles = createFindFiledFiles({ token, fetch, onTokenRefused });
     await findFiledFiles({ studentId, runId })     each optional; both given, both must match
-      → { ok: true, files: [{ id, name, parents, trashed, appProperties }] }    oldest first, [] for none
+      → { ok: true, files: [{ id, name, parents, trashed, createdTime, appProperties }] }
+                                                      oldest first, [] for none. `createdTime` (WO-5.7) is
+                                                      Drive's, '2026-12-14T13:40:00.000Z', or '': the date of a
+                                                      filing whose run the record lost
       → { ok: false, reason: 'not_signed_in' }        no token, or a 401 (after `onTokenRefused`, once)
       → { ok: false, reason: 'network' }              no answer
       → { ok: false, reason: 'list_refused', status } any other answer, or one that is not a whole list
@@ -44,7 +47,7 @@ import { FILED_TAG } from '../core/logic/filed-tags.js';
 
 /* Drive's search for every filed PDF, trashed ones too: the app-wide tag, and never anything else. */
 export const FILED_QUERY = `appProperties has { key='${FILED_TAG.key}' and value='${FILED_TAG.value}' }`;
-export const FILED_FIELDS = 'nextPageToken,incompleteSearch,files(id,name,parents,trashed,appProperties)';
+export const FILED_FIELDS = 'nextPageToken,incompleteSearch,files(id,name,parents,trashed,createdTime,appProperties)';
 
 const enc = encodeURIComponent;
 
@@ -94,6 +97,7 @@ export function createFindFiledFiles(opts = {}) {
           name: typeof f.name === 'string' ? f.name : '',
           parents: Array.isArray(f.parents) ? [...f.parents] : [],
           trashed: f.trashed === true,
+          createdTime: typeof f.createdTime === 'string' ? f.createdTime : '',
           appProperties: isObject(f.appProperties) ? { ...f.appProperties } : {},
         });
       }

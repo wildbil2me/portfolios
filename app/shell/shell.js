@@ -130,6 +130,11 @@
     data-file-resume             on a paused filing: Sign in and go on, or Try again (resumeFiling())
     data-file-stop               on a paused filing: Stop filing (stopFiling()). The first three
                                  straight from the listener: each may ask for a sign-in
+    data-drive-check             Check against Drive (file.js checkDrive(), WO-5.7), at the foot of the
+                                 File screen and in the callout of a run cut short: lists the filed PDFs
+                                 and shows what disagrees. Straight from the listener. Not a write
+    data-drive-record            its Record N changes (recordDriveCheck()): the one write, on WRITE_CONTROLS
+    data-drive-close             its Leave the record as it is, or Close this check (closeDriveCheck())
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -244,7 +249,7 @@ import {
   paintFile, chooseScanFile, dropScanFiles, setScanDropActive, toggleConfirm, confirmAllReady,
   toggleSplit, splitHere, toggleAssign, typeReviewSearch, pickStudent, excludeSection, notACover,
   keepBothSections, holdBothSections, chooseAssignment, fileConfirmed,
-  fileAgain, pickRefusedFolder, resumeFiling, stopFiling,
+  fileAgain, pickRefusedFolder, resumeFiling, stopFiling, checkDrive, recordDriveCheck, closeDriveCheck,
 } from './file.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -594,6 +599,10 @@ document.addEventListener('click', (e) => {
   if (pickFor) { pickRefusedFolder(store, pickFor.getAttribute('data-file-pick-folder')).then(folderPicked); return; }
   if (target.closest('[data-file-resume]')) { resumeFiling(store); return; }
   if (target.closest('[data-file-stop]')) { stopFiling(store); return; }
+  /* Check against Drive (WO-5.7), from this listener for the same reason; then its two answers. */
+  if (target.closest('[data-drive-check]')) { checkDrive(store); return; }
+  if (target.closest('[data-drive-record]')) { recordDriveCheck(store); return; }
+  if (target.closest('[data-drive-close]')) { closeDriveCheck(store); return; }
   /* The review's changes (WO-4.8): held in the page too, never saved, so not on WRITE_CONTROLS either. */
   const forAssignment = target.closest('[data-review-assignment]');
   if (forAssignment) { chooseAssignment(store, forAssignment.getAttribute('data-review-assignment'), forAssignment.getAttribute('data-review-assignment-choice')); return; }

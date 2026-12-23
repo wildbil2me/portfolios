@@ -531,7 +531,7 @@ await check('THE ORDER: the run on disk first; each upload\'s intent on disk bef
   for (let k = 0; k < 3; k++) {
     const [intent, upload, landed] = log.slice(1 + 3 * k, 4 + 3 * k);
     const a = out.sections.filter((x) => x.status === 'filed')[k];
-    assert.deepEqual(run(intent).open, [{ studentId: a.studentId, assignmentId: a.assignmentId, pages: a.pages, name: a.name, folderId: a.folderId }]);
+    assert.deepEqual(run(intent).open, [{ studentId: a.studentId, assignmentId: a.assignmentId, pages: a.pages, name: a.name, folderId: a.folderId, at: AT }]);
     assert.equal(mine(intent).length, k, 'and not filed yet');
     assert.equal(upload.args.name, a.name);
     assert.equal('open' in run(landed), false, 'the intent is gone');
