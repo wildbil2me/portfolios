@@ -51,6 +51,7 @@ renders the smallest thing it can, into one reused canvas, and releases each pag
 | 11 | [WO-4.11](#wo-411--already-filed-shown-as-2) Already filed, shown as `(2)` | S | | WO-4.7 |
 | 12 | [WO-4.12](#wo-412--a-cover-seen-but-not-read) A cover seen but not read | S | | WO-4.2 |
 | 13 | [WO-4.13](#wo-413--move-pages-merge-undo) Move pages, merge, undo | M | | WO-4.8 |
+| 14 | [WO-4.14](#wo-414--keep-both-copies) Keep both copies | S | | WO-4.8, WO-4.11 |
 
 *WO-4.3 and WO-4.5 are pure logic and can be built as soon as WO-3.1 exists, in parallel with Phase 3's
 screens; they are tested on lists of per-page results, with no scan.*
@@ -563,6 +564,78 @@ the app cannot list the folder (DESIGN.md § Direction; data-model.md § Filings
 - [x] With none, there is no suffix.
 - [x] The suffix is computed from the record only; no request goes to Drive (the network panel).
 - [x] `node tools/test.mjs` passes.
+
+*The second Deliverable's numbering is built and tested (`suffixesFor`), but until WO-4.14 no control on the
+screen lets the teacher confirm both (WO-4.11's verdict, 2026-12-22).*
+
+---
+
+## WO-4.14 — Keep both copies
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.8, WO-4.11 · *opened 2026-12-22,
+from WO-4.11's verdict*
+**Closes roadmap** (no box): it makes WO-4.11's second Deliverable reachable ("if the teacher confirms both,
+the second is numbered after the first").
+
+**Why it exists.** Two sections for one student and assignment in one scan are both held as `duplicate_code`
+(WO-4.5), because a reprint, a double-feed and two real submissions look the same to the app (rubricPrint
+§28). Today the teacher can say which one is the real copy by excluding the other or assigning it to someone
+else, but cannot say that **both** belong to this student. An excluded section is never filed. So a student
+who really handed in two, such as a draft and a final or a make-up stapled behind the first attempt, loses
+the second until it is scanned again. §28 forbids the app from picking one; it does not stop a person from
+deciding. This control is the person deciding. It is not a deferral candidate, because the only workaround
+is a rescan.
+
+**Reference.** rubricPrint `docs/decisions.md` §28 (the `duplicate_code` row); WO-4.5 (`quarantine.js`);
+WO-4.8 (`review.js`: `judge()` and the hand-made marks `assigned` and `excluded`); WO-4.11 (`suffixesFor`
+numbers a pair in page order, excluded sections never counted); data-model.md § Derived, never stored.
+
+**Deliverables**
+- In `app/core/logic/review.js`, pure and never mutating:
+  - `keepBoth(sections, i)` marks `keptBoth: true` on every section of section *i*'s student-and-assignment
+    pair that is not excluded. It throws if section *i* is not one of such a pair.
+  - `holdBoth(sections, i)` takes that mark off the same sections.
+- `judge()` drops `duplicate_code` from a section only when **every** non-excluded section of its pair
+  carries `keptBoth`. A third section for the pair that appears later, from a split and an assign, therefore
+  holds all of them again until the teacher decides again.
+- Keeping both clears only the duplicate hold. No folder, Short or an unknown assignment still holds a
+  section for its own reason.
+- **On the review screen:**
+  - A `duplicate_code` row gets **"Both are theirs"**, next to the existing exclude and assign.
+  - Its held line names all three choices instead of "Neither is filed until you say which is which".
+  - Once kept, the rows show their file names in page order, using WO-4.11's numbering and reason lines.
+    With nothing filed before, the first has no suffix and the second ends `(2)`.
+  - Each kept row offers **"Hold again"**, which calls `holdBoth()`. It is there because WO-4.13's undo may
+    be deferred.
+  - Each change ends in `paintFile()`.
+- **Tests:**
+  - `tools/tests/review.test.mjs`: `keepBoth` and `holdBoth` keep `tally()` balanced and mutate nothing;
+    `holdBoth` restores the sections exactly; the other holds survive; a third section of the pair holds
+    all of them again.
+  - `tools/tests/file-review.test.mjs`: the kept pair's file names and reason lines, both against the plain
+    review-30 year and against the filed year, where Rowan, Cleo is filed twice and a kept pair becomes
+    `(3)` and `(4)`.
+- **A scan to test it on:** `node tools/make-review-scan.mjs --duplicate` writes
+  `data/review-30-scan-duplicate.pdf` (not committed). In it, one student's cover and pages appear twice,
+  each copy whole. Record the new option in `data/samples/README.md` and in the script's header.
+
+**Out of scope**
+- Merging the two copies into one file. That is WO-4.13's merge.
+- Guessing that a pair is a double-feed, for example from identical pages. §28: the app does not pick.
+- Anything at upload time. WO-5.4 and WO-5.5 number from the record as each filing lands.
+- Any change to the record. A review writes nothing (core-contract.md § 3), so `keptBoth` lives on the
+  sections only.
+
+**Acceptance**
+- [ ] "Both are theirs" on either of two `duplicate_code` sections makes both ready when nothing else holds
+      them. They are numbered in page order: no suffix and `(2)` when nothing was filed before, and `(3)`
+      and `(4)` for a student already filed twice.
+- [ ] A section that also fails another check (no folder, Short) is still held for that reason after
+      "Both are theirs".
+- [ ] A third section for the same pair, made later by a split and an assign, holds all three again.
+- [ ] "Hold again" puts both sections back to `duplicate_code` exactly. `tally()` balances after every step,
+      and nothing is mutated.
+- [ ] `node tools/test.mjs` passes.
 
 ---
 

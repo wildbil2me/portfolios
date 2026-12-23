@@ -3,7 +3,7 @@
 **Set 2026-12-15, the owner's call.** Phases 2–5 were written together, and their work orders cross phase
 lines (WO-3.12 waits for WO-4.1; WO-5.2 waits for WO-4.7). So until Ship 1 passes its gate, **this list is
 the running order `/wo next` follows**, not each phase file's own table. A phase file's table still gives that
-phase's dependencies; this list puts all forty-two in one line.
+phase's dependencies; this list puts all forty-three in one line.
 
 **`/wo next` takes the first row here that is `⬜ NOT STARTED` and whose dependencies are all `✅ DONE`.** If
 a row is blocked (say, WO-4.2 waiting for the field test), `next` moves on to the next row that isn't blocked,
@@ -62,19 +62,20 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 28 | WO-4.6 The arithmetic on screen | S | 🚩 | WO-4.5, WO-4.7 | |
 | 29 | WO-4.8 Assign, split, confirm a cover | M | | WO-4.7, WO-4.12 | Split 2026-12-22: the half Ship 1 needs |
 | 30 | WO-4.11 Already filed, shown as `(2)` | S | | WO-4.7 | |
-| 31 | WO-4.10 Memory, measured and said | S | | WO-4.2, WO-4.7 | ✂ Revised from the field test, then cut down, 2026-12-16 |
-| 32 | WO-4.9 Mixed classes and assignments in one scan | S | | WO-4.7 | ✂ |
-| 33 | WO-4.13 Move pages, merge, undo | M | | WO-4.8 | ✂ Split out of WO-4.8, 2026-12-22 |
+| 31 | WO-4.14 Keep both copies | S | | WO-4.8, WO-4.11 | Opened 2026-12-22 from WO-4.11's verdict; not ✂: the only way round it is a rescan |
+| 32 | WO-4.10 Memory, measured and said | S | | WO-4.2, WO-4.7 | ✂ Revised from the field test, then cut down, 2026-12-16 |
+| 33 | WO-4.9 Mixed classes and assignments in one scan | S | | WO-4.7 | ✂ |
+| 34 | WO-4.13 Move pages, merge, undo | M | | WO-4.8 | ✂ Split out of WO-4.8, 2026-12-22 |
 | | **F. File to Drive** | | | | |
-| 34 | WO-5.2 Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.2 | Test folders only until row 36 |
-| 35 | WO-5.3 Tag every upload | S | | WO-5.2 | |
-| 36 | WO-5.4 Record each filing, and the run | M | 🚩 | WO-5.1, WO-5.3 | |
-| 37 | WO-5.5 `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 | |
-| 38 | WO-5.6 A refused upload fails loudly | M | 🚩 | WO-5.4, WO-2.5 | Without WO-2.5, its fix button points to WO-2.4 |
-| 39 | WO-5.7 Rebuild and check the record from Drive | M | | WO-5.4 | |
-| 40 | WO-5.9 The run report | S | | WO-5.4 | ✂ |
-| 41 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ |
-| 42 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed | 🙋 one real class |
+| 35 | WO-5.2 Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.2 | Test folders only until row 37 |
+| 36 | WO-5.3 Tag every upload | S | | WO-5.2 | |
+| 37 | WO-5.4 Record each filing, and the run | M | 🚩 | WO-5.1, WO-5.3 | |
+| 38 | WO-5.5 `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 | |
+| 39 | WO-5.6 A refused upload fails loudly | M | 🚩 | WO-5.4, WO-2.5 | Without WO-2.5, its fix button points to WO-2.4 |
+| 40 | WO-5.7 Rebuild and check the record from Drive | M | | WO-5.4 | |
+| 41 | WO-5.9 The run report | S | | WO-5.4 | ✂ |
+| 42 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ |
+| 43 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed | 🙋 one real class |
 
 ## At the Dec 23 review
 
