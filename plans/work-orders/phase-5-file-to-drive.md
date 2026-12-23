@@ -44,7 +44,7 @@ ask Drive about any intent left open (WO-5.1, WO-5.3, WO-5.7).
 | # | Work order | Size | 🚩 | Depends on |
 |---|---|---|---|---|
 | 1 | [WO-5.1](#wo-51--a-save-the-core-can-wait-for-and-the-runs-open-uploads) A save the core can wait for, and the run's open uploads | S | 🚩 | WO-1.18 |
-| 2 | [WO-5.2](#wo-52--upload-one-pdf-per-confirmed-section) Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.2 |
+| 2 | [WO-5.2](#wo-52--upload-one-pdf-per-confirmed-section) Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.1 |
 | 3 | [WO-5.3](#wo-53--tag-every-upload) Tag every upload | S | | WO-5.2 |
 | 4 | [WO-5.4](#wo-54--record-each-filing-and-the-run) Record each filing, and the run | M | 🚩 | WO-5.1, WO-5.3 |
 | 5 | [WO-5.5](#wo-55--2-and-3-never-an-overwrite) `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 |
@@ -113,7 +113,7 @@ unsaved, and `core`); core-contract.md § 2c; data-model.md § Runs (the one rec
 
 ## WO-5.2 — Upload one PDF per confirmed section
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-4.7, WO-2.2
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-4.7, WO-2.1 · *dependency on WO-2.2 changed to WO-2.1 on 2026-12-23 by the owner: WO-5.2 needs sign-in and WO-2.2's `ensureToken()` and `refused()`, which are built and tested; only WO-2.2's real-revoke line is owed, and it runs with WO-5.6 or on the Print screen*
 **Closes roadmap** Phase 5 → "🚩 Upload one PDF per confirmed section into the student's current folder; name
 from the pattern."
 
