@@ -1,6 +1,6 @@
 /* The review's changes (WO-4.8): app/core/logic/review.js splits a section at a page, merges a section into
-   the one before it, assigns a section to a student and excludes one, each giving back new sections and
-   never changing what it was handed; judge() puts the result through WO-4.5's rules (quarantine.js).
+   the one before it, assigns a section to a student and excludes one, and (WO-4.14) keeps both copies of
+   a duplicate or holds them again, each giving back new sections and never changing what it was handed; judge() puts the result through WO-4.5's rules (quarantine.js).
 
    Every case is a hand-made scan put through splitPages() and labelBlanks(), as the review screen does,
    with a hand-made roster snapshot, assignment list and print records: no scan, no rendering. After every
@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { splitAt, merge, assign, exclude, judge, assignmentFor, missingFrom, HAND_REASONS } from '../../app/core/logic/review.js';
+import { splitAt, merge, assign, exclude, keepBoth, holdBoth, judge, assignmentFor, missingFrom, HAND_REASONS } from '../../app/core/logic/review.js';
 import { splitPages } from '../../app/core/logic/split.js';
 import { labelBlanks } from '../../app/core/logic/blank.js';
 import { tally } from '../../app/core/logic/tally.js';
@@ -337,6 +337,111 @@ check('assignmentFor: the section\'s own, else the nearest coded before, else af
   assert.equal(assignmentFor(mixed, 1), B, 'the one before wins over the one after');
 });
 
+/* ── keep both copies (WO-4.14) ─────────────────────────────────────────── */
+
+/* Five students, then Tomas's cover and page 2 again at the end: two sections for one pair. */
+const twice = () => scanOf([...stack(IDS.slice(0, 5)), 'c:' + IDS[1], 'b']);
+
+check('WO-4.14: keepBoth on either of a duplicate pair makes both ready when nothing else holds them; tally() balances and nothing handed in changes', () => {
+  const { sections, scanned } = twice();
+  const start = balanced(sections, scanned);
+  assert.deepEqual(start.j.map((s) => s.reason || ''), ['', 'duplicate_code', '', '', '', 'duplicate_code']);
+  assert.deepEqual(start.sum, { scanned: 12, ready: 8, unresolved: 4 });
+  for (const i of [1, 5]) {
+    const frozen = JSON.stringify(sections);
+    const out = keepBoth(sections, i);
+    assert.equal(JSON.stringify(sections), frozen, 'the sections handed in are unchanged (and frozen)');
+    assert.deepEqual(out.map((s) => s.keptBoth === true), [false, true, false, false, false, true], 'the pair marked, nobody else');
+    const { j, sum } = balanced(out, scanned);
+    assert.ok(j.every((s) => s.status === 'ready' && s.reasons.length === 0 && !('reason' in s)));
+    assert.deepEqual(j.map((s) => s.keptBoth === true), [false, true, false, false, false, true], 'the judged entries say the hold was lifted by hand');
+    assert.deepEqual(sum, { scanned: 12, ready: 12, unresolved: 0 });
+    /* New objects throughout. */
+    const old = new Set(sections.flatMap((s) => [s, s.code, s.perPage, ...(s.perPage || [])].filter(Boolean)));
+    for (const s of out) for (const o of [s, s.code, s.perPage, ...(s.perPage || [])].filter(Boolean)) assert.ok(!old.has(o));
+  }
+});
+
+check('WO-4.14: holdBoth puts both back to duplicate_code exactly: the sections and their judgement as they were; tally() balances', () => {
+  const { sections, scanned } = twice();
+  const kept = deepFreeze(keepBoth(sections, 1));
+  for (const i of [1, 5]) {
+    const frozen = JSON.stringify(kept);
+    const back = holdBoth(kept, i);
+    assert.equal(JSON.stringify(kept), frozen, 'the kept sections handed in are unchanged');
+    assert.deepEqual(back, sections, 'the sections exactly as they were before keepBoth');
+    const { j, sum } = balanced(back, scanned);
+    assert.deepEqual(j, judged(sections), 'judged exactly as before: both held duplicate_code');
+    assert.deepEqual(sum, { scanned: 12, ready: 8, unresolved: 4 });
+  }
+  /* Holding a pair that was never kept changes nothing. */
+  assert.deepEqual(holdBoth(sections, 1), sections);
+});
+
+check('WO-4.14: keeping both clears only the duplicate hold: no folder and Short still hold their section', () => {
+  /* No folder: Ada (no folder) twice. Both are held no_folder after keepBoth, duplicate_code gone. */
+  const nf = scanOf([...stack(IDS.slice(0, 2)), 'c:NOFLDR', 'b', 'c:NOFLDR', 'b']);
+  assert.deepEqual(judged(nf.sections).slice(2).map((s) => s.reasons), [['duplicate_code', 'no_folder'], ['duplicate_code', 'no_folder']]);
+  let r = balanced(keepBoth(nf.sections, 2), nf.scanned);
+  assert.deepEqual(r.j.slice(2).map((s) => [s.status, s.reasons, s.reason, s.keptBoth]),
+    [['unresolved', ['no_folder'], 'no_folder', true], ['unresolved', ['no_folder'], 'no_folder', true]]);
+  assert.deepEqual(r.sum, { scanned: 8, ready: 4, unresolved: 4 });
+  /* Short: Tomas twice, the second copy with its page 2 missing. The first is ready, the second held Short. */
+  const sh = scanOf([...stack(IDS.slice(0, 3)), 'c:' + IDS[1]]);
+  assert.deepEqual(judged(sh.sections).map((s) => s.reasons), [[], ['duplicate_code'], [], ['duplicate_code', 'suspicious_length']]);
+  r = balanced(keepBoth(sh.sections, 3), sh.scanned);
+  assert.deepEqual(r.j.map((s) => [s.status, s.reasons]), [['ready', []], ['ready', []], ['ready', []], ['unresolved', ['suspicious_length']]]);
+  assert.deepEqual(r.sum, { scanned: 7, ready: 6, unresolved: 1 });
+  /* And holdBoth puts both reasons back on it. */
+  assert.deepEqual(judged(holdBoth(keepBoth(sh.sections, 3), 1)).map((s) => s.reasons), judged(sh.sections).map((s) => s.reasons));
+});
+
+check('WO-4.14: a third section for the pair, made later by a split and an assign, holds all three again; keeping again lifts the duplicate hold from all three', () => {
+  /* Tomas's second copy has a sheet of lined paper behind it: split it off and assign it to Tomas too. */
+  const { sections, scanned } = scanOf([...stack(IDS.slice(0, 5)), 'c:' + IDS[1], 'b', 'x']);
+  const kept = deepFreeze(keepBoth(sections, 1));
+  assert.ok(balanced(kept, scanned).j.every((s) => s.status === 'ready'));
+  const cut = deepFreeze(splitAt(kept, 5, 13));
+  assert.equal(cut[5].keptBoth, true, 'the first part keeps the mark, as it keeps every mark');
+  assert.ok(!('keptBoth' in cut[6]), 'the part split off has none');
+  let r = balanced(cut, scanned);
+  assert.deepEqual([r.j[1].status, r.j[5].status, r.j[6].reason], ['ready', 'ready', 'split_off'], 'a split-off section is no one\'s: the pair stays kept');
+  const third = cut.map((s) => s);
+  third[6] = assign(cut[6], IDS[1], assignmentFor(cut, 6));
+  assert.ok(!('keptBoth' in third[6]), 'assign() gives a new section, unmarked');
+  deepFreeze(third);
+  r = balanced(third, scanned);
+  const tomas = r.j.filter((s) => s.code && s.code.studentId === IDS[1]);
+  assert.equal(tomas.length, 3);
+  assert.ok(tomas.every((s) => s.status === 'unresolved' && s.reasons.includes('duplicate_code') && !s.keptBoth), 'all three held again');
+  assert.deepEqual(r.sum, { scanned: 13, ready: 8, unresolved: 5 });
+  /* Kept again, from the new one: all three marked; the two whole copies ready, the one-page third still
+     held for its own reason, Short (1 page of 2 printed). */
+  const again = keepBoth(third, 6);
+  assert.deepEqual(again.map((s) => s.keptBoth === true), [false, true, false, false, false, true, true]);
+  r = balanced(again, scanned);
+  assert.deepEqual(r.j.map((s) => s.reasons), [[], [], [], [], [], [], ['suspicious_length']]);
+  assert.deepEqual(r.sum, { scanned: 13, ready: 12, unresolved: 1 });
+});
+
+check('WO-4.14: an excluded section of a pair is never marked and never counts; keepBoth refuses a section of no pair', () => {
+  const three = scanOf([...stack(IDS.slice(0, 3)), 'c:' + IDS[1], 'b', 'c:' + IDS[1], 'b']);
+  const ex = three.sections.map((s) => s);
+  ex[3] = exclude(three.sections[3]);
+  deepFreeze(ex);
+  const out = keepBoth(ex, 1);
+  assert.deepEqual(out.map((s) => s.keptBoth === true), [false, true, false, false, true], 'the excluded copy left unmarked');
+  const r = balanced(out, three.scanned);
+  assert.deepEqual(r.j.map((s) => s.reason || ''), ['', '', '', 'excluded', '']);
+  assert.throws(() => keepBoth(ex, 3), RangeError, 'an excluded section');
+  const { sections } = scanOf(['x', ...stack(IDS.slice(0, 2))]);
+  assert.throws(() => keepBoth(sections, 1), RangeError, 'the only section of its pair');
+  assert.throws(() => keepBoth(sections, 0), RangeError, 'leading pages: nobody\'s');
+  assert.throws(() => keepBoth(sections, 3), RangeError, 'out of range');
+  assert.throws(() => holdBoth(sections, 0), RangeError, 'nobody\'s: no pair to hold');
+  assert.throws(() => keepBoth('no', 0), TypeError);
+});
+
 /* ── nothing mutated, everything kept, under any sequence ─────────────────── */
 
 check('every operation returns new objects: no section, code or perPage handed back is one handed in', () => {
@@ -349,23 +454,28 @@ check('every operation returns new objects: no section, code or perPage handed b
   assert.deepEqual(judged(sections).map((s) => s.reasons), [[], [], []], 'judge() leaves them as they were');
 });
 
-check('2,000 seeded random scans, up to 6 splits, merges, assignments and exclusions: tally() balances after every one, and nothing handed in changes', () => {
+check('2,000 seeded random scans, up to 6 splits, merges, assignments, exclusions, keepBoth and holdBoth: tally() balances after every one, and nothing handed in changes', () => {
   let seed = 20261222;
   const rand = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
   const kinds = () => { const k = rand(10); return k < 5 ? 'c:' + [...IDS, 'NOFLDR', 'QQQQQQ'][rand(10)] : k < 6 ? 'seen' : k < 8 ? 'b' : 'x'; };
   let ops = 0;
+  let kept = 0;
   for (let run = 0; run < 2000; run++) {
     const { sections: start, scanned } = scanOf(Array.from({ length: 1 + rand(14) }, kinds));
     const frozen = JSON.stringify(start);
     let s = start;
     for (let step = 0; step < 6; step++) {
       const i = rand(s.length);
-      const op = rand(4);
+      const op = rand(6);
       let next = null;
       if (op === 0 && s[i].to > s[i].from) next = splitAt(s, i, s[i].from + 1 + rand(s[i].to - s[i].from));
       else if (op === 1 && i > 0) next = merge(s, i);
       else if (op === 2) { next = s.map((x) => x); next[i] = assign(s[i], [...IDS, 'NOFLDR'][rand(9)], A); }
       else if (op === 3) { next = s.map((x) => x); next[i] = exclude(s[i]); }
+      else if (op === 4 && s[i].code && !s[i].excluded
+        && s.filter((x) => !x.excluded && x.code && x.code.studentId === s[i].code.studentId
+        && x.code.assignmentId === s[i].code.assignmentId).length > 1) { next = keepBoth(s, i); kept++; }
+      else if (op === 5 && s[i].code) next = holdBoth(s, i);
       if (!next) continue;
       const before = JSON.stringify(s);
       deepFreeze(next);
@@ -378,6 +488,7 @@ check('2,000 seeded random scans, up to 6 splits, merges, assignments and exclus
     assert.equal(JSON.stringify(start), frozen);
   }
   assert.ok(ops > 1500, 'enough operations were tried: ' + ops);
+  assert.ok(kept > 50, 'enough pairs were kept: ' + kept);
 });
 
 check('judge(): the hand reasons are its own, held by name; a section of shapes it does not know throws', () => {

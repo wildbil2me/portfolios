@@ -23,7 +23,13 @@
    student's code is whited out whole, finder squares and all, so their cover is MISSED outright and their
    pages join the 9th student's section (4 pages, ⚠ Long); and the 21st student's code is TAPED over, its
    three finder squares left whole, so the deep pass sees a cover it cannot read (cover_unread, WO-4.12) and
-   the review shows its name block. 60 pages; the review shows 26 ready and 4 held, 55 + 5 = 60.
+   the review shows its name block. 60 pages; the review shows 26 ready and 4 held, 55 + 5 = 60. With
+   `--duplicate` (WO-4.14), the 3rd student's cover and page 2 appear twice, each copy whole: once in
+   print order, and again at the end of the stack, as a second submission stapled up late would. Both
+   sections are held as duplicate_code, so the review shows 26 ready and 4 held, 55 + 7 = 62 pages; after
+   Both are theirs, 28 ready, 59 + 3 = 62, the first copy filed with no suffix and the second as (2). The
+   3rd student is Rowan, Cleo, filed twice in portfolios-2024-2025-review-30-filed-backup.json (WO-4.11),
+   so restored over that year the same two copies are (3) and (4).
 
    The covers are the app's own class PDF (core/pdf/class-pdf.js and stamp.js), with the vendored pdf-lib
    and fonts, as the Print screen makes it, its pages then laid out in the stack's order. The PDF is vector, not a scan of paper: pdf.js reads it exactly
@@ -32,7 +38,8 @@
 
    Run:  node tools/make-review-scan.mjs            → data/review-30-scan.pdf
          node tools/make-review-scan.mjs --short    → data/review-30-scan-short.pdf
-         node tools/make-review-scan.mjs --covers   → data/review-30-scan-covers.pdf */
+         node tools/make-review-scan.mjs --covers   → data/review-30-scan-covers.pdf
+         node tools/make-review-scan.mjs --duplicate → data/review-30-scan-duplicate.pdf */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -52,6 +59,8 @@ export const SHORT = 20;
 /* --covers (WO-4.8): the cover missed outright, and the cover seen but not read. */
 export const MISSED = 9;
 export const TAPED = 20;
+/* --duplicate (WO-4.14): the student whose cover and page 2 are in the stack twice. */
+export const DUPLICATE = 2;
 
 /* The backup, parsed. */
 export function reviewBackup() {
@@ -64,7 +73,7 @@ export function reviewBackup() {
     'work'   the prompt's page 2, as printed (two lines of print, nothing written: it looks blank)
     'lined'  a sheet of lined paper with pencil on it
 */
-export function reviewScanPlan(backup, { short = false } = {}) {
+export function reviewScanPlan(backup, { short = false, duplicate = false } = {}) {
   const print = backup.portfolios.prints[0];
   const pages = [];
   print.copies.forEach(({ studentId }, i) => {
@@ -74,6 +83,8 @@ export function reviewScanPlan(backup, { short = false } = {}) {
     if (!(short && i === SHORT)) pages.push({ kind: 'work', studentId });
     if (i === LONG) pages.push({ kind: 'lined', studentId });
   });
+  /* --duplicate: the same student's copy again, whole, at the end. */
+  if (duplicate) pages.push(...pages.filter((p) => p.studentId === print.copies[DUPLICATE].studentId));
   return pages;
 }
 
@@ -155,7 +166,7 @@ async function shrink(PDFLib, bytes, fit) {
   return out.save();
 }
 
-export async function makeReviewScan(libs, backup, { short = false, covers = false } = {}) {
+export async function makeReviewScan(libs, backup, { short = false, covers = false, duplicate = false } = {}) {
   const { PDFLib } = libs;
   const print = backup.portfolios.prints[0];
   const title = backup.assignments.find((a) => a.id === print.assignmentId).title;
@@ -167,7 +178,7 @@ export async function makeReviewScan(libs, backup, { short = false, covers = fal
   const built = await buildClassPdf(libs, await prompt(PDFLib, title), order.map((id) => students.get(id)), label, print.assignmentId);
   if (!built.ok) throw new Error('the class PDF was refused: ' + JSON.stringify(built.refused));
   const src = await PDFLib.PDFDocument.load(built.bytes);
-  const plan = reviewScanPlan(backup, { short });
+  const plan = reviewScanPlan(backup, { short, duplicate });
   const from = plan.map((p) => (p.kind === 'lined' ? null : order.indexOf(p.studentId) * built.pages + (p.kind === 'cover' ? 0 : 1)));
   const out = await PDFLib.PDFDocument.create();
   const copied = await out.copyPages(src, from.filter((i) => i !== null));
@@ -187,10 +198,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const { loadVendored } = await import('./tests/lib/vendored.mjs');
   const short = process.argv.includes('--short');
   const covers = process.argv.includes('--covers');
-  const bytes = await makeReviewScan(loadVendored(), reviewBackup(), { short, covers });
-  const file = join(REPO, 'data', short ? 'review-30-scan-short.pdf' : covers ? 'review-30-scan-covers.pdf' : 'review-30-scan.pdf');
+  const duplicate = process.argv.includes('--duplicate');
+  const bytes = await makeReviewScan(loadVendored(), reviewBackup(), { short, covers, duplicate });
+  const file = join(REPO, 'data', short ? 'review-30-scan-short.pdf' : covers ? 'review-30-scan-covers.pdf'
+    : duplicate ? 'review-30-scan-duplicate.pdf' : 'review-30-scan.pdf');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, bytes);
-  const pages = reviewScanPlan(reviewBackup(), { short }).length;
+  const pages = reviewScanPlan(reviewBackup(), { short, duplicate }).length;
   console.log(`wrote ${file}: ${pages} pages, ${bytes.length} bytes (fictional; data/ is not committed)`);
 }

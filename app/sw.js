@@ -110,8 +110,10 @@
    core/logic/review.js, the name block of a cover seen but not read cut out by core/pdf/name-crop.js, and
    their controls (shell/file.js, shell/file-review.js, shell/shell.js, shell.css). v48 (WO-4.11): (2) and
    (3) from the record, suffixFor() and suffixesFor() in core/logic/naming.js, and the file name and its
-   reason on the review (shell/file-review.js). */
-const CACHE = 'portfolios-shell-v48';
+   reason on the review (shell/file-review.js). v49 (WO-4.14): Both are theirs and Hold again on a
+   duplicate, keepBoth() and holdBoth() in core/logic/review.js, and their controls (shell/file.js,
+   shell/file-review.js, shell/shell.js). */
+const CACHE = 'portfolios-shell-v49';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

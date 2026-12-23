@@ -3883,6 +3883,90 @@ report.
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/naming.test.mjs` and
 `file-review.test.mjs` to see the checks by name.
 
+### WO-4.14 — Keep both copies
+
+*What a test shows now, and what waits for the owner.* `keepBoth(sections, i)` and `holdBoth(sections, i)`
+in `app/core/logic/review.js`, `judge()`'s rule (the duplicate hold lifted only when every non-excluded
+section of the pair carries `keptBoth`), and the review's **Both are theirs** and **Hold again**
+(`app/shell/file-review.js`, `app/shell/file.js`, `app/shell/shell.js`) were checked in Node
+(`review.test.mjs`, 23 `ok`, 5 of them new, and the 2,000-scan random run now includes `keepBoth` and
+`holdBoth`; `file-review.test.mjs`, 33 `ok`, 5 of them new). Then end to end in headless Chrome at
+http://localhost:5178 over the DevTools protocol (the implementer, 2026-12-22, a fresh profile, so service
+worker v49): `data/review-30-scan-duplicate.pdf` (`node tools/make-review-scan.mjs --duplicate`, 62 pages,
+*Rowan, Cleo*'s cover and page 2 at pages 4–5 and again at 61–62) chosen on the File screen and read by the
+real pdf.js and jsQR, once in the plain review-30 year and once restored over the filed year.
+
+- [x] "Both are theirs" on either of two `duplicate_code` sections makes both ready when nothing else holds
+      them. They are numbered in page order: no suffix and `(2)` when nothing was filed before, and `(3)`
+      and `(4)` for a student already filed twice.
+      *Evidence: `review.test.mjs`, "WO-4.14: keepBoth on either of a duplicate pair…" (on the first and on
+      the second: both ready, 12 + 0 = 12). `file-review.test.mjs`, "WO-4.14: "Both are theirs" on either
+      of two duplicate_code sections…": before, both rows ✕ Twice with Both are theirs between Assign… and
+      Exclude, 55 + 7 = 62; after, both ✓ Ready, "…Rowan, Cleo.pdf" with no reason line and "…Rowan, Cleo
+      (2).pdf" with "Another section of theirs for this assignment comes earlier in this scan: this will be
+      (2)", 59 + 3 = 62. "WO-4.14: in the filed year…": "(3).pdf" with "Already filed twice: this will be
+      (3)" and "(4).pdf" with "Already filed twice, and another section of theirs … : this will be (4)".
+      In Chrome, the same rows read exactly so in both years, and the sum went 55 + 7 = 62 → 59 + 3 = 62.*
+- [x] A section that also fails another check (no folder, Short) is still held for that reason after
+      "Both are theirs".
+      *Evidence: `review.test.mjs`, "WO-4.14: keeping both clears only the duplicate hold…": a pair with no
+      folder is held `['no_folder']` on both after `keepBoth`; a pair whose second copy is 1 page of 2 is
+      ready + held `['suspicious_length']`. `file-review.test.mjs`, "WO-4.14: a section that also fails
+      another check…": Cleo with her folder removed, ✕ No folder on both rows after Both are theirs (Hold
+      again offered); her second copy without its page 2, ✓ Ready and ✕ Short. Mutating `judge()` to drop
+      every reason fails 3 checks.*
+- [x] A third section for the same pair, made later by a split and an assign, holds all three again.
+      *Evidence: `review.test.mjs`, "WO-4.14: a third section for the pair…" (`splitAt` then `assign`: all
+      three `duplicate_code`, none `keptBoth`; kept again, the duplicate hold goes from all three).
+      `file-review.test.mjs`, "WO-4.14: a third section for the same pair…": the kept second copy with a
+      lined page behind it, the page split off (the pair stays ready), then assigned to Cleo through the
+      search: three rows, all ✕ Twice, each offering Both are theirs, 55 + 8 = 63. Mutating `judge()` to
+      lift the hold when any one section is kept fails both checks.*
+- [x] "Hold again" puts both sections back to `duplicate_code` exactly. `tally()` balances after every step,
+      and nothing is mutated.
+      *Evidence: `review.test.mjs`, "WO-4.14: holdBoth puts both back…": `holdBoth(keepBoth(s, i), j)`
+      deep-equals `s` for either section, and its `judge()` deep-equals the original's; every step goes
+      through `balanced()` (tally() against the scan's page count) on deep-frozen inputs, and the random run
+      holds it over 2,000 scans. `file-review.test.mjs`: after Hold again every row is the same JSON as
+      before Both are theirs and drawn the same, a confirmation is forgotten, the sum back to 55 + 7 = 62;
+      the frozen year document unchanged and 0 requests. In Chrome, Hold again gave back ✕ Held with Both
+      are theirs on both rows and 55 + 7 = 62. Mutating `holdBoth` to leave the mark fails 3 checks.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → every file `ok`, `all passed`, exit 0. `node
+      c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` → `0 violations · 1
+      warning` (the mockup's, as before), `PASS`.*
+
+**Nothing written, nothing sent.** A kept pair lives on the review's sections only (`keptBoth`), never in the
+record (core-contract.md § 3). In Chrome, from choosing the PDF to Hold again, the Network domain saw only
+the seven `GET http://localhost:5178/vendor/…` files, and resource timing names no address outside
+localhost:5178.
+
+**At the desk (🙋), on the laptop in Chrome, about 5 minutes:**
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs --duplicate`, then `node
+   tools/serve.mjs`. Open http://localhost:5178/ in Chrome. Reload once if an older shell shows: the
+   service worker moves to v49.
+2. Settings (the gear) → restore `data/samples/portfolios-2024-2025-review-30-backup.json`. Close Settings;
+   choose **Sample Review Block**, then **File a scan**.
+3. Drop `data/review-30-scan-duplicate.pdf`. Pass: 55 + 7 = 62; *Rowan, Cleo* has two held rows, pages 4–5
+   and 61–62, each ✕ Twice, whose line ends "…or, if every copy is theirs, Both are theirs.", and a **Both
+   are theirs** button between Assign… and Exclude.
+4. Click **Both are theirs** on the second row (pages 61–62). Pass: both rows ✓ Ready, "…Rowan, Cleo.pdf"
+   and "…Rowan, Cleo (2).pdf" with "Another section of theirs … this will be (2)" under it; each row's
+   line ends "every copy kept by you" and offers **Hold again**; 59 + 3 = 62.
+5. Click **Hold again** on either row. Pass: both back to ✕ Twice with Both are theirs, 55 + 7 = 62.
+6. With a keyboard only: Tab to Both are theirs, press Enter; focus lands on that row's Confirm. Then on a
+   phone or tablet (or Chrome's device toolbar with touch), Both are theirs and Hold again are at least
+   44px tall.
+7. Settings → restore `portfolios-2024-2025-review-30-filed-backup.json` (Rowan, Cleo filed twice), then
+   reload and drop the same PDF again; Both are theirs. Pass: "(3).pdf" with "Already filed twice: this
+   will be (3)" and "(4).pdf" with "Already filed twice, and another section … this will be (4)".
+8. Restore `portfolios-2024-2025-review-30-backup.json` to go back, or switch to your own year. The PDF in
+   `data/` can be deleted.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/review.test.mjs` and
+`file-review.test.mjs` to see the checks by name.
+
 ## Phase 5 — File to Drive
 
 ### WO-5.1 — A save the core can wait for, and the run's open uploads

@@ -26,6 +26,11 @@
   filed, no section here) first, one button each, then a search of the year's students by name or id; and
   Exclude. A cover seen but not read has that panel open from the start, with its name block, cut out of
   the scan (core/pdf/name-crop.js), over the buttons, then Someone else… (the search) and Not a cover.
+  A section held as a duplicate (two or more of one student and assignment in the scan) also offers Both
+  are theirs (WO-4.14, review.js keepBoth()): the teacher says every copy is the student's, and each is
+  then filed under its own number in page order, none and (2), or (3) and (4) after two filings. A kept
+  row offers Hold again (holdBoth()), which puts them all back as they were; it is the way back until
+  WO-4.13's undo.
   A student's button carries the section's first page and its place in the list it was drawn in, never
   the student's id or name in an attribute; file.js keeps the list.
 
@@ -217,7 +222,7 @@ function reasonWords(reason, s, who) {
     case 'unknown_assignment':
       return { badge: 'Unknown assignment', text: 'Held: the code names an assignment this year does not have.' };
     case 'duplicate_code':
-      return { badge: 'Twice', text: 'Held: ' + (who || 'this student') + ' has more than one cover for this assignment in this scan. Neither is filed until you say which is which.' };
+      return { badge: 'Twice', text: 'Held: ' + (who || 'this student') + ' has more than one cover for this assignment in this scan. Say which is theirs: Exclude a copy that is not, Assign… it to the student it belongs to, or, if every copy is theirs, Both are theirs.' };
     case 'suspicious_length':
       return { badge: 'Short', text: 'Held: ' + plural(s.pages, 'page', 'pages') + ', fewer than the ' + s.printed + ' printed. A page may be missing, or the next cover sheet may not be this student’s.' };
     case 'no_folder':
@@ -306,6 +311,7 @@ export function reviewRows(sections, doc) {
       rangeWords(s.from, s.to) + ' · ' + plural(s.pages, 'page', 'pages'),
       blanks ? plural(blanks, 'blank page', 'blank pages') + ', kept' : '',
       s.assigned === true ? 'assigned by you' : '',
+      s.keptBoth === true ? 'every copy kept by you' : '',
     ].filter(Boolean).join(' · ');
 
     let file = null;
@@ -325,6 +331,8 @@ export function reviewRows(sections, doc) {
       title, line, file, fileWhy, flags, blanks,
       /* WO-4.8: where it is in page order, and what can be done to it. */
       index, excluded, assigned: s.assigned === true,
+      /* WO-4.14: held as one of a duplicate pair (Both are theirs), or kept as theirs by the teacher (Hold again). */
+      duplicate: !excluded && s.reasons.includes('duplicate_code'), keptBoth: s.keptBoth === true,
       coverUnread: !excluded && s.reason === 'cover_unread',
       before: index > 0 ? { from: sections[index - 1].from, to: sections[index - 1].to } : null,
       perPage: (s.perPage || []).map((p) => ({ page: p.page, blank: !!p.blank })),
@@ -634,8 +642,9 @@ function assignPanel(row, ui) {
 /* One section's row (LIST-01, LIST-02): its words, its status badge, its actions, then the strip of its
    pages across the row's width, and under a held row the panel that says whose it is (WO-4.8). The
    actions: Split… on any section of two pages or more; Assign… on a held one (a cover seen but not read
-   has its panel open already); Exclude on any not excluded yet, tinted only on hover (BTN-02); and Confirm,
-   a toggle, on a ready one. */
+   has its panel open already); Both are theirs on one held as a duplicate, and Hold again on one kept so
+   (WO-4.14), both plain outline buttons like Assign…; Exclude on any not excluded yet, tinted only on hover
+   (BTN-02); and Confirm, a toggle, on a ready one. */
 function sectionRow(row, confirmed, thumbs, ui) {
   const on = row.ready && confirmed;
   const node = el('div', 'row review-row' + (on ? ' selected' : ''));
@@ -677,6 +686,8 @@ function sectionRow(row, confirmed, thumbs, ui) {
     assign.setAttribute('aria-expanded', open === 'assign' ? 'true' : 'false');
     actions.append(assign);
   }
+  if (row.duplicate) actions.append(action('Both are theirs', 'data-review-keep-both', row.key, row));
+  if (row.keptBoth && !row.excluded && !row.duplicate) actions.append(action('Hold again', 'data-review-hold-both', row.key, row));
   if (!row.excluded) actions.append(action('Exclude', 'data-review-exclude', row.key, row, 'delete'));
   if (row.ready) {
     const t = el('button', 'toggle-btn' + (on ? ' active' : ''), on ? '✓ Confirm' : 'Confirm');

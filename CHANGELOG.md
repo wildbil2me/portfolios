@@ -9,6 +9,15 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: keep both copies — 2026-12-22
+
+- WO-4.14: a section held ✕ Twice (two covers for one student and assignment in a scan) now offers
+  **Both are theirs**: every copy is filed, numbered in page order (none and (2), or (3) and (4) after
+  two filings). Other holds (no folder, Short) still hold; a third copy made later by a split and an
+  assign holds them all again; **Hold again** puts them back. `core/logic/review.js` `keepBoth()`/`holdBoth()`;
+  `judge()` lifts `duplicate_code` only when every copy is kept. `make-review-scan.mjs --duplicate`.
+  Service worker v49.
+
 ### File a scan: already filed, shown as (2) — 2026-12-22
 
 - A student already filed for an assignment gets `(2)`, `(3)` and so on, counted from the record’s filings and

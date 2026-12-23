@@ -576,7 +576,7 @@ screen lets the teacher confirm both (WO-4.11's verdict, 2026-12-22).*
 
 ## WO-4.14 — Keep both copies
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-4.11 · *opened 2026-12-22,
+**Ship** 1 · **Status** ✅ DONE — 2026-12-22 · **Size** S · **Depends on** WO-4.11 · *opened 2026-12-22,
 from WO-4.11's verdict. It builds on WO-4.8's code (`judge()`, `splitAt()`, `assign()`, the held rows), all of
 it in; it does not wait for WO-4.8's paper check.*
 **Closes roadmap** (no box): it makes WO-4.11's second Deliverable reachable ("if the teacher confirms both,
@@ -632,15 +632,15 @@ numbers a pair in page order, excluded sections never counted); data-model.md §
   sections only.
 
 **Acceptance**
-- [ ] "Both are theirs" on either of two `duplicate_code` sections makes both ready when nothing else holds
+- [x] "Both are theirs" on either of two `duplicate_code` sections makes both ready when nothing else holds
       them. They are numbered in page order: no suffix and `(2)` when nothing was filed before, and `(3)`
       and `(4)` for a student already filed twice.
-- [ ] A section that also fails another check (no folder, Short) is still held for that reason after
+- [x] A section that also fails another check (no folder, Short) is still held for that reason after
       "Both are theirs".
-- [ ] A third section for the same pair, made later by a split and an assign, holds all three again.
-- [ ] "Hold again" puts both sections back to `duplicate_code` exactly. `tally()` balances after every step,
+- [x] A third section for the same pair, made later by a split and an assign, holds all three again.
+- [x] "Hold again" puts both sections back to `duplicate_code` exactly. `tally()` balances after every step,
       and nothing is mutated.
-- [ ] `node tools/test.mjs` passes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

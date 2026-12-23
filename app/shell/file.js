@@ -58,14 +58,14 @@
   The hooks (shell.js's listeners): data-scan-file (the file input, `change`), data-scan-drop (the drop
   target), data-review-confirm="<first page>" (a section's Confirm, a toggle), data-review-confirm-all
   (Confirm all ready), and WO-4.8's data-review-split-open, data-review-split, data-review-assign-open,
-  data-review-pick with data-review-choice, data-review-exclude, data-review-not-cover (clicks) and
-  data-review-search (the search's `input`).
+  data-review-pick with data-review-choice, data-review-exclude, data-review-not-cover, WO-4.14's
+  data-review-keep-both and data-review-hold-both (clicks) and data-review-search (the search's `input`).
 */
 
 import { loadPdfLibs } from './libs.js';
 import { readScan } from '../core/pdf/read-scan.js';
 import { cropNameBlocks } from '../core/pdf/name-crop.js';
-import { splitAt, merge, assign, exclude } from '../core/logic/review.js';
+import { splitAt, merge, assign, exclude, keepBoth, holdBoth } from '../core/logic/review.js';
 import { announce } from './live-region.js';
 import {
   pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords,
@@ -432,7 +432,7 @@ export function confirmAllReady(store) {
 /* ── the review's changes (WO-4.8) ────────────────────────────────────────────────────────── */
 
 /*
-  Split, assign, exclude and Not a cover: each is review.js's (the core's), on the sections as the teacher
+  Split, assign, exclude, Not a cover, and WO-4.14's Both are theirs and Hold again: each is review.js's (the core's), on the sections as the teacher
   has them, and each is kept in the page as scan.split, never written (core-contract.md § 3: a review
   writes nothing), so none is on edit-strip.js's WRITE_CONTROLS and a read-only window may use them, as
   Confirm. A reload or a new scan forgets them with the rest.
@@ -440,7 +440,7 @@ export function confirmAllReady(store) {
   EACH ENDS IN paintFile(), so the sections are judged again by WO-4.5's rules and the arithmetic (WO-4.6)
   is recomputed and drawn from the same call; the announcement carries the new sum. A confirmation of a
   section that changed is forgotten: what was confirmed is not what is there now. There is no undo yet
-  (WO-4.13); an excluded section is brought back by assigning it.
+  (WO-4.13); an excluded section is brought back by assigning it, and kept copies by Hold again.
 
   `key` is a section's first page, as the row's buttons carry it; a key no longer on the screen (a stale
   tap) does nothing.
@@ -578,6 +578,43 @@ export function notACover(store, key) {
   const review = changed(store, at.scan, next, [before.from, at.key], 'Page ' + at.row.from + ' is not a cover: '
     + rangeWords(at.row.from, at.row.to).toLowerCase() + ' joined the section before, from page ' + before.from + '.');
   focusOn(null);
+  return review;
+}
+
+/* The first pages of every section of section i's student and assignment, excluded ones too: the sections
+   Both are theirs and Hold again change (WO-4.14). */
+function pairKeys(split, i) {
+  const c = split[i].code;
+  return split.filter((s) => s.code && s.code.studentId === c.studentId && s.code.assignmentId === c.assignmentId).map((s) => s.from);
+}
+
+/* Both are theirs (`data-review-keep-both`, WO-4.14): every copy of a duplicate is the student's. The
+   duplicate hold is lifted from all of them (review.js keepBoth()); any other hold stays. */
+export function keepBothSections(store, key) {
+  const at = current(store, key);
+  if (!at || !at.row.duplicate) return null;
+  const keys = pairKeys(at.review.split, at.i);
+  const next = keepBoth(at.review.split, at.i);
+  const review = changed(store, at.scan, next, keys, (after) => {
+    const rows = after.rows.filter((r) => keys.includes(r.key) && !r.excluded).sort((a, b) => a.from - b.from);
+    const held = rows.filter((r) => !r.ready);
+    return 'Every copy is ' + at.row.title + '’s: ' + rows.map((r) => r.file || rangeWords(r.from, r.to)).join(', then ')
+      + (held.length ? '. Still held: ' + held.map((r) => rangeWords(r.from, r.to).toLowerCase() + ', '
+        + r.flags.filter((f) => f.firm).map((f) => f.badge.toLowerCase()).join(', ')).join('; ') + '.' : '.');
+  });
+  const row = review.rows.find((r) => r.key === at.key);
+  focusOn(row && row.ready ? byHook('data-review-confirm', at.key) : byHook('data-review-hold-both', at.key));
+  return review;
+}
+
+/* Hold again (`data-review-hold-both`, WO-4.14): the copies held as a duplicate again (holdBoth()). */
+export function holdBothSections(store, key) {
+  const at = current(store, key);
+  if (!at || !at.row.keptBoth) return null;
+  const keys = pairKeys(at.review.split, at.i);
+  const next = holdBoth(at.review.split, at.i);
+  const review = changed(store, at.scan, next, keys, at.row.title + '’s copies held again: neither is filed until you say which is theirs.');
+  focusOn(byHook('data-review-keep-both', at.key));
   return review;
 }
 

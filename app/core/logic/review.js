@@ -17,10 +17,12 @@
   split.js's sections, labelled or not by blank.js (WO-4.4), in page order, each running on from the
   one before:
     { from, to, code: { studentId, assignmentId } | null, issue?, perPage?, assigned?, excluded? }
-  with two more issues and two marks that only a person's move puts on a section:
+  with two more issues and three marks that only a person's move puts on a section:
     issue 'split_off'  pages split off by splitAt(), whose they are not said yet. No code
     assigned: true     the code was given by assign(), not read off the page
     excluded: true     exclude(): held, counted as unresolved, never filed. Code and issue are kept
+    keptBoth: true     keepBoth() (WO-4.14): the teacher says every copy of this student and assignment
+                       in the scan is theirs, so the duplicate hold is lifted (judge() below)
   A section with no code always carries an issue, as split.js's do.
 
   ── THE CALLS ──
@@ -41,6 +43,21 @@
                                    below says which assignment a code-less section is likely for). The
                                    caller puts it back in its place.
     exclude(section)             → ONE section: the same, marked excluded.
+    keepBoth(sections, i)        → sections (WO-4.14): "Both are theirs". Every section of section i's
+                                   pair (the same student AND assignment) that is not excluded is marked
+                                   keptBoth. Section i must be one of two or more such sections, not
+                                   excluded, else a RangeError: there is no pair to keep.
+    holdBoth(sections, i)        → sections: "Hold again". The mark taken off every section of section
+                                   i's pair, excluded ones too, so keepBoth() then holdBoth() gives back
+                                   the sections exactly as they were. Section i must have a code.
+
+  WHY KEEP BOTH (WO-4.14). Two sections for one student and assignment are both held duplicate_code
+  (WO-4.5), because a reprint, a double-feed and two real submissions look the same to the app
+  (rubricPrint §28: the app never picks). A person may decide; this is that decision, and only that: the
+  mark is put on by the teacher and never guessed. The mark lives on the sections only: a review writes
+  nothing (core-contract.md § 3). splitAt()'s first part and merge()'s joined section keep it, as they
+  keep every mark; assign() gives a NEW section and drops it, so a section assigned into or out of a
+  pair has to be kept again.
 
     judge(sections, roster, assignments, prints)
                                  → classify()'s answer for every section (quarantine.js; its arguments
@@ -56,6 +73,13 @@
                                    so an excluded section counts in no class norm and is no duplicate of
                                    anyone. An entry carries `assigned: true` or `excluded: true` when its
                                    section did.
+                                   KEPT BOTH (WO-4.14): duplicate_code is dropped from a section only when
+                                   EVERY non-excluded section of its pair carries keptBoth. A third section
+                                   for the pair (a split and an assign) carries no mark, so all of them are
+                                   held again until the teacher decides again. Only that reason goes: no
+                                   folder, Short or an unknown assignment still holds the section. An entry
+                                   whose duplicate hold was lifted carries `keptBoth: true`; one whose
+                                   section has the mark and is held as a duplicate anyway does not.
     assignmentFor(sections, i)   → the assignment a section is likely for: its own code's, else the
                                    nearest coded section's before it, else after it, else null. Only
                                    used to say which assignment a hand assignment files under; it is on
@@ -86,6 +110,7 @@ function copy(s) {
   if ('issue' in s) out.issue = s.issue;
   if (s.assigned === true) out.assigned = true;
   if (s.excluded === true) out.excluded = true;
+  if (s.keptBoth === true) out.keptBoth = true;
   if (isArray(s.perPage)) out.perPage = s.perPage.map((p) => ({ ...p }));
   return out;
 }
@@ -177,6 +202,49 @@ export function exclude(section) {
   return out;
 }
 
+/* The places of the sections judged as one pair with section i: the same student and assignment, not
+   excluded, not split off (a split-off section has no code). Excluded ones too when `withExcluded`. */
+const pairOf = (sections, i, withExcluded) => {
+  const c = sections[i].code;
+  const out = [];
+  sections.forEach((s, k) => {
+    if (!s.code || s.code.studentId !== c.studentId || s.code.assignmentId !== c.assignmentId) return;
+    if (s.excluded === true && !withExcluded) return;
+    out.push(k);
+  });
+  return out;
+};
+
+/* "Both are theirs": every non-excluded section of section i's pair marked keptBoth. */
+export function keepBoth(sections, i) {
+  checkSections(sections);
+  checkIndex(sections, i, 0);
+  const s = sections[i];
+  if (!s.code || s.excluded === true) {
+    throw new RangeError(`section ${i}: ${s.code ? 'excluded' : 'nobody\'s yet'}, so it is one of no pair to keep`);
+  }
+  const pair = new Set(pairOf(sections, i, false));
+  if (pair.size < 2) throw new RangeError(`section ${i}: the only section of its student and assignment here, so there is no pair to keep`);
+  return sections.map((x, k) => {
+    const out = copy(x);
+    if (pair.has(k)) out.keptBoth = true;
+    return out;
+  });
+}
+
+/* "Hold again": the mark taken off every section of section i's pair, excluded ones too. */
+export function holdBoth(sections, i) {
+  checkSections(sections);
+  checkIndex(sections, i, 0);
+  if (!sections[i].code) throw new RangeError(`section ${i}: nobody's yet, so it is one of no pair`);
+  const pair = new Set(pairOf(sections, i, true));
+  return sections.map((x, k) => {
+    const out = copy(x);
+    if (pair.has(k)) delete out.keptBoth;
+    return out;
+  });
+}
+
 /* What a hand-made state is judged as: held, by its own reason, with nothing else to say. */
 function held(s, reason) {
   const out = {
@@ -197,15 +265,27 @@ export function judge(sections, roster, assignments, prints) {
     if (hand(s)) continue;
     const c = copy(s);
     delete c.assigned;
+    delete c.keptBoth;
     plain.push(c);
   }
   const judged = classify(plain, roster, assignments, prints);
+  /* The pairs every one of whose sections the teacher kept (WO-4.14): judged here, among the sections
+     classify() saw, so an excluded or split-off one never counts either way. */
+  const key = (c) => JSON.stringify([c.studentId, c.assignmentId]);
+  const unkept = new Set();
+  for (const s of sections) if (!hand(s) && s.code && s.keptBoth !== true) unkept.add(key(s.code));
   let k = 0;
   return sections.map((s) => {
     if (s.excluded === true) return { ...held(s, 'excluded'), excluded: true };
     if (s.issue === 'split_off') return held(s, 'split_off');
     const out = judged[k++];
     if (s.assigned === true) out.assigned = true;
+    if (s.keptBoth === true && out.reasons.includes('duplicate_code') && !unkept.has(key(s.code))) {
+      out.reasons = out.reasons.filter((r) => r !== 'duplicate_code');
+      if (out.reasons.length) out.reason = out.reasons[0];
+      else { out.status = 'ready'; delete out.reason; }
+      out.keptBoth = true;
+    }
     return out;
   });
 }

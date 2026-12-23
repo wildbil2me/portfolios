@@ -17,6 +17,10 @@
        student filed once shows "(2)" and "Already filed once: this will be (2)", twice "(3)", the rest no
        suffix; two sections of one student in one scan are both held, the second numbered after the
        first; the suffix follows an assigned section; nothing written and nothing sent.
+     - KEEP BOTH (WO-4.14): on the --duplicate scan, Both are theirs makes Cleo Rowan's two copies ready,
+       numbered none and (2), or (3) and (4) in the filed year; another hold (no folder, Short) stays; a
+       third section made by a split and an assign holds all three again; Hold again puts both back
+       exactly; the sum balances after every step.
      - THE ARITHMETIC (WO-4.6): "57 pages ready + 3 unresolved = 60 scanned" on every review, the tiles
        in pages, matching the scan's page count, recomputed on every paint (a hold added, a scan read
        again), and the review withheld, the callout in its place, if the pages ever do not add up.
@@ -30,7 +34,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reviewBackup, reviewScanPlan, MISSING_COVER, UNREADABLE, LONG, SHORT } from '../make-review-scan.mjs';
+import { reviewBackup, reviewScanPlan, MISSING_COVER, UNREADABLE, LONG, SHORT, DUPLICATE } from '../make-review-scan.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const APP = join(REPO, 'app');
@@ -795,6 +799,170 @@ await check('WO-4.11: the suffix follows a section after an assign: excluded, th
   assert.equal(requests, 0);
 });
 
+/* ── WO-4.14: keep both copies ─────────────────────────────────────────────────────────────── */
+
+/* The --duplicate scan: Cleo Rowan (the 3rd printed) twice, her second copy whole at the end of the stack. */
+const dupPlan = reviewScanPlan(backup, { duplicate: true });
+const cleo = order[DUPLICATE];
+const BASE = 'Unit 3-4 - Sample essay - ';
+const copiesOf = (rs) => rs.filter((r) => r.title === nameOf(cleo)).sort((a, b) => a.from - b.from);
+const hooksOn = (key) => els.reviewList.all().filter((k) => ['data-review-keep-both', 'data-review-hold-both']
+  .some((h) => k.getAttribute(h) === String(key))).map((k) => k.textContent);
+/* The rows of the screen as drawn, for "exactly as before". */
+const drawnRows = () => els.reviewList.children.map((n) => n.textContent);
+
+await check('WO-4.14: the --duplicate plan is the review-30 stack with Cleo Rowan\'s cover and page 2 again, whole, at the end', () => {
+  assert.equal(nameOf(cleo), 'Rowan, Cleo');
+  assert.equal(dupPlan.length, 62);
+  assert.deepEqual(dupPlan.slice(0, 60), plan);
+  assert.deepEqual(dupPlan.slice(60), plan.filter((p) => p.studentId === cleo));
+  assert.deepEqual(dupPlan.slice(60).map((p) => p.kind), ['cover', 'work']);
+});
+
+await check('WO-4.14: "Both are theirs" on either of two duplicate_code sections makes both ready, numbered in page order: none, then (2); Hold again puts them back exactly; the sum balances after every step', async () => {
+  for (const which of [0, 1]) {
+    file.forgetScans();
+    requests = 0;
+    await file.readScanFile(store, 'c_review30', pdfFile('Duplicate.pdf'), deps(resultsOf(dupPlan)));
+    let rs = file.paintFile(store);
+    const held = copiesOf(rs);
+    assert.equal(held.length, 2);
+    assert.deepEqual(held.map((r) => [r.from, r.to]), [[4, 5], [61, 62]]);
+    assert.ok(held.every((r) => !r.ready && r.duplicate && !r.keptBoth && r.flags.map((f) => f.badge).join() === 'Twice'));
+    /* The held line names all three choices. */
+    assert.equal(held[0].flags[0].text, 'Held: Rowan, Cleo has more than one cover for this assignment in this scan. Say which is theirs: '
+      + 'Exclude a copy that is not, Assign… it to the student it belongs to, or, if every copy is theirs, Both are theirs.');
+    for (const r of held) {
+      assert.deepEqual(hooksOn(r.key), ['Both are theirs']);
+      const node = rowNode(nameOf(cleo)) && els.reviewList.children.find((n) => n.all().some((k) => k.getAttribute('data-review-keep-both') === String(r.key)));
+      const acts = node.byClass('row-actions')[0].children.map((k) => k.textContent);
+      assert.deepEqual(acts, ['Split…', 'Assign…', 'Both are theirs', 'Exclude'], 'next to Assign… and Exclude');
+      const b = node.all().find((k) => k.getAttribute('data-review-keep-both') === String(r.key));
+      assert.equal(b.tagName, 'button');
+      assert.ok(b.classes.has('class-action-btn'), 'the same outline button as Assign…');
+      assert.equal(b.getAttribute('aria-label'), 'Both are theirs, Rowan, Cleo, pages ' + r.from + '–' + r.to);
+    }
+    assert.equal(els.scanSum.textContent, '55 pages ready + 7 unresolved = 62 scanned');
+    const rowsBefore = JSON.stringify(rs);
+    const drawnBefore = drawnRows();
+
+    /* Both are theirs, on the first copy or on the second. */
+    assert.ok(file.keepBothSections(store, held[which].key));
+    rs = file.paintFile(store);
+    const [a, b] = copiesOf(rs);
+    assert.deepEqual([a.ready, b.ready, a.keptBoth, b.keptBoth, a.duplicate, b.duplicate], [true, true, true, true, false, false]);
+    assert.deepEqual([a.flags, b.flags], [[], []]);
+    assert.equal(a.file, BASE + 'Rowan, Cleo.pdf');
+    assert.equal(b.file, BASE + 'Rowan, Cleo (2).pdf');
+    assert.deepEqual([a.fileWhy, b.fileWhy], ['', 'Another section of theirs for this assignment comes earlier in this scan: this will be (2)']);
+    assert.match(a.line, / · every copy kept by you$/);
+    /* On the page: the file names and the reason line under the second; Hold again on each, Both are theirs gone. */
+    const drawn = els.reviewList.children.filter((n) => n.byClass('row-name')[0] && n.byClass('row-name')[0].textContent === nameOf(cleo))
+      .map((n) => [n.byClass('review-file')[0].textContent, n.byClass('row-sub').map((k) => k.textContent).filter((t) => /this will be/.test(t))]);
+    assert.deepEqual(drawn, [['File name: ' + a.file, []], ['File name: ' + b.file, [b.fileWhy]]]);
+    assert.deepEqual([hooksOn(a.key), hooksOn(b.key)], [['Hold again'], ['Hold again']]);
+    assert.equal(els.scanSum.textContent, '59 pages ready + 3 unresolved = 62 scanned');
+    assert.match(els.srLive.textContent || '', /./);
+
+    /* Confirm the first, then Hold again on either: both held as before, the confirmation forgotten. */
+    file.toggleConfirm(store, a.key);
+    assert.ok(file.scanFor(store).confirmed.has(a.key));
+    assert.ok(file.holdBothSections(store, [a, b][1 - which].key));
+    rs = file.paintFile(store);
+    assert.equal(JSON.stringify(rs), rowsBefore, 'every row exactly as before Both are theirs');
+    assert.deepEqual(drawnRows(), drawnBefore, 'and drawn exactly as before');
+    assert.ok(!file.scanFor(store).confirmed.has(a.key), 'the confirmation forgotten: it is held again');
+    assert.equal(els.scanSum.textContent, '55 pages ready + 7 unresolved = 62 scanned');
+    /* A stale or impossible tap does nothing. */
+    assert.equal(file.holdBothSections(store, a.key), null, 'not kept now');
+    assert.equal(file.keepBothSections(store, rs.find((r) => r.ready).key), null, 'not a duplicate');
+    assert.equal(file.keepBothSections(store, 9999), null);
+    assert.equal(els.scanSum.textContent, '55 pages ready + 7 unresolved = 62 scanned');
+  }
+  assert.equal(JSON.stringify(doc), before, 'nothing written');
+  assert.equal(requests, 0, 'nothing sent');
+});
+
+await check('WO-4.14: in the filed year, where Rowan, Cleo is filed twice, the kept pair is (3) and (4), each saying why', async () => {
+  file.forgetScans();
+  requests = 0;
+  await file.readScanFile(filedStore, 'c_review30', pdfFile('Duplicate.pdf'), deps(resultsOf(dupPlan)));
+  let rs = file.paintFile(filedStore);
+  assert.ok(copiesOf(rs).every((r) => !r.ready && r.duplicate));
+  file.keepBothSections(filedStore, copiesOf(rs)[1].key);
+  rs = file.paintFile(filedStore);
+  const [a, b] = copiesOf(rs);
+  assert.deepEqual([a.ready, b.ready], [true, true]);
+  assert.deepEqual([a.file, b.file], [BASE + 'Rowan, Cleo (3).pdf', BASE + 'Rowan, Cleo (4).pdf']);
+  assert.deepEqual([a.fileWhy, b.fileWhy], ['Already filed twice: this will be (3)',
+    'Already filed twice, and another section of theirs for this assignment comes earlier in this scan: this will be (4)']);
+  const drawn = els.reviewList.children.filter((n) => n.byClass('row-name')[0] && n.byClass('row-name')[0].textContent === nameOf(cleo))
+    .map((n) => [n.byClass('review-file')[0].textContent, n.byClass('row-sub').map((k) => k.textContent).filter((t) => /this will be/.test(t))]);
+  assert.deepEqual(drawn, [['File name: ' + a.file, [a.fileWhy]], ['File name: ' + b.file, [b.fileWhy]]]);
+  /* Bram (filed once) is still (2); 28 ready rows + Cleo's 2 = 30 files, the sum balanced. */
+  assert.ok(rowOf(rs, nameOf(order[1])).file.endsWith(' (2).pdf'));
+  assert.equal(els.scanSum.textContent, '59 pages ready + 3 unresolved = 62 scanned');
+  assert.equal(JSON.stringify(filedDoc), filedBefore);
+  assert.equal(requests, 0);
+});
+
+await check('WO-4.14: a section that also fails another check is still held for it after Both are theirs: no folder on both, Short on the second', async () => {
+  /* No folder: the same year with Cleo's folder taken away. */
+  const y = deepFreeze((() => { const d = JSON.parse(before); d.students.find((s) => s.id === cleo).folderId = null; return d; })());
+  const s2 = storeOf(y);
+  file.forgetScans();
+  await file.readScanFile(s2, 'c_review30', pdfFile('Duplicate.pdf'), deps(resultsOf(dupPlan)));
+  let rs = file.paintFile(s2);
+  assert.deepEqual(copiesOf(rs).map((r) => r.flags.map((f) => f.badge)), [['Twice', 'No folder'], ['Twice', 'No folder']]);
+  file.keepBothSections(s2, copiesOf(rs)[0].key);
+  rs = file.paintFile(s2);
+  assert.deepEqual(copiesOf(rs).map((r) => [r.ready, r.keptBoth, r.flags.map((f) => f.badge)]), [[false, true, ['No folder']], [false, true, ['No folder']]]);
+  assert.deepEqual(copiesOf(rs).map((r) => hooksOn(r.key)), [['Hold again'], ['Hold again']], 'still a kept pair, held only for its folder');
+  assert.equal(els.scanSum.textContent, '55 pages ready + 7 unresolved = 62 scanned');
+  /* Short: the second copy without its page 2. */
+  const shortDup = dupPlan.slice(0, 61);
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', pdfFile('Duplicate.pdf'), deps(resultsOf(shortDup)));
+  rs = file.paintFile(store);
+  assert.deepEqual(copiesOf(rs).map((r) => r.flags.map((f) => f.badge)), [['Twice'], ['Twice', 'Short']]);
+  file.keepBothSections(store, copiesOf(rs)[1].key);
+  rs = file.paintFile(store);
+  assert.deepEqual(copiesOf(rs).map((r) => [r.ready, r.flags.map((f) => f.badge)]), [[true, []], [false, ['Short']]]);
+  assert.equal(els.scanSum.textContent, '57 pages ready + 4 unresolved = 61 scanned');
+});
+
+await check('WO-4.14: a third section for the same pair, made later by a split and an assign, holds all three again', async () => {
+  /* The second copy has a sheet of lined paper behind it. */
+  const plus = dupPlan.concat([{ kind: 'lined', studentId: cleo }]);
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', pdfFile('Duplicate.pdf'), deps(resultsOf(plus)));
+  let rs = file.paintFile(store);
+  file.keepBothSections(store, copiesOf(rs)[0].key);
+  rs = file.paintFile(store);
+  assert.deepEqual(copiesOf(rs).map((r) => [r.from, r.to, r.ready]), [[4, 5, true], [61, 63, true]]);
+  assert.equal(els.scanSum.textContent, '60 pages ready + 3 unresolved = 63 scanned');
+  /* Split the lined page off: the pair stays kept, the page is nobody's. */
+  file.toggleSplit(store, 61);
+  file.splitHere(store, 63);
+  rs = file.paintFile(store);
+  assert.deepEqual(copiesOf(rs).map((r) => r.ready), [true, true]);
+  assert.equal(rs.find((r) => r.from === 63).title, 'Pages split off, not assigned yet');
+  assert.equal(els.scanSum.textContent, '59 pages ready + 4 unresolved = 63 scanned');
+  /* Assign it to Cleo: a third section for the pair, and all three are held as duplicates again. */
+  file.toggleAssign(store, 63);
+  input0().value = 'cleo';
+  file.typeReviewSearch(store, input0());
+  const hit = els.reviewList.all().find((k) => k.getAttribute('data-review-pick') === '63' && k.textContent.includes(nameOf(cleo)));
+  file.pickStudent(store, 63, hit.getAttribute('data-review-choice'));
+  rs = file.paintFile(store);
+  const three = copiesOf(rs);
+  assert.equal(three.length, 3);
+  assert.ok(three.every((r) => !r.ready && r.duplicate && !r.keptBoth && r.flags.some((f) => f.badge === 'Twice')), 'all three held again');
+  assert.deepEqual(three.map((r) => hooksOn(r.key)), [['Both are theirs'], ['Both are theirs'], ['Both are theirs']], 'the teacher decides again');
+  assert.equal(els.scanSum.textContent, '55 pages ready + 8 unresolved = 63 scanned');
+  assert.equal(JSON.stringify(doc), before);
+});
+
 await check('file.js and file-review.js write nothing and can send nothing: no store write, no Google, no fetch, no address', () => {
   for (const f of ['shell/file.js', 'shell/file-review.js']) {
     const src = code(read(f));
@@ -819,7 +987,7 @@ await check('the screen\'s markup, hooks and service worker: every id file.js dr
   const shell = code(read('shell/shell.js'));
   for (const hook of ['data-review-confirm', 'data-review-confirm-all', 'data-scan-file', 'data-scan-drop',
     'data-review-split-open', 'data-review-split', 'data-review-assign-open', 'data-review-pick', 'data-review-choice',
-    'data-review-exclude', 'data-review-not-cover', 'data-review-search']) assert.ok(shell.includes("'[" + hook + "]'") || shell.includes("'" + hook + "'"), hook);
+    'data-review-exclude', 'data-review-not-cover', 'data-review-search', 'data-review-keep-both', 'data-review-hold-both']) assert.ok(shell.includes("'[" + hook + "]'") || shell.includes("'" + hook + "'"), hook);
   assert.ok(/paintFile\(store\)/.test(shell));
   const edit = code(read('shell/edit-strip.js'));
   assert.ok(!/review-|scan-file|scan-drop/.test(edit), 'not on WRITE_CONTROLS: nothing here writes (WO-4.8\'s changes included)');

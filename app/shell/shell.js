@@ -107,8 +107,12 @@
                                  its place in the list drawn (pickStudent()): the section is theirs
     data-review-exclude="<page>"  Exclude (excludeSection()): held, never filed
     data-review-not-cover="<page>"  Not a cover, on a cover seen but not read (notACover()): its
-                                 pages join the section before. None of the six writes anything: the
-                                 changes are held in the page as Confirm is, not on WRITE_CONTROLS
+                                 pages join the section before
+    data-review-keep-both="<page>"  Both are theirs, on a section held as a duplicate
+                                 (keepBothSections(), WO-4.14): every copy is the student's
+    data-review-hold-both="<page>"  Hold again, on a kept copy (holdBothSections()): held as a
+                                 duplicate again. None of the eight writes anything: the changes are
+                                 held in the page as Confirm is, not on WRITE_CONTROLS
     data-review-confirm-all      the review's Confirm all ready (file.js confirmAllReady(), WO-4.7):
                                  every ready section ticked. Not a write
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
@@ -223,6 +227,7 @@ import {
 import {
   paintFile, chooseScanFile, dropScanFiles, setScanDropActive, toggleConfirm, confirmAllReady,
   toggleSplit, splitHere, toggleAssign, typeReviewSearch, pickStudent, excludeSection, notACover,
+  keepBothSections, holdBothSections,
 } from './file.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -568,6 +573,10 @@ document.addEventListener('click', (e) => {
   if (excluder) { excludeSection(store, excluder.getAttribute('data-review-exclude')); return; }
   const notCover = target.closest('[data-review-not-cover]');
   if (notCover) { notACover(store, notCover.getAttribute('data-review-not-cover')); return; }
+  const keeper = target.closest('[data-review-keep-both]');
+  if (keeper) { keepBothSections(store, keeper.getAttribute('data-review-keep-both')); return; }
+  const holder = target.closest('[data-review-hold-both]');
+  if (holder) { holdBothSections(store, holder.getAttribute('data-review-hold-both')); return; }
 
   if (target.closest('[data-backup-download]')) { downloadBackup(store); return; }
   if (target.closest('[data-backup-keep]')) { downloadReplaced(store); return; }
