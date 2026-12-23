@@ -4207,10 +4207,21 @@ to see the checks by name. Pass: none prints `FAIL`.
 
 ### WO-5.2 — Upload one PDF per confirmed section
 
-- [ ] On localhost, with test folders mapped to fictional students, each confirmed section lands as one PDF in
+- [x] On localhost, with test folders mapped to fictional students, each confirmed section lands as one PDF in
       its student's folder, named as the review showed, holding exactly its pages.
-      *Not ticked: it needs a real Google account and real Drive folders, so it is the owner's (At the desk,
-      below). What the implementer checked without Google: `tools/tests/file-send.test.mjs`, "EACH CONFIRMED
+      *Evidence: 2026-12-23, the owner, on the laptop in Chrome at http://localhost:5178/ (service worker
+      v52), signed in to Google, the fictional review-30 backup restored, four unshared test folders.
+      Alder, Bram → *Test portfolio 1*, Rowan, Cleo → *Test portfolio 2*, Hazel, Gwen → *Test portfolio 4*,
+      then, after her row was confirmed, → *Test portfolio 3*. The scan read "57 pages ready + 3 unresolved
+      = 60 scanned" (and "30 blank, kept"), with the "Test only." callout; three rows confirmed; **File 3
+      confirmed sections** → "Filed 3 of 3 confirmed sections." In Drive: `Unit 3-4 - Sample essay - Alder,
+      Bram.pdf` in *Test portfolio 1*, `Unit 3-4 - Sample essay - Rowan, Cleo.pdf` in *Test portfolio 2*,
+      `Unit 3-4 - Sample essay - Hazel, Gwen.pdf` in *Test portfolio 3* (none in *Test portfolio 4*); each
+      PDF's page count its row's, page 1 the student's cover, then the pages after it in the scan. The
+      optional refusal (a made-up folder) gave the amber "Google refused the file (…)" and "Filed 0 of 1".
+      (The checklist first had two students share *Test portfolio 2*; the app rightly refuses a folder
+      another student holds, so a fourth folder was used.)*
+      *What the implementer checked without Google, before: `tools/tests/file-send.test.mjs`, "EACH CONFIRMED
       SECTION LANDS AS ONE PDF IN ITS STUDENT'S FOLDER…", runs the whole tap through `app/shell/file.js`
       `fileConfirmed()` on a stand-in page, with a REAL 60-page PDF made by the vendored pdf-lib (page p is
       600 + p points wide), the real `core/pdf/section-pdf.js` and `google/upload-pdf.js`, against the
@@ -4278,15 +4289,16 @@ test, and the button is disabled once a scan has filed something.
 
 1. **Download a backup of your own year first** (Settings → *Download backup*). The steps below replace the
    open year with the fictional one.
-2. In Google Drive, make three test folders, say *Test portfolio 1*, *Test portfolio 2*, *Test portfolio 3*.
+2. In Google Drive, make four test folders, say *Test portfolio 1*, *Test portfolio 2*, *Test portfolio 3*,
+   *Test portfolio 4*.
    Nothing real in them, and shared with nobody.
 3. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs`, then `node tools/serve.mjs`.
    Open http://localhost:5178/ in Chrome. Reload once if an older shell shows: the service worker moves
    to v52.
 4. Settings → restore `data/samples/portfolios-2024-2025-review-30-backup.json`. Sign in to Google
    (Settings). On the Roster screen of *Sample Review Block*, set the folders of **Alder, Bram** to *Test
-   portfolio 1*, **Rowan, Cleo** to *Test portfolio 2* and **Hazel, Gwen** to *Test portfolio 2* as well
-   (Change folder…, then pick or paste the folder's link). Every other student keeps a made-up folder id
+   portfolio 1*, **Rowan, Cleo** to *Test portfolio 2* and **Hazel, Gwen** to *Test portfolio 4*
+   (two students can never share a folder: the app refuses one another student holds) (Change folder…, then pick or paste the folder's link). Every other student keeps a made-up folder id
    that Drive does not have. (Not Willow, Ada: her cover is missing from the stack, so her pages are held.)
 5. **File a scan**: drop `data/review-30-scan.pdf`. Pass: 57 + 3 = 60, as in WO-4.7. Under the list,
    **File to Drive**, a ⚠ callout starting "Test only.", and a disabled **File confirmed sections**.
@@ -4301,7 +4313,7 @@ test, and the button is disabled once a scan has filed something.
    scan again to file again.
 9. In Drive, open each test folder. Pass: *Test portfolio 1* holds exactly one PDF, named as Alder, Bram's
    row showed (`Unit 3-4 - Sample essay - Alder, Bram.pdf`); *Test portfolio 2* exactly one, Rowan, Cleo's;
-   **Hazel, Gwen's is in *Test portfolio 3***, the folder set after the review, not in *Test portfolio 2*.
+   **Hazel, Gwen's is in *Test portfolio 3***, the folder set after the review, and *Test portfolio 4* is empty.
    Open each PDF: its page count is the row's page count, page 1 is that student's cover sheet (their name on it), and the next pages are
    the ones after it in the scan, nothing more.
 10. Optional, a refusal: choose the scan again, confirm one student who still has a made-up folder, and File.

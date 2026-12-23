@@ -68,7 +68,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 33a | WO-4.15 Choose the assignment when a scan holds more than one | S | | WO-4.8, WO-4.9 | ✂ Opened 2026-12-23 from WO-4.9's verdict; Ship 1 by the owner. Runs while WO-5.2 waits on WO-2.2; first to cut if Phase 5 slips |
 | 34 | WO-4.13 Move pages, merge, undo | M | | WO-4.8 | ✂ ⏳ Deferred to Ship 2 by the owner, 2026-12-22 |
 | | **F. File to Drive** | | | | |
-| 35 | WO-5.2 Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.1 | Test folders only until row 37. Was WO-2.2 until 2026-12-23: WO-2.2 stays open for its real revoke only |
+| 35 | WO-5.2 Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.1 | Test folders only until row 37. Was WO-2.2 until 2026-12-23: WO-2.2 stays open for its real revoke only. ✅ DONE 2026-12-23, the owner's Drive run |
 | 36 | WO-5.3 Tag every upload | S | | WO-5.2 | |
 | 37 | WO-5.4 Record each filing, and the run | M | 🚩 | WO-5.1, WO-5.3 | |
 | 38 | WO-5.5 `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 | |

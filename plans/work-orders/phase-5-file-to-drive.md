@@ -113,7 +113,7 @@ unsaved, and `core`); core-contract.md § 2c; data-model.md § Runs (the one rec
 
 ## WO-5.2 — Upload one PDF per confirmed section
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 1, the real Drive run (TESTING.md § WO-5.2, At the desk) · **Size** M · 🚩 · **Depends on** WO-4.7, WO-2.1 · *dependency on WO-2.2 changed to WO-2.1 on 2026-12-23 by the owner: WO-5.2 needs sign-in and WO-2.2's `ensureToken()` and `refused()`, which are built and tested; only WO-2.2's real-revoke line is owed, and it runs with WO-5.6 or on the Print screen*
+**Ship** 1 · **Status** ✅ DONE — 2026-12-23 · **Size** M · 🚩 · **Depends on** WO-4.7, WO-2.1 · *dependency on WO-2.2 changed to WO-2.1 on 2026-12-23 by the owner: WO-5.2 needs sign-in and WO-2.2's `ensureToken()` and `refused()`, which are built and tested; only WO-2.2's real-revoke line is owed, and it runs with WO-5.6 or on the Print screen*
 **Closes roadmap** Phase 5 → "🚩 Upload one PDF per confirmed section into the student's current folder; name
 from the pattern."
 
@@ -142,8 +142,20 @@ spike's upload call in `app/spike/folder-access.js`.
   says it is a test. Retries and resume (WO-5.6, WO-5.8).
 
 **Acceptance**
-- [ ] On localhost, with test folders mapped to fictional students, each confirmed section lands as one PDF in
+- [x] On localhost, with test folders mapped to fictional students, each confirmed section lands as one PDF in
       its student's folder, named as the review showed, holding exactly its pages.
+      *Evidence: 2026-12-23, the owner, on the laptop in Chrome at http://localhost:5178/ (service worker
+      v52), signed in to Google, the fictional review-30 backup restored, four unshared test folders.
+      Alder, Bram → *Test portfolio 1*, Rowan, Cleo → *Test portfolio 2*, Hazel, Gwen → *Test portfolio 4*,
+      then, after her row was confirmed, → *Test portfolio 3*. The scan read "57 pages ready + 3 unresolved
+      = 60 scanned" (and "30 blank, kept"), with the "Test only." callout; three rows confirmed; **File 3
+      confirmed sections** → "Filed 3 of 3 confirmed sections." In Drive: `Unit 3-4 - Sample essay - Alder,
+      Bram.pdf` in *Test portfolio 1*, `Unit 3-4 - Sample essay - Rowan, Cleo.pdf` in *Test portfolio 2*,
+      `Unit 3-4 - Sample essay - Hazel, Gwen.pdf` in *Test portfolio 3* (none in *Test portfolio 4*); each
+      PDF's page count its row's, page 1 the student's cover, then the pages after it in the scan. The
+      optional refusal (a made-up folder) gave the amber "Google refused the file (…)" and "Filed 0 of 1".
+      (The checklist first had two students share *Test portfolio 2*; the app rightly refuses a folder
+      another student holds, so a fourth folder was used.)*
 - [x] An unresolved or unconfirmed section handed to `fileSections()` is refused by page range, and nothing
       is uploaded for it (a test with a fake adapter).
 - [x] A student whose folder was changed after the review gets the new folder (a test).
