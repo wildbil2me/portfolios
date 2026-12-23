@@ -1,7 +1,8 @@
 /*
   The File screen (WO-4.7): drop a scanned PDF, or choose it; every page is read, with the page being read
   said as it goes; then the review (file-review.js), where every section shows whose it is, what it will be
-  called and what the app was unsure of, and each ready one is confirmed. Filing it to Drive is Phase 5's.
+  called and what the app was unsure of, and each ready one is confirmed; then File N confirmed sections
+  (WO-5.2, file-send.js), on localhost only and said to be a test until filing is recorded and tagged.
 
   ── READING ──
 
@@ -18,14 +19,24 @@
   page only that canvas and pageOf()'s two facts are kept; the scan's bytes and every page's histogram
   are let go when the read ends, after the name blocks of any covers seen but not read are cut out of
   them (WO-4.8). A second scan replaces the first, thumbnails, crops, changes and all.
+  FILING NEEDS THE PAGES AGAIN (WO-5.2), and they are NOT kept: what is kept is the File the teacher
+  chose (scan.file), with its size and date. A File from a file input or a drop is the browser's handle
+  on the file on disk, not a copy of its bytes in memory, so keeping it costs nothing here; file-send.js
+  reads the bytes again on the tap of File, once, and lets them go when the run ends. A file moved,
+  changed or of another page count by then is refused by name before anything is sent. (Keeping the
+  bytes instead would hold a 50 MB stack for as long as the review is open; asking the teacher to choose
+  the file again would be a second step that could pick the wrong scan.)
 
-  ── WRITES NOTHING, SENDS NOTHING ──
+  ── WRITES NOTHING; SENDS NOTHING BUT THE FILING ──
 
   Reading and reviewing never write the year document, the store or anything else (core-contract.md § 3:
   a split and a review write nothing): this file calls store.getDoc() and nothing else on the store. The
-  scan is a file the teacher chose, read in the page; nothing goes to Google or anywhere else: it imports
-  nothing from app/google/, auth.js or picker.js, and its only loads are the vendored libraries, from this
-  site (tools/tests/file-review.test.mjs holds both). Confirm and Confirm all ready are held in this page,
+  scan is a file the teacher chose, read in the page; reading and reviewing send nothing to Google or
+  anywhere else. The one way out of this page is File N confirmed sections (WO-5.2): this file imports
+  nothing from app/google/, auth.js or picker.js itself, and reaches Google only through file-send.js,
+  which asks for the token and uploads; its only other loads are the vendored libraries, from this site
+  (tools/tests/file-review.test.mjs holds both). Filing writes nothing either until WO-5.4 records it.
+  Confirm and Confirm all ready are held in this page,
   as the Print screen's ticks are: not written, so not on edit-strip.js's WRITE_CONTROLS, and a read-only
   window may use them. A reload forgets the scan and every confirmation.
 
@@ -60,7 +71,9 @@
   (Confirm all ready), and WO-4.8's data-review-split-open, data-review-split, data-review-assign-open,
   data-review-pick with data-review-choice, data-review-exclude, data-review-not-cover, WO-4.14's
   data-review-keep-both and data-review-hold-both, WO-4.15's data-review-assignment with
-  data-review-assignment-choice (clicks) and data-review-search (the search's `input`).
+  data-review-assignment-choice (clicks) and data-review-search (the search's `input`), and WO-5.2's
+  data-file-send (File N confirmed sections, fileConfirmed() below, straight from the listener: it may
+  ask for a sign-in).
 
   WHICH ASSIGNMENT, IN A MIXED SCAN (WO-4.15). A held section with no code of its own, in a scan whose
   codes name two or more assignments, is filed under the assignment the teacher chooses in its panel
@@ -79,6 +92,7 @@ import {
   pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords,
   assignChoices, paintChoices,
 } from './file-review.js';
+import { runFiling, paintFiling, resultWords, startProblemWords, sendWords, hereAllowsFiling } from './file-send.js';
 
 const IDS = Object.freeze({
   body: 'fileBody',
@@ -92,6 +106,14 @@ const IDS = Object.freeze({
   status: 'reviewStatus',
   all: 'reviewConfirmAll',
   list: 'reviewList',
+});
+
+/* The filing block under the review (WO-5.2), drawn by file-send.js paintFiling(). */
+const SEND_IDS = Object.freeze({
+  button: 'fileSendBtn',
+  test: 'fileSendTest',
+  line: 'fileSendStatus',
+  result: 'fileSendResult',
 });
 
 /* A thumbnail's width in canvas pixels: twice the 40 px it is shown at, for a sharp screen. */
@@ -185,7 +207,8 @@ export function paintFile(store) {
   const scan = scanFor(store);
   const reading = !!(scan && scan.status === 'reading');
   const input = $(IDS.input);
-  if (input) input.disabled = reading;
+  /* No other scan is read while one is read, or while one is being filed (WO-5.2). */
+  if (input) input.disabled = reading || busyFiling(scan);
   const body = $(IDS.body);
   if (body) body.setAttribute('aria-busy', reading ? 'true' : 'false');
   const box = $(IDS.review);
@@ -209,7 +232,30 @@ export function paintFile(store) {
   const ready = new Set(rows.filter((r) => r.ready).map((r) => r.key));
   for (const key of [...scan.confirmed]) if (!ready.has(key)) scan.confirmed.delete(key);
   paintReview(IDS, rows, reviewCounts(rows, review.sum), scan.confirmed, scan.thumbs, uiFor(store, scan, review));
+  paintSend(scan);
   return rows;
+}
+
+/*
+  The filing block (WO-5.2), and which button is the panel's one .primary (BTN-04): Confirm all ready
+  while a ready section is unconfirmed; File N confirmed sections once every ready one is confirmed and
+  it can be tapped; neither when neither can be.
+*/
+function paintSend(scan) {
+  const fileFirst = paintFiling(SEND_IDS, scan.confirmed.size, scan.filing || null, filingHere());
+  const all = $(IDS.all);
+  const send = $(SEND_IDS.button);
+  const allOpen = !!(all && !all.disabled);
+  if (all) all.classList.toggle('primary', allOpen);
+  if (send) send.classList.toggle('primary', fileFirst && !allOpen);
+}
+
+/* Filing is switched on here (file-send.js filingAllowed(), localhost only), or a test says so. */
+let filingOverride = null;
+const filingHere = () => (filingOverride === null ? hereAllowsFiling() : filingOverride);
+/* For the tests: switch filing on or off as if on localhost or the live site; null to ask the page. */
+export function setFilingAllowedForTests(on) {
+  filingOverride = on === null ? null : !!on;
 }
 
 /*
@@ -286,7 +332,7 @@ export async function readScanFile(store, classId, file, deps = {}) {
   const key = yearKeyOf(store);
   if (!key || !file) return null;
   const current = scans.get(key);
-  if (current && current.status === 'reading') return null;
+  if (current && (current.status === 'reading' || busyFiling(current))) return null;
 
   const now = deps.now || (() => Date.now());
   const scan = {
@@ -298,6 +344,11 @@ export async function readScanFile(store, classId, file, deps = {}) {
     split: null, open: null, query: '', crops: new Map(), choices: new Map(),
     /* WO-4.15: the assignment the teacher chose for a held section with no code, by its first page. */
     chosen: new Map(),
+    /* WO-5.2: the File chosen (the browser's handle on it, not its bytes: see MEMORY in the header), its
+       size and date, so filing can read the pages again and refuse a file that changed; and the
+       filing's state, null until File is tapped. */
+    file, size: typeof file.size === 'number' ? file.size : null,
+    modified: typeof file.lastModified === 'number' ? file.lastModified : null, filing: null,
   };
   scans.set(key, scan);   // replaces the last scan, its thumbnails and confirmations with it
   paintFile(store);
@@ -354,6 +405,7 @@ export async function readScanFile(store, classId, file, deps = {}) {
       scan.crops = new Map();
     }
   }
+  /* The bytes go; the File stays, for filing to read again (MEMORY, in the header). */
   bytes = null;
 
   scan.pages = results.map(pageOf);
@@ -444,6 +496,61 @@ export function confirmAllReady(store) {
   if (status && typeof status.focus === 'function') status.focus({ preventScroll: true });
   announce('All ' + plural(rows.length, 'ready section', 'ready sections') + ' confirmed.');
   return rows.length;
+}
+
+/* ── filing (WO-5.2) ──────────────────────────────────────────────────────────────────────────── */
+
+const busyFiling = (scan) => !!(scan && scan.filing && scan.filing.status === 'filing');
+
+/*
+  File N confirmed sections (`data-file-send`), from shell.js, STRAIGHT FROM THE CLICK LISTENER: file-send.js
+  runFiling() asks for the token before any await, so a sign-in window may open inside the tap. Hands it
+  every section of the review as it is now, judged, in page order, the confirmed ready ones marked
+  `confirmed: true`: the core files those and refuses the rest by page range (file-job.js). Only on
+  localhost (file-send.js); never twice at once; and not again once this scan's filing has filed
+  something (nothing records it yet, so a second tap would upload every section again).
+  `deps` is for the tests, handed on to runFiling(). → the filing state when it ends, or null when
+  nothing was started.
+*/
+export function fileConfirmed(store, deps = {}) {
+  const scan = scanFor(store);
+  if (!scan || scan.status !== 'done' || !filingHere() || busyFiling(scan)) return Promise.resolve(null);
+  if (scan.filing && scan.filing.status === 'done' && scan.filing.filedAny) return Promise.resolve(null);
+  const review = reviewFor(store, scan);
+  if (review.problem) return Promise.resolve(null);
+  const sections = review.sections.map((s) => ({ ...s, confirmed: s.status === 'ready' && scan.confirmed.has(s.from) }));
+  const n = sections.filter((s) => s.confirmed).length;
+  if (!n) return Promise.resolve(null);
+  const titles = new Map(review.rows.map((r) => [r.key, r.title]));
+  const who = (from) => titles.get(from) || '';
+  const key = yearKeyOf(store);
+  const here = () => yearKeyOf(store) === key && scanFor(store) === scan;
+
+  scan.filing = { status: 'filing', progress: null };
+  const run = runFiling(store, scan, sections, deps, (p) => {
+    scan.filing.progress = { ...p, who: who(p.from) };
+    if (here()) paintSend(scan);
+  });
+  paintFile(store);
+  const line = $(SEND_IDS.line);
+  if (line && typeof line.focus === 'function') line.focus({ preventScroll: true });
+  announce(sendWords(n).replace(/^File/, 'Filing') + '.');
+
+  return run.then((res) => {
+    scan.filing = res.ok
+      ? { status: 'done', result: resultWords(res.out, who), filedAny: res.out.filed > 0, out: res.out }
+      : { status: 'failed', problem: startProblemWords(res.reason) };
+    if (here()) paintFile(store);
+    const said = res.ok ? scan.filing.result : null;
+    announce(said ? said.head + (said.lines.length && said.tone !== 'positive' ? ' ' + said.lines[0] : '') : scan.filing.problem);
+    return scan.filing;
+  }, () => {
+    /* A bug, not a Google answer (every answer is a value): said, never left spinning. */
+    scan.filing = { status: 'failed', problem: 'Filing stopped on an error Portfolios did not expect. Some sections may be in their folders: look before filing again, and report it.' };
+    if (here()) paintFile(store);
+    announce(scan.filing.problem);
+    return scan.filing;
+  });
 }
 
 /* ── the review's changes (WO-4.8) ────────────────────────────────────────────────────────── */

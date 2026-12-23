@@ -1,7 +1,8 @@
 /*
-  One request to a Google API, answered as a value (WO-3.9). The adapter's export (export-tab.js) and its
-  snapshot store (snapshots.js) send every call through here, so the token's one place (the
-  Authorization header) and the meaning of each status are written once.
+  One request to a Google API, answered as a value (WO-3.9). The adapter's export (export-tab.js), its
+  snapshot store (snapshots.js) and its upload of a filed PDF (upload-pdf.js, WO-5.2) send every call
+  through here, so the token's one place (the Authorization header) and the meaning of each status are
+  written once. multipart() below builds the one upload body both uploads send.
 
     request(send, token, method, url, { body, headers, as })
       → { ok: true, status, value }       value: parsed JSON (as 'json', the default), a Uint8Array
@@ -39,6 +40,21 @@ export function refusalFor(status) {
 /* The page's fetch, wrapped so it keeps its `this`, or the stand-in a test hands in. */
 export function sender(given) {
   return typeof given === 'function' ? given : (u, init) => fetch(u, init);
+}
+
+/*
+  A Drive multipart upload's body (snapshots.js put(), WO-3.9; upload-pdf.js uploadPdf(), WO-5.2): the
+  file's metadata as JSON, then its bytes, in one multipart/related body, so a name, a folder and every
+  tag travel in the BODY and the address holds only constants. `prefix` starts the random boundary.
+  → { body: Blob, contentType }
+*/
+export function multipart(meta, bytes, prefix) {
+  const r = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(r);
+  const b = prefix + Array.from(r, (x) => x.toString(16).padStart(2, '0')).join('');
+  const head = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n`
+    + `--${b}\r\nContent-Type: application/pdf\r\n\r\n`;
+  return { body: new Blob([head, bytes, `\r\n--${b}--`]), contentType: `multipart/related; boundary=${b}` };
 }
 
 export async function request(send, token, method, url, opts = {}) {

@@ -118,6 +118,11 @@
                                  held in the page as Confirm is, not on WRITE_CONTROLS
     data-review-confirm-all      the review's Confirm all ready (file.js confirmAllReady(), WO-4.7):
                                  every ready section ticked. Not a write
+    data-file-send               the review's File N confirmed sections (file.js fileConfirmed(),
+                                 WO-5.2), straight from the listener (it may ask for a sign-in):
+                                 uploads each confirmed section to its student's folder, on
+                                 localhost only. It writes nothing to the year yet (the record is
+                                 WO-5.4's, which puts it on WRITE_CONTROLS), so it is not there now
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -230,7 +235,7 @@ import {
 import {
   paintFile, chooseScanFile, dropScanFiles, setScanDropActive, toggleConfirm, confirmAllReady,
   toggleSplit, splitHere, toggleAssign, typeReviewSearch, pickStudent, excludeSection, notACover,
-  keepBothSections, holdBothSections, chooseAssignment,
+  keepBothSections, holdBothSections, chooseAssignment, fileConfirmed,
 } from './file.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -563,6 +568,10 @@ document.addEventListener('click', (e) => {
   const confirmBtn = target.closest('[data-review-confirm]');
   if (confirmBtn) { toggleConfirm(store, confirmBtn.getAttribute('data-review-confirm')); return; }
   if (target.closest('[data-review-confirm-all]')) { confirmAllReady(store); return; }
+  /* File N confirmed sections (WO-5.2): straight from this listener, with no await before it, for Sign
+     in's reason: ensureToken() may open Google's sign-in window, and only inside the tap does a browser
+     let it through (shell/file-send.js runFiling()). */
+  if (target.closest('[data-file-send]')) { fileConfirmed(store); return; }
   /* The review's changes (WO-4.8): held in the page too, never saved, so not on WRITE_CONTROLS either. */
   const forAssignment = target.closest('[data-review-assignment]');
   if (forAssignment) { chooseAssignment(store, forAssignment.getAttribute('data-review-assignment'), forAssignment.getAttribute('data-review-assignment-choice')); return; }

@@ -191,6 +191,15 @@ the core. It is shared, but it is not core, because it holds a token and talks t
   A refusal comes back as a value naming the student, never as a thrown error that ends the run (Phase 5,
   "fails loudly for that student").
 
+  *As built (WO-5.2, `app/google/upload-pdf.js`):* `createUploadPdf({ token, fetch, onTokenRefused })` gives
+  `uploadPdf({ folderId, name, bytes, appProperties })` → `{ ok: true, fileId }` or `{ ok: false, reason }`:
+  `upload_refused` (with Google's `status`), `not_signed_in` (no token, or a 401, after `onTokenRefused`, the
+  shell's `refused()`), or `network` (no answer, or one cut off: the file may or may not be there). One
+  `files.create` multipart POST to a constant address, `supportsAllDrives=true`; the name, folder and tags in
+  the body. The file job, `core/logic/file-job.js` `fileSections(sections, ctx)`, is handed it as
+  `ctx.google`, and the libraries as `ctx.sectionPdf(from, to)` (`core/pdf/section-pdf.js` bound by the
+  shell), since `core/logic/` touches no library.
+
 ### 2f · The clock and ids
 
 `now()` returns a local ISO timestamp with its offset (Planbook's `localStamp()` form, never a `Z`).

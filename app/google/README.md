@@ -15,6 +15,11 @@ WO-3.9 added three files:
 - `request.js`: the one `fetch` the two files share. It puts the token in the `Authorization` header and
   turns each status into a named refusal.
 
+WO-5.2 added `upload-pdf.js`: `createUploadPdf({ token, fetch, onTokenRefused })` → `uploadPdf({ folderId, name,
+bytes, appProperties })`, one filed PDF into a student's folder, `{ ok: true, fileId }` or a named refusal
+(`upload_refused`, `not_signed_in`, `network`). Its address is a constant; the name and folder go in the
+body, built by `request.js` `multipart()`, which `snapshots.js` uses too.
+
 `export-tab.js` reads the stamper's `LETTER` from `core/pdf/stamp.js`, so there is one copy of the rule.
 The adapter may import the core, which is synced beside it. It never imports the shell.
 Both shells use the same files: this folder is synced into Planbook beside the core and never edited there.

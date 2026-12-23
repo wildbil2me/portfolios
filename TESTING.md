@@ -4197,3 +4197,115 @@ core-contract.md § 2c. Nothing adds to or removes from `run.open` yet: that is 
 
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/store.test.mjs`
 to see the checks by name. Pass: none prints `FAIL`.
+
+### WO-5.2 — Upload one PDF per confirmed section
+
+- [ ] On localhost, with test folders mapped to fictional students, each confirmed section lands as one PDF in
+      its student's folder, named as the review showed, holding exactly its pages.
+      *Not ticked: it needs a real Google account and real Drive folders, so it is the owner's (At the desk,
+      below). What the implementer checked without Google: `tools/tests/file-send.test.mjs`, "EACH CONFIRMED
+      SECTION LANDS AS ONE PDF IN ITS STUDENT'S FOLDER…", runs the whole tap through `app/shell/file.js`
+      `fileConfirmed()` on a stand-in page, with a REAL 60-page PDF made by the vendored pdf-lib (page p is
+      600 + p points wide), the real `core/pdf/section-pdf.js` and `google/upload-pdf.js`, against the
+      stand-in Drive (`tools/tests/lib/fake-google.mjs`): 27 confirmed sections (28 ready, one left
+      unconfirmed) make 27 files, each in its student's folder, named as its row's file name, and read back
+      page by page by width, holding exactly its pages; nothing for the 2 held sections or the unconfirmed
+      one. `tools/tests/section-pdf.test.mjs` holds the page copy on its own (pages 3–5 of 9 come out as
+      603, 604, 605 pt, nothing else; the same bytes run after run).*
+- [x] An unresolved or unconfirmed section handed to `fileSections()` is refused by page range, and nothing
+      is uploaded for it (a test with a fake adapter).
+      *Evidence: `tools/tests/file-job.test.mjs`, "ONLY CONFIRMED: unresolved and unconfirmed sections are
+      refused by page range, and nothing is made or uploaded for them": the 30-student fixture's review
+      (judged by `file-review.js` `reviewOf()`, as the screen judges it), every section handed in, two ready
+      ones not confirmed. The two held sections answer `{ status: 'refused', why: 'unresolved', reason
+      (leading_pages, unreadable_payload), pages: [from, to] }`, the two unconfirmed `why: 'not_confirmed'`
+      with their `pages`; the stand-in adapter is called 26 times (the 26 confirmed), the stand-in section
+      PDF never for a refused one, and nothing is uploaded under an unconfirmed section's name. Also "a
+      section handed in unjudged, or ready with no code, or excluded, is refused too, never uploaded" (0
+      adapter calls).*
+- [x] A student whose folder was changed after the review gets the new folder (a test).
+      *Evidence: `file-job.test.mjs`, "THE FOLDER NOW": the review judged on the year as it was, then the
+      student's `folderId` changed in the year the job reads: the upload's `folderId` and the answer's are
+      the new one, and nothing goes to the old one; a folder removed after the review is `no_folder`, not
+      attempted. "THE FOLDER AT THAT MOMENT": a folder changed between the first and last upload of one run
+      is used for the later upload (the snapshot is read again before each upload). And end to end,
+      `file-send.test.mjs`, "A FOLDER CHANGED AFTER THE REVIEW, before the tap": the file is in the new
+      folder in the stand-in Drive, and nothing is in the old one.*
+- [x] The file name travels only in the request body; no address holds a name or student id
+      (`addresses.test.mjs` lists the upload call).
+      *Evidence: `tools/tests/addresses.test.mjs` lists the upload in its SINKS comment (the `file` line:
+      `POST UPLOAD_URL`, a constant, the name, folder and tags in the multipart body) and in
+      `google/request.js`'s reason, and a new check, "the filing upload (google/upload-pdf.js): its one
+      address is the constant UPLOAD_URL, and the name, folder and tags go in the body", holds `UPLOAD_URL`
+      to `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id`,
+      its one `request()` call to that address, and the metadata to `multipart(uploadMeta(…))`.
+      `tools/tests/upload-pdf.test.mjs`, "the address is the constant UPLOAD_URL…": the request sent is to
+      exactly `UPLOAD_URL`, and holds none of the file name, the student's names, the student id, the folder
+      id or the token; the name and folder are read back out of the multipart body; the token is in the
+      `Authorization` header. `file-send.test.mjs` checks every address of a 27-file run is that one constant.*
+- [x] `node tools/test.mjs` passes, and the seam check passes.
+      *Evidence: `node tools/test.mjs` → exit 0, 64 files `ok` (the four new ones, `file-job`, `file-send`,
+      `section-pdf` and `upload-pdf`, among them), `all passed`; its first line `ok    check-core.mjs: 22 file(s)
+      under app/core/`, and `node tools/check-core.mjs` alone → `check-core: ok, 22 file(s) under app/core/,
+      nothing reaches outside the core`. `core/logic/file-job.js` imports only `./naming.js` and is handed the
+      libraries as a function; `core/pdf/section-pdf.js` imports nothing and reads `libs.PDFLib`. Conformance
+      (`node c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/`) → `0 violations`,
+      `PASS` (the one warning is the mockup's, as before).*
+
+*2026-12-23, the implementer, on the laptop. Also seen in a real browser, with no Google: the installed
+Chrome, headless, in a throwaway profile, at http://localhost:5178/ (service worker `portfolios-shell-v52`),
+driven over its debugging port by a script outside the repo. The fictional review-30 backup restored, the
+fictional `data/review-30-scan.pdf` read: "57 pages ready + 3 unresolved = 60 scanned"; under the list, File
+to Drive, the ⚠ "Test only." callout and a disabled **File confirmed sections**; one Confirm → **File 1
+confirmed section**, enabled, Confirm all ready still the .primary; Confirm all ready → **File 28 confirmed
+sections**, now the .primary, Confirm all ready disabled and plain. No console error. Nothing was filed:
+that is line 1, the owner's.*
+
+**Nothing written.** Filing writes nothing to the year document or the store: the run and filing records are
+WO-5.4's, the tags WO-5.3's. `file-job.test.mjs` hands a store whose `update()` throws; `file-send.test.mjs`
+holds the year unchanged after a run. So the app does not know what it filed, and filing the same scan twice
+uploads every section twice: that is why filing is switched on at `localhost` only, the screen says it is a
+test, and the button is disabled once a scan has filed something.
+
+**At the desk (🙋), on the laptop in Chrome, about 15 minutes. Test folders and made-up students only.**
+
+1. **Download a backup of your own year first** (Settings → *Download backup*). The steps below replace the
+   open year with the fictional one.
+2. In Google Drive, make three test folders, say *Test portfolio 1*, *Test portfolio 2*, *Test portfolio 3*.
+   Nothing real in them, and shared with nobody.
+3. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs`, then `node tools/serve.mjs`.
+   Open http://localhost:5178/ in Chrome. Reload once if an older shell shows: the service worker moves
+   to v52.
+4. Settings → restore `data/samples/portfolios-2024-2025-review-30-backup.json`. Sign in to Google
+   (Settings). On the Roster screen of *Sample Review Block*, set the folders of **Alder, Bram** to *Test
+   portfolio 1*, **Rowan, Cleo** to *Test portfolio 2* and **Hazel, Gwen** to *Test portfolio 2* as well
+   (Change folder…, then pick or paste the folder's link). Every other student keeps a made-up folder id
+   that Drive does not have. (Not Willow, Ada: her cover is missing from the stack, so her pages are held.)
+5. **File a scan**: drop `data/review-30-scan.pdf`. Pass: 57 + 3 = 60, as in WO-4.7. Under the list,
+   **File to Drive**, a ⚠ callout starting "Test only.", and a disabled **File confirmed sections**.
+6. Confirm the rows of **Alder, Bram**, **Rowan, Cleo** and **Hazel, Gwen** (⚠ Long, 3 pages: her lined
+   sheet). Pass: the button reads **File 3 confirmed sections**; Confirm all ready is still the solid one.
+   Note each row's file name and page range.
+7. **The folder changed after the review**: go to the Roster screen and change Hazel, Gwen's folder to *Test
+   portfolio 3*. Come back to **File a scan**. Pass: the review is as you left it, three confirmed.
+8. Tap **File 3 confirmed sections**. If asked, sign in. Pass: the line says "Filing 1 of 3: …" and so on,
+   then a green ✓ callout: "Filed 3 of 3 confirmed sections.", one line per student with the file name, and
+   "Not filed, as the review left them: …" for the rest. The button is disabled; the line says to choose the
+   scan again to file again.
+9. In Drive, open each test folder. Pass: *Test portfolio 1* holds exactly one PDF, named as Alder, Bram's
+   row showed (`Unit 3-4 - Sample essay - Alder, Bram.pdf`); *Test portfolio 2* exactly one, Rowan, Cleo's;
+   **Hazel, Gwen's is in *Test portfolio 3***, the folder set after the review, not in *Test portfolio 2*.
+   Open each PDF: its page count is the row's page count, page 1 is that student's cover sheet (their name on it), and the next pages are
+   the ones after it in the scan, nothing more.
+10. Optional, a refusal: choose the scan again, confirm one student who still has a made-up folder, and File.
+    Pass: an amber ⚠ callout naming that student's pages, "Google refused the file (…)" with Google's status, and
+    "Filed 0 of 1 confirmed section." Nothing lands anywhere.
+11. Restore your own year from the backup in step 1. Delete the test folders and `data/review-30-scan.pdf`
+    when done.
+
+Record here what Drive showed: the three file names, the folders, the page counts, and anything that did
+not match.
+
+**To re-run the Node checks** (any computer with Node): `node tools/test.mjs`, then `node
+tools/tests/file-job.test.mjs`, `file-send.test.mjs`, `upload-pdf.test.mjs` and `section-pdf.test.mjs` to
+see the checks by name. Pass: none prints `FAIL`.

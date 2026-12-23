@@ -48,7 +48,7 @@
   `upload_short` when Drive reports a size other than the bytes sent).
 */
 
-import { request, sender } from './request.js';
+import { request, sender, multipart } from './request.js';
 import { DRIVE_API } from './export-tab.js';
 
 export const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -77,12 +77,6 @@ export async function sha256Hex(bytes) {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function boundary() {
-  const r = new Uint8Array(12);
-  globalThis.crypto.getRandomValues(r);
-  return 'pf_snapshot_' + Array.from(r, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
 export function createSnapshots(opts = {}) {
   const send = sender(opts.fetch);
   const token = () => (typeof opts.token === 'function' ? opts.token() : opts.token);
@@ -106,16 +100,13 @@ export function createSnapshots(opts = {}) {
   }
 
   async function upload(bytes, name, sha256, parent) {
-    const b = boundary();
     const meta = {
       name, mimeType: 'application/pdf', parents: [parent],
       appProperties: { [SNAPSHOT_TAG.key]: SNAPSHOT_TAG.value, pfSha256: sha256 },
     };
-    const head = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n`
-      + `--${b}\r\nContent-Type: application/pdf\r\n\r\n`;
-    const body = new Blob([head, bytes, `\r\n--${b}--`]);
+    const { body, contentType } = multipart(meta, bytes, 'pf_snapshot_');
     return request(send, token(), 'POST', UPLOAD_API + '?uploadType=multipart&fields=' + enc('id,size'), {
-      body, headers: { 'Content-Type': `multipart/related; boundary=${b}` },
+      body, headers: { 'Content-Type': contentType },
     });
   }
 

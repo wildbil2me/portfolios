@@ -96,7 +96,9 @@ class FakeElement {
 }
 
 const IDS = ['fileBody', 'scanDrop', 'scanFile', 'scanStatus', 'scanProblem', 'scanReview', 'scanSum', 'scanStats',
-  'reviewStatus', 'reviewConfirmAll', 'reviewList', 'srLive'];
+  'reviewStatus', 'reviewConfirmAll', 'reviewList', 'srLive',
+  /* WO-5.2: the filing block under the review. */
+  'fileSendTest', 'fileSendBtn', 'fileSendStatus', 'fileSendResult'];
 const els = {};
 for (const id of IDS) els[id] = new FakeElement('div', id);
 els.scanReview.classList.add('hidden');
@@ -975,7 +977,12 @@ await check('WO-4.14: a third section for the same pair, made later by a split a
   assert.equal(JSON.stringify(doc), before);
 });
 
-await check('file.js and file-review.js write nothing and can send nothing: no store write, no Google, no fetch, no address', () => {
+/* WO-5.2 changed this check, honestly: filing sends, so file.js now imports ./file-send.js, the one file on
+   the File screen that asks for a token and uploads (through google/upload-pdf.js). file.js and
+   file-review.js themselves still import nothing from app/google/, auth.js or picker.js and make no
+   request; reading and reviewing send nothing (the stand-in fetch above counts every request, and none
+   is made by any test here but the filing tests, which hand their own stand-in). */
+await check('file.js and file-review.js write nothing and send nothing themselves: no store write, no Google, no fetch, no address; file.js reaches Google only through file-send.js', () => {
   for (const f of ['shell/file.js', 'shell/file-review.js']) {
     const src = code(read(f));
     const imports = [...src.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
@@ -983,7 +990,12 @@ await check('file.js and file-review.js write nothing and can send nothing: no s
     assert.ok(!/\.update\s*\(|\bfetch\s*\(|indexedDB|localStorage|sessionStorage|\.(?:src|href)\s*=|innerHTML/.test(src), f + ' writes or sends');
   }
   assert.deepEqual([...code(read('shell/file.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/review.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-review.js', './libs.js', './live-region.js']);
+    ['../core/logic/review.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-review.js', './file-send.js', './libs.js', './live-region.js']);
+  /* The one file that sends: the token (auth.js), the upload (google/upload-pdf.js), the file job and the
+     section PDF (the core), and nothing else from Google: no picker, no export, no snapshots. */
+  assert.deepEqual([...code(read('shell/file-send.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
+    ['../core/logic/file-job.js', '../core/pdf/section-pdf.js', '../google/upload-pdf.js', './auth.js', './file-review.js', './google-config.js', './libs.js']);
+  assert.ok(!/\.update\s*\(|\bfetch\s*\(|indexedDB|localStorage|sessionStorage|\.(?:src|href)\s*=|innerHTML/.test(code(read('shell/file-send.js'))), 'file-send.js writes nothing and builds no address itself');
   assert.deepEqual([...code(read('shell/file-review.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
     ['../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/review.js', '../core/logic/split.js', '../core/logic/tally.js']);
 });
@@ -999,7 +1011,7 @@ await check('the screen\'s markup, hooks and service worker: every id file.js dr
   const shell = code(read('shell/shell.js'));
   for (const hook of ['data-review-confirm', 'data-review-confirm-all', 'data-scan-file', 'data-scan-drop',
     'data-review-split-open', 'data-review-split', 'data-review-assign-open', 'data-review-pick', 'data-review-choice',
-    'data-review-exclude', 'data-review-not-cover', 'data-review-search', 'data-review-keep-both', 'data-review-hold-both']) assert.ok(shell.includes("'[" + hook + "]'") || shell.includes("'" + hook + "'"), hook);
+    'data-review-exclude', 'data-review-not-cover', 'data-review-search', 'data-review-keep-both', 'data-review-hold-both', 'data-file-send']) assert.ok(shell.includes("'[" + hook + "]'") || shell.includes("'" + hook + "'"), hook);
   assert.ok(/paintFile\(store\)/.test(shell));
   const edit = code(read('shell/edit-strip.js'));
   assert.ok(!/review-|scan-file|scan-drop/.test(edit), 'not on WRITE_CONTROLS: nothing here writes (WO-4.8\'s changes included)');

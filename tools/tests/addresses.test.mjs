@@ -136,8 +136,15 @@ const SINKS = [
   //   put        POST UPLOAD_API?uploadType=multipart&fields=id,size     (the snapshot's name, folder, tag and bytes in the BODY)
   //   get        GET  DRIVE_API/<the snapshot's id>?alt=media
   // tools/tests/export-tab.test.mjs runs every one against a stand-in Drive and holds each address to that list.
+  // WO-5.2 added the filing upload (google/upload-pdf.js uploadPdf(), called by core/logic/file-job.js from
+  // shell/file-send.js), through the same request():
+  //   file       POST UPLOAD_URL = UPLOAD_API?uploadType=multipart&supportsAllDrives=true&fields=id
+  //              A CONSTANT, with nothing added: the file's NAME (which holds the student's name), its folder
+  //              (parents) and any appProperties travel in the multipart BODY (request.js multipart()); the
+  //              token only in the Authorization header. The check 'the filing upload' below holds the address
+  //              to the constant, and tools/tests/upload-pdf.test.mjs reads every address a run sends.
   ['google/request.js', '(u, init) => fetch(u, init)',
-    "the page's fetch, wrapped so it keeps its `this`; request() is handed only the addresses listed in the comment above, each a constant Google API base, a Drive or Docs id of the teacher's Doc, its temporary copy, the snapshots folder or a snapshot in Google's own path (which the API requires, and which goes only to Google), and a query naming a tag (and, for find, the SHA-256 of the teacher's exported prompt). No student's name or id, and no name of the teacher's (a copy's, folder's or snapshot's name travels in the request body); the token goes only in the Authorization header"],
+    "the page's fetch, wrapped so it keeps its `this`; request() is handed only the addresses listed in the comment above, each a constant Google API base, a Drive or Docs id of the teacher's Doc, its temporary copy, the snapshots folder or a snapshot in Google's own path (which the API requires, and which goes only to Google), and a query naming a tag (and, for find, the SHA-256 of the teacher's exported prompt); and WO-5.2's filing upload, the constant UPLOAD_URL and nothing else. No student's name or id, and no name of the teacher's (a copy's, folder's, snapshot's or filed PDF's name travels in the request body); the token goes only in the Authorization header"],
   // WO-3.12: Open to print (shell/print-confirm.js openPdf())
   ['shell/print-confirm.js', "window.open(url, '_blank')",
     "Open to print: the class PDF in a new tab from its blob: address, made by URL.createObjectURL() from bytes already in the page. A blob: address is the page's origin and a random id, never sent to any server and never logged by the host; it carries no name, id or token, and no part of it is built from one. The PDF it shows holds the students' names, which is the point of printing, and never leaves this browser"],
@@ -196,6 +203,19 @@ check('no token or key is put in a query string anywhere in app/ (outside vendor
 check('nothing in app/ writes the page\'s own address (location or history), where the host would log it', () => {
   const own = hits.filter((h) => /\blocation(?:\s*\??\.\s*\w+)?\s*=(?!=)|\blocation\s*\??\.\s*(?:assign|replace)|\bhistory\s*\??\.\s*(?:push|replace)State/.test(h.text));
   assert.deepEqual(own.map((h) => `${h.file}:${h.line}`), []);
+});
+
+/* WO-5.2: the filing upload is listed. Its one address is a constant: Google's upload base and a fixed
+   query, built once at load from constants and never added to. The name and folder go in the body. */
+const { UPLOAD_URL } = await import('../../app/google/upload-pdf.js');
+check('the filing upload (google/upload-pdf.js): its one address is the constant UPLOAD_URL, and the name, folder and tags go in the body', () => {
+  assert.equal(UPLOAD_URL, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id');
+  const src = code(readFileSync(join(APP, 'google', 'upload-pdf.js'), 'utf8'));
+  const calls = [...src.matchAll(/\brequest\s*\(([^)]*)/g)].map((m) => m[1]);
+  assert.equal(calls.length, 1, 'one request() call');
+  assert.ok(/^send, t, 'POST', UPLOAD_URL, \{/.test(calls[0].trim()), 'its address is UPLOAD_URL, as it is: ' + calls[0]);
+  assert.ok(/export const UPLOAD_URL = UPLOAD_API \+ '[^'+`$]*';/.test(src), 'UPLOAD_URL is UPLOAD_API and a literal, nothing else');
+  assert.ok(/multipart\(uploadMeta\(/.test(src), 'the metadata (name, parents, appProperties) is the multipart body');
 });
 
 check('the sink grep sees what it is for (fixtures, not the repo)', () => {

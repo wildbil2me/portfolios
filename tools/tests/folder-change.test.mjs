@@ -462,15 +462,27 @@ await check('the write grep catches every form of write it names, and no read (a
 await check('nothing in app/core/ writes `folderId` (core-contract.md § 4: "It does not set `folderId`")', () => {
   const files = filesUnder(join(APP, 'core'));
   assert.ok(files.length >= 10, 'the core is found: ' + files.length + ' files');
-  const hits = files.flatMap((f) => writesIn(readFileSync(f, 'utf8')).map((w) => rel(f) + ':' + w.line + '  ' + w.text));
   /* When Phase 5's filing record arrives, its `folderId` (evidence of where a file went, data-model.md
-     § Filings, never a lookup) is a write by this grep: list it here by name, with that reason. */
+     § Filings, never a lookup) is a write by this grep: list it here by name, with that reason.
+     WO-5.2: the file job is the first. Each of its hits is an object key, never a property written on a
+     record: the folder read from the snapshot at upload time, handed to the adapter's uploadPdf() and
+     returned in the section's answer as where the file went. */
+  const CORE_EVIDENCE = {
+    'core/logic/file-job.js': 'WO-5.2: the student\'s current folder, read from the snapshot at upload time, as uploadPdf()\'s argument and in each answer as evidence of where the file went; the student is never written',
+  };
+  const all = files.flatMap((f) => writesIn(readFileSync(f, 'utf8')).map((w) => ({ file: rel(f), line: w.line, text: w.text })));
+  const hits = all.filter((h) => !CORE_EVIDENCE[h.file]).map((h) => h.file + ':' + h.line + '  ' + h.text);
   assert.deepEqual(hits, [], hits.join('\n'));
+  const RECEIVER = /\b\w+\s*\.\s*folderId\s*(?:\?\?|\|\||&&)?=(?!=)|\bdelete\b/;
+  const onRecord = all.filter((h) => CORE_EVIDENCE[h.file] && RECEIVER.test(h.text));
+  assert.deepEqual(onRecord.map((h) => h.file + ':' + h.line), [], 'the listed core file only names folderId as a key, never writes it on a record');
+  for (const f of Object.keys(CORE_EVIDENCE)) assert.ok(all.some((h) => h.file === f), f + ' is listed and still names folderId');
 });
 
 /* Outside the core, every write of `folderId` is listed: the file, and why it is a student's folder or a
    value on the way to one. A new one fails until it is read and listed; a listed one gone fails too. */
 const SHELL_WRITERS = {
+  'google/upload-pdf.js': 'WO-5.2: the folder a filed PDF goes into, as uploadPdf()\'s argument and in the metadata sent in the request body (parents); no record is written',
   'shell/file-review.js': 'WO-4.7: rosterSnapshot(), the roster snapshot handed to classify() (core-contract.md § 2a), built field by field into a new object; the year document is read, never written',
   'shell/folder-one.js': 'WO-2.5 and WO-2.6: a plan\'s folderId, then the one write, on the one student (writeFolder())',
   'shell/roster-csv.js': 'WO-1.9: folderFrom()\'s answer, a CSV row\'s folder, and a new student\'s folderId on import',

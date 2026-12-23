@@ -9,6 +9,19 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: file confirmed sections to Drive, as a test on localhost — 2026-12-23
+- **File N confirmed sections** on the review (WO-5.2): each confirmed section becomes its own PDF (its pages
+  copied out of the scan with pdf-lib, `core/pdf/section-pdf.js`) and is uploaded, one at a time, into the
+  folder its student has at that moment, under the name the review showed (`core/logic/file-job.js`
+  `fileSections()`; `google/upload-pdf.js` `uploadPdf()`, a multipart upload with `supportsAllDrives=true`,
+  the name and folder in the request body, never the address). Held and unconfirmed sections are refused by
+  page range; a refused upload is named; a refused sign-in or a lost connection stops the run and says which
+  sections were not tried. A test on localhost only until filing is tagged (WO-5.3) and recorded (WO-5.4):
+  the screen says so, and on the live site the button is disabled with the reason. The scan's bytes are read
+  again from the chosen file at filing time, not kept in memory.
+- `google/request.js` `multipart()` now builds the one Drive upload body; `snapshots.js` uses it.
+  Service worker cache v52.
+
 ### File a scan: choose the assignment in a mixed scan — 2026-12-23
 
 - WO-4.15: in a scan that holds more than one assignment, a held section with no code of its own (pages before

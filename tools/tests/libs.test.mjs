@@ -204,7 +204,9 @@ const IMPORTERS = ['spike/pdf-check/pdf-check.js',
   /* WO-3.12: the Print step, which builds the class PDF (pdf-lib, fontkit, the fonts) and reads it back (pdf.js, jsQR). */
   'shell/print-confirm.js',
   /* WO-4.7: the File screen, which reads a scan (pdf.js, jsQR) with core/pdf/read-scan.js. */
-  'shell/file.js'];
+  'shell/file.js',
+  /* WO-5.2: File N confirmed sections, which copies each section's pages out of the scan (pdf-lib). */
+  'shell/file-send.js'];
 
 function appFiles(dir = APP, acc = []) {
   for (const e of readdirSync(dir)) {

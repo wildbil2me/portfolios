@@ -807,6 +807,14 @@ button, input, select, textarea { font-family: inherit; }
 .review-group-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .review-group-count { flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .review-group-head .review-group-count { font-size: 11px; font-weight: 600; color: #6b7a8d; }
+/* File to Drive (WO-5.2), under the review: its micro label, the test callout (caution, ⚠) or on the live
+   site a plain line, File N confirmed sections in the Print step's action row (a .class-action-btn, 44px in
+   the coarse block already; .primary only when Confirm all ready is not, BTN-04), the line under it and the
+   callout with what was filed. Spaced from the list as the Print screen's steps are from each other. */
+.file-send { margin-top: 20px; }
+.file-send .pf-callout { margin-top: 8px; margin-bottom: 0; }
+.file-send .pf-confirm-actions { margin-top: 10px; }
+.file-send .pf-tab-status { margin-top: 8px; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }

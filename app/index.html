@@ -324,8 +324,23 @@
           </div>
           <p class="pf-tab-status" id="reviewStatus" tabindex="-1"></p>
           <div class="row-list pick-list review-list" id="reviewList" role="list" aria-labelledby="reviewLabel"></div>
+          <!-- WO-5.2: File N confirmed sections, drawn by shell/file-send.js paintFiling(). On localhost
+               only, under a caution callout saying it is a test (fileSendTest); on the live site the
+               button stays, disabled, and that callout is a line saying why (BTN-03). The line under the
+               button says what a tap does, then how far a run has got; the callout under it what was
+               filed and what was not, each section by name. The button is the panel's .primary only once
+               every ready section is confirmed (BTN-04: Confirm all ready has it until then). -->
+          <div class="file-send">
+            <div class="pf-section-label" id="fileSendLabel">File to Drive</div>
+            <div class="pf-tab-status" id="fileSendTest"></div>
+            <div class="pf-confirm-actions">
+              <button class="class-action-btn" type="button" id="fileSendBtn" data-file-send disabled>File confirmed sections</button>
+            </div>
+            <p class="pf-tab-status" id="fileSendStatus" tabindex="-1"></p>
+            <div class="pf-callout hidden" id="fileSendResult"></div>
+          </div>
         </div>
-        <p class="pf-note">Nothing on this screen is saved or sent anywhere: the scan is read on this computer, and what you confirm is kept on this page only, until it is filed. Next, not built yet: moving pages between sections in one step, undoing a change, and filing to each student's Drive folder.</p>
+        <p class="pf-note">Nothing on this screen is saved, and nothing is sent anywhere until you file: the scan is read on this computer, and what you confirm is kept on this page only. Next, not built yet: moving pages between sections in one step, undoing a change, and filing for real: for now filing runs only as a test.</p>
       </div>
     </div>
   </section>

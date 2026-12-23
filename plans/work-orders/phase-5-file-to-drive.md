@@ -113,7 +113,7 @@ unsaved, and `core`); core-contract.md § 2c; data-model.md § Runs (the one rec
 
 ## WO-5.2 — Upload one PDF per confirmed section
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** WO-4.7, WO-2.1 · *dependency on WO-2.2 changed to WO-2.1 on 2026-12-23 by the owner: WO-5.2 needs sign-in and WO-2.2's `ensureToken()` and `refused()`, which are built and tested; only WO-2.2's real-revoke line is owed, and it runs with WO-5.6 or on the Print screen*
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 1, the real Drive run (TESTING.md § WO-5.2, At the desk) · **Size** M · 🚩 · **Depends on** WO-4.7, WO-2.1 · *dependency on WO-2.2 changed to WO-2.1 on 2026-12-23 by the owner: WO-5.2 needs sign-in and WO-2.2's `ensureToken()` and `refused()`, which are built and tested; only WO-2.2's real-revoke line is owed, and it runs with WO-5.6 or on the Print screen*
 **Closes roadmap** Phase 5 → "🚩 Upload one PDF per confirmed section into the student's current folder; name
 from the pattern."
 
@@ -144,12 +144,12 @@ spike's upload call in `app/spike/folder-access.js`.
 **Acceptance**
 - [ ] On localhost, with test folders mapped to fictional students, each confirmed section lands as one PDF in
       its student's folder, named as the review showed, holding exactly its pages.
-- [ ] An unresolved or unconfirmed section handed to `fileSections()` is refused by page range, and nothing
+- [x] An unresolved or unconfirmed section handed to `fileSections()` is refused by page range, and nothing
       is uploaded for it (a test with a fake adapter).
-- [ ] A student whose folder was changed after the review gets the new folder (a test).
-- [ ] The file name travels only in the request body; no address holds a name or student id
+- [x] A student whose folder was changed after the review gets the new folder (a test).
+- [x] The file name travels only in the request body; no address holds a name or student id
       (`addresses.test.mjs` lists the upload call).
-- [ ] `node tools/test.mjs` passes, and the seam check passes.
+- [x] `node tools/test.mjs` passes, and the seam check passes.
 
 **Traps**
 - **Uploading in parallel** to save time makes a refused upload and a dropped connection much harder to say

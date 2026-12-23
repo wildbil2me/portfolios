@@ -115,8 +115,13 @@
    shell/file-review.js, shell/shell.js). v50 (WO-4.9): a mixed scan's review in groups, by assignment
    then class, with their counts (shell/file-review.js, shell.css). v51 (WO-4.15): a mixed scan asks
    which assignment a held section with no code is for, assignmentsIn() in core/logic/review.js, and its
-   pills (shell/file.js, shell/file-review.js, shell/shell.js, shell.css). */
-const CACHE = 'portfolios-shell-v51';
+   pills (shell/file.js, shell/file-review.js, shell/shell.js, shell.css). v52 (WO-5.2):
+   File N confirmed sections, a test on localhost only: shell/file-send.js, the file job
+   core/logic/file-job.js, a section's own PDF core/pdf/section-pdf.js and the upload
+   google/upload-pdf.js, request.js's multipart() shared with google/snapshots.js, and the filing block
+   (index.html, shell/file.js, shell/shell.js, shell.css). The scan and every filed PDF go from the page
+   to Google's API, never through this worker. */
+const CACHE = 'portfolios-shell-v52';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
@@ -187,10 +192,12 @@ const SHELL = [
   './shell/assignments.js',
   './shell/file.js',
   './shell/file-review.js',
+  './shell/file-send.js',
   './google/list-tabs.js',
   './google/request.js',
   './google/export-tab.js',
   './google/snapshots.js',
+  './google/upload-pdf.js',
   './shell/roster-folders.js',
   './shell/folder-gaps.js',
   './shell/folder-one.js',
@@ -206,6 +213,7 @@ const SHELL = [
   './core/logic/naming.js',
   './core/logic/tally.js',
   './core/logic/review.js',
+  './core/logic/file-job.js',
   './core/pdf/stamp.js',
   './core/pdf/read-code.js',
   './core/pdf/preflight.js',
@@ -214,6 +222,7 @@ const SHELL = [
   './core/pdf/read-scan.js',
   './core/pdf/finders.js',
   './core/pdf/name-crop.js',
+  './core/pdf/section-pdf.js',
   './icons/icon-152.png',
   './icons/icon-167.png',
   './icons/icon-180.png',
