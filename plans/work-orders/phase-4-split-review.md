@@ -60,7 +60,7 @@ screens; they are tested on lists of per-page results, with no scan.*
 class per scan is the normal case. WO-4.13 (moving pages, merging any two
 sections, undo) could follow Ship 1 if needed; WO-4.8 cannot: without assigning by hand, an
 absent-then-late student's sheet has no way to file, and without a split, a missed cover files two students
-as one.
+as one. *(2026-12-22, the owner: WO-4.10 and WO-4.13 deferred to Ship 2; WO-4.9 still open.)*
 
 ---
 
@@ -320,7 +320,7 @@ names); DESIGN.md § Review screen (the flags); Phase 2's decisions (`no_folder`
 
 ## WO-4.6 — The arithmetic on screen
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 2, closes with WO-4.13 (tally() after every move, merge, split, assign; WO-4.8 has split and assign) · **Size** S · 🚩 · **Depends on** WO-4.5, WO-4.7
+**Ship** 1 · **Status** ✅ DONE — 2026-12-22 *(line 2 closed with WO-4.8 alone once WO-4.13 was deferred; ticked by the owner)* · **Size** S · 🚩 · **Depends on** WO-4.5, WO-4.7
 **Closes roadmap** Phase 4 → "🚩 The arithmetic on screen: pages ready + pages unresolved = pages scanned."
 
 **Why it exists.** It is the check a teacher can do by hand, on every run, without trusting the app: the
@@ -336,8 +336,10 @@ for").
 
 **Acceptance**
 - [x] The sum shows on every review, and matches the scan's page count.
-- [ ] After any move, merge, split or assignment (WO-4.8 and WO-4.13, once built), it is recomputed and
-      still balances.
+- [x] After any split, assignment, exclusion or merge (WO-4.8), or a keep-both (WO-4.14), it is recomputed and
+      still balances. *(Reworded 2026-12-22 when WO-4.13 was deferred to Ship 2, as WO-4.13 said it would
+      be; moves and undo are checked in WO-4.13’s own Acceptance. Evidence: WO-4.8-verdict.md line 1, and
+      WO-4.14-verdict.md’s browser run, 55 + 7 = 62 to 59 + 3 = 62 and back.)*
 - [x] A test shows `tally()` throws if a page is missing or doubled.
 - [x] With a `cover_unread` section held (WO-4.12), `tally()` counts its pages as unresolved and still
       balances. *(Added 2026-12-22, moved from WO-4.12; `tally()` may replace `quarantine.test.mjs`'s
@@ -433,7 +435,7 @@ rubricPrint never closed this gap (DESIGN.md § Lessons); here it is in the revi
 
 ## WO-4.13 — Move pages, merge, undo
 
-**Ship** 1 (✂ a deferral candidate) · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-4.8
+**Ship** 2 · **Status** ⏳ DEFERRED — 2026-12-22 *(moved past Ship 1 by the owner: WO-4.8 fixes a wrong split the long way, by split and assign, and "Not a cover" merges)* · **Size** M · **Depends on** WO-4.8
 **Closes roadmap** Phase 4 → "Move pages between sections, merge, split, assign an unresolved range to a
 student", with WO-4.8. *(Split out of WO-4.8, 2026-12-22.)*
 
@@ -488,7 +490,7 @@ it; the screen has to make it readable.
 
 ## WO-4.10 — Memory, measured and said
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · ✂ · **Depends on** WO-4.2, WO-4.7 · *revised 2026-12-16
+**Ship** 2 · **Status** ⏳ DEFERRED — 2026-12-22 *(moved past Ship 1 by the owner: WO-4.2 already keeps memory flat; what is left is the measuring and the sentence)* · **Size** S · ✂ · **Depends on** WO-4.2, WO-4.7 · *revised 2026-12-16
 from the field test, and cut down the same day: the reused canvas and `page.cleanup()` moved into WO-4.2,
 leaving the measuring and the sentence. It is a trim candidate at the Dec 23 review* ([`../../docs/field-test-2026-12-16.md`](../../docs/field-test-2026-12-16.md) § For WO-4.2 and
 WO-4.10)*

@@ -63,9 +63,9 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 29 | WO-4.8 Assign, split, confirm a cover | M | | WO-4.7, WO-4.12 | Split 2026-12-22: the half Ship 1 needs |
 | 30 | WO-4.11 Already filed, shown as `(2)` | S | | WO-4.7 | |
 | 31 | WO-4.14 Keep both copies | S | | WO-4.11 | Opened 2026-12-22 from WO-4.11's verdict; not ✂: the only way round it is a rescan |
-| 32 | WO-4.10 Memory, measured and said | S | | WO-4.2, WO-4.7 | ✂ Revised from the field test, then cut down, 2026-12-16 |
+| 32 | WO-4.10 Memory, measured and said | S | | WO-4.2, WO-4.7 | ✂ ⏳ Deferred to Ship 2 by the owner, 2026-12-22 |
 | 33 | WO-4.9 Mixed classes and assignments in one scan | S | | WO-4.7 | ✂ |
-| 34 | WO-4.13 Move pages, merge, undo | M | | WO-4.8 | ✂ Split out of WO-4.8, 2026-12-22 |
+| 34 | WO-4.13 Move pages, merge, undo | M | | WO-4.8 | ✂ ⏳ Deferred to Ship 2 by the owner, 2026-12-22 |
 | | **F. File to Drive** | | | | |
 | 35 | WO-5.2 Upload one PDF per confirmed section | M | 🚩 | WO-4.7, WO-2.2 | Test folders only until row 37 |
 | 36 | WO-5.3 Tag every upload | S | | WO-5.2 | |
@@ -84,3 +84,5 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 - **Trim from the ✂ rows.** Trimming WO-2.5 means WO-5.6's "pick this folder" opens the range Picker
   (WO-2.4) instead; the work order is amended when trimmed.
 - **Re-cut this list then**, from what is done, and date the change here.
+- *2026-12-22, a day early, the owner:* WO-4.10 and WO-4.13 deferred to Ship 2 (`⏳ DEFERRED`), so `next`
+  skips them. WO-4.6's line 2 now closes with WO-4.8 alone, as WO-4.13 said it would if trimmed.
