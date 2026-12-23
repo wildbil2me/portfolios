@@ -9,6 +9,16 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File a scan: choose the assignment in a mixed scan — 2026-12-23
+
+- WO-4.15: in a scan that holds more than one assignment, a held section with no code of its own (pages before
+  the first cover, a cover whose code could not be read, pages split off) now asks which assignment it is for.
+  It offers one pill per assignment, the scan's first and then the year's others, with none chosen, and says
+  "These pages will be filed under <title>." before a student is picked; the missing students and the search
+  are then that assignment's. Before, it took the assignment of the section beside it, which at the boundary
+  between two assignments was the wrong one. Sections with their own code, and every section of a
+  one-assignment scan, are unchanged. Nothing is written.
+
 ### File a scan: mixed classes and assignments in one scan — 2026-12-23
 
 - WO-4.9: when a scan's ready sections are of more than one assignment or class, the review groups them:

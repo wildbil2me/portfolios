@@ -30,6 +30,12 @@
        adding up to the sum; a student in two classes under the class that printed them each assignment;
        the Long flag against the section's own assignment; a section excluded and assigned to a student
        of another class drawn in its new group; and a one-class scan drawn with no heading, as before.
+     - WHICH ASSIGNMENT (WO-4.15): the mixed stack split in the test, a lab-report cover missed at the
+       boundary after an essay. The pages split off there offer no assignment and no student until one is
+       chosen (one pill each, none pressed), then the chosen one's missing students and its title; the
+       assigned row's line and file name carry it; a cover seen but not read there asks too; a choice is
+       forgotten when its section changes; a section with its own code, and a one-assignment scan's panel,
+       are as before; tally() balances after every step.
 
    The pages are not rendered here (Node has no canvas, ARCH-10): readScan() is stood in with what it
    answers for the fixture's pages, and the real one is checked on the fixture PDF in a browser
@@ -1163,6 +1169,251 @@ await check('WO-4.9: the groups are text, styled from the style book, and file-r
   const src = code(read('shell/file-review.js'));
   assert.ok(!/fetch\(|google\/|XMLHttpRequest|localStorage/.test(src));
   assert.equal(JSON.stringify(mixedYear), mixedBefore, 'the mixed year unchanged');
+});
+
+/* ── which assignment, in a mixed scan (WO-4.15) ───────────────────────────────────────────── */
+
+/* The mixed stack split in the test (the smaller of the two ways the work order allows): the 6th student's
+   lab-report cover (page 3) missed outright, so its four pages join the 1st student's essay before it,
+   ⚠ Long, as a missed cover does. Split off at page 3, those pages sit at the boundary between the essay
+   (before) and the lab report (after, on their own sheets): the neighbour's assignment, which
+   assignmentFor() gives, is the essay, and the pages are the lab report's. */
+const { assignmentFor, assignmentsIn } = await import('../../app/core/logic/review.js');
+const { fileName } = await import('../../app/core/logic/naming.js');
+const mixedStore = storeOf(mixedYear);
+const ESSAY_ID = mixedYear.assignments[0].id;
+const LAB_ID = mixedYear.assignments[1].id;
+const labMissedPlan = mixedPlan.map((p, k) => (k === 2 ? { kind: 'lined', studentId: p.studentId, assignmentId: p.assignmentId } : p));
+/* The sum line, and that it balances: ready + unresolved = the 39 pages scanned (tally(), WO-4.6). */
+function mixedSum() {
+  const m = /^(\d+) pages? ready \+ (\d+) unresolved = (\d+) scanned$/.exec(els.scanSum.textContent);
+  assert.ok(m, 'a sum line: ' + els.scanSum.textContent);
+  assert.equal(Number(m[1]) + Number(m[2]), Number(m[3]), 'the pages add up');
+  assert.equal(Number(m[3]), 39);
+  return [Number(m[1]), Number(m[2])];
+}
+/* The students printed an assignment, not filed, with no section of theirs for it in `split`, by name. */
+const missingNames = (split, assignmentId) => {
+  const here = new Set(split.filter((s) => s.code && s.code.assignmentId === assignmentId).map((s) => s.code.studentId));
+  const ids = new Set(mixedYear.portfolios.prints.filter((j) => j.assignmentId === assignmentId).flatMap((j) => j.copies.map((c) => c.studentId)));
+  return [...ids].filter((id) => !here.has(id)).map((id) => mixedYear.students.find((s) => s.id === id))
+    .map((s) => s.last + ', ' + s.first).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+};
+const panelOf = (key) => els.reviewList.byClass('review-row').find((n) => n.all().some((k) => k.getAttribute('data-review-assign-open') === String(key)
+  || k.getAttribute('data-review-not-cover') === String(key))).byClass('review-panel')[0];
+const pillsOf = (key) => els.reviewList.all().filter((k) => k.getAttribute('data-review-assignment') === String(key));
+const picksIn = (panel) => panel.all().filter((k) => k.hasAttribute('data-review-pick'));
+function mixedAttributesHoldNoStudent() {
+  const values = els.reviewList.all().flatMap((k) => Object.entries(k.attrs).filter(([n]) => n.startsWith('data-')).map(([, v]) => v));
+  for (const s of mixedYear.students) for (const v of values) {
+    assert.ok(!v.includes(s.id) && !v.includes(s.last), 'a student in an attribute: ' + v);
+  }
+  assert.ok(!values.some((v) => v.includes(ESSAY_ID) || v.includes(LAB_ID)), 'an assignment id in an attribute');
+}
+
+await check('WO-4.15: the mixed fixture split in the test: a lab-report cover missed at the boundary joins the essay before it', async () => {
+  assert.deepEqual([mixedPlan[2].kind, mixedPlan[2].assignmentId, mixedPlan[2].studentId], ['cover', LAB_ID, idAt(5)]);
+  file.forgetScans();
+  requests = 0;
+  await file.readScanFile(mixedStore, 'c_mix02', pdfFile('Mixed, cover missed.pdf'), deps(resultsOf(labMissedPlan)));
+  const rs = file.paintFile(mixedStore);
+  const ada = rowOf(rs, nameAt(0));
+  assert.deepEqual([ada.from, ada.to, ada.ready, ada.flags.map((f) => f.badge)], [1, 6, true, ['Long', 'May hold another']]);
+  assert.deepEqual(mixedSum(), [38, 1]);
+});
+
+await check('WO-4.15: split off at the boundary between the two assignments, a section offers no assignment until one is chosen, then the chosen one\'s missing students; the row then carries it; tally() balances after each step', async () => {
+  /* Split… at page 3, where the missed lab-report cover sits. */
+  file.toggleSplit(mixedStore, 1);
+  file.splitHere(mixedStore, 3);
+  let rs = file.paintFile(mixedStore);
+  const off = rs.find((r) => r.from === 3);
+  assert.deepEqual([off.title, off.to, off.ready, off.line], ['Pages split off, not assigned yet', 6, false, 'Pages 3–6 · 4 pages · 3 blank pages, kept']);
+  assert.deepEqual(mixedSum(), [34, 5]);
+  const split = file.scanFor(mixedStore).split;
+  assert.deepEqual(assignmentsIn(split), [ESSAY_ID, LAB_ID], 'codes read for two assignments: a mixed scan');
+  assert.equal(assignmentFor(split, 1), ESSAY_ID, 'the neighbour\'s guess is the essay, which these pages are not');
+
+  /* Assign…: which assignment first, none chosen; no student, no search. */
+  file.toggleAssign(mixedStore, 3);
+  let panel = panelOf(3);
+  assert.ok(panel, 'the panel is open');
+  assert.ok(panel.textContent.startsWith('This scan holds more than one assignment. Which one are pages 3–6 for?'));
+  const group = panel.byClass('review-assignments')[0];
+  assert.deepEqual([group.getAttribute('role'), group.getAttribute('aria-label')], ['group', 'Which assignment, pages 3–6']);
+  let pills = pillsOf(3);
+  assert.deepEqual(pills.map((p) => p.textContent), [ESSAY, LAB], 'the scan\'s assignments, in page order');
+  assert.ok(pills.every((p) => p.tagName === 'button' && p.type === 'button' && p.classes.has('pill') && !p.classes.has('active')
+    && p.getAttribute('aria-pressed') === 'false'), 'none chosen');
+  assert.ok(pills.every((p) => p.title === p.textContent), 'the whole title in its title (LIST-04)');
+  assert.equal(document.activeElement, pills[0], 'focus on the first choice');
+  assert.equal(picksIn(panel).length, 0, 'no student offered before an assignment is chosen');
+  assert.ok(!els.reviewList.all().some((k) => k.id === 'reviewSearch'), 'no search either');
+  assert.ok(!/filed under/.test(panel.textContent));
+  assert.ok(panel.textContent.includes('Choose the assignment first.'));
+  const none = review.assignChoices(split, 1, mixedYear, '', file.scanFor(mixedStore).expected.assignmentId, null);
+  assert.deepEqual([none.ask, none.assignmentId, none.missing, none.found.list], [true, null, [], []], 'not even the expected assignment is assumed');
+  assert.deepEqual(none.options.map((o) => [o.title, o.inScan]), [[ESSAY, true], [LAB, true]]);
+  /* A stale tap on a student's button does nothing: there is none to pick. */
+  assert.equal(file.pickStudent(mixedStore, 3, '0'), null);
+  assert.deepEqual(mixedSum(), [34, 5]);
+  mixedAttributesHoldNoStudent();
+
+  /* The lab report chosen: said by title, and its missing students listed. */
+  const c = file.chooseAssignment(mixedStore, 3, pills[1].getAttribute('data-review-assignment-choice'));
+  assert.equal(c.assignmentId, LAB_ID);
+  pills = pillsOf(3);
+  assert.deepEqual(pills.map((p) => [p.getAttribute('aria-pressed'), p.classes.has('active')]), [['false', false], ['true', true]]);
+  assert.equal(document.activeElement, pills[1], 'focus stays on the pill pressed');
+  panel = panelOf(3);
+  assert.ok(panel.byClass('review-filed-under')[0].textContent === 'These pages will be filed under ' + LAB + '.', 'said by title before a student is picked');
+  assert.ok(panel.textContent.includes('Whose is it? Printed ' + LAB + ', with no section in this scan:'));
+  const names = picksIn(panel).map((k) => k.byClass('review-choice-name')[0].textContent);
+  assert.deepEqual(names, missingNames(split, LAB_ID), 'the lab report\'s missing students');
+  assert.notDeepEqual(names, missingNames(split, ESSAY_ID), 'not the essay\'s');
+  assert.ok(names.includes(nameAt(5)) && !names.includes(nameAt(24)), 'Finn (printed it, no section) in; Yara (Block 10, never printed it) out');
+  await wait(50);   // live-region.js's 30 ms timers
+  assert.match(els.srLive.textContent || '', /Pages 3–6 will be filed under Unit 5: Sample lab report\. \d+ students printed it/);
+  assert.deepEqual(mixedSum(), [34, 5], 'choosing changes no section');
+  mixedAttributesHoldNoStudent();
+
+  /* The search, opened after the choice, is under the lab report too: a student's line is the class that
+     printed them the lab report. Esme printed it last in Block 4. */
+  const input = els.reviewList.all().find((k) => k.id === 'reviewSearch');
+  assert.ok(input, 'the search is drawn once an assignment is chosen');
+  input.value = 'esme';
+  file.typeReviewSearch(mixedStore, input);
+  const found = els.reviewList.all().find((k) => k.id === 'reviewFound');
+  assert.deepEqual(found.all().filter((k) => k.hasAttribute('data-review-pick')).map((k) => k.byClass('review-choice-line')[0].textContent),
+    ['Sample Block 4 · ' + idAt(4)]);
+
+  /* Finn picked: assign() is handed the lab report. */
+  const k = names.indexOf(nameAt(5));
+  file.pickStudent(mixedStore, 3, String(k));
+  rs = file.paintFile(mixedStore);
+  const finn = rs.find((r) => r.from === 3);
+  assert.equal(finn.title, nameAt(5));
+  assert.equal(finn.line, 'Sample Block 2 · ' + LAB + ' · Pages 3–6 · 4 pages · 3 blank pages, kept · assigned by you');
+  assert.equal(finn.file, fileName(mixedYear.students[5], { title: LAB }, ''));
+  assert.match(finn.file, /^Unit 5 - Sample lab report - /);
+  assert.deepEqual([finn.ready, finn.flags], [true, []]);
+  assert.deepEqual(finn.group, { assignmentId: LAB_ID, assignment: LAB, className: 'Sample Block 2' });
+  assert.deepEqual(file.scanFor(mixedStore).split.find((s) => s.from === 3).code, { studentId: idAt(5), assignmentId: LAB_ID });
+  assert.deepEqual(mixedSum(), [38, 1], 'as the clean mixed scan: only the short essay held');
+  assert.equal(JSON.stringify(mixedYear), mixedBefore, 'nothing written');
+  assert.equal(requests, 0, 'nothing sent');
+});
+
+await check('WO-4.15: a choice belongs to its section: excluded and Assign… again, it asks again; another year assignment can be chosen', async () => {
+  file.forgetScans();
+  await file.readScanFile(mixedStore, 'c_mix02', pdfFile('Mixed, cover missed.pdf'), deps(resultsOf(labMissedPlan)));
+  file.toggleSplit(mixedStore, 1);
+  file.splitHere(mixedStore, 3);
+  file.toggleAssign(mixedStore, 3);
+  file.chooseAssignment(mixedStore, 3, '0');
+  assert.equal(file.scanFor(mixedStore).chosen.get(3), ESSAY_ID);
+  file.excludeSection(mixedStore, 3);
+  assert.equal(file.scanFor(mixedStore).chosen.has(3), false, 'forgotten with the change');
+  file.toggleAssign(mixedStore, 3);
+  assert.ok(pillsOf(3).every((p) => p.getAttribute('aria-pressed') === 'false'), 'asked again, none chosen');
+  assert.equal(picksIn(panelOf(3)).length, 0);
+  assert.equal(file.chooseAssignment(mixedStore, 3, '7'), null, 'no such choice');
+  assert.equal(file.chooseAssignment(mixedStore, 9999, '0'), null, 'no such section');
+  mixedSum();
+  /* With a third assignment in the year, it is offered after the scan's own, under "Others this year:". */
+  const three = JSON.parse(mixedBefore);
+  three.assignments.push({ id: 'a_mixother', title: 'Unit 6: Sample poem' });
+  const c = review.assignChoices(file.scanFor(mixedStore).split, 1, three, '', null, 'a_mixother');
+  assert.deepEqual(c.options.map((o) => [o.title, o.inScan]), [[ESSAY, true], [LAB, true], ['Unit 6: Sample poem', false]]);
+  assert.deepEqual([c.assignmentId, c.title, c.missing], ['a_mixother', 'Unit 6: Sample poem', []], 'chosen, though nobody printed it');
+  review.paintReview(MIXED_IDS, review.reviewOf(mixedPages, three, file.scanFor(mixedStore).split).rows.filter((r) => r.from === 3),
+    { scanned: 39, pagesReady: 0, pagesUnresolved: 0, ready: 0, held: 1, blanks: 0 }, new Set(), new Map(),
+    { open: { key: 3, mode: 'assign' }, query: '', crops: new Map(), panels: new Map([[3, c]]) });
+  const group = els.reviewList.byClass('review-assignments')[0];
+  assert.deepEqual(group.children.map((k) => k.textContent), [ESSAY, LAB, 'Others this year:', 'Unit 6: Sample poem']);
+  assert.ok(els.reviewList.textContent.includes('These pages will be filed under Unit 6: Sample poem.'));
+});
+
+await check('WO-4.15: a cover seen but not read at the boundary asks too: no student and no Someone else… until an assignment is chosen; Not a cover stays', async () => {
+  file.forgetScans();
+  const seenMixed = resultsOf(mixedPlan).map((r) => (r.page === 3 ? { ...r, text: null, path: 'seen' } : r));
+  await file.readScanFile(mixedStore, 'c_mix02', pdfFile('Mixed, cover seen.pdf'), {
+    ...deps(seenMixed),
+    cropNameBlocks: async (libs, bytes, pages, canvas, onCrop) => { for (const page of pages) onCrop({ page, canvas: { width: 1120, height: 302 } }); return pages.length; },
+    makeCrop: (source) => { const cv = new FakeElement('canvas'); cv.className = 'review-crop-img'; cv.source = source; return cv; },
+  });
+  file.paintFile(mixedStore);
+  let panel = panelOf(3);
+  assert.ok(panel.byClass('review-crop-img')[0], 'the name block, as before');
+  assert.equal(pillsOf(3).length, 2);
+  assert.equal(picksIn(panel).length, 0);
+  const has = (attr) => panelOf(3).all().some((k) => k.hasAttribute(attr));
+  assert.deepEqual([has('data-review-assign-open'), has('data-review-not-cover')], [false, true]);
+  mixedSum();
+  file.chooseAssignment(mixedStore, 3, '1');
+  panel = panelOf(3);
+  assert.deepEqual(picksIn(panel).map((k) => k.byClass('review-choice-name')[0].textContent), missingNames(file.scanFor(mixedStore).split || review.splitScan(file.scanFor(mixedStore).pages), LAB_ID));
+  assert.deepEqual([has('data-review-assign-open'), has('data-review-not-cover')], [true, true], 'Someone else… once chosen');
+  const k = picksIn(panel).findIndex((b) => b.byClass('review-choice-name')[0].textContent === nameAt(5));
+  file.pickStudent(mixedStore, 3, String(k));
+  const finn = file.paintFile(mixedStore).find((r) => r.from === 3);
+  assert.deepEqual([finn.title, finn.ready, finn.group.assignment], [nameAt(5), true, LAB]);
+  assert.deepEqual(mixedSum(), [38, 1]);
+});
+
+await check('WO-4.15: a section with its own code keeps its code\'s assignment in a mixed scan: no question asked', async () => {
+  file.forgetScans();
+  await file.readScanFile(mixedStore, 'c_mix02', pdfFile('Mixed.pdf'), deps(resultsOf(mixedPlan)));
+  const rs = file.paintFile(mixedStore);
+  /* The short essay, held with its own code. */
+  const wren = rowOf(rs, nameAt(22));
+  file.toggleAssign(mixedStore, wren.key);
+  assert.equal(pillsOf(wren.key).length, 0);
+  assert.ok(panelOf(wren.key).textContent.startsWith('Whose is it? Printed ' + ESSAY + ', with no section in this scan:'));
+  /* An excluded lab report, Assign… again: the lab report's students. */
+  const nell = rowOf(rs, nameAt(13));
+  file.excludeSection(mixedStore, nell.key);
+  file.toggleAssign(mixedStore, nell.key);
+  assert.equal(pillsOf(nell.key).length, 0);
+  const split = file.scanFor(mixedStore).split;
+  const i = split.findIndex((s) => s.from === nell.key);
+  const c = review.assignChoices(split, i, mixedYear, '', null, ESSAY_ID);
+  assert.deepEqual([c.ask, c.options, c.assignmentId], [false, [], LAB_ID], 'a choice handed in is not read for a coded section');
+  assert.ok(panelOf(nell.key).textContent.startsWith('Whose is it? Printed ' + LAB));
+  mixedSum();
+});
+
+await check('WO-4.15: a one-assignment scan\'s panel is as before: no question, the neighbour\'s assignment, the same words and buttons', async () => {
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', pdfFile('Missed.pdf'), deps(resultsOf(missedPlan)));
+  file.toggleSplit(store, missedAt - 2);
+  file.splitHere(store, missedAt);
+  file.toggleAssign(store, missedAt);
+  const split = file.scanFor(store).split;
+  const i = split.findIndex((s) => s.from === missedAt);
+  assert.deepEqual(assignmentsIn(split), ['a_review30']);
+  const c = review.assignChoices(split, i, doc, '', 'a_review30', 'a_review30');
+  assert.deepEqual([c.ask, c.options, c.assignmentId, c.title], [false, [], 'a_review30', 'Unit 3/4: Sample essay']);
+  const panel = panelOf(missedAt);
+  assert.equal(panel.byClass('review-assignments').length + panel.byClass('review-filed-under').length, 0, 'no pill, no filed-under line');
+  assert.equal(panel.children[0].textContent, 'Whose is it? Printed Unit 3/4: Sample essay, with no section in this scan:');
+  assert.equal(picksIn(panel).length, 3);
+  assert.equal(document.activeElement && document.activeElement.id, 'reviewSearch', 'focus in the search, as before');
+});
+
+await check('WO-4.15: the pills are the style book\'s, value for value, 44px on touch, in the grouped selector; the hook is wired', () => {
+  const css = read('shell/shell.css');
+  const base = css.slice(0, css.indexOf('@media (pointer: coarse)'));
+  assert.ok(/\.pill \{\s*padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 600;\s*border: 1\.5px solid #e0e4ea; background: #fff; color: #6b7a8d;/.test(base));
+  assert.ok(/\.pill\.active \{ background: #1a6b3a; border-color: #1a6b3a; color: #fff; \}/.test(base), 'the solid on-state (TOGGLE-01)');
+  const grouped = css.slice(css.indexOf('/* BTN-06 / TOUCH-03'), css.indexOf('/* ── HEADER'));
+  assert.ok(grouped.includes('.pill'), 'in the grouped selector (BTN-06)');
+  const coarse = css.slice(css.indexOf('@media (pointer: coarse)'), css.indexOf('@media (max-width: 1024px)'));
+  assert.ok(/\.pill \{ padding: 10px 16px; font-size: 12px; min-height: 44px; \}/.test(coarse), '44px on touch');
+  const shell = code(read('shell/shell.js'));
+  assert.ok(shell.includes("'[data-review-assignment]'") && shell.includes("'data-review-assignment-choice'") && /chooseAssignment\(/.test(shell));
+  const edit = code(read('shell/edit-strip.js'));
+  assert.ok(!/review-assignment/.test(edit), 'not a write');
 });
 
 await wait(50);   // live-region.js's 30 ms timers

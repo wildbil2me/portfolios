@@ -33,6 +33,13 @@
   WO-4.13's undo.
   A student's button carries the section's first page and its place in the list it was drawn in, never
   the student's id or name in an attribute; file.js keeps the list.
+  IN A MIXED SCAN (WO-4.15), a held section with no code of its own (leading pages, a cover seen but not
+  read, pages split off) is not given the assignment of the section beside it, which at the boundary
+  between two assignments is the wrong one: its panel asks which assignment first, the scan's own then
+  the year's others, one pill each, none chosen, and lists and searches nothing until one is. It then says
+  "These pages will be filed under <title>." before any student is picked, and the missing list and the
+  search are that assignment's. The choice is the teacher's, held in the page (file.js), never written. A
+  section with its own code, and every section of a scan of one assignment, is as WO-4.8 made it.
 
   ── WRITES NOTHING ──
 
@@ -96,7 +103,7 @@
 
 import { splitPages } from '../core/logic/split.js';
 import { looksBlank, labelBlanks } from '../core/logic/blank.js';
-import { judge, assignmentFor, missingFrom } from '../core/logic/review.js';
+import { judge, assignmentFor, assignmentsIn, missingFrom } from '../core/logic/review.js';
 import { fileName, suffixesFor } from '../core/logic/naming.js';
 import { tally } from '../core/logic/tally.js';
 
@@ -452,19 +459,35 @@ export function searchStudents(doc, query, assignmentId) {
   the search, `fallback` the assignment the scan was read against (file-review.js expectedCovers()), used
   only when no cover in the scan was read. The decisions are the core's (review.js): which assignment
   (assignmentFor()) and who is missing (missingFrom()).
-  → { assignmentId, title, missing: [{ id, who, line }], found: { list, more } }
+  A MIXED SCAN (WO-4.15): when the sections' codes name two or more assignments (review.js
+  assignmentsIn()), a section with no code of its own is not given its neighbour's assignment: the panel
+  asks (`ask`), and the assignment is `chosen`, the one the teacher picked for this section (file.js keeps
+  it, in the page), or none yet, when there is nothing to list and nothing to search. A section with its
+  own code keeps it, and a scan of one assignment is as WO-4.8 made it, `chosen` unread.
+  → { assignmentId, title, missing: [{ id, who, line }], found: { list, more }, ask, options }
      missing  the students printed this assignment, not filed for it and with no section in this scan, by
               name: shown first, one button each (WO-4.8). Only students in the year's roster
      found    searchStudents()'s, for the query
+     ask      true when the panel asks which assignment (WO-4.15)
+     options  when it asks, the assignments it offers: [{ id, title, inScan }], the scan's own first, in
+              page order, then the year's others in the year's order; [] when it does not ask. Only the
+              year's assignments: a code naming one the year does not have offers nothing to file under
 */
-export function assignChoices(split, index, doc, query, fallback) {
-  const assignmentId = assignmentFor(split, index) || (typeof fallback === 'string' && fallback ? fallback : null);
-  const title = assignmentId ? (assignmentsOf(doc).find((a) => a.id === assignmentId) || { title: '' }).title : '';
-  if (!assignmentId) return { assignmentId: null, title: '', missing: [], found: { list: [], more: false } };
+export function assignChoices(split, index, doc, query, fallback, chosen = null) {
+  const year = assignmentsOf(doc);
+  const own = split[index] && split[index].code ? split[index].code.assignmentId : null;
+  const here = assignmentsIn(split);
+  const ask = !own && here.length > 1;
+  const options = ask ? here.filter((id) => year.some((a) => a.id === id)).map((id) => ({ id, title: year.find((a) => a.id === id).title, inScan: true }))
+    .concat(year.filter((a) => !here.includes(a.id)).map((a) => ({ id: a.id, title: a.title, inScan: false }))) : [];
+  const assignmentId = ask ? (options.some((o) => o.id === chosen) ? chosen : null)
+    : assignmentFor(split, index) || (typeof fallback === 'string' && fallback ? fallback : null);
+  const title = assignmentId ? (year.find((a) => a.id === assignmentId) || { title: '' }).title : '';
+  if (!assignmentId) return { assignmentId: null, title: '', missing: [], found: { list: [], more: false }, ask, options };
   const students = new Map(rosterSnapshot(doc).students.map((s) => [s.id, s]));
   const missing = missingFrom(split, printsOf(doc), filingsOf(doc), assignmentId)
     .filter((id) => students.has(id)).map((id) => choiceOf(doc, students.get(id), assignmentId)).sort(byName);
-  return { assignmentId, title, missing, found: searchStudents(doc, query, assignmentId) };
+  return { assignmentId, title, missing, found: searchStudents(doc, query, assignmentId), ask, options };
 }
 
 /*
@@ -639,10 +662,41 @@ export function paintChoices(box, key, choices, which, query) {
 }
 
 /*
+  Which assignment, in a mixed scan (WO-4.15): one pill a choice (TOGGLE-01: exactly one of the row is
+  chosen, so the solid on-state; TOGGLE-02: aria-pressed in step, the row a role="group" with its label).
+  The scan's assignments first, then, after "Others this year:", the year's others. Each carries the
+  section's key and its place in choices.options, never an id (the habit of paintChoices()); file.js keeps
+  the list. None is pressed until the teacher chooses.
+*/
+function assignmentPills(row, choices) {
+  const group = el('div', 'review-assignments');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Which assignment, ' + rangeWords(row.from, row.to).toLowerCase());
+  const pill = (o, n) => {
+    const on = o.id === choices.assignmentId;
+    const words = groupTitle(o.title, 'An assignment with no title');
+    const b = el('button', 'pill' + (on ? ' active' : ''), words);
+    b.type = 'button';
+    b.title = words;
+    b.setAttribute('data-review-assignment', String(row.key));
+    b.setAttribute('data-review-assignment-choice', String(n));
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    return b;
+  };
+  choices.options.forEach((o, n) => {
+    if (!o.inScan && (n === 0 || choices.options[n - 1].inScan)) group.append(el('span', 'review-assignments-other', 'Others this year:'));
+    group.append(pill(o, n));
+  });
+  return group;
+}
+
+/*
   The panel under a held row (WO-4.8): for a cover seen but not read, its name block, cut out of the scan,
   then the students missing from the scan, the search and Not a cover; for any other held section, while
-  Assign… is open, the missing students and the search. `ui` is { open, query, crops, panels }: which
-  row's search is open, what is typed in it, the name-block crops by page and each row's choices.
+  Assign… is open, the missing students and the search. In a mixed scan, a section with no code of its own
+  is asked which assignment first (WO-4.15, assignmentPills()), and its students are listed only once one
+  is chosen. `ui` is { open, query, crops, panels }: which row's search is open, what is typed in it, the
+  name-block crops by page and each row's choices.
 */
 function assignPanel(row, ui) {
   const panel = el('div', 'review-panel');
@@ -662,7 +716,19 @@ function assignPanel(row, ui) {
     }
   }
 
-  if (!choices || !choices.assignmentId) {
+  /* WO-4.15: a mixed scan asks which assignment first, none chosen, and says the one chosen by title. */
+  if (choices && choices.ask) {
+    panel.append(el('p', 'pf-tab-status', 'This scan holds more than one assignment. Which one are '
+      + rangeWords(row.from, row.to).toLowerCase() + ' for?'));
+    panel.append(assignmentPills(row, choices));
+    panel.append(choices.assignmentId
+      ? el('p', 'pf-tab-status review-filed-under', 'These pages will be filed under ' + (choices.title || 'an assignment with no title') + '.')
+      : el('p', 'field-hint', 'Choose the assignment first. The students it was printed for who have no section in this scan are listed then.'));
+  }
+
+  if (choices && choices.ask && !choices.assignmentId) {
+    /* Nothing to list or search until the assignment is chosen. */
+  } else if (!choices || !choices.assignmentId) {
     panel.append(el('p', 'pf-tab-status', 'No assignment is known for these pages: no cover sheet in this scan was read, and nothing printed is on record. They can be excluded, or the scan read again once the assignment is printed.'));
   } else {
     panel.append(el('p', 'pf-tab-status', choices.missing.length

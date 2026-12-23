@@ -41,7 +41,7 @@ button, input, select, textarea { font-family: inherit; }
 /* BTN-06 / TOUCH-03, half one: every tappable class, in one grouped selector. */
 .cls-tab, .cls-tab-add, .screen-nav-btn, .hdr-icon-btn, .hdr-year-btn, .class-action-btn, .modal-close,
 .install-banner-btn, .backup-nag-btn, .backup-file, .roster-file, .scan-file, .field-select, .toggle-btn,
-.presentation-strip-btn, .scan-thumb-split {
+.presentation-strip-btn, .scan-thumb-split, .pill {
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 
@@ -772,6 +772,21 @@ button, input, select, textarea { font-family: inherit; }
 .review-found .field-hint { margin-top: 2px; }
 .review-found .review-choices { margin-top: 4px; }
 .review-panel-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+/* Which assignment, in a mixed scan (WO-4.15): the style book's pill, value for value (TOGGLE-01: exactly
+   one of the row is chosen, so the solid on-state, the AA green of ACCENT-08), its first use here. A title
+   is cut with an ellipsis like a name (LIST-04), the whole in its title; the row wraps, its gap the
+   style book's 5px, with "Others this year:" a hint before the year's other assignments. The line under
+   it, the assignment chosen, is the panel's own .pf-tab-status. 44px in the coarse block. */
+.pill {
+  padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  border: 1.5px solid #e0e4ea; background: #fff; color: #6b7a8d; cursor: pointer; white-space: nowrap;
+  font-family: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; transition: all 0.15s;
+}
+.pill:hover:not(.active) { border-color: #5b6fcc; color: #4a5fbb; }
+.pill:active { transform: scale(0.95); }
+.pill.active { background: #1a6b3a; border-color: #1a6b3a; color: #fff; }
+.review-assignments { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 8px; }
+.review-assignments-other { font-size: 11px; color: #6b7a8d; margin: 0 2px 0 6px; }
 /* A mixed scan's groups (WO-4.9), drawn only when the ready sections are of more than one assignment and
    class. Held, then each assignment, is a heading strip on the subdued wash (`#f8f9fc`, as the stat tiles
    and the held row's panel): its name a title (13px/700, TYPE-04), cut with an ellipsis like a name
@@ -881,6 +896,9 @@ button, input, select, textarea { font-family: inherit; }
   .review-choice { min-height: 44px; padding: 6px 12px; justify-content: center; }
   .review-choice-name { font-size: 13px; }
   .scan-thumb-cut, .review-choice-line { font-size: 12px; }
+  /* WO-4.15: each assignment's pill, the style book's coarse pill; "Others this year:" read at 13px. */
+  .pill { padding: 10px 16px; font-size: 12px; min-height: 44px; }
+  .review-assignments-other { font-size: 13px; }
   /* WO-4.9: a mixed scan's headings add no control; their counts are read at 13px, as the rows' lines are. */
   .review-group-head .review-group-count { font-size: 13px; }
   /* WO-4.6: the arithmetic adds no control; its line is 14px already, above the 13px the touch pass reads

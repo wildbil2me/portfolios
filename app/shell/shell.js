@@ -105,13 +105,16 @@
                                  the search under it, opened or closed
     data-review-pick="<page>"   a student's button under a held section, with data-review-choice="<n>",
                                  its place in the list drawn (pickStudent()): the section is theirs
+    data-review-assignment="<page>"  an assignment's pill under a held section with no code in a
+                                 mixed scan, with data-review-assignment-choice="<n>", its place in
+                                 the list drawn (chooseAssignment(), WO-4.15): the section is for it
     data-review-exclude="<page>"  Exclude (excludeSection()): held, never filed
     data-review-not-cover="<page>"  Not a cover, on a cover seen but not read (notACover()): its
                                  pages join the section before
     data-review-keep-both="<page>"  Both are theirs, on a section held as a duplicate
                                  (keepBothSections(), WO-4.14): every copy is the student's
     data-review-hold-both="<page>"  Hold again, on a kept copy (holdBothSections()): held as a
-                                 duplicate again. None of the eight writes anything: the changes are
+                                 duplicate again. None of the nine writes anything: the changes are
                                  held in the page as Confirm is, not on WRITE_CONTROLS
     data-review-confirm-all      the review's Confirm all ready (file.js confirmAllReady(), WO-4.7):
                                  every ready section ticked. Not a write
@@ -227,7 +230,7 @@ import {
 import {
   paintFile, chooseScanFile, dropScanFiles, setScanDropActive, toggleConfirm, confirmAllReady,
   toggleSplit, splitHere, toggleAssign, typeReviewSearch, pickStudent, excludeSection, notACover,
-  keepBothSections, holdBothSections,
+  keepBothSections, holdBothSections, chooseAssignment,
 } from './file.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -561,6 +564,8 @@ document.addEventListener('click', (e) => {
   if (confirmBtn) { toggleConfirm(store, confirmBtn.getAttribute('data-review-confirm')); return; }
   if (target.closest('[data-review-confirm-all]')) { confirmAllReady(store); return; }
   /* The review's changes (WO-4.8): held in the page too, never saved, so not on WRITE_CONTROLS either. */
+  const forAssignment = target.closest('[data-review-assignment]');
+  if (forAssignment) { chooseAssignment(store, forAssignment.getAttribute('data-review-assignment'), forAssignment.getAttribute('data-review-assignment-choice')); return; }
   const pick = target.closest('[data-review-pick]');
   if (pick) { pickStudent(store, pick.getAttribute('data-review-pick'), pick.getAttribute('data-review-choice')); return; }
   const splitOpen = target.closest('[data-review-split-open]');

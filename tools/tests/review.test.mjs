@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { splitAt, merge, assign, exclude, keepBoth, holdBoth, judge, assignmentFor, missingFrom, HAND_REASONS } from '../../app/core/logic/review.js';
+import { splitAt, merge, assign, exclude, keepBoth, holdBoth, judge, assignmentFor, assignmentsIn, missingFrom, HAND_REASONS } from '../../app/core/logic/review.js';
 import { splitPages } from '../../app/core/logic/split.js';
 import { labelBlanks } from '../../app/core/logic/blank.js';
 import { tally } from '../../app/core/logic/tally.js';
@@ -335,6 +335,16 @@ check('assignmentFor: the section\'s own, else the nearest coded before, else af
   const mixed = deepFreeze([{ from: 1, to: 1, code: { studentId: IDS[0], assignmentId: B } }, { from: 2, to: 2, code: null, issue: 'cover_unread' },
     { from: 3, to: 3, code: { studentId: IDS[1], assignmentId: A } }]);
   assert.equal(assignmentFor(mixed, 1), B, 'the one before wins over the one after');
+});
+
+check('WO-4.15: assignmentsIn: each assignment the codes name once, in page order; excluded and assigned codes count; none for no code', () => {
+  const { sections } = scanOf(['x', 'c:' + IDS[0], 'b', 'seen', 'b']);
+  assert.deepEqual(assignmentsIn(sections), [A], 'one assignment');
+  assert.deepEqual(assignmentsIn(scanOf(['x', 'seen', 'b']).sections), [], 'no code read');
+  const mixed = deepFreeze([{ from: 1, to: 1, code: { studentId: IDS[0], assignmentId: B } }, { from: 2, to: 2, code: null, issue: 'split_off' },
+    { from: 3, to: 3, code: { studentId: IDS[1], assignmentId: A }, excluded: true }, { from: 4, to: 4, code: { studentId: IDS[2], assignmentId: B }, assigned: true }]);
+  assert.deepEqual(assignmentsIn(mixed), [B, A], 'two: B first, as the stack has it; A counted though excluded');
+  assert.throws(() => assignmentsIn('no'), TypeError);
 });
 
 /* ── keep both copies (WO-4.14) ─────────────────────────────────────────── */

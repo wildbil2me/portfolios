@@ -351,7 +351,7 @@ spent.
 - [x] Split a section, assign an unresolved range to a student, exclude a section, confirm a cover seen but
       not read. *(Reworded 2026-12-22 from "Move pages between sections, merge, split, assign..." when the
       owner deferred WO-4.13 (move pages, merge any two, undo) to Ship 2; this box is now WO-4.8's.)*
-- [x] Mixed classes and mixed assignments in one scan. *(WO-4.9, 2026-12-23.)*
+- [x] Mixed classes and mixed assignments in one scan. *(WO-4.9, 2026-12-23; WO-4.15, 2026-12-23.)*
 - [ ] Memory: one reused canvas, render the crop not the page where possible, release each page. State the
       limit found in the field test in the app's own words. **⏳ DEFERRED — 2026-12-22** *(to Ship 2, by the
       owner: WO-4.2 already keeps memory flat; WO-4.10's measuring and sentence wait. Not counted on the

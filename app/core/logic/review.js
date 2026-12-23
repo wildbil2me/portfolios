@@ -83,7 +83,18 @@
     assignmentFor(sections, i)   → the assignment a section is likely for: its own code's, else the
                                    nearest coded section's before it, else after it, else null. Only
                                    used to say which assignment a hand assignment files under; it is on
-                                   the screen in the row's line and file name once assigned.
+                                   the screen in the row's line and file name once assigned. In a scan of
+                                   one assignment that is always right; in a scan of more than one, the
+                                   neighbour of a section with no code may be the other assignment's, so
+                                   there the screen asks (WO-4.15, assignmentsIn() below) and uses this
+                                   only for a section with its own code.
+    assignmentsIn(sections)      → the assignments the sections' codes name (read off a page, or given by
+                                   assign()), each once, in page order of its first section; excluded
+                                   sections' codes count, since they are kept. Two or more is a mixed scan
+                                   (WO-4.9), where a section with no code of its own is filed under the
+                                   assignment the teacher chooses, never one guessed from where it lies
+                                   (WO-4.15; rubricPrint §3: a code starts a section, nothing else is
+                                   inferred).
     missingFrom(sections, prints, filings, assignmentId)
                                  → the ids of the students printed this assignment (any class), not yet
                                    filed for it, and with no section of theirs for it in these sections,
@@ -298,6 +309,14 @@ export function assignmentFor(sections, i) {
   for (let k = i - 1; k >= 0; k--) if (sections[k].code) return sections[k].code.assignmentId;
   for (let k = i + 1; k < sections.length; k++) if (sections[k].code) return sections[k].code.assignmentId;
   return null;
+}
+
+/* The assignments the sections' codes name, each once, in page order: two or more is a mixed scan (WO-4.15). */
+export function assignmentsIn(sections) {
+  checkSections(sections);
+  const out = [];
+  for (const s of sections) if (s.code && !out.includes(s.code.assignmentId)) out.push(s.code.assignmentId);
+  return out;
 }
 
 /* The students printed this assignment, not filed for it, with no section of theirs for it here. */

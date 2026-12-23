@@ -59,7 +59,15 @@
   target), data-review-confirm="<first page>" (a section's Confirm, a toggle), data-review-confirm-all
   (Confirm all ready), and WO-4.8's data-review-split-open, data-review-split, data-review-assign-open,
   data-review-pick with data-review-choice, data-review-exclude, data-review-not-cover, WO-4.14's
-  data-review-keep-both and data-review-hold-both (clicks) and data-review-search (the search's `input`).
+  data-review-keep-both and data-review-hold-both, WO-4.15's data-review-assignment with
+  data-review-assignment-choice (clicks) and data-review-search (the search's `input`).
+
+  WHICH ASSIGNMENT, IN A MIXED SCAN (WO-4.15). A held section with no code of its own, in a scan whose
+  codes name two or more assignments, is filed under the assignment the teacher chooses in its panel
+  (file-review.js assignChoices()), never its neighbour's. The choice is kept by the section's first page
+  in scan.chosen, in this page only, like everything else here, and is forgotten when that section
+  changes (a split, an assign, an exclusion: changed() below), so a section is never assigned under a
+  choice made for other pages.
 */
 
 import { loadPdfLibs } from './libs.js';
@@ -223,11 +231,18 @@ function uiFor(store, scan, review) {
   for (const r of review.rows) {
     const searching = !!(scan.open && scan.open.key === r.key && scan.open.mode === 'assign');
     if (!r.coverUnread && !searching) continue;
-    const c = assignChoices(review.split, r.index, doc, searching ? scan.query : '', scan.expected && scan.expected.assignmentId);
+    const c = choicesFor(scan, review.split, r.index, r.key, doc, searching ? scan.query : '');
     panels.set(r.key, c);
-    scan.choices.set(r.key, { assignmentId: c.assignmentId, ids: c.missing.concat(c.found.list).map((x) => x.id) });
   }
   return { open: scan.open, query: scan.query, crops: scan.crops, panels };
+}
+
+/* A held section's choices (assignChoices()), with the assignment chosen for it (WO-4.15), and the ids drawn
+   as buttons, students and assignments, kept by row in scan.choices, so a button carries only its place. */
+function choicesFor(scan, split, index, key, doc, query) {
+  const c = assignChoices(split, index, doc, query, scan.expected && scan.expected.assignmentId, scan.chosen.get(key) || null);
+  scan.choices.set(key, { assignmentId: c.assignmentId, ids: c.missing.concat(c.found.list).map((x) => x.id), options: c.options.map((o) => o.id) });
+  return c;
 }
 
 /* Only the line, while reading: a page at a time, without drawing the rest. */
@@ -281,6 +296,8 @@ export async function readScanFile(store, classId, file, deps = {}) {
        is open, what is typed in its search, the name-block crops by page, and the students drawn as
        buttons, by row. */
     split: null, open: null, query: '', crops: new Map(), choices: new Map(),
+    /* WO-4.15: the assignment the teacher chose for a held section with no code, by its first page. */
+    chosen: new Map(),
   };
   scans.set(key, scan);   // replaces the last scan, its thumbnails and confirmations with it
   paintFile(store);
@@ -475,7 +492,7 @@ function changed(store, scan, next, touched, words) {
   scan.split = next;
   scan.open = null;
   scan.query = '';
-  for (const k of touched) scan.confirmed.delete(k);
+  for (const k of touched) { scan.confirmed.delete(k); scan.chosen.delete(k); }
   paintFile(store);
   const review = reviewFor(store, scan);
   if (review.problem) { announce(sumProblemWords(review.problem)); return review; }
@@ -519,9 +536,36 @@ export function toggleAssign(store, key) {
   at.scan.open = on ? { key: at.key, mode: 'assign' } : null;
   at.scan.query = '';
   paintFile(store);
+  /* The search, or in a mixed scan with no assignment chosen yet (WO-4.15), the first assignment's pill. */
   const search = $('reviewSearch');
-  focusOn(on && search ? search : byHook('data-review-assign-open', at.key));
+  focusOn(on && search ? search : on && byHook('data-review-assignment', at.key) || byHook('data-review-assign-open', at.key));
   return on;
+}
+
+/*
+  An assignment's pill under a held section in a mixed scan (`data-review-assignment` with
+  `data-review-assignment-choice`, WO-4.15): the section is for that assignment. Kept in the page, never
+  written; the panel then says it by title and lists that assignment's missing students, and the search
+  (if open) finds again under it. Focus stays on the pill pressed.
+*/
+export function chooseAssignment(store, key, choice) {
+  const at = current(store, key);
+  if (!at || at.row.ready) return null;
+  const drawn = at.scan.choices.get(at.key);
+  const n = Number(choice);
+  const assignmentId = drawn && drawn.options && Number.isInteger(n) ? drawn.options[n] : undefined;
+  if (!assignmentId) return null;
+  at.scan.chosen.set(at.key, assignmentId);
+  paintFile(store);
+  const c = choicesFor(at.scan, at.review.split, at.i, at.key, store.getDoc(), at.scan.query);
+  const pill = $(IDS.list) && typeof $(IDS.list).querySelectorAll === 'function'
+    ? Array.from($(IDS.list).querySelectorAll('[data-review-assignment]')).find((b) => b.getAttribute('data-review-assignment') === String(at.key)
+      && b.getAttribute('data-review-assignment-choice') === String(n)) : null;
+  focusOn(pill);
+  announce(rangeWords(at.row.from, at.row.to) + ' will be filed under ' + (c.title || 'an assignment with no title') + '. '
+    + (c.missing.length ? plural(c.missing.length, 'student', 'students') + ' printed it with no section in this scan, listed below.'
+      : 'Everyone printed it has a section in this scan or is filed already: find the student by name.'));
+  return c;
 }
 
 /* The search's field (`data-review-search`), as it is typed: only what it found is drawn again, so the
@@ -532,8 +576,7 @@ export function typeReviewSearch(store, input) {
   scan.query = String(input.value || '');
   const at = current(store, scan.open.key);
   if (!at) return;
-  const c = assignChoices(at.review.split, at.i, store.getDoc(), scan.query, scan.expected && scan.expected.assignmentId);
-  scan.choices.set(at.key, { assignmentId: c.assignmentId, ids: c.missing.concat(c.found.list).map((x) => x.id) });
+  const c = choicesFor(scan, at.review.split, at.i, at.key, store.getDoc(), scan.query);
   const box = $('reviewFound');
   if (box) paintChoices(box, at.key, c, 'found', scan.query);
 }

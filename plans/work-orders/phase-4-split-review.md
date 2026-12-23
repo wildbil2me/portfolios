@@ -703,7 +703,7 @@ this slips, Ship 1 still has the length flag.
 
 ## WO-4.15 — Choose the assignment when a scan holds more than one
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · ✂ · **Depends on** WO-4.8, WO-4.9 · *opened 2026-12-23,
+**Ship** 1 · **Status** ✅ DONE — 2026-12-23 · **Size** S · ✂ · **Depends on** WO-4.8, WO-4.9 · *opened 2026-12-23,
 from WO-4.9's verdict and its desk check*
 **Closes roadmap** (no box): it makes Phase 4's "Mixed classes and mixed assignments in one scan" safe for
 the held sections that "Split a section, assign an unresolved range…" hands to a student.
@@ -741,7 +741,7 @@ assignment; `file-review.js` `assignChoices()`); WO-4.9 (`reviewGroups()`, the m
 - Any change to the record: a review writes nothing (core-contract.md § 3).
 
 **Acceptance**
-- [ ] In a mixed scan, a held section with no code of its own can be assigned only after an assignment is
+- [x] In a mixed scan, a held section with no code of its own can be assigned only after an assignment is
       chosen, and the row's line and file name then carry that assignment.
-- [ ] A section with its own code, and every section of a one-assignment scan, is assigned as before.
-- [ ] `node tools/test.mjs` passes.
+- [x] A section with its own code, and every section of a one-assignment scan, is assigned as before.
+- [x] `node tools/test.mjs` passes.

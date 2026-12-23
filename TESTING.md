@@ -4045,6 +4045,99 @@ wording, because the page still ran the v49 modules while v50 had taken over the
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/quarantine.test.mjs`
 and `file-review.test.mjs` to see the checks by name.
 
+### WO-4.15 — Choose the assignment when a scan holds more than one
+
+*What a test shows now, and what waits for the owner.* `review.js` gains `assignmentsIn(sections)` (the
+assignments the codes name, once each, in page order). In `app/shell/file-review.js`, `assignChoices()` takes
+the assignment the teacher chose and, when the scan's codes name two or more assignments and the section has
+no code of its own, asks instead of taking the neighbour's (`ask`, `options`); the panel draws one pill per
+assignment (`assignmentPills()`), the scan's first, then "Others this year:". `app/shell/file.js` keeps the
+choice per section in the page (`scan.chosen`) and forgets it when that section changes; `chooseAssignment()`
+is wired in `shell.js` (`data-review-assignment`). Pills styled in `shell.css`, service worker v51.
+Checked in Node only (`file-review.test.mjs`, 7 new checks; `review.test.mjs`, 1). The mixed fixture is split
+in the test: the lab-report cover on page 3 (Linden, Finn) is missed, so pages 3–6 join Willow, Ada's essay
+before them, and are split off at page 3, on the boundary between the essay and the lab report. Not yet run in
+a browser.
+
+- [x] In a mixed scan, a held section with no code of its own can be assigned only after an assignment is
+      chosen, and the row's line and file name then carry that assignment.
+      *Evidence: `file-review.test.mjs`, "WO-4.15: split off at the boundary…". `assignmentsIn()` gives the essay and the lab report, and
+      `assignmentFor()` would have given the essay (the wrong one). Assign… on pages 3–6 draws "This scan holds more than one assignment. Which one are pages 3–6 for?",
+      two pills (*Unit 3/4: Sample essay*, *Unit 5: Sample lab report*) in a `role="group"`, none pressed, and
+      no student button and no search; `assignChoices()` gives no assignment, not even the expected one; a
+      student tap does nothing; the sum stays 34 + 5 = 39. After the lab report is chosen, the panel reads "These
+      pages will be filed under Unit 5: Sample lab report." Its missing list is the lab report's (Linden, Finn in;
+      Teak, Yara of Block 10 out; not the essay's list), and the search's class line is the lab report's. Finn is
+      picked and the row reads `Sample Block 2 · Unit 5: Sample lab report · Pages 3–6 · 4 pages · 3 blank pages,
+      kept · assigned by you`, file `Unit 5 - Sample lab report - Linden, Finn.pdf`, ready, grouped under
+      the lab report; the code handed to `assign()` is the lab report's; 38 + 1 = 39. "…a cover seen but not
+      read at the boundary asks too": the same with page 3 `cover_unread`, with no Someone else… until an
+      assignment is chosen, and Not a cover kept. "…a choice belongs to its section": it is forgotten when the section is
+      excluded and asked again, and a third year assignment is offered after "Others this year:". With
+      the question turned off (`ask` forced false, tried and put back), 3 checks fail.*
+- [x] A section with its own code, and every section of a one-assignment scan, is assigned as before.
+      *Evidence: `file-review.test.mjs`, "WO-4.15: a section with its own code keeps its code's
+      assignment…": in the mixed scan the held short essay (Sequoia, Wren) and an excluded lab report (Spruce, Nell),
+      on Assign…, show no pill and "Whose is it? Printed <their own assignment>…", and a choice handed in is
+      ignored. "WO-4.15: a one-assignment scan's panel is as before": on the 30-student scan with a missed cover,
+      split off and Assign…: no pill and no filed-under line, the same first line, 3 missing students, focus in the
+      search. All of WO-4.8's and WO-4.14's checks pass unchanged.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: `node tools/test.mjs` → exit 0, every file `ok`, `all passed`. `node
+      c:/dev/edu-style-guide/tools/conformance.mjs c:/dev/portfolios --skip design/` → `0 violations · 1
+      warning` (the mockup's, as before), `PASS`.*
+
+**Nothing written, nothing sent.** The choice is held in the page. The frozen mixed year is unchanged and no
+request is made (`requests` 0). The pills carry only the section's first page and their place in the list:
+there is no student id, no name and no assignment id in an attribute.
+
+**At the desk (🙋), on the laptop in Chrome, about 5 minutes:**
+
+1. In a terminal in `c:\dev\portfolios`: `node tools/make-review-scan.mjs --mixed`, then `node
+   tools/serve.mjs`. Open http://localhost:5178/ in Chrome. Reload once if an older shell shows: the
+   service worker moves to v51.
+2. Settings (the gear) → restore `data/samples/portfolios-2024-2025-review-mixed-backup.json`. Close
+   Settings; stay on **All classes**, then **File a scan**. Drop `data/review-mixed-scan.pdf`. Pass: 38 + 1 =
+   39, as in WO-4.9.
+3. On **Spruce, Nell** (lab report, pages 32–36, ⚠ Long), press **Split…** and tap page 35, **New section from
+   here**. Pages 35–36 sit on the boundary: the lab report before, Sequoia, Wren's essay after. Pass: a held row
+   "Pages split off, not assigned yet", pages 35–36, and 33 + 6 = 39.
+4. Press **Assign…** on that row. Pass: "This scan holds more than one assignment. Which one are pages 35–36
+   for?", two pills, *Unit 3/4: Sample essay* and *Unit 5: Sample lab report*, **neither** green, and no
+   student button and no search under them.
+5. Press **Unit 5: Sample lab report**. Pass: it turns solid green, the panel says "These pages will be filed
+   under Unit 5: Sample lab report.", and the students listed include no one from Block 10 (no Teak, Yara).
+   Then press **Unit 3/4: Sample essay**. Pass: the green moves to the essay, the line says the essay, and
+   Teak, Yara is now listed.
+6. With the essay chosen, press **Birch, Dov**. Pass: the row is ✓ Ready, its line reads `Sample Block 2 ·
+   Unit 3/4: Sample essay · Pages 35–36 · 2 pages · 1 blank page, kept · assigned by you`, its file name
+   is `Unit 3-4 - Sample essay - Birch, Dov.pdf`, and 35 + 4 = 39. Spruce, Nell's own section is now ✕ Short,
+   3 pages, as it should be.
+7. Assign… on **Sequoia, Wren** (held, its own code). Pass: no pills; "Whose is it? Printed Unit 3/4: Sample
+   essay…", as before.
+8. Restore `portfolios-2024-2025-review-30-backup.json` and drop `data/review-30-scan.pdf`. Assign… on
+   the page-1 row (no cover). Pass: no pills, the missing students straight away, as before. Then restore your
+   own year. The PDFs in `data/` can be deleted.
+
+*Run 2026-12-23 by Claude at the owner's request, and accepted by the owner in place of a desk run. It ran on
+the laptop at http://localhost:5178/ (service worker `portfolios-shell-v51`), in the installed Chrome with a
+throwaway profile, driven by a Playwright script outside the repo. Playwright's own browser was locked by
+another session. Steps 1–8 passed as written, with only fictional sample data on screen:*
+- *Step 2: 38 + 1 = 39.*
+- *Step 3: the held row for pages 35–36, 33 + 6 = 39.*
+- *Step 4: the question, two pills, neither pressed, no student list or search; focus on the first pill.*
+- *Step 5: the lab report is solid green (`rgb(26, 107, 58)`), the line is right, and no one from Block 10
+  is listed. Then the essay: the green and the line move to it, and Block 10 is listed.*
+- *Step 6: the line, the file name and 35 + 4 = 39 as written; Nell is ✕ Short, 3 pages.*
+- *Step 7: no pills, wording as before.*
+- *Step 8: no pills, the missing students straight away, focus in the search.*
+- *Screenshots of the panel before and after a choice looked right.*
+- *Not done by hand: the steps were driven by control names, not a mouse, and keyboard tabbing was not
+  tried. The owner's own year was never in that profile, so there was nothing to restore.*
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/file-review.test.mjs`
+to see the checks by name.
+
 ## Phase 5 — File to Drive
 
 ### WO-5.1 — A save the core can wait for, and the run's open uploads
