@@ -75,8 +75,8 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 39 | WO-5.6 A refused upload fails loudly | M | 🚩 | WO-5.4, WO-2.5 | Without WO-2.5, its fix button points to WO-2.4. ✅ DONE 2026-12-23; its line 4 (access removed mid-run) deferred by the owner |
 | 40 | WO-5.7 Rebuild and check the record from Drive | M | | WO-5.4 | ✅ DONE 2026-12-23, the owner's desk run on real Drive |
 | 40a | WO-5.11 Filing switched on for the live site | S | 🚩 | WO-5.6, WO-5.7 | Opened 2026-12-23 at the review. 🙋 one test filing on the live site. Not ✂: WO-5.10 cannot run without it |
-| 41 | WO-5.9 The run report | S | | WO-5.4 | ✂ |
-| 42 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ |
+| 41 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ its progress half only; the lock on filed sections stays. Moved ahead of WO-5.9 on 2026-12-23 |
+| 42 | WO-5.9 The run report | S | | WO-5.4 | ✂ |
 | 43 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed | 🙋 one real class |
 
 ## At the Dec 23 review
@@ -101,3 +101,6 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 - *2026-12-23, the owner:* WO-5.11 opened as row 40a, due with the code by Jan 3. Filing is allowed on localhost
   only (`filingAllowed()` in `app/shell/file-send.js`), WO-5.10 runs on the live site, and no work order
   switched it on.
+- *2026-12-23, the owner, after WO-5.7:* **WO-5.8 and WO-5.9 change places, and WO-5.8 is no longer the first to
+  cut**, which replaces what the review said above. WO-5.7's check does not stop a scan chosen again from filing its
+  filed sections a second time; WO-5.8's lock does. If the code runs late, cut WO-5.8's progress half, then WO-5.9.

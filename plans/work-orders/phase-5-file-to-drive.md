@@ -59,9 +59,12 @@ ask Drive about any intent left open (WO-5.1, WO-5.3, WO-5.7).
 **Until WO-5.4 lands, nothing uploads into a real student's folder**: uploads go to test folders only, because
 a file with no record is a file the app will not know it filed.
 
-**At the Dec 23 review**, WO-5.8's resume is the roadmap's named deferral candidate ("the resumable upload"):
-without it, a dropped run is finished by running the same scan again, and WO-5.7's check keeps that from
-filing anything twice. WO-5.9's downloadable report can also follow Ship 1; the run record itself cannot.
+**What can be cut** *(corrected 2026-12-23, the owner)*. This note said WO-5.8's resume could be deferred, because
+WO-5.7's check keeps a second run of the same scan from filing anything twice. It does not: the check corrects
+the record, but a scan chosen again is a new reading, and every section confirmed in it is uploaded, one filed
+already included (`file-job.js` `earlierRuns` covers one reading only). So **WO-5.8's lock on filed sections stays in
+Ship 1**, and only its progress half can be cut. WO-5.8 runs before WO-5.9. WO-5.9's downloadable report can
+follow Ship 1; the run record itself cannot.
 
 ---
 
@@ -423,21 +426,37 @@ waiting for.
 re-uploading what landed."
 
 **Why it exists.** Thirty uploads on school wifi take a minute or two, and wifi drops. The teacher should see
-where the run is, and a drop should cost nothing but a tap.
+where the run is, and a drop should cost nothing but a tap. Today a page that closes mid-run costs more: the scan
+is chosen again as a new reading, and **Confirm all ready** would file every section already filed a second time, as
+`(2)`, into folders the students can see. Only a line of text warns of it.
 
-**Deliverables**
-- **Progress per file** on the File screen: each section's state (waiting, uploading, filed, refused), and
-  "12 of 30 filed".
+**Deliverables**, the first being the part that cannot be cut *(amended 2026-12-23, the owner)*
+- **Filed sections are locked when the same scan is chosen again.** The scan is matched by its SHA-256 to every
+  run on record. A section one of them filed shows as filed, and one that may have landed as "May be filed" until
+  WO-5.7's check settles it. **Confirm all ready** passes over both, and neither is uploaded. This holds whether
+  the earlier run was cut short or ended.
+- **File again, on each filed row**: the deliberate way to file a section a second time, now that choosing the scan
+  again no longer does it. One row at a time, never offered for all of them; the row shows the `(2)` or `(3)`
+  it will be filed under before it is sent. It is a new run, as data-model.md § Runs has it.
 - **Resume**: an interrupted or paused run continues with the sections that have no filing, after WO-5.7's
   check has settled any open upload. A section with a filing is never uploaded again in the same run.
-- The scan must be dropped in again to resume after a reload (it is not kept, by design); the run is matched
-  by its SHA-256, and a different file is refused by name.
+- The scan must be dropped in again to resume after a reload (it is not kept, by design). A different file does not
+  resume that run, and the screen says so by name; **it can still be reviewed and filed as a scan of its own**, so an
+  old interrupted run never blocks a new class.
+- **The words made true**: `file-send.js` `interruptedWords()` ("every section you confirm is uploaded, even one filed
+  already") and `filingLineWords()` ("To file it again, choose it again") say what now happens.
+- ✂ **Progress per file** on the File screen: each section's state (waiting, uploading, filed, refused), and
+  "12 of 30 filed". The first to go if the code runs late: today's one line ("Filing 12 of 30: …") stays.
 
 **Acceptance**
-- [ ] Progress shows each section's state and the running count.
+- [ ] The same scan chosen again after a reload: every section on record as filed is locked, **Confirm all ready**
+      leaves it out, and nothing is uploaded twice, after a run cut short and after one that ended.
+- [ ] **File again** on one filed row files that section alone, under the `(2)` its row showed, and no other.
+- [ ] ✂ Progress shows each section's state and the running count.
 - [ ] With the network cut after 10 of 30 uploads, resuming files the remaining 20 and nothing twice (on
       test folders, checked in Drive).
-- [ ] After a reload, dropping the same scan resumes the run; a different scan is refused as not this run's.
+- [ ] After a reload, dropping the same scan resumes the run. A different scan does not resume it, and says so, but
+      can be reviewed and filed as its own.
 - [ ] `node tools/test.mjs` passes.
 
 ---

@@ -95,11 +95,15 @@ on Jan 4. Nothing more is cut: WO-5.8 (progress and resume) stays in and is the 
 late. WO-5.11 was added: it switches filing on for the live site, which no work order did. Ships 2 and 3 keep
 their dates. Ship 4's date was not set.)*
 
+*(**Later on 2026-12-23, the owner:** WO-5.8 is no longer the first to go. Without it, a scan chosen again after a
+dropped run files its filed sections twice, into folders the students can see. Its lock on filed sections stays in
+Ship 1, and it runs before WO-5.9; only its progress display can be cut.)*
+
 **Ship 1 is the tight one.** Phases 0–5 are 68 of the 94 boxes, in three weeks that include the winter
 break — and Phase 0 grew by six on 2026-12-13, two of them 🚩. If the Dec 23 review shows it slipping, the candidates to defer past Ship 1 are the ones without a 🚩:
 the Planbook-backup import (CSV alone is enough for one class), the class made by hand (WO-1.13, added
 2026-12-14), tab listing for one-tab Docs, mixed classes
-in one scan, and the resumable upload.
+in one scan, and the per-file progress display (WO-5.8; its resume stays, 2026-12-23).
 
 *(Phase 7 was gated on "Ship 2 surviving a term" until the dates were set; a month between Ship 2 and
 Ship 3 cannot hold a term, so the gate became "Ship 2 delivered and in use". The argument for proving the
