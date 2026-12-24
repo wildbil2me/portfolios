@@ -77,7 +77,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 40a | WO-5.11 Filing switched on for the live site | S | 🚩 | WO-5.6, WO-5.7 | Opened 2026-12-23 at the review. 🙋 one test filing on the live site. Not ✂: WO-5.10 cannot run without it. ✅ DONE 2026-12-23, the owner's filing on the live site |
 | 41 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ its progress half only; the lock on filed sections stays. Moved ahead of WO-5.9 on 2026-12-23. ✅ DONE 2026-12-24, the owner's desk run on real Drive |
 | 42 | WO-5.9 The run report | S | | WO-5.4 | ✂ ✅ DONE 2026-12-24 |
-| 43 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed | 🙋 one real class |
+| 43 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed, except WO-2.2 | 🙋 one real class |
 
 ## At the Dec 23 review
 
@@ -104,3 +104,5 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 - *2026-12-23, the owner, after WO-5.7:* **WO-5.8 and WO-5.9 change places, and WO-5.8 is no longer the first to
   cut**, which replaces what the review said above. WO-5.7's check does not stop a scan chosen again from filing its
   filed sections a second time; WO-5.8's lock does. If the code runs late, cut WO-5.8's progress half, then WO-5.9.
+- *2026-12-24, the owner:* **WO-5.10 may go ahead without WO-2.2**, which stays open for line 4, the real revoke,
+  and no longer holds up the Ship 1 run.

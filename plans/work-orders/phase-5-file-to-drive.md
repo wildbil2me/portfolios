@@ -53,7 +53,7 @@ ask Drive about any intent left open (WO-5.1, WO-5.3, WO-5.7).
 | 7a | [WO-5.11](#wo-511--filing-switched-on-for-the-live-site) Filing switched on for the live site | S | 🚩 | WO-5.6, WO-5.7 |
 | 8 | [WO-5.8](#wo-58--progress-and-a-dropped-run-resumed) Progress, and a dropped run resumed | M | | WO-5.7 |
 | 9 | [WO-5.9](#wo-59--the-run-report) The run report | S | | WO-5.4 |
-| 10 | [WO-5.10](#wo-510--the-ship-1-run) The Ship 1 run | M | 🚩 | every Phase 2–5 work order |
+| 10 | [WO-5.10](#wo-510--the-ship-1-run) The Ship 1 run | M | 🚩 | every Phase 2–5 work order except WO-2.2 |
 
 *WO-5.1 touches only the store and the contract, so it can run any time, in parallel with Phases 2–4.*
 **Until WO-5.4 lands, nothing uploads into a real student's folder**: uploads go to test folders only, because
@@ -490,7 +490,7 @@ choose.
 
 ## WO-5.10 — The Ship 1 run
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** every Phase 2–5 work order
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** every Phase 2–5 work order except WO-2.2 · *WO-2.2 excepted by the owner, 2026-12-24: it stays open for its real revoke only (line 4)*
 **Closes roadmap** Phase 5 → "🚩 **Ship 1 run**: one real class, one homework assignment, end to end, every
 page reconciled, the filed PDFs opened and checked in three students' folders."
 
