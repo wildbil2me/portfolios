@@ -3,7 +3,7 @@
 Pure functions over plain objects: the QR payload (encode, parse, validate ids against
 [qr-spec.md](../../../docs/qr-spec.md)), the boundary rule, quarantine, the split arithmetic, review
 moves, file naming and `(2)`, building and reading back the print, filing and run records, checking them against
-Drive's list (`reconcile-drive.js`, WO-5.7), what the record says of a scan chosen again (`scan-record.js`, WO-5.8),
+Drive's list (`reconcile-drive.js`, WO-5.7), what the record says of a scan chosen again (`scan-record.js`, WO-5.8), what one run did (`run-report.js`, WO-5.9),
 and proposing
 which picked folder is which student's by name (`folder-match.js`, WO-2.4: proposals only; the shell
 writes what the teacher confirms). It is

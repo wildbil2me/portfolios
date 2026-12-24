@@ -66,11 +66,11 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
 | 3 | Print cover sheets | ✅ DONE — 2026-12-21 | 10/10 `[██████████] 100%` |
 | 4 | Split & review a scan | ✅ DONE — 2026-12-23 | 10/10 `[██████████] 100%` |
-| 5 | File to Drive | 🔨 IN PROGRESS | 7/9 `[████████░░] 78%` |
+| 5 | File to Drive | 🔨 IN PROGRESS | 8/9 `[█████████░] 89%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **64/94 `[███████░░░] 68%`** |
+| | | **Overall** | **65/94 `[███████░░░] 69%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -393,7 +393,7 @@ spent.
 - [x] **Rebuild and check the record from Drive**: list this app's own files by their tags — `drive.file`
       can always see files the app created — to restore a lost filing record, and to name any filed file
       since deleted or trashed rather than counting it as turned in.
-- [ ] Run report kept: what was filed where, what stayed unresolved, the scan's hash — not the scan
+- [x] Run report kept: what was filed where, what stayed unresolved, the scan's hash — not the scan
       (rubricPrint §17).
 - [ ] 🚩 **Ship 1 run**: one real class, one homework assignment, end to end, every page reconciled, the
       filed PDFs opened and checked in three students' folders.

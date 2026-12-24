@@ -212,6 +212,13 @@ Two things are described here:
   somebody needs to reconstruct).
 - **The scan is not kept.** Its name, size and SHA-256 prove which bytes the run describes; keeping the
   paper and the scan until the filed copies are checked is a desk rule (ROADMAP § The risk).
+- **Read back as a report** (WO-5.9, `core/logic/run-report.js` `runReport()`), on the screen or as a text file named by
+  the run's date alone. Nothing is stored for it. Every page of the scan is in one of filed, in doubt (`open`), refused,
+  unresolved, or, in a run that never reached its end, in none, and the report says so. A page this run left and
+  **another run of the same scan** filed says which, so "unresolved" never reads as "never filed". *What the record does
+  not keep, the report cannot say:* Google's word for a refusal (`googleReason`) is on the screen while the page that
+  filed is open, and its number (`status`) is what the report has; and a folder is its id, named only when it is the folder
+  the student has now.
 - **Reasons are the core's error names** (`leading_pages`, `unknown_format`, `unreadable_payload`,
   `cover_unread`, `unknown_student`, `unknown_assignment`, `duplicate_code`, `suspicious_length`,
   `no_folder`, `split_off`, `excluded`, `not_confirmed`, `pdf_failed`, `not_attempted`, `not_uploaded`, `taken_over`,

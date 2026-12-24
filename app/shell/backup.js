@@ -1,8 +1,8 @@
 /*
   Backup and restore, on screen: the Settings dialog's backup and restore section, the confirmation
   that names what a restore replaces, the drop target, and the backup nag under the header (WO-1.7).
-  Lifted from Planbook's src/backup.js (Apache 2.0, same owner): downloadBackup(), handToBrowser(),
-  the restore flow (restoreFromFile() → restoreFromText() → the confirmation → confirmRestore() or
+  Lifted from Planbook's src/backup.js (Apache 2.0, same owner): downloadBackup(), handToBrowser() (in
+  hand-to-browser.js since WO-5.9), the restore flow (restoreFromFile() → restoreFromText() → the confirmation → confirmRestore() or
   cancelRestore()), the drop target, the "last backup" line and refreshBackupNag() are Planbook's,
   cut down to one year and this app's document. What a file is and how it is checked is in
   backup-file.js; the one write a restore makes is store.restore().
@@ -36,6 +36,7 @@
 
 import { openModal } from './modal.js';
 import { announce } from './live-region.js';
+import { handToBrowser } from './hand-to-browser.js';
 import { getPref, setPref } from './prefs.js';
 import {
   backupFileName, backupText, parseBackup, describe, nagDue, displayDate, plural,
@@ -108,27 +109,6 @@ function recordBackupFor(year, at) {
   setPref('lastBackupAt', times);
 }
 
-/* ── handing a file to the browser ──────────────────────────────────────── */
-
-/*
-  An <a download> over a blob: address, Planbook's mechanism, and the one proven on an installed iPad
-  as well as a laptop (it lands in Downloads, or in the Files location the teacher picks). The blob:
-  address is a random id the browser makes for bytes already in the page; it is never sent anywhere,
-  so no student data reaches an address (tools/tests/addresses.test.mjs lists this line). Revoked a
-  minute later rather than at once: Safari has cancelled a download whose address was revoked in the
-  same task as the click.
-*/
-function handToBrowser(name, text) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  const address = a.href;
-  setTimeout(() => URL.revokeObjectURL(address), 60000);
-}
-
 /*
   The one-click backup. Pending edits are written first, but the file is built from the document in
   memory, not re-read from disk: flush() resolves even when the write failed, and the file has to carry
@@ -143,7 +123,7 @@ export async function downloadBackup(store) {
     return false;
   }
   const name = backupFileName(doc.year, new Date());
-  handToBrowser(name, backupText(doc));
+  handToBrowser(name, backupText(doc), 'application/json');
   recordBackupFor(doc.year, Date.now());
   refreshLastBackupLine(store);
   refreshBackupNag(store);
@@ -397,7 +377,7 @@ export async function downloadReplaced(store) {
     return false;
   }
   const name = backupFileName(year, new Date(), 'before restore');
-  handToBrowser(name, backupText(doc));
+  handToBrowser(name, backupText(doc), 'application/json');
   recordBackupFor(year, Date.now());
   refreshBackupNag(store);
   showStatus(CONFIRM_STATUS_ID, 'Downloaded “' + name + '”. Nothing has been replaced: the question '

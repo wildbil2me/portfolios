@@ -9,6 +9,16 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Every filing has a report — 2026-12-24
+
+- WO-5.9: the File screen lists every filing of a scan under **Filing reports**. Each says what was filed, for whom and in which
+  folder; what Google refused; what stayed unresolved and why; the page totals; and the scan's name and SHA-256. The report opens as a
+  filing ends, and past ones stay a tap away, those that filed nothing or were cut short included.
+- **Download this report** saves it as a plain text file named by the filing's date alone. Students' names are inside it.
+- A file that went to a folder other than the one the student has now is marked NOT.
+- The scan is not kept: the report says to keep the paper and the scan until the filed copies are checked.
+- Service worker cache v61.
+
 ### A scan chosen again picks up where it left off — 2026-12-24
 
 - WO-5.8: what was filed from a scan is locked when the same scan is chosen again, whether its filing was cut

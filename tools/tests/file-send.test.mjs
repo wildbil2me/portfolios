@@ -40,6 +40,10 @@
        read-only window files nothing and shows no run as cut short; a save that fails and a year switched say
        so.
 
+     - THE RUN REPORT (WO-5.9), on the real store: it opens as a run ends, with every filed, refused and unresolved
+       section of the record on disk and the scan's SHA-256; a run that filed nothing has one; a run cut short has one
+       after a reload, in a read-only window too; and a check that settles its upload changes it.
+
    Every name and id is made up. Run:  node tools/tests/file-send.test.mjs */
 import assert from 'node:assert/strict';
 import { loadVendored } from './lib/vendored.mjs';
@@ -89,7 +93,8 @@ class FakeElement {
 
 const IDS = ['fileBody', 'scanDrop', 'scanFile', 'scanStatus', 'scanProblem', 'scanReview', 'scanSum', 'scanStats',
   'reviewStatus', 'reviewConfirmAll', 'reviewList', 'srLive', 'fileSendTest', 'fileSendBtn', 'fileSendStatus', 'fileSendResult',
-  'fileInterrupted', 'driveCheckBtn', 'driveCheckStatus', 'driveCheckResult'];
+  'fileInterrupted', 'driveCheckBtn', 'driveCheckStatus', 'driveCheckResult',
+  'reportList', 'reportStatus', 'reportAll'];
 const els = {};
 for (const id of IDS) els[id] = new FakeElement('div', id);
 els.reviewConfirmAll.classList.add('primary');
@@ -111,6 +116,7 @@ const file = await import('../../app/shell/file.js');
 const { filingAllowed, filingIsTest } = await import('../../app/shell/file-send.js');
 const { hostAllowsSignIn } = await import('../../app/shell/auth.js');
 const { goneFilings, forgetChecks } = await import('../../app/shell/file-check.js');
+const { forgetReports } = await import('../../app/shell/file-report.js');
 
 /* ── the scan, the year, the stand-in Drive ────────────────────────────────────────────────── */
 
@@ -636,7 +642,7 @@ await check('RECORDED: the run with the scan\'s size and SHA-256, a filing for e
   assert.equal(outside({ ...stored(), rev: 0, updatedAt: '' }), outside({ ...year, rev: 0, updatedAt: '' }));
   assert.ok(said('fileSendResult').includes('57 pages filed + 3 not filed = 60 scanned'));
   await new Promise((r) => setTimeout(r, 60));   // announce() writes a tick later
-  assert.equal(said('srLive'), 'Filed 28 of 28 confirmed sections. 57 pages filed + 3 not filed = 60 scanned.');
+  assert.equal(said('srLive'), 'Filed 28 of 28 confirmed sections. 57 pages filed + 3 not filed = 60 scanned. This filing’s report is below.');
   assert.ok(els.fileInterrupted.classes.has('hidden'), 'a run that ended is not shown as cut short');
 });
 
@@ -1206,6 +1212,80 @@ await check('WO-5.8: RESTORED WITH NO SCAN ON RECORD: nothing is locked, and eac
   const rows = (await readAgain(b.store)).filter((r) => r.ready);
   assert.equal(rows.length, 28);
   assert.ok(rows.every((r) => !r.locked && r.file.endsWith(' (2).pdf') && r.flags.some((f) => !f.firm && f.badge === 'Filed before?')));
+});
+
+/* The report open now, as the screen draws it. */
+const reportNow = () => { const p = els.reportList.all().find((k) => k.classes.has('report')); return p ? p.textContent : ''; };
+const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+await check('WO-5.9: AS A RUN ENDS its report opens: every filed, refused and unresolved section on disk, the arithmetic and the SHA-256; after a reload the same report is a tap away', async () => {
+  forgetReports();
+  const year = reviewBackup();
+  const { env, w, stored } = await envOver(year);
+  await readAndConfirm(w.store);
+  file.toggleConfirm(w.store, file.paintFile(w.store).filter((r) => r.ready)[4].key);
+  let n = 0;
+  const g = driveFor(year, [], { on: { upload: () => (++n === 2 ? reply(403, {}) : undefined) } });
+  await file.fileConfirmed(w.store, depsFor(g));
+  const block = stored().portfolios;
+  const run = block.runs[0];
+  assert.deepEqual([block.filings.length, run.refused.length, run.unresolved.length], [26, 1, 3]);
+  const words = reportNow();
+  for (const f of block.filings) assert.ok(words.includes(f.name) && words.includes(f.folderId), f.name);
+  for (const e of [...run.refused, ...run.unresolved]) assert.ok(words.includes(e.pages[0] === e.pages[1] ? 'Page ' + e.pages[0] : 'Pages ' + e.pages[0] + '–' + e.pages[1]));
+  assert.ok(/its answer: 403/.test(words) && /was ready, and was not confirmed/.test(words) && words.includes(sha(SCAN)) && words.includes('Block B scan.pdf'));
+  assert.ok(words.includes(run.pagesFiled + ' pages filed + ' + run.pagesUnresolved + ' not filed = 60 scanned'));
+  assert.ok(words.includes('Keep the paper and the scan until the filed copies are checked.'));
+
+  /* The page loaded again, no scan chosen. */
+  forgetReports();
+  file.forgetScans();
+  const again = openWindow('B', env);
+  await again.store.boot();
+  assert.equal(again.store.editState().editing, false, 'window A is still open and editing');
+  file.paintFile(again.store);
+  assert.equal(reportNow(), '');
+  file.toggleRunReport(again.store, run.id);
+  const timeless = (s) => s.replace(/read [A-Z][a-z]{2} \d.*?[ap]m\./, '');   // the minute it was read
+  assert.equal(timeless(reportNow()), timeless(words), 'the same words, from the record; a window that cannot edit reads them too');
+});
+
+await check('WO-5.9: A RUN THAT FILED NOTHING, every folder refusing, has its report, and is on the list', async () => {
+  forgetReports();
+  const year = reviewBackup();
+  const { w, stored } = await envOver(year);
+  await readAndConfirm(w.store);
+  await file.fileConfirmed(w.store, depsFor(driveFor(year, [], { on: { upload: () => reply(403, {}) } })));
+  assert.equal((stored().portfolios.filings || []).length, 0);
+  const words = reportNow();
+  assert.ok(words.includes('None. No file was filed.') && words.includes('0 pages filed + 60 not filed = 60 scanned') && words.includes('Refused by Google: 28 sections, 57 pages'), words);
+  assert.equal(els.reportList.children.length, 1);
+});
+
+await check('WO-5.9: CUT SHORT: its report after a reload claims only what is on record; settled by a check, it changes', async () => {
+  forgetReports();
+  forgetChecks();
+  const year = reviewBackup();
+  const { env, w, stored } = await envOver(year);
+  await readAndConfirm(w.store);
+  let n = 0;
+  let third;
+  const reached = new Promise((r) => { third = r; });
+  const g = driveFor(year);
+  file.fileConfirmed(w.store, { ...depsFor(g), fetch: (...a) => (++n === 3 ? (g.fetch(...a).then(() => third()), new Promise(() => {})) : g.fetch(...a)) });
+  await reached;
+  const id = stored().portfolios.runs[0].id;
+  file.toggleRunReport(w.store, id);
+  assert.ok(/This filing is going on now, or paused/.test(reportNow()) && /Not reached yet/.test(reportNow()));
+  file.forgetScans();
+  forgetReports();
+  const b = await envOver(stored());
+  file.paintFile(b.w.store);
+  file.toggleRunReport(b.w.store, id);
+  assert.ok(/was cut short before its end, with 1 upload in doubt/.test(reportNow()) && /Filed: 2 sections/.test(reportNow()) && /With nothing on record/.test(reportNow()));
+  await file.checkDrive(b.w.store, checkDeps(g));
+  await file.recordDriveCheck(b.w.store);
+  assert.ok(/was cut short before its end\. It can be gone on with/.test(reportNow()) && /Filed: 3 sections/.test(reportNow()) && !/In doubt/.test(reportNow()), reportNow().slice(0, 300));
 });
 
 file.setFilingAllowedForTests(null);

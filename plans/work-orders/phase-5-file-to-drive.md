@@ -463,7 +463,7 @@ is chosen again as a new reading, and **Confirm all ready** would file every sec
 
 ## WO-5.9 — The run report
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · **Depends on** WO-5.4
+**Ship** 1 · **Status** ✅ DONE — 2026-12-24 · **Size** S · **Depends on** WO-5.4
 **Closes roadmap** Phase 5 → "Run report kept: what was filed where, what stayed unresolved, the scan's hash —
 not the scan (rubricPrint §17)."
 
@@ -481,10 +481,10 @@ choose.
   checked." (ROADMAP § The risk).
 
 **Acceptance**
-- [ ] Every run, including one that filed nothing, has a summary, reachable later.
-- [ ] The downloaded report lists every filed, refused and unresolved section and the scan's SHA-256, and its
+- [x] Every run, including one that filed nothing, has a summary, reachable later.
+- [x] The downloaded report lists every filed, refused and unresolved section and the scan's SHA-256, and its
       file name holds only a date.
-- [ ] `node tools/test.mjs` passes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

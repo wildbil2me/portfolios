@@ -4,7 +4,8 @@
   called and what the app was unsure of, and each ready one is confirmed; then File N confirmed sections
   (WO-5.2, file-send.js, which says on which hosts it works). Each filing is recorded as it lands
   (WO-5.4), and a run cut short is shown here on the next load, scan or no scan. At the foot of the screen, Check
-  against Drive (WO-5.7, file-check.js) compares the record with the files themselves.
+  against Drive (WO-5.7, file-check.js) compares the record with the files themselves. Before it, Filing reports
+  (WO-5.9, file-report.js): every run on record, scan or no scan, with what it did; the one just ended opens by itself.
 
   ── READING ──
 
@@ -80,7 +81,8 @@
   page>" or "all" (fileAgain()), data-file-pick-folder="<first page>" (pickRefusedFolder()), data-file-resume
   (resumeFiling()) and data-file-stop (stopFiling()); WO-5.8's data-file-twice-open="<first page>" (toggleTwice()) and
   data-file-twice (fileTwice(), straight from the listener too); and WO-5.7's data-drive-check (checkDrive(), straight from the
-  listener too), data-drive-record (recordDriveCheck()) and data-drive-close (closeDriveCheck()).
+  listener too), data-drive-record (recordDriveCheck()) and data-drive-close (closeDriveCheck()); and WO-5.9's data-report-open="<run id>"
+  (toggleRunReport()), data-report-download (downloadRunReport()) and data-report-all (showAllRunReports()).
 
   WHAT FILING LEFT (WO-5.6). scan.outcomes holds, by first page, what became of each section sent (core/logic/
   after-filing.js), and every paint lays it over the review. A section filed, or that may be, is locked and never
@@ -120,6 +122,7 @@ import {
   hereAllowsFiling, hereIsTest, pausedWords, resumeProblemWords, pickProblemWords, scanSha256,
 } from './file-send.js';
 import { askDrive, recordCheck, closeCheck, paintCheck, checkBtn } from './file-check.js';
+import { paintReports, openReport, toggleReport, showAllReports, downloadReport } from './file-report.js';
 
 const IDS = Object.freeze({
   body: 'fileBody',
@@ -148,6 +151,9 @@ const INTERRUPTED_ID = 'fileInterrupted';
 
 /* Check against Drive (WO-5.7), drawn by file-check.js paintCheck(). */
 const CHECK_IDS = Object.freeze({ button: 'driveCheckBtn', line: 'driveCheckStatus', result: 'driveCheckResult' });
+
+/* Filing reports (WO-5.9), drawn by file-report.js paintReports(). */
+const REPORT_IDS = Object.freeze({ list: 'reportList', line: 'reportStatus', all: 'reportAll' });
 
 /* A thumbnail's width in canvas pixels: twice the 40 px it is shown at, for a sharp screen. */
 export const THUMB_PX = 80;
@@ -265,6 +271,7 @@ export function paintFile(store) {
   /* No other scan is read while one is read, or while one is being filed (WO-5.2). */
   if (input) input.disabled = reading || busyFiling(scan);
   paintCheck(CHECK_IDS, store, { allowed: filingHere(), editing: editingHere(store), busy: busyFiling(scan) });
+  paintReports(REPORT_IDS, store, reportOpts(store));
   /* A section held as "may be filed" follows the record once a check has settled it (WO-5.7). */
   if (scan && scan.outcomes) scan.outcomes = settleOutcomes(scan.outcomes, blockNow(store), runsNow(store, scan));
   paintInterrupted(INTERRUPTED_ID, store, (scan && scan.runs) || undefined,
@@ -773,6 +780,7 @@ function startFiling(store, scan, review, keys, deps, { fromRow = false, twice =
   const key = yearKeyOf(store);
   const here = () => yearKeyOf(store) === key && scanFor(store) === scan;
 
+  let ran = '';   // this run's id, once it has one: its report opens when it ends (WO-5.9)
   scan.open = null;
   scan.query = '';
   scan.notice = null;
@@ -783,6 +791,7 @@ function startFiling(store, scan, review, keys, deps, { fromRow = false, twice =
     scan.filing.progress = { n: p.n, of: p.of, before: p.before, from: p.from, to: p.to, filed: filedOf(p.answers), who: who(p.from) };
     if (here()) paintFile(store);
   }, (runId) => {
+    ran = runId;
     scan.filing.runId = runId;
     scan.runs.add(runId);
   }, (p) => new Promise((go) => {
@@ -803,14 +812,16 @@ function startFiling(store, scan, review, keys, deps, { fromRow = false, twice =
     scan.filing = res.ok
       ? { status: 'done', result: resultWords(res.out, who, (from) => names.get(from) || '', person), out: res.out, runId: res.out.runId }
       : { status: 'failed', problem: startProblemWords(res.reason) };
+    const reported = here() && openReport(store, ran);
     if (here()) paintFile(store);
     const said = res.ok ? scan.filing.result : null;
-    announce(said ? said.head + ' ' + said.sum + '.' + (said.lines.length && said.tone !== 'positive' ? ' ' + said.lines[0] : '') : scan.filing.problem);
+    announce(said ? said.head + ' ' + said.sum + '.' + (said.lines.length && said.tone !== 'positive' ? ' ' + said.lines[0] : '')
+      + (reported ? ' This filing’s report is below.' : '') : scan.filing.problem);
     return scan.filing;
   }, () => {
     /* A bug, not a Google answer (every answer is a value): said, never left spinning. */
     scan.filing = { status: 'failed', problem: 'Filing stopped on an error Portfolios did not expect. Some sections may be in their folders: Check against Drive before filing again, and report it.' };
-    if (here()) paintFile(store);
+    if (here()) { openReport(store, ran); paintFile(store); }
     announce(scan.filing.problem);
     return scan.filing;
   });
@@ -858,6 +869,19 @@ export function closeDriveCheck(store) {
   announce('The check is closed. Nothing was recorded by closing it.');
   return true;
 }
+
+/* ── filing reports (WO-5.9) ───────────────────────────────────────────────────────────────────── */
+
+/* What the report cannot know from the record: the run going on in this page, and whether this window edits. */
+function reportOpts(store) {
+  const scan = scanFor(store);
+  return { going: busyFiling(scan) ? scan.filing.runId || '' : '', editing: editingHere(store) };
+}
+/* Open the report or close it (`data-report-open`), Download this report (`data-report-download`) and Show all N filings
+   (`data-report-all`). Each reads the record and writes nothing, so a read-only window may use them. */
+export const toggleRunReport = (store, runId) => toggleReport(store, runId, reportOpts(store), () => paintFile(store));
+export const downloadRunReport = (store, runId) => downloadReport(store, runId, reportOpts(store), () => paintFile(store));
+export const showAllRunReports = (store) => showAllReports(store, REPORT_IDS, () => paintFile(store));
 
 /* ── the review's changes (WO-4.8) ────────────────────────────────────────────────────────── */
 

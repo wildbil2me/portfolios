@@ -139,6 +139,11 @@
                                  and shows what disagrees. Straight from the listener. Not a write
     data-drive-record            its Record N changes (recordDriveCheck()): the one write, on WRITE_CONTROLS
     data-drive-close             its Leave the record as it is, or Close this check (closeDriveCheck())
+    data-report-open="<run id>"  a past filing's Open the report / Close the report (file.js toggleRunReport(),
+                                 WO-5.9). The run's id is in the page, never the URL. Not a write, as
+                                 neither of the next two is, so a read-only window may use them
+    data-report-download="<run id>"  Download this report: a text file (downloadRunReport())
+    data-report-all              Show all N filings (showAllRunReports())
     data-roster-import           opens the class list import (app/shell/roster.js, WO-1.9), NOT
                                  fixed: the file says which classes it is for. All classes' import
                                  (#allImportBtn, on its Assignments screen) and every screen's "no
@@ -254,6 +259,7 @@ import {
   toggleSplit, splitHere, toggleAssign, typeReviewSearch, pickStudent, excludeSection, notACover,
   keepBothSections, holdBothSections, chooseAssignment, fileConfirmed,
   fileAgain, toggleTwice, fileTwice, pickRefusedFolder, resumeFiling, stopFiling, checkDrive, recordDriveCheck, closeDriveCheck,
+  toggleRunReport, downloadRunReport, showAllRunReports,
 } from './file.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -612,6 +618,12 @@ document.addEventListener('click', (e) => {
   if (target.closest('[data-drive-check]')) { checkDrive(store); return; }
   if (target.closest('[data-drive-record]')) { recordDriveCheck(store); return; }
   if (target.closest('[data-drive-close]')) { closeDriveCheck(store); return; }
+  /* Filing reports (WO-5.9): reads only. */
+  const report = target.closest('[data-report-open]');
+  if (report) { toggleRunReport(store, report.getAttribute('data-report-open')); return; }
+  const reportFile = target.closest('[data-report-download]');
+  if (reportFile) { downloadRunReport(store, reportFile.getAttribute('data-report-download')); return; }
+  if (target.closest('[data-report-all]')) { showAllRunReports(store); return; }
   /* The review's changes (WO-4.8): held in the page too, never saved, so not on WRITE_CONTROLS either. */
   const forAssignment = target.closest('[data-review-assignment]');
   if (forAssignment) { chooseAssignment(store, forAssignment.getAttribute('data-review-assignment'), forAssignment.getAttribute('data-review-assignment-choice')); return; }

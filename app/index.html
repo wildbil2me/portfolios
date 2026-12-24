@@ -350,6 +350,18 @@
             <div class="pf-callout hidden" id="fileSendResult"></div>
           </div>
         </div>
+        <!-- WO-5.9: Filing reports, drawn by shell/file-report.js paintReports(), scan or no scan: every filing on this
+             year's record, newest first, the newest ten until Show all is tapped, each with its report under it when
+             open: what was filed where, what was not and why, the page totals, the scan's name and SHA-256, and a
+             text file of the same. Directly under File, so the filing that has just ended opens its report there. -->
+        <div class="file-send" id="fileReports">
+          <div class="pf-section-label" id="reportLabel">Filing reports</div>
+          <p class="pf-tab-status" id="reportStatus" tabindex="-1"></p>
+          <div class="row-list pick-list review-list hidden" id="reportList" role="list" aria-labelledby="reportLabel"></div>
+          <div class="pf-confirm-actions">
+            <button class="class-action-btn hidden" type="button" id="reportAll" data-report-all>Show all filings</button>
+          </div>
+        </div>
         <!-- WO-5.7: Check against Drive, drawn by shell/file-check.js paintCheck(), scan or no scan: the line says what
              it does or why it cannot, and the callout what the record and Drive disagree about, with the buttons that
              record it or leave it. A run cut short (fileInterrupted) has the same button in its callout. -->
@@ -361,7 +373,7 @@
           <p class="pf-tab-status" id="driveCheckStatus" tabindex="-1"></p>
           <div class="pf-callout hidden" id="driveCheckResult"></div>
         </div>
-        <p class="pf-note">The scan is read on this computer, and none of it is sent anywhere until you file. What you confirm is kept on this page only, and the scan itself is not kept. Filing records each file it makes in this school year, so if you choose the same scan again, what was filed from it is locked; File again… on a filed section makes a second file, on purpose. Check against Drive asks Google for the list of PDFs Portfolios has filed, and changes the record only when you tap Record. Next, not built yet: moving pages between sections in one step, and undoing a change.</p>
+        <p class="pf-note">The scan is read on this computer, and none of it is sent anywhere until you file. What you confirm is kept on this page only, and the scan itself is not kept. Filing records each file it makes in this school year, so if you choose the same scan again, what was filed from it is locked; File again… on a filed section makes a second file, on purpose. Filing reports reads that record back; a report you download is a file on this computer, with students’ names in it. Check against Drive asks Google for the list of PDFs Portfolios has filed, and changes the record only when you tap Record. Next, not built yet: moving pages between sections in one step, and undoing a change.</p>
       </div>
     </div>
   </section>

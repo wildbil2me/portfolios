@@ -832,6 +832,21 @@ button, input, select, textarea { font-family: inherit; }
    callout of a run cut short. No new kind of control. */
 .pf-callout-list + .file-sum { margin-top: 10px; }
 .file-body .file-send + .pf-note { margin-top: 16px; }
+/* Filing reports (WO-5.9), a third .file-send block, between File and the check: each filing a .row in the review's
+   boxed list, its badge the review's, and an outline .class-action-btn to open its report under it on the review's
+   .review-panel. The report is text, 12px in the panel: its sentence and page totals 600 (TYPE-04) with tabular
+   figures (TYPE-05), its facts a label over its value on a phone and beside it otherwise, its groups under a 600
+   line, its students 600 over what became of their pages. A folder's id and a SHA-256 have no space to break at, so
+   a line may break anywhere, never run past the edge. No new kind of control. */
+.report { font-size: 12px; line-height: 1.5; color: #1a1a2e; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.report-status, .report-sum, .report-head, .report-who { font-weight: 600; }
+.report-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin-top: 10px; }
+.report-facts dt { color: #6b7a8d; }
+.report-facts dd { margin: 0; }
+.report-head { margin-top: 12px; }
+.report-list { margin: 4px 0 0; padding-left: 18px; }
+.report-list li + li { margin-top: 6px; }
+.report-note { font-size: 11px; color: #6b7a8d; margin-top: 10px; }
 /* All classes' counts (WO-2.7) are a second panel on the Assignments screen (LAYOUT-03: a screen is a stack
    of panels), spaced from the first as `.main` spaces its screens, 20 → 16 → 12. */
 .panel + .panel { margin-top: 20px; }
@@ -928,7 +943,9 @@ button, input, select, textarea { font-family: inherit; }
   .review-group-head .review-group-count { font-size: 13px; }
   /* WO-5.6: Pick this folder…, File again, Sign in and go on, Try again, Stop filing and File all … again are every
      one a .class-action-btn, 44px above. WO-5.7: so are Check against Drive, Record N changes and Leave the record as it is; and
-     WO-5.8's File again…, File again as (2) and Cancel. */
+     WO-5.8's File again…, File again as (2) and Cancel; and WO-5.9's Open the report, Download this report and Show
+     all filings. The report's words are read at 13px, as the lines around it are. */
+  .report, .report-note { font-size: 13px; }
   /* WO-4.6: the arithmetic adds no control; its line is 14px already, above the 13px the touch pass reads
      the lines around it at. */
 }
@@ -963,6 +980,9 @@ button, input, select, textarea { font-family: inherit; }
   .pf-assign-row { flex-wrap: wrap; }
   /* WO-4.7: the File screen's edges, and Confirm all ready under the label rather than squeezing it. */
   .file-body { padding: 0 14px 14px; }
+  /* WO-5.9: a report's facts one under another: a SHA-256 beside its label would be a column of letters. */
+  .report-facts { grid-template-columns: minmax(0, 1fr); }
+  .report-facts dd { margin-bottom: 4px; }
   .review-head { flex-wrap: wrap; }
   /* WO-4.9: a mixed scan's headings keep to the rows' phone edge. */
   .review-group-head { padding: 8px 14px; }

@@ -990,7 +990,7 @@ await check('file.js and file-review.js write nothing and send nothing themselve
     assert.ok(!/\.update\s*\(|\bfetch\s*\(|indexedDB|localStorage|sessionStorage|\.(?:src|href)\s*=|innerHTML/.test(src), f + ' writes or sends');
   }
   assert.deepEqual([...code(read('shell/file.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/after-filing.js', '../core/logic/review.js', '../core/logic/run-record.js', '../core/logic/scan-record.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-check.js', './file-review.js', './file-send.js', './libs.js', './live-region.js']);
+    ['../core/logic/after-filing.js', '../core/logic/review.js', '../core/logic/run-record.js', '../core/logic/scan-record.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-check.js', './file-report.js', './file-review.js', './file-send.js', './libs.js', './live-region.js']);
   /* The one file that sends: the token (auth.js), the upload (google/upload-pdf.js), the file job and the
      section PDF (the core), the run's id (ids.js, WO-5.3), and since WO-5.4 what the record needs: the runs cut
      short (the core), the scan's SHA-256 (snapshots.js sha256Hex() and nothing else of it), the clock and a

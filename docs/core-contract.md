@@ -246,6 +246,11 @@ the core. It is shared, but it is not core, because it holds a token and talks t
   `fitToRecord()` and `outcomesOnRecord()`: the shell takes the SHA-256 **as it reads the scan**, and lays the record
   over the sections on every paint, so what is filed is locked before anything can be confirmed.
 
+  *As built (WO-5.9):* `core/logic/run-report.js` reads the record back and writes nothing. `runsOnRecord(block)` →
+  `[{ run, state, files, pagesFiled }]`, newest first, and `runReport(block, runId)` → what became of every page of that
+  run's scan, with what other runs of the same scan did with those it left (data-model.md § Runs). The shell joins the
+  names, titles and folders as they are now, writes the words, and hands the text file to the browser.
+
 ### 2f · The clock and ids
 
 `now()` returns a local ISO timestamp with its offset (Planbook's `localStamp()` form, never a `Z`).

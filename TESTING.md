@@ -4855,3 +4855,39 @@ record lost: its row says "Filed before?" and stays ready.
   and her section filed with no `(2)`.*
 - *Steps 11 and 12: each of the six folders held one PDF, its own student's; then **File again as (2)** put a second in Alder,
   Bram's and in no other.*
+
+### WO-5.9 — The run report
+
+**Nothing for you to run.** The report reads this computer's record and asks Google nothing, so Playwright and Node reach all of it.
+WO-5.10's fourth line has you use it on the real run.
+
+*In Playwright below means: 2026-12-24, http://localhost:5178/ (the v61 files), the fictional review-30 year, Google stood in for by a
+script in the page (sign-in and uploads). Nothing went to real Drive. Node: `run-report.test.mjs` (every shape of run),
+`file-report.test.mjs` (the words, the file, the screen) and the "WO-5.9:" checks of `file-send.test.mjs` (through the File
+screen, on the real store).*
+
+- [x] Every run, including one that filed nothing, has a summary, reachable later.
+      *In Playwright: a run with 26 filed, 1 refused and 3 unresolved opened its report as it ended; one where Google refused all 27
+      did too ("None. No file was filed.", 0 + 59 = 59); a third was cut short by reloading during its 3rd upload. After the reload, with no
+      scan chosen, all three were listed newest first and the two newest opened; the first had been opened after a reload of its own.
+      The one cut short says so, with 2 filed, 1 in doubt and 53 pages with nothing on record. Node: also one ended in doubt, gone on
+      with, taken over by a later run, and restored from Drive; a read-only window; 200 runs, ten shown and the rest behind **Show all**.
+      A filing that never started (the sign-in refused, the scan file changed) writes no run and has no report: the callout says why.*
+- [x] The downloaded report lists every filed, refused and unresolved section and the scan's SHA-256, and its
+      file name holds only a date.
+      *In Playwright, the first run's: the browser saved `2026-12-24.txt`. Read back beside the record as IndexedDB held it, none
+      of the 26 filings (pages, file name, folder id), the 1 refusal or the 3 unresolved ranges was missing, and its SHA-256 was
+      that of `review-30-scan.pdf` on disk. It starts with a byte order mark and has CRLF line ends. Node: the date is the run's own at
+      11:30 pm, not UTC's next day; accents; a scan's name with line breaks in it forges no line; every reason on record has words.*
+- [x] `node tools/test.mjs` passes.
+      *2026-12-24: "all passed", exit 0. Conformance: 0 violations, 1 warning, in mockups/interface.html, not touched here.*
+
+**Also seen in Playwright.** At 1280 and 390 px, no sideways scroll, the SHA-256 wrapping. At 390 with the touch rules applied by script,
+**Open the report**, **Close the report** and **Download this report** are 44px high. The live region says the result and "This
+filing's report is below". The download leaves the focus on its button and the address bar as it was. No console errors.
+
+**What a report cannot say.** Google's word for a refusal (a full Drive, say) is on the screen only while the page that filed is
+open; the record, and so the report, has its number. A folder is named only when it is the folder the student has now. Otherwise
+the report gives the id the file went to and says NOT.
+
+**At the desk (🙋):** nothing.
