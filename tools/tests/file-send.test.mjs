@@ -538,7 +538,7 @@ await check('WO-5.6: EVERY FOLDER REFUSES: each is named, and one button files t
   assert.equal(els.reviewList.querySelectorAll('[data-file-pick-folder]').length, 0);
   assert.equal(els.reviewList.querySelectorAll('[data-file-again]').length, 28);
   assert.ok(/it says this account’s storage is full/.test(els.fileSendResult.textContent));
-  assert.equal(inResult('data-file-again').textContent, 'File all 27 refused sections again', '28 less Hazel, Gwen\'s, confirmed by hand the first time');
+  assert.equal(inResult('data-file-again').textContent, 'File 27 refused sections again', '28 less Hazel, Gwen\'s, confirmed by hand the first time');
   full = false;
   assert.equal((await file.fileAgain(store, inResult('data-file-again').getAttribute('data-file-again'), deps)).out.filed, 27);
   assert.equal(inResult('data-file-again'), undefined);
@@ -591,11 +591,12 @@ await check('WO-5.12: THE NUMBER ON THE BUTTON IS THE NUMBER IT SENDS, after eve
   const { store, g, deps } = await sweptThenRefused(() => full);
   const shown = () => [againBtn() ? againBtn().textContent : null, againNote()];
   const all = (n) => 'File all ' + n + ' refused sections again';
+  const some = (n) => 'File ' + n + ' refused sections again';   // it leaves the ⚠ Long ones, so not “all”
   assert.deepEqual(shown(), [all(6), ''], 'none long: as it was');
   assert.ok(!/⚠ Long/.test(els.fileSendResult.textContent) && !/⚠ Long/.test(await spokenNow()));
 
   file.excludeSection(store, 13);
-  assert.deepEqual(shown(), [all(3), NOTE2]);
+  assert.deepEqual(shown(), [some(3), NOTE2]);
   assert.ok((await spokenNow()).endsWith(' scanned. ' + NOTE2), els.srLive.textContent);
   assert.ok(els.reviewStatus.textContent.endsWith('No section is ready to confirm.'), 'not counted among the ones to confirm');
   const flag = () => file.paintFile(store).find((r) => r.key === 7).flags.find((f) => f.badge === 'Long');
@@ -607,21 +608,21 @@ await check('WO-5.12: THE NUMBER ON THE BUTTON IS THE NUMBER IT SENDS, after eve
   give(13, order[6]);
   assert.deepEqual(shown(), [all(5), '']);
   file.excludeSection(store, 13);
-  assert.deepEqual(shown(), [all(3), NOTE2]);
+  assert.deepEqual(shown(), [some(3), NOTE2]);
 
   /* Refused again: the same three are sent, and the same is left. */
   const before = g.log.length;
   await file.fileAgain(store, 'all', deps);
   assert.equal(g.log.length - before, 3);
-  assert.deepEqual(shown(), [all(3), NOTE2]);
+  assert.deepEqual(shown(), [some(3), NOTE2]);
   assert.ok((await spokenNow()).endsWith(NOTE2 + ' This filing’s report is below.'), els.srLive.textContent);
 
   /* One held for something else too (a second copy) waits for that, not for File again. */
   give(5, order[4]);
   assert.deepEqual(file.paintFile(store).filter((r) => r.long).map((r) => [r.key, r.fileAgain]), [[7, false], [10, true]]);
-  assert.deepEqual(shown(), [all(2), NOTE1]);
+  assert.deepEqual(shown(), [some(2), NOTE1]);
   give(5, order[3]);
-  assert.deepEqual(shown(), [all(2), NOTE2], 'pages 5–6, assigned again, are ready to confirm, not refused');
+  assert.deepEqual(shown(), [some(2), NOTE2], 'pages 5–6, assigned again, are ready to confirm, not refused');
 
   /* One not long left: no button, and the note is still there. */
   full = false;
@@ -653,7 +654,7 @@ await check('WO-5.12: WITH NO RESULT CALLOUT, once a check against Drive has set
   assert.ok(!/⚠ Long/.test(els.fileSendResult.textContent) && !againBtn());
   file.stopFiling(store);
   await going;
-  assert.deepEqual([againBtn().textContent, againNote()], ['File all 3 refused sections again', NOTE2]);
+  assert.deepEqual([againBtn().textContent, againNote()], ['File 3 refused sections again', NOTE2]);
 });
 
 await check('WO-5.6: A 401, THEN SIGN IN AND GO ON: the review is locked meanwhile; a sign-in closed leaves it paused; then the rest file, nothing twice', async () => {

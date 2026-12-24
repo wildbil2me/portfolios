@@ -483,6 +483,7 @@ export function filingLineWords(state, n, allowed, editing = true, { filedAny = 
   `allowed` is filingAllowed() here; `editing` false in a read-only window, which starts no run; `testing` is
   filingIsTest() here, for the test callout; `scan` filingLineWords()'s, with `longRefused`, how many refused ⚠
   Long sections wait for their own File again (WO-5.12), said in the callout, or in one of its own when no result is shown.
+  The button drops its “all” while any wait: File 3 refused sections again.
   With filing allowed and no test, that element is hidden, not left empty.
   → whether the button is the panel's primary (BTN-04: file.js gives it to Confirm all ready while that has a section to tick).
 */
@@ -523,7 +524,7 @@ export function paintFiling(ids, n, state, allowed, editing = true, testing = fa
       actions.push(actionBtn(paused.resume, 'data-file-resume', editing && !paused.asking, true));
       actions.push(actionBtn('Stop filing', 'data-file-stop', editing && !paused.asking));
     } else if (words && state.again > 1) {
-      actions.push(actionBtn('File all ' + state.again + ' refused sections again', 'data-file-again', editing));
+      actions.push(actionBtn('File ' + (left ? '' : 'all ') + state.again + ' refused sections again', 'data-file-again', editing));
       actions[0].setAttribute('data-file-again', 'all');
     }
     if (actions.length) {

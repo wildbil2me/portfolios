@@ -15,7 +15,8 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
   again** sent it with no fresh look at its pages. It now leaves those out, and the number on it is the number it sends.
 - The screen says how many are left, and each is sent by its own **File again**, in one tap.
 - With no refused ⚠ Long section, nothing changes.
-- Service worker cache v63.
+- While it leaves any out, the button says **File 3 refused sections again**, without “all”.
+- Service worker cache v64.
 
 ### Confirm all ready leaves the ⚠ Long sections to you — 2026-12-24
 
