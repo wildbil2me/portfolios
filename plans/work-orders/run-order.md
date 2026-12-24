@@ -74,7 +74,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 38 | WO-5.5 `(2)` and `(3)`, never an overwrite | S | 🚩 | WO-5.4, WO-4.11 | ✅ DONE 2026-12-23 |
 | 39 | WO-5.6 A refused upload fails loudly | M | 🚩 | WO-5.4, WO-2.5 | Without WO-2.5, its fix button points to WO-2.4. ✅ DONE 2026-12-23; its line 4 (access removed mid-run) deferred by the owner |
 | 40 | WO-5.7 Rebuild and check the record from Drive | M | | WO-5.4 | ✅ DONE 2026-12-23, the owner's desk run on real Drive |
-| 40a | WO-5.11 Filing switched on for the live site | S | 🚩 | WO-5.6, WO-5.7 | Opened 2026-12-23 at the review. 🙋 one test filing on the live site. Not ✂: WO-5.10 cannot run without it |
+| 40a | WO-5.11 Filing switched on for the live site | S | 🚩 | WO-5.6, WO-5.7 | Opened 2026-12-23 at the review. 🙋 one test filing on the live site. Not ✂: WO-5.10 cannot run without it. ✅ DONE 2026-12-23, the owner's filing on the live site |
 | 41 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ its progress half only; the lock on filed sections stays. Moved ahead of WO-5.9 on 2026-12-23 |
 | 42 | WO-5.9 The run report | S | | WO-5.4 | ✂ |
 | 43 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed | 🙋 one real class |

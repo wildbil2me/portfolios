@@ -4714,9 +4714,9 @@ by the script, and its names could not be looked up, so nothing reached Google o
       whole page's text, hidden dialogs included, had none of them. `fileSendTest` was `display: none`, 0 px high and absent from
       the accessibility tree, the button 10 px under its label, at 1280, 1024 and 390 px, with no sideways scroll. On
       localhost the "Test only" callout was there, asking for test folders.*
-- [ ] 🙋 On the live site after the push, with the test roster and test folders: a confirmed section files, opens
+- [x] 🙋 On the live site after the push, with the test roster and test folders: a confirmed section files, opens
       from its test folder, and shows as filed.
-      *Yours: the steps are below. In Chrome on the live name with Google stood in, the section filed into its student's folder id,
+      *Ticked 2026-12-23 on the owner's run on the live site ("What happened", below). Before it, in Chrome on the live name with Google stood in, the section filed into its student's folder id,
       its row said Filed, and Check against Drive agreed with the record.*
 - [x] `node tools/test.mjs` passes.
       *2026-12-23: "all passed", exit 0. Conformance: 0 violations, 1 warning, in mockups/interface.html, which this work
@@ -4760,3 +4760,7 @@ window: the app has no way to remove a year, and a restore replaces any 2024-202
     safeguard.
 
 *What happened (date, version, result):*
+*2026-12-23, 8:44 pm, the owner, on the live site (v58 was being served). Steps 7 to 9 passed. Step 10 passed: the check listed no
+file on record as missing from Drive. It did offer one PDF that is in Drive and not on this year's record, `Unit 3-4 - Sample
+essay - Alder, Bram.pdf`. That is a different file from the one just filed, whose file id is on the record, and so most likely
+left from an earlier test: the sample's student and assignment ids are the same each time. The Console was clean.*

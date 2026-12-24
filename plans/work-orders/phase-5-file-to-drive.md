@@ -380,7 +380,7 @@ also writes a marker is decided in Phase 5").
 
 ## WO-5.11 — Filing switched on for the live site
 
-**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: line 4, one test filing on the live site after the push · **Size** S · 🚩 · **Depends on** WO-5.6, WO-5.7 · *opened 2026-12-23 at the
+**Ship** 1 · **Status** ✅ DONE — 2026-12-23 *(the test filing on the live site passed the same day: TESTING.md § WO-5.11)* · **Size** S · 🚩 · **Depends on** WO-5.6, WO-5.7 · *opened 2026-12-23 at the
 Dec 23 review, by the owner; runs right after WO-5.7, and before WO-5.10*
 **Closes roadmap** (no box — a prerequisite of "🚩 **Ship 1 run**", which is on the live site)
 
@@ -413,7 +413,7 @@ waiting for.
 - [x] Only confirmed sections can be sent, as before: the existing tests for it pass unchanged.
 - [x] No text on the live site calls filing a test or not switched on (a search of `app/`), and localhost still
       asks for test folders.
-- [ ] 🙋 On the live site after the push, with the test roster and test folders: a confirmed section files, opens
+- [x] 🙋 On the live site after the push, with the test roster and test folders: a confirmed section files, opens
       from its test folder, and shows as filed.
 - [x] `node tools/test.mjs` passes.
 
