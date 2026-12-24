@@ -335,7 +335,7 @@ WO-2.5's single pick; WO-2.2 (`ensureToken()`, `refused()`).
 
 ## WO-5.7 — Rebuild and check the record from Drive
 
-**Ship** 1 · **Status** ✅ DONE — 2026-12-23 *(the desk run against real Drive, TESTING.md § WO-5.7, is not an Acceptance line and is still owed)* · **Size** M · **Depends on** WO-5.4
+**Ship** 1 · **Status** ✅ DONE — 2026-12-23 *(the desk run against real Drive passed the same day: TESTING.md § WO-5.7)* · **Size** M · **Depends on** WO-5.4
 **Closes roadmap** Phase 5 → "**Rebuild and check the record from Drive**: list this app's own files by their
 tags — `drive.file` can always see files the app created — to restore a lost filing record, and to name any
 filed file since deleted or trashed rather than counting it as turned in."

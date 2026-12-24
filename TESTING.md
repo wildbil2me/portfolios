@@ -4602,8 +4602,8 @@ access is removed: not known, deferred.
 
 ### WO-5.7 — Rebuild and check the record from Drive
 
-**You have 1 thing to run:** the check on your real Drive, about 15 minutes ("At the desk", below). No Acceptance line waits on
-it; it shows what a stand-in cannot, that Google's own list says what the app expects.
+**Nothing for you to run.** The check on real Drive was run by the owner on 2026-12-23 and passed ("At the desk", below, with
+what Google did). It shows what a stand-in cannot, that Google's own list says what the app expects.
 
 *In Playwright below means: 2026-12-23, http://localhost:5178/ (the v57 files), Google stood in by a script in the page
 (uploads, sign-in and the list), the fictional review-30 year, `data/review-30-scan.pdf` really read, and IndexedDB read
@@ -4676,4 +4676,12 @@ and "ONLY SOME FILINGS RESTORED": the next is `(4)`, in the row and in the file'
    it are of the same fictional year, so recording them here does no harm.)
 10. Restore your own year from step 1's backup. Delete the test folders and `data/review-30-scan.pdf`.
 
-*What Google did:* step 6, how soon both were listed: … Step 7: … Step 8: … Step 9: …
+*What Google did (the owner, 2026-12-23, real Drive; all passed):*
+- *Step 6: the record and Drive agreed. How soon the two new files were listed was not timed.*
+- *Step 7: the run ended "Filed 0 of 1 confirmed section, then filing stopped", with "no answer from Google" for Birch, Dov (the
+  only section confirmed, so the run stops and does not pause). At 7:28 pm his upload could not be settled yet; at 7:35 it was
+  offered as not uploaded. The 7:28 check also showed three PDFs not on record, in Drive's trash, and left them alone.*
+- *Step 8: at 7:35 Alder's was "in Drive's trash" and Rowan's, deleted for good, was "no longer listed": a file deleted for good
+  leaves Google's list within minutes.*
+- *Step 9: Alder's PDF, put back from the trash, was offered at 7:36 and recorded; the check after it did not offer it again. A
+  filing whose run is not on record is offered only when Google gives its creation date, so that date came through.*
