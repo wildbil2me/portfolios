@@ -4145,6 +4145,50 @@ another session. Steps 1–8 passed as written, with only fictional sample data 
 **To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/file-review.test.mjs`
 to see the checks by name.
 
+### WO-4.16 — Confirm all ready leaves the ⚠ Long sections to you
+
+*What was run.* `file-review.js` gives each row `long`, from the core's `longer_than_norm` flag; `file.js` `confirmAllReady()` ticks the
+other ready ones only, and the line under *Review* and the announcement say how many are left. Service worker v62. Checked in Node
+(`file-review.test.mjs`, 6 new checks; `file-send.test.mjs`, 1) and, on 2026-12-24, in the installed Chrome driven by a Playwright script outside
+the repo, at http://localhost:5178/, Google stood in for by the script. The year was the fictional review-30 sample. The scan was
+`make-review-scan.mjs --covers`: the 10th student's code whited out whole, so pages 19–20 join Larch, Iris (pages 17–20, 4 pages);
+Hazel, Gwen has 3 pages, one of them lined.
+
+- [x] With a cover missed so that its pages join the section before, Confirm all ready leaves that section
+      unconfirmed, and filing then sends none of its pages.
+      *Evidence: in Chrome, 26 ready, Confirm all ready ticked 24, "File 24 confirmed sections"; the 24 uploads carried pages 2–11, 15–16, 21–28,
+      31–40 and 43–60, none of 17–20, and each PDF had its section's page count. The result named pages 17–20 as not filed, and the report "the
+      section was ready, and was not confirmed". `file-send.test.mjs`, "WO-4.16: A MISSED COVER'S PAGES ARE NOT SENT…", reads the pages out of
+      each PDF sent. A sweep that takes long ones (tried, put back) fails it.
+      A section swept while there was no norm, which a later assign or exclude makes long, loses the sweep's tick, and that is said:
+      `file-review.test.mjs`, "WO-4.16: a section swept before the others gave it a norm…" (without that rule, it fails).*
+- [x] The screen and the announcement give the number of ⚠ Long sections left, and neither says all are confirmed
+      while one is not.
+      *Evidence: in Chrome the line ended "24 of 26 confirmed. 2 ⚠ Long sections are left for you: look at their pages, then confirm each one."; the
+      live region said "24 of 26 ready sections confirmed. 2 ⚠ Long sections are left for you: …". After one was confirmed: "1 ⚠ Long section is
+      left for you: look at its pages, then confirm it." After filing, the line under File began "Confirm a section to file it.", not
+      "Everything ready in this scan is filed".*
+- [x] A ⚠ Long section is confirmed by its own Confirm in one tap, and stays Ready: the sum is the same before and after.
+      *Evidence: in Chrome, one tap on Larch, Iris's Confirm: 25 of 26 confirmed, "55 pages ready + 5 unresolved = 60 scanned" before and
+      after. Node: the same, and the row still `ready`.*
+- [x] A scan with no ⚠ Long section behaves as before, wording included.
+      *Evidence: the review-30 scan without its lined page, in Chrome: "28 sections are ready; 0 of 28 confirmed.", then "28 of 28 confirmed.", "All 28 ready
+      sections confirmed.", "File 28 confirmed sections". `file-review.test.mjs`, "WO-4.16: with no ⚠ Long section, every word is as it was",
+      holds the strings exactly.*
+- [x] Checked in Chrome by Playwright on a scan with a missed cover, at desktop width and at 640 px.
+      *Evidence: at 1280 px, the first two lines above. At 640 px with touch, and at 390 px: swept, 24; Larch, Iris confirmed by itself, 25; split at
+      page 19 and the new section assigned, then swept again, 26 of 27 with Hazel, Gwen's the one left. Confirm all ready 127 × 44, Confirm 76 × 44, the line 13 px, no
+      sideways scroll. No console error.*
+- [x] `TESTING.md` § WO-5.10's steps match the screen.
+      *Evidence: steps 1, 23 and 25 corrected, and their quoted words compared with what Chrome showed above. Steps 18 to 22, 24 and 26 read true as they were.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: on 2026-12-24, on the changed files, "all passed", exit 0. Conformance: 0 violations, 1 warning (the mockup's, as before), PASS.*
+
+**At the desk (🙋):** nothing. Playwright reached every line; the real scan is WO-5.10's.
+
+**To re-run** (any computer with Node): `node tools/test.mjs`, then `node tools/tests/file-review.test.mjs` and `file-send.test.mjs` to see the
+checks by name.
+
 ## Phase 5 — File to Drive
 
 ### WO-5.1 — A save the core can wait for, and the run's open uploads
@@ -4924,7 +4968,8 @@ quotes are what the app shows.
 *Steps 1 to 5 are the Ship 1 gate's third line (WO-G1): the record recoverable. It is due before the first real filing.*
 
 1. Open https://portfolios.hwgteach.com and close every other Portfolios window, an installed one included. Reload twice. Press F12 →
-   *Application* → *Cache storage*: it lists one `portfolios-shell-v…`. Write its number in the record (v61 on Dec 24).
+   *Application* → *Cache storage*: it lists one `portfolios-shell-v…`. Write its number in the record: v62 or higher (at v61,
+   **Confirm all ready** still took ⚠ Long rows; if you see v61, reload again, and do not file until it is v62).
    Your class must be on the tabs. *If it is only at localhost, download a backup there and restore it here. That replaces the
    whole year at the live site.*
 2. Tap the school year at the top. **Every year listed there will be erased in step 4**, and a backup holds one year. So for each
@@ -4991,16 +5036,20 @@ quotes are what the app shows.
     numbers. Do not add it.
 23. **Second count: names, not pages. Do this before you confirm anything.** The line under *Review* says how many sections are ready.
     Ready sections, and held ones that name a student, should come to **P**. *If they come to fewer, a cover was missed, and
-    one student's work is inside the section before it. The page sum still adds up, and that section is **Ready** with only
-    a ⚠ **Long** mark. **Confirm all ready** would file it, and show one student another's work.* So open every ⚠ **Long** row's pages and look.
+    one student's work is inside the section before it. The page sum still adds up, and that section is **Ready**, normally with
+    a ⚠ **Long** mark. Filed as it is, it would show one student another's work.* The line under *Review* says how many are marked: "2 ⚠ Long
+    sections are left for you: look at their pages, then confirm each one." **Confirm all ready** leaves them out. So look at every page
+    of every ⚠ **Long** row.
     - A second student is in there: **Split…**, tap **New section from here** on the page they start at, then on the new row **Assign…** and
       their name.
-    - Only lined paper: leave it.
+    - Only lined paper: nothing to change. Confirm that row yourself in step 25.
 24. **The held rows**, at the top. For each, write its page positions, the reason on its red badge and what you did, never whose it is. Then
     assign it, or **Exclude** it, or leave it. Excluded pages stay in *unresolved*, so the sum still holds. Pass: the sum is still right after
     the last change, and the ready sections are the number you expect. Write the three numbers down.
-25. Look at the first page of every ready row: the name written there is the row's. Then **Confirm all ready**. Pass: the button says **File … confirmed
-    sections** with that same number.
+25. Look at the first page of every ready row: the name written there is the row's. Then **Confirm all ready**. It ticks
+    every ready row but the ⚠ **Long** ones, and turns grey. For each ⚠ **Long** row whose pages are all that student's, tap **Confirm** on the
+    row itself. Pass: the line under *Review* says "… of … confirmed" with both numbers the same and says nothing about ⚠ Long, and the button
+    says **File … confirmed sections** with step 24's number of ready sections.
 26. Tap it, and leave the page open. Pass: "Filed … of … confirmed sections.", both numbers the same, and "… pages filed + … not filed
     = … scanned" with step 24's numbers.
 
@@ -5083,7 +5132,8 @@ fictional: 8 students of the review-30 sample, as a 2026-2027 year. No app code 
 - **Print:** a one-page prompt, so 8 covers and 16 pages. One folder was set by a pasted link.
 - **Review:** a made-up stack of 9 sheets, one of them a stray at the front, one lined, one cover's code whited out, one student absent. "16 pages
   ready + 2 unresolved = 18 scanned", 9 blank. 6 sections were ready for 7 papers. **The student whose code was gone was inside the section before, marked
-  Ready and ⚠ Long, and Confirm all ready took it:** steps 18 and 23 are there for this. Split and assigned, 7 of 7 filed, 16 + 2 = 18.
+  Ready and ⚠ Long, and Confirm all ready took it:** steps 18 and 23 are there for this. *(True of v61. Since WO-4.16, v62, Confirm all
+  ready leaves it: § WO-4.16.)* Split and assigned, 7 of 7 filed, 16 + 2 = 18.
 - **After:** the report, all 7 folders, the one set by a link by its id. With a folder changed afterwards, "This is NOT the folder they have
   now". Check against Drive agreed. It **still agreed after a file was moved to another folder in Drive**, and named one put in the trash.
 - **Going wrong:** two students filed as one, trashed, their papers scanned again, filed as `(2)` and as the other's first; a wrong folder put right with

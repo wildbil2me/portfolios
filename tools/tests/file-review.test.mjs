@@ -226,7 +226,7 @@ await check('a 30-student scan with one leading page and one unreadable code sho
   assert.ok(!els.scanReview.classList.contains('hidden'), 'the review is shown');
   assert.equal(els.scanStats.textContent, '57Pages ready3Pages unresolved60Pages scanned30Blank, kept', 'every tile a count of pages (WO-4.6)');
   assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned');
-  assert.match(els.reviewStatus.textContent, /^2 sections are held, first below: each says why\. 28 sections are ready; 0 of 28 confirmed\.$/);
+  assert.match(els.reviewStatus.textContent, /^2 sections are held, first below: each says why\. 28 sections are ready; 0 of 28 confirmed\. 1 ⚠ Long section is left for you: look at its pages, then confirm it\.$/);
   assert.match(els.scanStatus.textContent, /^Read Fixture scan\.pdf: 60 pages in \d+ seconds?\. Expecting up to 30 cover sheets for Unit 3\/4: Sample essay, printed and not yet filed\.$/);
 });
 
@@ -308,7 +308,7 @@ await check('reading and reviewing write nothing (the year document unchanged, r
   assert.equal(seen.expected, 30, 'readScan() was asked for the 30 covers printed and not yet filed');
 });
 
-await check('Confirm ticks one ready section and Confirm all ready ticks them together; held in the page, nothing written', async () => {
+await check('Confirm ticks one ready section and Confirm all ready ticks them together, all but the ⚠ Long one (WO-4.16); held in the page, nothing written', async () => {
   const ready = rows.filter((r) => r.ready);
   const toggles = els.reviewList.querySelectorAll('[data-review-confirm]');
   assert.equal(toggles.length, 28, 'one Confirm per ready section, none on a held one');
@@ -322,12 +322,14 @@ await check('Confirm ticks one ready section and Confirm all ready ticks them to
   assert.equal(again.getAttribute('aria-pressed'), 'true');
   assert.ok(again.classes.has('active'));
   assert.equal(document.activeElement, again, 'focus back on the same toggle (A11Y-07)');
-  assert.match(els.reviewStatus.textContent, /1 of 28 confirmed\.$/);
+  assert.match(els.reviewStatus.textContent, /1 of 28 confirmed\. 1 ⚠ Long section is left/);
   assert.equal(file.toggleConfirm(store, rows[0].from), null, 'a held section cannot be confirmed');
   assert.equal(els.reviewConfirmAll.disabled, false);
-  assert.equal(file.confirmAllReady(store), 28);
-  assert.match(els.reviewStatus.textContent, /28 of 28 confirmed\.$/);
-  assert.ok(els.reviewList.querySelectorAll('[data-review-confirm]').every((b) => b.getAttribute('aria-pressed') === 'true'));
+  assert.equal(file.confirmAllReady(store), 27);
+  assert.match(els.reviewStatus.textContent, /27 of 28 confirmed\. 1 ⚠ Long section is left/);
+  const long = rows.find((r) => r.title === nameOf(order[LONG])).from;
+  assert.deepEqual(els.reviewList.querySelectorAll('[data-review-confirm]').filter((b) => b.getAttribute('aria-pressed') !== 'true')
+    .map((b) => b.getAttribute('data-review-confirm')), [String(long)], 'every ready one but the long one');
   assert.equal(els.reviewConfirmAll.disabled, true, 'nothing left to confirm: disabled, in place (BTN-03)');
   assert.equal(document.activeElement, els.reviewStatus, 'focus to the review\'s line');
   assert.equal(file.toggleConfirm(store, ready[3].from), false, 'and one can be unticked again');
@@ -1429,6 +1431,131 @@ await check('WO-4.15: a one-assignment scan\'s panel is as before: no question, 
   assert.equal(panel.children[0].textContent, 'Whose is it? Printed Unit 3/4: Sample essay, with no section in this scan:');
   assert.equal(picksIn(panel).length, 3);
   assert.equal(document.activeElement && document.activeElement.id, 'reviewSearch', 'focus in the search, as before');
+});
+
+/* ── WO-4.16: Confirm all ready leaves the ⚠ Long sections ─────────────────────────────────── */
+
+const toggleOf = (key) => els.reviewList.querySelectorAll('[data-review-confirm]').find((b) => b.getAttribute('data-review-confirm') === String(key));
+const spoken = async () => { await wait(60); return els.srLive.textContent; };
+const LEFT1 = '1 ⚠ Long section is left for you: look at its pages, then confirm it.';
+const LEFT2 = '2 ⚠ Long sections are left for you: look at their pages, then confirm each one.';
+const openPlan = async (p, name = 'Long.pdf') => { file.forgetScans(); await file.readScanFile(store, 'c_review30', pdfFile(name), deps(resultsOf(p))); return file.paintFile(store); };
+/* The pages of the students at these places in the print, whole; `lost` one's cover not read at all. */
+const stackOf = (who, lost = -1) => who.flatMap((i) => plan.filter((p) => p.studentId === order[i])).map((p) => (p.kind === 'cover' && p.studentId === order[lost] ? { kind: 'lined', studentId: p.studentId } : p));
+
+await check('WO-4.16: a missed cover\'s pages, joined to the section before, are not ticked by Confirm all ready; the line and the announcement say how many are left, and never that all are; its own Confirm ticks it, the sum the same', async () => {
+  const rs = await openPlan(missedPlan);
+  const swallowed = rowOf(rs, nameOf(order[MISSED - 1]));
+  const lined = rowOf(rs, nameOf(order[LONG]));
+  assert.deepEqual([swallowed.long, swallowed.ready, swallowed.pages, lined.long], [true, true, 4, true]);
+  assert.equal(rs.filter((r) => r.ready && !r.long).length, 25);
+  assert.ok(els.reviewStatus.textContent.endsWith('27 sections are ready; 0 of 27 confirmed. ' + LEFT2), els.reviewStatus.textContent);
+  assert.ok(swallowed.flags[0].text.endsWith('look at the pages before you confirm. Confirm all ready leaves this one out.'));
+  const sum = els.scanSum.textContent;
+  assert.equal(sum, '57 pages ready + 3 unresolved = 60 scanned');
+
+  assert.equal(file.confirmAllReady(store), 25);
+  assert.deepEqual([toggleOf(swallowed.key).getAttribute('aria-pressed'), toggleOf(lined.key).getAttribute('aria-pressed')], ['false', 'false']);
+  assert.ok(!scanConfirmed().has(swallowed.key) && !scanConfirmed().has(lined.key));
+  assert.ok(els.reviewStatus.textContent.endsWith('25 of 27 confirmed. ' + LEFT2), els.reviewStatus.textContent);
+  assert.equal(await spoken(), '25 of 27 ready sections confirmed. ' + LEFT2);
+  assert.equal(els.reviewConfirmAll.disabled, true, 'nothing more it would tick');
+  assert.equal(document.activeElement, els.reviewStatus);
+
+  assert.equal(file.toggleConfirm(store, swallowed.key), true, 'one tap');
+  assert.equal(els.scanSum.textContent, sum);
+  assert.ok(rowOf(file.paintFile(store), swallowed.title).ready);
+  assert.ok(els.reviewStatus.textContent.endsWith('26 of 27 confirmed. ' + LEFT1), els.reviewStatus.textContent);
+  file.toggleConfirm(store, lined.key);
+  assert.ok(els.reviewStatus.textContent.endsWith('27 sections are ready; 27 of 27 confirmed.'), els.reviewStatus.textContent);
+  assert.equal(els.reviewConfirmAll.disabled, true);
+  assert.equal(els.scanSum.textContent, sum);
+});
+
+await check('WO-4.16: a long one confirmed by hand first is left as it is, and is not counted as left', async () => {
+  const rs = await openPlan(missedPlan);
+  const swallowed = rowOf(rs, nameOf(order[MISSED - 1]));
+  file.toggleConfirm(store, swallowed.key);
+  assert.equal(els.reviewConfirmAll.disabled, false);
+  file.confirmAllReady(store);
+  assert.ok(scanConfirmed().has(swallowed.key));
+  assert.equal(await spoken(), '26 of 27 ready sections confirmed. ' + LEFT1);
+  /* Both by hand, then the sweep: all of them are, and it says so. */
+  await openPlan(missedPlan);
+  for (const r of rs.filter((x) => x.ready && x.long)) file.toggleConfirm(store, r.key);
+  file.confirmAllReady(store);
+  assert.equal(await spoken(), 'All 27 ready sections confirmed.');
+});
+
+await check('WO-4.16: split and assigned, the sections no longer long are swept as usual', async () => {
+  const rs = await openPlan(missedPlan);
+  const swallowed = rowOf(rs, nameOf(order[MISSED - 1]));
+  file.confirmAllReady(store);
+  file.toggleSplit(store, swallowed.key);
+  file.splitHere(store, missedAt);
+  assert.equal(els.reviewConfirmAll.disabled, false, 'the first part is no longer long, so there is one to tick again');
+  file.toggleAssign(store, missedAt);
+  const picks = els.reviewList.all().filter((k) => k.getAttribute('data-review-pick') === String(missedAt));
+  file.pickStudent(store, missedAt, picks.find((b) => b.byClass('review-choice-name')[0].textContent === nameOf(order[MISSED])).getAttribute('data-review-choice'));
+  assert.equal(file.confirmAllReady(store), 27);
+  assert.ok(scanConfirmed().has(swallowed.key) && scanConfirmed().has(missedAt));
+  assert.ok(els.reviewStatus.textContent.endsWith('27 of 28 confirmed. ' + LEFT1), els.reviewStatus.textContent);
+});
+
+await check('WO-4.16: with no ⚠ Long section, every word is as it was', async () => {
+  await openPlan(plan.filter((p) => p.kind !== 'lined'));
+  const held = '2 sections are held, first below: each says why. 28 sections are ready; ';
+  assert.equal(els.reviewStatus.textContent, held + '0 of 28 confirmed.');
+  assert.equal(file.confirmAllReady(store), 28);
+  assert.equal(els.reviewStatus.textContent, held + '28 of 28 confirmed.');
+  assert.equal(await spoken(), 'All 28 ready sections confirmed.');
+  assert.equal(els.reviewConfirmAll.disabled, true);
+  assert.ok(!/Long|leaves this one out/.test(els.reviewList.textContent));
+});
+
+await check('WO-4.16: a section swept before the others gave it a norm, then turned long, is no longer confirmed, and that is said; one ticked by hand stays', async () => {
+  /* Three papers, the 3rd one's cover missed, and a 4th whose code is broken: two coded sections, so no norm yet. */
+  const four = [...stackOf([1, 2, 3], 3), ...stackOf([UNREADABLE])];
+  for (const byHand of [false, true]) {
+    let rs = await openPlan(four);
+    const joined = rowOf(rs, nameOf(order[2]));
+    assert.deepEqual([joined.pages, joined.long, joined.ready], [4, false, true]);
+    if (byHand) file.toggleConfirm(store, joined.key);
+    assert.equal(file.confirmAllReady(store), 2);
+    assert.ok(scanConfirmed().has(joined.key));
+    /* The broken one assigned: a third section, so a norm of 2, and the joined one is long. */
+    const broken = rs.find((r) => !r.ready).key;
+    file.toggleAssign(store, broken);
+    const picks = els.reviewList.all().filter((k) => k.getAttribute('data-review-pick') === String(broken));
+    file.pickStudent(store, broken, picks.find((b) => b.byClass('review-choice-name')[0].textContent === nameOf(order[UNREADABLE])).getAttribute('data-review-choice'));
+    const said = await spoken();
+    rs = file.paintFile(store);
+    assert.equal(rowOf(rs, joined.title).long, true);
+    assert.equal(scanConfirmed().has(joined.key), byHand);
+    assert.equal(said.includes('1 section confirmed by Confirm all ready is ⚠ Long now, so it is no longer confirmed. ' + LEFT1), !byHand, said);
+    file.confirmAllReady(store);
+    assert.equal(scanConfirmed().has(joined.key), byHand, 'and the sweep does not take it back');
+  }
+  /* An exclusion can do it too: 2, 2, 3, 3 pages have a norm of 3; without one of the 3s it is 2. */
+  const lined = { kind: 'lined', studentId: order[2] };
+  let rs = await openPlan([...stackOf([1]), ...stackOf([2]), lined, ...stackOf([3]), ...stackOf([4]), { ...lined, studentId: order[4] }]);
+  assert.equal(file.confirmAllReady(store), 4);
+  file.excludeSection(store, rowOf(rs, nameOf(order[2])).key);
+  rs = file.paintFile(store);
+  assert.ok(rowOf(rs, nameOf(order[4])).long && !scanConfirmed().has(rowOf(rs, nameOf(order[4])).key));
+  assert.equal(scanConfirmed().size, 2);
+});
+
+await check('WO-4.16: only ⚠ Long ones ready: the button is off from the start and the line says why; one held is not "left for you"', async () => {
+  const noFolders = JSON.parse(before);
+  const rs = await openPlan(missedPlan);
+  const swallowed = rowOf(rs, nameOf(order[MISSED - 1]));
+  for (const s of noFolders.students) if (s.id !== order[MISSED - 1]) delete s.folderId;
+  file.paintFile(storeOf(noFolders));
+  assert.equal(els.reviewConfirmAll.disabled, true);
+  assert.ok(els.reviewStatus.textContent.endsWith('1 section is ready; 0 of 1 confirmed. ' + LEFT1), 'the other long one is held: ' + els.reviewStatus.textContent);
+  file.toggleConfirm(storeOf(noFolders), swallowed.key);
+  assert.ok(els.reviewStatus.textContent.endsWith('1 of 1 confirmed.'));
 });
 
 await check('WO-4.15: the pills are the style book\'s, value for value, 44px on touch, in the grouped selector; the hook is wired', () => {

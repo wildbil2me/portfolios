@@ -170,11 +170,17 @@ function driveFor(doc, extra = [], opts) {
 const filedIn = (g) => [...g.files.values()].filter((f) => f.mimeType === 'application/pdf');
 const ok = () => ({ ok: true, token: TOKEN });
 
+/* Every ready section confirmed: Confirm all ready, then the ⚠ Long one (Hazel, Gwen, 3 pages) by its own Confirm, since
+   the sweep leaves it (WO-4.16). */
+function sweepAndLong(store) {
+  file.confirmAllReady(store);
+  for (const r of file.paintFile(store)) if (r.ready && !r.filed && r.long && !file.scanFor(store).confirmed.has(r.key)) file.toggleConfirm(store, r.key);
+}
 async function readAndConfirm(store, bytes = SCAN, skip = []) {
   file.forgetScans();
   const scan = await file.readScanFile(store, 'c_review30', fileOf(bytes), readDeps);
   assert.equal(scan.status, 'done');
-  file.confirmAllReady(store);
+  sweepAndLong(store);
   for (const k of skip) file.toggleConfirm(store, k);
   return scan;
 }
@@ -277,7 +283,7 @@ await check('A FOLDER CHANGED AFTER THE REVIEW, before the tap: the section goes
   assert.ok(!filedIn(g).some((f) => f.parents.includes(old)), 'nothing in the old folder');
 });
 
-await check('THE BUTTON: its count, and the panel\'s .primary only once every ready section is confirmed (BTN-04)', async () => {
+await check('THE BUTTON: its count, and the panel\'s .primary only once Confirm all ready has nothing left to tick, a ⚠ Long section still open or not (BTN-04, WO-4.16)', async () => {
   const { store } = storeOver(reviewBackup());
   file.forgetScans();
   await file.readScanFile(store, 'c_review30', fileOf(SCAN), readDeps);
@@ -289,10 +295,43 @@ await check('THE BUTTON: its count, and the panel\'s .primary only once every re
   assert.equal(els.fileSendBtn.textContent, 'File 1 confirmed section');
   assert.ok(els.reviewConfirmAll.classes.has('primary') && !els.fileSendBtn.classes.has('primary'), 'Confirm all ready leads');
   file.confirmAllReady(store);
-  assert.equal(els.fileSendBtn.textContent, 'File 28 confirmed sections');
+  assert.equal(els.fileSendBtn.textContent, 'File 27 confirmed sections', 'all but the long one (WO-4.16)');
+  assert.ok(els.reviewStatus.textContent.endsWith('27 of 28 confirmed. 1 ⚠ Long section is left for you: look at its pages, then confirm it.'));
   assert.ok(!els.reviewConfirmAll.classes.has('primary') && els.fileSendBtn.classes.has('primary'), 'then File leads');
   assert.equal(els.fileSendTest.className, 'pf-callout pf-callout-caution');
   assert.ok(els.fileSendTest.textContent.includes('Test only.'), 'the screen says it is a test');
+});
+
+await check('WO-4.16: A MISSED COVER\'S PAGES ARE NOT SENT by Confirm all ready and File: the section they joined stays ready and unconfirmed, and nothing says all is filed; its own Confirm then sends it', async () => {
+  /* The 10th student's cover read as nothing, so their pages are in the 9th student's section. */
+  const who = backup.portfolios.prints[0].copies[9].studentId;
+  const cover = plan.findIndex((p) => p.studentId === who && p.kind === 'cover') + 1;
+  const missed = results.map((r) => (r.page === cover ? { ...r, text: null, path: 'none' } : r));
+  const { store } = storeOver(reviewBackup());
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', fileOf(SCAN), { ...readDeps, readScan: async () => missed });
+  const joined = file.paintFile(store).find((r) => r.from < cover && r.to >= cover);
+  assert.deepEqual([joined.from, joined.to, joined.ready, joined.long], [cover - 2, cover + 1, true, true]);
+  file.confirmAllReady(store);
+  assert.equal(els.fileSendBtn.textContent, 'File 25 confirmed sections');
+  assert.ok(els.fileSendBtn.classes.has('primary') && !els.reviewConfirmAll.classes.has('primary') && els.reviewConfirmAll.disabled);
+
+  const g = driveFor(reviewBackup());
+  const deps = { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN };
+  await file.fileConfirmed(store, deps);
+  const sent = (await Promise.all(filedIn(g).map((f) => widthsOf(f.bytes)))).flat();
+  assert.equal(filedIn(g).length, 25);
+  for (let p = joined.from; p <= joined.to; p++) assert.ok(!sent.includes(p), 'page ' + p + ' was sent');
+  const said = els.fileSendResult.textContent;
+  assert.ok(said.includes('Filed 25 of 25 confirmed sections.') && said.includes('pages ' + joined.from + '–' + joined.to), said);
+  assert.ok(els.fileSendStatus.textContent.startsWith('Confirm a section to file it.'), 'not "Everything ready in this scan is filed"');
+  assert.ok(els.reviewStatus.textContent.endsWith('25 sections are filed. 2 sections are ready; 0 of 2 confirmed. 2 ⚠ Long sections are left for you: look at their pages, then confirm each one.'), els.reviewStatus.textContent);
+
+  file.toggleConfirm(store, joined.key);
+  assert.equal(els.fileSendBtn.textContent, 'File 1 confirmed section');
+  await file.fileConfirmed(store, deps);
+  assert.deepEqual(await widthsOf(filedIn(g).at(-1).bytes), [joined.from, joined.from + 1, joined.from + 2, joined.from + 3]);
+  assert.equal(filedIn(g).length, 26);
 });
 
 /* The page's own host name, with nothing standing in for filingAllowed(). */
@@ -1047,7 +1086,8 @@ await check('WO-5.8: AFTER A RUN CUT SHORT: its files locked, its upload in doub
     await new Promise((r) => setTimeout(r, 60));
     assert.ok(said('srLive').includes('1 filed already and locked. This scan’s filing was cut short'), said('srLive'));
     const before = uploads(g);
-    assert.equal(file.confirmAllReady(store), 26);
+    assert.equal(file.confirmAllReady(store), 25, '26 less the long one (WO-4.16)');
+    sweepAndLong(store);
     assert.ok(said('fileSendStatus').startsWith('This goes on with the filing that was cut short, with 1 file filed so far.'));
     const lines = [];
     const going = file.fileConfirmed(store, { ...depsFor(g), fetch: (...a) => { lines.push(said('fileSendStatus')); return g.fetch(...a); } });
@@ -1082,7 +1122,7 @@ await check('WO-5.8: A DIFFERENT SCAN does not go on with it, says so by both na
   const rows = await readAgain(store, other, 'Block C scan.pdf');
   assert.equal(rows.filter((r) => r.locked).length, 0);
   assert.ok(said('fileInterrupted').includes('Block C scan.pdf is a different scan, so it does not go on with this filing. You can review it and file it as its own. To go on with it, choose Block B scan.pdf again'));
-  file.confirmAllReady(store);
+  sweepAndLong(store);
   assert.ok(said('fileSendStatus').startsWith('Each confirmed section becomes its own PDF'));
   const state = await file.fileConfirmed(store, depsFor(g));
   assert.deepEqual([state.out.filed, state.out.resumed], [28, false]);

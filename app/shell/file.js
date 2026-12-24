@@ -51,6 +51,10 @@
   cheap), so a folder set on the Roster screen meanwhile takes a no_folder hold away without reading the
   scan again. A confirmation is kept by the section's first page, and counts only while that section is
   ready.
+  CONFIRM ALL READY LEAVES THE ⚠ LONG ONES (WO-4.16): another student's pages may be inside one, so each takes its own
+  Confirm. A section's norm is worked out afresh too, so a split, an assign or an exclude elsewhere can turn a section
+  long after the sweep ticked it. scan.swept says which ticks were the sweep's, and paintFile() takes such a one back;
+  a tick made by hand stays.
 
   ── THE ARITHMETIC, ON EVERY PAINT (WO-4.6) ──
 
@@ -114,7 +118,7 @@ import { filingsOfRun } from '../core/logic/run-record.js';
 import { scanRuns, cutShortRun } from '../core/logic/scan-record.js';
 import { announce } from './live-region.js';
 import {
-  pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords,
+  pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords, inSweep, longLeft, longLeftWords,
   assignChoices, paintChoices,
 } from './file-review.js';
 import {
@@ -250,6 +254,7 @@ function reviewFor(store, scan, outcomes = scan.outcomes) {
    so whatever its copies do. */
 function forgetSection(scan, k) {
   scan.confirmed.delete(k);
+  scan.swept.delete(k);
   scan.chosen.delete(k);
   if (scan.outcomes.has(k) && scan.outcomes.get(k).kind === 'refused') scan.outcomes.delete(k);
 }
@@ -297,9 +302,15 @@ export function paintFile(store) {
 
   const rows = review.rows;
   /* A confirmation counts only while its section is ready and not filed: one that is held now, or in its folder,
-     is forgotten, so scan.confirmed is what File N confirmed sections would send. */
-  const ready = new Set(rows.filter((r) => r.ready && !r.filed).map((r) => r.key));
-  for (const key of [...scan.confirmed]) if (!ready.has(key)) scan.confirmed.delete(key);
+     is forgotten, so scan.confirmed is what File N confirmed sections would send. So is one that only Confirm all ready
+     ticked and that has turned long since (WO-4.16, in the header). */
+  const ready = new Map(rows.filter((r) => r.ready && !r.filed).map((r) => [r.key, r]));
+  for (const key of [...scan.confirmed]) {
+    const row = ready.get(key);
+    if (row && !(row.long && scan.swept.has(key))) continue;
+    scan.confirmed.delete(key);
+    scan.swept.delete(key);
+  }
   paintReview(IDS, rows, reviewCounts(rows, review.sum), scan.confirmed, scan.thumbs, uiFor(store, scan, review));
   paintSend(store, scan, rows);
   return rows;
@@ -307,8 +318,9 @@ export function paintFile(store) {
 
 /*
   The filing block (WO-5.2), and which button is the panel's one .primary (BTN-04): Confirm all ready
-  while a ready section is unconfirmed; File N confirmed sections once every ready one is confirmed and
-  it can be tapped; neither when neither can be.
+  while there is a section it would tick; File N confirmed sections once there is none and it can be tapped, long
+  sections still waiting for their own Confirm or not (WO-4.16: a button that is off cannot lead, and File sends only
+  what is confirmed); neither when neither can be.
 */
 function paintSend(store, scan, rows = rowsOf(store, scan)) {
   const f = scan.filing || null;
@@ -428,6 +440,8 @@ export async function readScanFile(store, classId, file, deps = {}) {
   const scan = {
     status: 'reading', name: String(file.name || 'the scan'), progress: null, started: now(),
     pages: [], thumbs: new Map(), confirmed: new Set(), expected: null, ms: 0, problem: '',
+    /* WO-4.16: which of the confirmed only Confirm all ready ticked, by first page. */
+    swept: new Set(),
     /* WO-4.8: the sections as the teacher has changed them (null: as read), the row whose Split… or Assign…
        is open, what is typed in its search, the name-block crops by page, and the students drawn as
        buttons, by row. */
@@ -577,6 +591,7 @@ export function toggleConfirm(store, key) {
   const row = rows.find((r) => r.key === k);
   if (!row || !row.ready || row.filed) return null;
   if (scan.confirmed.has(k)) scan.confirmed.delete(k); else scan.confirmed.add(k);
+  scan.swept.delete(k);
   const on = scan.confirmed.has(k);
   paintFile(store);
   focusConfirm(k);
@@ -586,17 +601,26 @@ export function toggleConfirm(store, key) {
   return on;
 }
 
-/* Confirm all ready (`data-review-confirm-all`), from shell.js: every ready section ticked. The button is
-   disabled once they all are, so focus goes to the review's line (A11Y-07). */
+/* Confirm all ready (`data-review-confirm-all`), from shell.js: every ready section ticked but the ⚠ Long ones, which are
+   left to their own Confirm (WO-4.16); one of those confirmed by hand stays so. The button is disabled once there is
+   nothing left for it to tick, so focus goes to the review's line (A11Y-07), which says what is left, as the
+   announcement does. → how many sections it has ticked or found ticked. */
 export function confirmAllReady(store) {
   const scan = scanFor(store);
   if (!scan || scan.status !== 'done' || busyFiling(scan)) return 0;
-  const rows = rowsOf(store, scan).filter((r) => r.ready && !r.filed);
-  for (const r of rows) scan.confirmed.add(r.key);
+  const ready = rowsOf(store, scan).filter((r) => r.ready && !r.filed);
+  const rows = ready.filter(inSweep);
+  for (const r of rows) {
+    if (scan.confirmed.has(r.key)) continue;
+    scan.confirmed.add(r.key);
+    scan.swept.add(r.key);
+  }
   paintFile(store);
   const status = $(IDS.status);
   if (status && typeof status.focus === 'function') status.focus({ preventScroll: true });
-  announce('All ' + plural(rows.length, 'ready section', 'ready sections') + ' confirmed.');
+  const left = longLeft(ready, scan.confirmed);
+  announce(left ? scan.confirmed.size + ' of ' + plural(ready.length, 'ready section', 'ready sections') + ' confirmed. ' + longLeftWords(left)
+    : 'All ' + plural(ready.length, 'ready section', 'ready sections') + ' confirmed.');
   return rows.length;
 }
 
@@ -926,17 +950,22 @@ function focusOn(target) {
 }
 
 /* A change made: kept, the confirmations of the sections it touched forgotten, drawn, said with the sum.
-   `words` is what to say, or a function of the review after the change that gives it. */
+   `words` is what to say, or a function of the review after the change that gives it. A section Confirm all ready had
+   ticked, and that the change has turned long, is no longer confirmed (paintFile()), and that is said too (WO-4.16). */
 function changed(store, scan, next, touched, words) {
   scan.split = next;
   scan.open = null;
   scan.query = '';
   for (const k of touched) forgetSection(scan, k);
+  const swept = new Set(scan.swept);
   paintFile(store);
   const review = reviewFor(store, scan);
   if (review.problem) { announce(sumProblemWords(review.problem)); return review; }
   const said = typeof words === 'function' ? words(review) : words;
-  announce(said + ' ' + sumWords(reviewCounts(review.rows, review.sum)) + '.');
+  const back = review.rows.filter((r) => r.ready && !r.filed && r.long && swept.has(r.key) && !scan.confirmed.has(r.key)).length;
+  announce(said + ' ' + sumWords(reviewCounts(review.rows, review.sum)) + '.'
+    + (back ? ' ' + plural(back, 'section', 'sections') + ' confirmed by Confirm all ready ' + (back === 1 ? 'is ⚠ Long now, so it is' : 'are ⚠ Long now, so they are') + ' no longer confirmed. '
+      + longLeftWords(longLeft(review.rows, scan.confirmed)) : ''));
   return review;
 }
 

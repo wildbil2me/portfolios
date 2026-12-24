@@ -9,6 +9,14 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Confirm all ready leaves the ⚠ Long sections to you — 2026-12-24
+
+- WO-4.16: a cover the reader missed can hide one student's pages inside another's section, marked only ⚠ Long. **Confirm all
+  ready** no longer ticks those: the screen says how many are left, and each is confirmed on its own row after a look at its pages.
+- A section that turns long after it was swept loses that tick, and the screen reader announcement says so.
+- Long sections are still Ready, and a scan with none works as before.
+- Service worker cache v62.
+
 ### Every filing has a report — 2026-12-24
 
 - WO-5.9: the File screen lists every filing of a scan under **Filing reports**. Each says what was filed, for whom and in which

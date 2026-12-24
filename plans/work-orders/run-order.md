@@ -3,8 +3,8 @@
 **Set 2026-12-15, the owner's call.** Phases 2–5 were written together, and their work orders cross phase
 lines (WO-3.12 waits for WO-4.1; WO-5.2 waits for WO-4.7). So until Ship 1 passes its gate, **this list is
 the running order `/wo next` follows**, not each phase file's own table. A phase file's table still gives that
-phase's dependencies; this list puts all forty-six in one line (WO-4.15 and WO-5.11 added 2026-12-23,
-WO-4.16 on 2026-12-24).
+phase's dependencies; this list puts all forty-seven in one line (WO-4.15 and WO-5.11 added 2026-12-23,
+WO-4.16 and WO-5.12 on 2026-12-24).
 
 **`/wo next` takes the first row here that is `⬜ NOT STARTED` and whose dependencies are all `✅ DONE`.** If
 a row is blocked (say, WO-4.2 waiting for the field test), `next` moves on to the next row that isn't blocked,
@@ -78,7 +78,8 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 40a | WO-5.11 Filing switched on for the live site | S | 🚩 | WO-5.6, WO-5.7 | Opened 2026-12-23 at the review. 🙋 one test filing on the live site. Not ✂: WO-5.10 cannot run without it. ✅ DONE 2026-12-23, the owner's filing on the live site |
 | 41 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ its progress half only; the lock on filed sections stays. Moved ahead of WO-5.9 on 2026-12-23. ✅ DONE 2026-12-24, the owner's desk run on real Drive |
 | 42 | WO-5.9 The run report | S | | WO-5.4 | ✂ ✅ DONE 2026-12-24 |
-| 42a | WO-4.16 Confirm all ready leaves the ⚠ Long sections to you | S | 🚩 | WO-4.8, WO-5.8 | Opened 2026-12-24 from WO-5.10's verdict. Before the real run's review (row 43, sitting C). Not ✂ |
+| 42a | WO-4.16 Confirm all ready leaves the ⚠ Long sections to you | S | 🚩 | WO-4.8, WO-5.8 | Opened 2026-12-24 from WO-5.10's verdict. Before the real run's review (row 43, sitting C). Not ✂. ✅ DONE 2026-12-24 |
+| 42b | WO-5.12 File all refused sections again leaves the ⚠ Long ones to you | S | 🚩 | WO-5.6, WO-4.16 | Opened 2026-12-24 from WO-4.16's verdict. Before the real filing (row 43, sitting C). Not ✂ |
 | 43 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed, except WO-2.2 | 🙋 one real class |
 
 ## At the Dec 23 review
@@ -111,3 +112,6 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 - *2026-12-24, the owner, after WO-5.10's verdict:* **WO-4.16 opened as row 42a.** The rehearsal showed Confirm all
   ready taking a ⚠ Long section that held a second student's pages. It lands before the real scan is reviewed
   (by Jan 8). WO-5.10 is `🔨 IN PROGRESS`: its preparation passed, and the run itself is owed.
+- *2026-12-24, the owner, after WO-4.16's verdict:* **WO-5.12 opened as row 42b.** File all N refused sections again does
+  not look at the ⚠ Long mark, so it is a second way to send a long section without a fresh look. It lands before
+  sitting C (by Jan 8). Until then, use **File again** on each refused row, not the all-at-once button.

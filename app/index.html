@@ -298,7 +298,8 @@
            paintReview(). The drop target is always visible, dashed (as Settings' restore target is), with
            the file input inside it; a file dragged over it washes it indigo. While a scan is read, the line
            under it says which page of how many, and the body is aria-busy. Then the review: the counts
-           (CHIP-05), the line over the list, Confirm all ready, and one row per section, the held ones
+           (CHIP-05), the line over the list, Confirm all ready (which leaves the ⚠ Long sections to their own
+           Confirm, and the line says how many: WO-4.16), and one row per section, the held ones
            first, then the ready ones by class and name, each with its file name, its flags, its Confirm
            toggle when it is ready and a strip of its pages. Nothing on this screen is saved or sent:
            Confirm is held in the page, as the Print screen's ticks are; only File N confirmed sections saves
@@ -336,8 +337,8 @@
                The line under the button says what a tap does, then how far a run has got; the callout under it
                what was filed and what was not, each section by name, and the run's page totals (WO-5.4), or,
                while a run is paused, why, with the buttons that go on or stop it (WO-5.6). The button is the
-               panel's .primary only once every ready section is confirmed (BTN-04: Confirm all ready has it
-               until then). WO-5.8: while a run goes on, each row says Waiting, Uploading, Filed or Held, and the
+               panel's .primary only once Confirm all ready has nothing left to tick (BTN-04: that button has it
+               until then), though a ⚠ Long section may still wait for its own Confirm (WO-4.16). WO-5.8: while a run goes on, each row says Waiting, Uploading, Filed or Held, and the
                line how many are filed; a filed row, locked whenever its scan is chosen again, has File again…, whose
                panel names the second file before anything is sent (all drawn by file-review.js). -->
           <div class="file-send">

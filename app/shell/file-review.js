@@ -94,6 +94,14 @@
   The Long flag's norm is the core's, per assignment (quarantine.js); in a scan of more than one
   assignment its words say so ("most sections of this assignment").
 
+  ── A LONG SECTION IS CONFIRMED BY ITSELF (WO-4.16) ──
+
+  A cover the reader neither read nor saw joins its pages to the section before it, which stays ready with a ⚠ Long
+  flag, and the page sum still balances. From length alone that looks like added lined paper, so it is never a hold
+  (quarantine.js § LENGTH). But a sweep must not take it: Confirm all ready ticks every ready section the core did not
+  flag longer_than_norm (`long` on the row, from the flag, never from its words), and the line over the list says how
+  many are left and what to do (longLeftWords()). Its own Confirm ticks it, in one tap.
+
   ── WHAT EACH SECTION SAYS ──
 
     the student     'Last, First'; 'Unknown student' for a code naming nobody in this year; for a section
@@ -111,7 +119,8 @@
                       firm   every reason the section is held, red ✕, and the sentence opens "Held:". A
                              section SHORTER than its print is one of these (suspicious_length)
                       soft   longer_than_norm and may_hold_missing, gold ⚠, opening "Not held:". A section
-                             LONGER than the scan's norm is ready, with this flag to look at
+                             LONGER than the scan's norm is ready, with this flag to look at, and Confirm all
+                             ready leaves it out (WO-4.16, above)
     its pages       a strip of small thumbnails, each with its page number, a blank one labelled Blank
                     (WO-4.4). The thumbnails are canvases file.js made while the scan was read, handed in
 
@@ -334,7 +343,7 @@ function reasonWords(reason, s, who, person) {
 function softWords(flag, s, names, mixed) {
   if (flag === 'longer_than_norm') {
     /* The norm is the section's own assignment's (quarantine.js): said so when the scan holds more than one. */
-    return { badge: 'Long', text: 'Not held: ' + plural(s.pages, 'page', 'pages') + ', more than the ' + s.norm + ' most sections' + (mixed ? ' of this assignment' : '') + ' have in this scan. Usually lined paper; look at the pages before you confirm.' };
+    return { badge: 'Long', text: 'Not held: ' + plural(s.pages, 'page', 'pages') + ', more than the ' + s.norm + ' most sections' + (mixed ? ' of this assignment' : '') + ' have in this scan. Usually lined paper; look at the pages before you confirm. Confirm all ready leaves this one out.' };
   }
   if (flag === 'may_hold_missing') {
     return { badge: 'May hold another', text: 'Not held: long enough to hold the sheets of ' + names + ', printed this assignment and with no section of their own in this scan.' };
@@ -403,8 +412,9 @@ function nameList(names) {
 /*
   One row per section, in the review's order (the header). `sections` is judgeScan()'s answer, `ownRuns` and
   `goingRun` reviewOf()'s.
-  → [{ key, from, to, pages, status, ready, title, line, file, fileWhy, flags: [{ firm, badge, text }],
+  → [{ key, from, to, pages, status, ready, title, line, file, fileWhy, flags: [{ firm, badge, text }], long,
        perPage, blanks, group, sort, filed, locked, person, fileAgain, pickFolder, twice }]
+     long     the core flagged it longer_than_norm: Confirm all ready leaves it out (WO-4.16)
      filed    in the folder already (WO-5.6); locked  filed, or may be: nothing on the row can be changed
      fileAgain, pickFolder   what a refused row offers
      twice    what a filed row's File again… would make (WO-5.8): { file, suffix }, the name a second file of these
@@ -482,7 +492,7 @@ export function reviewRows(sections, doc, ownRuns = null, goingRun = '') {
 
     return {
       key: s.from, from: s.from, to: s.to, pages: s.pages, status: s.status, ready: s.status === 'ready',
-      title, line, file, fileWhy, flags, blanks,
+      title, line, file, fileWhy, flags, blanks, long: s.flags.includes('longer_than_norm'),
       /* WO-4.8: where it is in page order, and what can be done to it. */
       index, excluded, assigned: s.assigned === true,
       /* WO-4.14: held as one of a duplicate pair (Both are theirs), or kept as theirs by the teacher (Hold again). */
@@ -630,6 +640,19 @@ export function reviewCounts(rows, sum) {
   let ready = 0, held = 0, filed = 0, blanks = 0;
   for (const r of rows) { if (r.filed) filed++; else if (r.ready) ready++; else held++; blanks += r.blanks; }
   return { scanned: sum.scanned, pagesReady: sum.ready, pagesUnresolved: sum.unresolved, ready, held, filed, blanks };
+}
+
+/* What Confirm all ready ticks (WO-4.16): a ready section, not filed yet, that is not long. */
+export const inSweep = (r) => r.ready && !r.filed && !r.long;
+
+/* How many long sections are ready and still wait for their own Confirm. A held one, or one filed, does not. */
+export const longLeft = (rows, confirmed) => rows.filter((r) => r.ready && !r.filed && r.long && !confirmed.has(r.key)).length;
+
+/* What Confirm all ready leaves, on the line over the list and in its announcement: '' when it leaves none. */
+export function longLeftWords(n) {
+  if (!n) return '';
+  return n === 1 ? '1 ⚠ Long section is left for you: look at its pages, then confirm it.'
+    : n + ' ⚠ Long sections are left for you: look at their pages, then confirm each one.';
 }
 
 /* What the first figure counts: once a section is filed, the filed pages are in it, and it says so (WO-5.8). */
@@ -1065,10 +1088,11 @@ export function paintReview(ids, rows, counts, confirmed, thumbs, ui = null) {
   const ready = rows.filter((r) => r.ready && !r.filed);
   const done = ready.reduce((n, r) => n + (confirmed.has(r.key) ? 1 : 0), 0);
   const status = $(ids.status);
-  if (status) status.textContent = reviewStatusWords(counts, done);
+  if (status) status.textContent = reviewStatusWords(counts, done, longLeft(rows, confirmed));
   const all = $(ids.all);
   if (all) {
-    all.disabled = locked || !ready.length || done === ready.length;
+    /* Off once all it would tick is ticked, long sections still open or not: the line under it says those (WO-4.16). */
+    all.disabled = locked || !rows.some((r) => inSweep(r) && !confirmed.has(r.key));
     all.textContent = 'Confirm all ready';
   }
   const list = $(ids.list);
@@ -1127,12 +1151,14 @@ function groupNode(className, tag, headClass, name, count) {
   return node;
 }
 
-/* The line over the list: what is held, what is ready and how many of those are confirmed. */
-export function reviewStatusWords(counts, done) {
+/* The line over the list: what is held, what is ready, how many of those are confirmed, and (WO-4.16) how many long
+   ones, `left`, still wait for their own Confirm. */
+export function reviewStatusWords(counts, done, left = 0) {
   const held = counts.held
     ? plural(counts.held, 'section is', 'sections are') + ' held, first below: each says why. '
     : 'Nothing is held. ';
   const filed = counts.filed ? plural(counts.filed, 'section is', 'sections are') + ' filed. ' : '';
   if (!counts.ready) return held + filed + (filed ? 'Nothing else is ready to confirm.' : 'No section is ready to confirm.');
-  return held + filed + plural(counts.ready, 'section is', 'sections are') + ' ready; ' + done + ' of ' + counts.ready + ' confirmed.';
+  return held + filed + plural(counts.ready, 'section is', 'sections are') + ' ready; ' + done + ' of ' + counts.ready + ' confirmed.'
+    + (left ? ' ' + longLeftWords(left) : '');
 }

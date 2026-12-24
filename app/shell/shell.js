@@ -117,7 +117,8 @@
                                  duplicate again. None of the nine writes anything: the changes are
                                  held in the page as Confirm is, not on WRITE_CONTROLS
     data-review-confirm-all      the review's Confirm all ready (file.js confirmAllReady(), WO-4.7):
-                                 every ready section ticked. Not a write
+                                 every ready section ticked but the ⚠ Long ones, which take their own
+                                 Confirm (WO-4.16). Not a write
     data-file-send               the review's File N confirmed sections (file.js fileConfirmed(),
                                  WO-5.2), straight from the listener (it may ask for a sign-in):
                                  uploads each confirmed section to its student's folder and

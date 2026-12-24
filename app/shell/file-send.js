@@ -481,7 +481,7 @@ export function filingLineWords(state, n, allowed, editing = true, { filedAny = 
   with `asking` while a tap is being answered, and `again` how many refused sections File again would send;
   `allowed` is filingAllowed() here; `editing` false in a read-only window, which starts no run; `testing` is
   filingIsTest() here, for the test callout; `scan` filingLineWords()'s. With filing allowed and no test, that element is hidden, not left empty.
-  → whether the button is the panel's primary (BTN-04: file.js gives Confirm all ready the other turn).
+  → whether the button is the panel's primary (BTN-04: file.js gives it to Confirm all ready while that has a section to tick).
 */
 export function paintFiling(ids, n, state, allowed, editing = true, testing = false, scan = {}) {
   const $ = (id) => document.getElementById(id);

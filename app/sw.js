@@ -142,8 +142,9 @@
    file-send.js, file-review.js, edit-strip.js, shell.js, index.html, shell.css). v61 (WO-5.9): every filing's report,
    and a text file of it: core/logic/run-report.js, shell/file-report.js and shell/hand-to-browser.js, the last taken
    out of shell/backup.js (shell/file.js, shell.js, index.html, shell.css). A report is made in the page and never
-   enters this cache. */
-const CACHE = 'portfolios-shell-v61';
+   enters this cache. v62 (WO-4.16): Confirm all ready leaves the ⚠ Long sections to their own Confirm (shell/file.js,
+   file-review.js, file-send.js, index.html). */
+const CACHE = 'portfolios-shell-v62';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

@@ -53,6 +53,7 @@ ask Drive about any intent left open (WO-5.1, WO-5.3, WO-5.7).
 | 7a | [WO-5.11](#wo-511--filing-switched-on-for-the-live-site) Filing switched on for the live site | S | 🚩 | WO-5.6, WO-5.7 |
 | 8 | [WO-5.8](#wo-58--progress-and-a-dropped-run-resumed) Progress, and a dropped run resumed | M | | WO-5.7 |
 | 9 | [WO-5.9](#wo-59--the-run-report) The run report | S | | WO-5.4 |
+| 9a | [WO-5.12](#wo-512--file-all-refused-sections-again-leaves-the--long-ones-to-you) File all refused sections again leaves the ⚠ Long ones to you | S | 🚩 | WO-5.6, WO-4.16 |
 | 10 | [WO-5.10](#wo-510--the-ship-1-run) The Ship 1 run | M | 🚩 | every Phase 2–5 work order except WO-2.2 |
 
 *WO-5.1 touches only the store and the contract, so it can run any time, in parallel with Phases 2–4.*
@@ -485,6 +486,58 @@ choose.
 - [x] The downloaded report lists every filed, refused and unresolved section and the scan's SHA-256, and its
       file name holds only a date.
 - [x] `node tools/test.mjs` passes.
+
+---
+
+## WO-5.12 — File all refused sections again leaves the ⚠ Long ones to you
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-5.6, WO-4.16 · *opened 2026-12-24 by the
+owner, from WO-4.16's verdict; runs before WO-5.10's real filing (sitting C)*
+**Closes roadmap** (no box): it closes the second way past Phase 4's "suspicious length" check, before the first
+real filing.
+
+**Why it exists.** WO-4.16 stopped **Confirm all ready** from ticking a ⚠ Long section, because a cover the reader
+missed can hide another student's pages inside it. **File all N refused sections again** does not look at that mark. A
+section can be swept while it is not long, be refused by Google, and only then turn long, because a change elsewhere in
+the review moved its assignment's norm. That button then sends it with no fresh look at its pages. WO-4.16's implementer
+and verifier both found this by reading the code; **neither ran it**, so reproduce it first.
+
+**The rule kept.** Long stays **soft** (the owner, 2026-12-16): the section is not held for its length, and one tap on
+its own row still sends it. As in WO-4.16, that tap is its own, not part of a sweep.
+
+**Reference.** `app/shell/file.js` `againKeys()` and `fileAgain()` (what `'all'` sends), `paintSend()` (`again`, the
+number on the button), `confirmAllReady()`; `app/shell/file-send.js` `paintFiling()` (draws the button when more than one
+would go); `app/shell/file-review.js` `reviewRows()` (`long`, `fileAgain`), `softWords()`, `longLeftWords()`;
+`design/RULES.md` BTN-03, BTN-04, A11Y-07; `.claude/dispatch/WO-4.16-verdict.md`, finding 3.
+
+**Deliverables**
+- **The all-at-once button skips every refused section that is ⚠ Long now**, however it was confirmed the first time: a
+  refusal clears the tick, so the app no longer knows whether it was made by hand. The cost is one tap on its row.
+- **The number on the button is the number it sends.** It is drawn, as now, only when it would send more than one.
+- **The screen says what was left and why**, beside the button, or in the same callout when there is no button: how many
+  refused ⚠ Long sections wait for their own **File again**, after a look at their pages.
+- **The row's own File again is unchanged**, long or not, and so is **Pick this folder…**.
+- **Tests** (`tools/tests/file-send.test.mjs`): the sequence above, from sweep to refusal to a change that turns the
+  section long; 'all' sends none of its pages, and its own File again sends it.
+- **`TESTING.md`**: § WO-5.12 written, and § WO-5.10 corrected where its words or its cache version change.
+
+**Out of scope**
+- Holding a long section, or changing `quarantine.js`, the norm or the sum.
+- Remembering across a refusal whether a tick was made by hand or by the sweep.
+- **File again…** on a section already filed (WO-5.8): it takes one section at a time already.
+
+**Acceptance**
+- [ ] A section swept, refused, and then turned ⚠ Long by a change elsewhere is not sent by File all N refused sections
+      again: none of its pages are in the uploads. The same test fails on the code as it was.
+- [ ] The number on the button equals the number of sections it sends, and the button is not drawn when it would send
+      fewer than two.
+- [ ] The screen gives the number of refused ⚠ Long sections left and what to do about them, including when no button is
+      drawn.
+- [ ] A refused ⚠ Long section is sent by its own File again in one tap.
+- [ ] With no refused section ⚠ Long, the button, its number and every word are as before.
+- [ ] Checked in Chrome by Playwright with uploads refused by a stand-in for Google, at desktop width and at 640 px.
+- [ ] `TESTING.md` § WO-5.10's steps match the screen.
+- [ ] `node tools/test.mjs` passes.
 
 ---
 

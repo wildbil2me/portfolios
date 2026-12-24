@@ -749,7 +749,7 @@ assignment; `file-review.js` `assignChoices()`); WO-4.9 (`reviewGroups()`, the m
 
 ## WO-4.16 — Confirm all ready leaves the ⚠ Long sections to you
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-4.8, WO-5.8 · *opened 2026-12-24 by the
+**Ship** 1 · **Status** ✅ DONE — 2026-12-24 · **Size** S · 🚩 · **Depends on** WO-4.8, WO-5.8 · *opened 2026-12-24 by the
 owner, from WO-5.10's verdict; runs before WO-5.10's real run*
 **Closes roadmap** (no box): it closes a way past Phase 4's "suspicious length" check, before the first real filing.
 
@@ -792,12 +792,12 @@ confirmed with one tap. What changes is that the tap is its own, on its own row,
   same rehearsal, neither part of this.
 
 **Acceptance**
-- [ ] With a cover missed so that its pages join the section before, Confirm all ready leaves that section
+- [x] With a cover missed so that its pages join the section before, Confirm all ready leaves that section
       unconfirmed, and filing then sends none of its pages.
-- [ ] The screen and the announcement give the number of ⚠ Long sections left, and neither says all are confirmed
+- [x] The screen and the announcement give the number of ⚠ Long sections left, and neither says all are confirmed
       while one is not.
-- [ ] A ⚠ Long section is confirmed by its own Confirm in one tap, and stays Ready: the sum is the same before and after.
-- [ ] A scan with no ⚠ Long section behaves as before, wording included.
-- [ ] Checked in Chrome by Playwright on a scan with a missed cover, at desktop width and at 640 px.
-- [ ] `TESTING.md` § WO-5.10's steps match the screen.
-- [ ] `node tools/test.mjs` passes.
+- [x] A ⚠ Long section is confirmed by its own Confirm in one tap, and stays Ready: the sum is the same before and after.
+- [x] A scan with no ⚠ Long section behaves as before, wording included.
+- [x] Checked in Chrome by Playwright on a scan with a missed cover, at desktop width and at 640 px.
+- [x] `TESTING.md` § WO-5.10's steps match the screen.
+- [x] `node tools/test.mjs` passes.
