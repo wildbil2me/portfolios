@@ -53,13 +53,14 @@ Two things are described here:
 
   "filings": [{
     "id": "fl_…",
-    "run": "rn_…",                        // the run's `at` is the filing's date
+    "run": "rn_…",                        // the run's `at` is the filing's date, unless it has its own
     "studentId": "…",
     "assignmentId": "…",
     "folderId": "…",                      // where it actually went: the mapping at filing time, as evidence
     "fileId": "…",                        // Drive's id: the permanent handle, survives a rename or move
     "name": "Crucible essay - Adeyemi, Joy (2).pdf",   // the name it was given
     "pages": [7, 12],                     // the scan's page range, inclusive, after review
+    "at": "2026-12-15T16:10:44-05:00",    // absent, unless filed after its run was resumed: then when it landed (§ Runs)
     "restored": "2027-01-08T09:00:00-05:00"  // absent, unless a check against Drive restored it then (§ Filings)
   }],
 
@@ -67,6 +68,7 @@ Two things are described here:
     "id": "rn_…",
     "at": "2026-12-15T15:30:02-05:00",
     "status": "filing",                   // "filing" while uploading → "done"; or "restored"; see § Runs
+    "resumed": ["2026-12-15T16:08:12-05:00"],  // absent, unless it was cut short and gone on with; each time (§ Runs)
     "scan": { "name": "Block B 12-15.pdf", "bytes": 48213775, "sha256": "…" },  // the scan is not kept
     "pagesScanned": 70,
     "pagesFiled": 56,                     // completed at the end
@@ -100,6 +102,10 @@ Two things are described here:
 
 - **One record per file uploaded**, written as the upload lands, never in a batch at the end, so a dropped
   connection keeps what was filed and a resumed run skips it (ROADMAP Phase 5).
+- **Filed twice only when asked** (WO-5.8). A page of a scan with a filing, or with an upload in `open`, is not sent again,
+  whatever the review's sections are now (§ Runs, *The same scan*). **File again…** on one filed row files that section
+  again, in a new run, under the next number; both filings stay, and the row shows the newest. It is also how a file since
+  trashed in Drive is replaced: its filing still locks its pages.
 - **`(2)` and `(3)` are counted from here**, never from the folder, which the app cannot list
   (DESIGN.md § Direction). The number of earlier filings for the same `studentId` + `assignmentId` decides
   the suffix, **counted just before each upload, this run's own filings included** (WO-5.5,
@@ -177,7 +183,28 @@ Two things are described here:
   `open` is part of the run, the one record already completed in place, so it adds no new kind of edit.
 - **A run cut short stays `"filing"` once its `open` is settled**, unless every page is filed (WO-5.7): it never
   wrote its `unresolved`, so its other pages are in no list, and ending it would hide them. It is still shown as cut
-  short, and WO-5.8 can go on with it.
+  short, and can be gone on with (next).
+- **A run cut short is resumed as the same run** (WO-5.8, `core/logic/file-job.js` `ctx.resume`). It never ended, so
+  nothing ended is edited; a second run would leave the first `"filing"` for good. The scan is not kept, so it is chosen
+  again, and matched by `scan.sha256` and `pagesScanned`, never by its name. `resumed` gets the time, and each filing
+  made after that its own `at`. What has a filing is not sent. An upload in `open` is not either, and stays there until a
+  check against Drive settles it, but the other sections do not wait for it. At its end the run's lists are completed
+  as any run's, **each page in the list of the last thing that happened to it**: refused before the cut and filed after,
+  it is in `filings` alone. *What that loses:* that Google refused it the first time.
+  - *Only a run with no totals.* One left `"filing"` by an upload in doubt has reached its end: it is settled by a
+    check, never resumed, and its other sections are a new run.
+  - *Several cut short for one scan:* the newest is resumed. When it ends the others end with it, each page they had in no
+    list `taken_over`; one with an upload in doubt keeps it in `open` and stays `"filing"` until it is settled.
+  - *Two windows.* A run `"filing"` on disk may be paused in another window. A job writes only while `resumed` is as it
+    was when the job began, and one more resumption changes it: the window that resumed last has the run, and
+    the other's stops with `record_closed` before it can upload.
+- **The same scan is recognised by its bytes, and what is on record is matched by page** (WO-5.8,
+  `core/logic/scan-record.js`). Every run with this `scan.sha256` counts, cut short or ended. The review's splits and
+  assignments are not kept, so a scan chosen again has its sections as first read: 1-6, though 1-3 and 4-6 were filed
+  for two students. So the sections are cut to the pages and the student on record, and what is left of one
+  without its cover page is held as `split_off`. The file job asks again, by page, before each upload. *Limits:* paper
+  scanned a second time has other bytes, and is another scan. A `"restored"` run has no `scan`, so nothing of it is
+  locked: a section with the same student, assignment and pages says only that it may have been filed before.
 - **`"restored"`: a run the record lost** (WO-5.7), written so that a restored filing names a run that exists. It holds
   `id`, `at` and `status` only. `at` is when the first of its files reached Drive (`createdTime`). Its scan and its
   page totals are not known, so they are absent, not guessed; the three totals above are of runs filed here.
@@ -187,14 +214,15 @@ Two things are described here:
   paper and the scan until the filed copies are checked is a desk rule (ROADMAP § The risk).
 - **Reasons are the core's error names** (`leading_pages`, `unknown_format`, `unreadable_payload`,
   `cover_unread`, `unknown_student`, `unknown_assignment`, `duplicate_code`, `suspicious_length`,
-  `no_folder`, `split_off`, `excluded`, `not_confirmed`, `pdf_failed`, `not_attempted`, `not_uploaded`,
+  `no_folder`, `split_off`, `excluded`, `not_confirmed`, `pdf_failed`, `not_attempted`, `not_uploaded`, `taken_over`,
   `already_filed`, `may_be_filed`, `upload_refused`, `not_signed_in`), as in rubricPrint §28. `split_off` (pages the
   teacher split off and has not assigned) and `excluded` (pages the teacher excluded, never filed) are the
   review's (`app/core/logic/review.js`, WO-4.8); filing's (`app/core/logic/file-job.js`, WO-5.4) are
   `not_confirmed` (ready, but the teacher did not confirm it), `pdf_failed` (its pages could not be copied into
   a PDF), `not_attempted` (the run stopped first), `not_uploaded` (the upload was cut short, and a check
-  found no file in Drive: WO-5.7, `app/core/logic/reconcile-drive.js`), and `already_filed` and `may_be_filed` (an earlier run of this
-  scan, on the same page, filed it or may have: WO-5.6) in `unresolved`, where `unknown_student`,
+  found no file in Drive: WO-5.7, `app/core/logic/reconcile-drive.js`), `taken_over` (a newer run of this scan went on with it, and says
+  what became of these pages: WO-5.8), and `already_filed` and `may_be_filed` (a run of this same scan filed any of
+  its pages, or may have: WO-5.6, WO-5.8) in `unresolved`, where `unknown_student`,
   `unknown_assignment` and `no_folder` may also be filing's own, found at upload time; and `upload_refused`
   and `not_signed_in`, the two `refused.why` can be; the rest are the quarantine's
   (`app/core/logic/quarantine.js`, WO-4.5), which says what each means; a section held for several keeps

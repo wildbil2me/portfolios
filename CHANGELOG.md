@@ -9,6 +9,17 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### A scan chosen again picks up where it left off — 2026-12-24
+
+- WO-5.8: what was filed from a scan is locked when the same scan is chosen again, whether its filing was cut
+  short or finished. Before this, every section was offered for filing again. If the filing was cut short, File
+  goes on with it. An upload Google never answered stays held until **Check against Drive** settles it.
+- **File again…** on a filed section makes a second file on purpose, one section at a time, and shows its name,
+  with its `(2)` or `(3)`, before anything is sent.
+- While filing, each section says Waiting, Uploading, Filed or Held, and the line counts "12 of 30 filed".
+- A different scan chosen while a filing is cut short is named as different, and can be filed as its own.
+- Service worker cache v60.
+
 ### The File screen's note says what Check against Drive does — 2026-12-23
 
 - The note said nothing is saved or sent until you file. Since WO-5.7, Check against Drive asks Google for a list

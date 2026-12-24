@@ -26,6 +26,9 @@
      - A PAUSE (WO-5.6): with onPause, a 401 waits and sends that section first on going on, and no answer goes on
        with the next; nothing is filed twice, the pages balance however it ends, and a pause never answered is on
        disk as a run cut short. A section filed again later is a run of its own.
+     - THE SAME SCAN AGAIN (WO-5.8): what any run of the scan filed, or may have, is refused, by page, at the start and before
+       each upload; a run cut short is gone on with as the same run, and by one window only; one section is filed a
+       second time when it is asked for, alone.
      - TAGGED (WO-5.3): every upload carries filed-tags.js's five, the run's id made once a run and the same on
        every file; the longest legal ids stay inside Drive's 124 bytes a tag.
      - THE RECORD (WO-5.4): the order of the writes, each on disk before the next upload; every field of a
@@ -123,6 +126,9 @@ function fakeStore(holder, answer = () => true, log = []) {
 }
 const SCAN = { name: 'Block B scan.pdf', bytes: 48213775, sha256: 'a'.repeat(64) };
 const AT = '2026-12-23T15:30:02-05:00';
+/* Another scan: the same scan again is locked where it is filed (WO-5.8), so a resubmission is other bytes. */
+let scansMade = 0;
+const anotherScan = (pages) => ({ ...SCAN, sha256: String(++scansMade).padStart(64, '0'), pages });
 
 /* The ctx the shell hands in, over a document that can be changed between calls (`doc.current`). */
 function ctxFor(holder, adapter, made = [], pages = plan.length, store = fakeStore(holder)) {
@@ -274,7 +280,7 @@ await check('TAGGED: every upload carries the five tags, its own student, assign
     pf: '1', studentId: a.studentId, assignmentId: a.assignmentId, runId: out.runId, pages: a.from + '-' + a.to,
   })));
   assert.equal(adapter.calls.length, 28);
-  const again = await fileSections(confirmAll(r.sections), ctx);
+  const again = await fileSections(confirmAll(r.sections), { ...ctx, scan: anotherScan(plan.length) });
   assert.notEqual(again.runId, out.runId, 'another run is another id');
   const none = await fileSections(r.sections, ctx);
   assert.ok(none.filed === 0 && /^rn_/.test(none.runId), 'a run that files nothing has one too');
@@ -423,7 +429,7 @@ await check('WO-5.6: A REFUSAL GOES ON, and that section FILED AGAIN is a run of
   const first = clone(holder.current.portfolios.runs.at(-1));
 
   /* Every section confirmed again: the core itself refuses all but the refused one. */
-  const two = await fileSections(confirmAll(r.sections), { ...ctxFor(holder, adapter, [], plan.length, store), earlierRuns: [one.runId] });
+  const two = await fileSections(confirmAll(r.sections), ctxFor(holder, adapter, [], plan.length, store));
   assert.deepEqual([two.filed, adapter.calls.length, adapter.calls.at(-1).name], [1, 29, no.name]);
   assert.equal(two.sections.filter((a) => a.why === 'already_filed').length, 27);
   const block = holder.current.portfolios;
@@ -433,7 +439,7 @@ await check('WO-5.6: A REFUSAL GOES ON, and that section FILED AGAIN is a run of
 
   const lost = await pausing((a, n) => (n === 1 ? { ok: false, reason: 'network' } : null), () => false);
   const more = fakeAdapter();
-  const rest = await fileSections(confirmAll(lost.r.sections), { ...ctxFor(lost.holder, more), earlierRuns: [lost.out.runId] });
+  const rest = await fileSections(confirmAll(lost.r.sections), ctxFor(lost.holder, more));
   assert.deepEqual([rest.filed, rest.sections.filter((a) => a.why === 'may_be_filed').length], [27, 1], 'one that may have landed is not sent again');
 });
 
@@ -739,12 +745,12 @@ function dupReview(doc, mine = null, going = '') {
   return reviewOf(pagesOf(dupPlan), doc, split, mine, going);
 }
 const theirRows = (r) => r.rows.filter((x) => x.group && r.sections[x.index].code.studentId === TWICE).sort((a, b) => a.from - b.from);
-async function pairRun(holder, { answer, only, ctx = {} } = {}) {
+async function pairRun(holder, { answer, only, ctx = {}, scan = anotherScan(dupPlan.length) } = {}) {
   const r = dupReview(holder.current);
   const rows = theirRows(r);
   const sections = r.sections.map((s) => ({ ...s, confirmed: rows.some((x, k) => x.key === s.from && (!only || only.includes(k))) }));
   const adapter = fakeAdapter(answer);
-  const out = await fileSections(sections, { ...ctxFor(holder, adapter, [], dupPlan.length), ...ctx });
+  const out = await fileSections(sections, { ...ctxFor(holder, adapter, [], dupPlan.length), scan, ...ctx });
   return { out, adapter, rows, names: adapter.calls.map((c) => endOf(c.name)) };
 }
 const refuse403 = (a, k) => (k === 1 ? { ok: false, reason: 'upload_refused', status: 403 } : null);
@@ -787,7 +793,7 @@ await check('WO-5.5: ONE AT A TIME, a second submission is (2) and a third (3), 
       const at = reviewed(holder.current, plan);
       const ada = fakeAdapter();
       const first = at.sections.find((s) => s.status === 'ready').from;
-      await fileSections(at.sections.map((s) => ({ ...s, confirmed: s.from === first })), ctxFor(holder, ada));
+      await fileSections(at.sections.map((s) => ({ ...s, confirmed: s.from === first })), { ...ctxFor(holder, ada), scan: anotherScan(plan.length) });
       return { adapter: ada, r: at.rows.find((x) => x.key === first) };
     })();
     assert.deepEqual([adapter.calls.length, endOf(adapter.calls[0].name), adapter.calls[0].name], [1, want, r.file]);
@@ -916,6 +922,133 @@ await check('HANDED OVER MID-RUN (Edit here instead in the other window), and AN
   assert.equal('portfolios' in moved.a.store.getDoc(), false, 'the year opened has no block: nothing was written into it');
   assert.equal(moved.env.backend.records.get('2027-2028').rev, 1);
   assert.equal(moved.stored().portfolios.runs[0].status, 'filing');
+});
+
+/* ── a run cut short gone on with, and a section filed twice (WO-5.8) ── */
+
+/* A run whose page dies as upload `at` is answered, on a record that is then what the disk had. */
+async function cutAt(at, doc = reviewBackup()) {
+  let died;
+  const dead = new Promise((r) => { died = r; });
+  const holder = { current: deepFreeze(clone(doc)) };
+  const store = fakeStore(holder);
+  const adapter = fakeAdapter();
+  const real = adapter.uploadPdf;
+  adapter.uploadPdf = (a) => (adapter.calls.length === at - 1 ? (died(), new Promise(() => {})) : real(a));
+  fileSections(confirmAll(reviewed(holder.current, plan).sections), ctxFor(holder, adapter, [], plan.length, store));
+  await dead;
+  return { holder: { current: deepFreeze({ ...holder.current, portfolios: clone(store.disk) }) }, sent: adapter.calls.map((c) => c.name) };
+}
+/* The same scan read again and every ready section confirmed, whatever the record says: the core must hold by itself. */
+async function onceMore(holder, more = {}, adapter = fakeAdapter()) {
+  const out = await fileSections(confirmAll(reviewed(holder.current, plan).sections, more.skip), { ...ctxFor(holder, adapter), now: () => '2026-12-24T08:00:00-05:00', ...more.ctx });
+  return { out, adapter, block: holder.current.portfolios };
+}
+
+await check('WO-5.8: CUT SHORT AFTER 10, GONE ON WITH: one run, its 10 filings kept, the one in doubt not sent, the other 17 filed once each, dated when they were filed', async () => {
+  const { holder, sent } = await cutAt(11);
+  const id = holder.current.portfolios.runs[0].id;
+  const progress = [];
+  const { out, adapter, block } = await onceMore(holder, { ctx: { resume: true, onProgress: (p) => progress.push([p.before, p.n, p.of, p.answers.length > 0]) } });
+  assert.deepEqual([out.runId, out.resumed, out.filed, out.stopped, adapter.calls.length], [id, true, 17, '', 17]);
+  assert.deepEqual([block.runs.length, block.filings.length, new Set([...sent, ...adapter.calls.map((c) => c.name)]).size], [1, 27, 27]);
+  assert.deepEqual([progress[0].slice(0, 3), progress.at(-1).slice(0, 3)], [[10, 1, 17], [10, 17, 17]]);
+  const run = assertBalances(block, id);
+  assert.deepEqual([run.status, run.open.length, run.resumed, run.at], ['filing', 1, ['2026-12-24T08:00:00-05:00'], AT]);
+  assert.deepEqual(block.filings.map((f) => f.at), [...new Array(10).fill(undefined), ...new Array(17).fill('2026-12-24T08:00:00-05:00')]);
+  assert.deepEqual([out.sections.filter((a) => a.why === 'already_filed').length, out.sections.filter((a) => a.why === 'may_be_filed').length], [10, 1]);
+  /* It has ended: what is left is a new run's, and there is nothing to send but by a check. */
+  const third = await onceMore(holder, { ctx: { resume: true } });
+  assert.deepEqual([third.out.resumed, third.adapter.calls.length], [false, 0]);
+});
+
+await check('WO-5.8: WITHOUT `resume` the same scan again is a new run, and still files nothing twice, after a run cut short and after one that ended', async () => {
+  const cut = await onceMore((await cutAt(11)).holder);
+  assert.deepEqual([cut.out.resumed, cut.adapter.calls.length, cut.block.runs.length], [false, 17, 2]);
+  const holder = { current: deepFreeze(reviewBackup()) };
+  assert.equal((await onceMore(holder)).adapter.calls.length, 28);
+  assert.equal((await onceMore(holder)).adapter.calls.length, 0);
+  assert.equal((await onceMore(holder, { ctx: { scan: anotherScan(plan.length) } })).adapter.calls.length, 28, 'another scan of the same pages is a resubmission');
+});
+
+await check('WO-5.8: FILE AGAIN: that section alone, whatever else is confirmed, as (2), in a run of its own; then (3); an upload in doubt stops it', async () => {
+  const { holder } = await cutAt(11);
+  const first = holder.current.portfolios.filings[0];
+  const again = async (answer) => {
+    const adapter = fakeAdapter(answer);
+    const sections = confirmAll(reviewed(holder.current, plan).sections).map((s) => (s.from === first.pages[0] ? { ...s, again: true } : s));
+    return { out: await fileSections(sections, ctxFor(holder, adapter)), adapter };
+  };
+  for (const n of ['2', '3']) {
+    const { out, adapter } = await again();
+    assert.deepEqual([out.filed, adapter.calls.length, endOf(adapter.calls[0].name), out.resumed], [1, 1, n, false]);
+    assertBalances(holder.current.portfolios, out.runId);
+  }
+  assert.deepEqual(holder.current.portfolios.runs.map((r) => r.status), ['filing', 'done', 'done'], 'the run cut short can still be gone on with');
+  const no = await again(() => ({ ok: false, reason: 'upload_refused', status: 503 }));
+  assert.equal(no.out.sections.find((a) => a.again).unsure, true);
+  assert.equal((await again()).adapter.calls.length, 0, 'one of these may have landed: not again until a check');
+  const ctx = ctxFor(holder, fakeAdapter());
+  const both = confirmAll(reviewed(holder.current, plan).sections).map((s) => ({ ...s, again: true }));
+  await assert.rejects(() => fileSections(both, ctx), TypeError);
+  await assert.rejects(() => fileSections([{ ...both[0] }], { ...ctx, resume: true }), TypeError);
+});
+
+await check('WO-5.8: TWO WINDOWS, ONE RUN: paused in A, gone on with in B, handed back to A: A sends nothing more, by the resumption and by the record', async () => {
+  for (const finishes of [true, false]) {
+    const env = windows();
+    const year = reviewBackup();
+    env.prefs.year = year.year;
+    env.backend.records.set(year.year, clone(year));
+    const sent = [];
+    const start = (w, answer, more) => {
+      const adapter = fakeAdapter((args, k) => { const a = answer(k); if (!a) sent.push(args.name); return a; });
+      const record = recordStore(w.store);
+      const holder = { get current() { return w.store.getDoc(); } };
+      let paused;
+      const atPause = new Promise((r) => { paused = r; });
+      const run = fileSections(confirmAll(reviewed(w.store.getDoc(), plan).sections), { ...ctxFor(holder, adapter, [], plan.length, record.store), canRecord: record.canRecord,
+        onPause: () => new Promise((go) => paused(go)), ...more });
+      return { run, adapter, atPause };
+    };
+    const a = await realWindow(env, 'A');
+    const one = start(a, (k) => (k === 4 ? { ok: false, reason: 'not_signed_in' } : null));
+    const goOn = await one.atPause;
+    const b = await realWindow(env, 'B');
+    await b.store.askToEdit();
+    await settleAll(40);
+    assert.equal(b.store.editState().editing, true);
+    /* B goes on with it: to its end, or as far as a pause of its own. */
+    const two = start(b, (k) => (!finishes && k === 3 ? { ok: false, reason: 'not_signed_in' } : null), { resume: true });
+    if (finishes) assert.equal((await two.run).filed, 25); else await two.atPause;
+    await a.store.askToEdit();
+    await settleAll(40);
+    assert.equal(a.store.editState().editing, true, 'handed back');
+    goOn(true);
+    const out = await Promise.race([one.run, never(3000)]);
+    assert.deepEqual([out.stopped, one.adapter.calls.length], ['record_closed', 4], 'nothing more from A');
+    assert.equal(sent.length, finishes ? 28 : 5);
+    assert.equal(new Set(sent).size, sent.length, 'and nothing twice');
+    /* A chooses the scan again and goes on. */
+    if (!finishes) {
+      const last = start(a, () => null, { resume: true });
+      assert.equal((await last.run).filed, 23);
+      assert.deepEqual([sent.length, new Set(sent).size], [28, 28]);
+      assert.equal(assertBalances(env.backend.records.get(year.year).portfolios, out.runId).status, 'done');
+    }
+  }
+});
+
+await check('WO-5.8: FILED ELSEWHERE WHILE PAUSED, in a run of its own: the record is asked before each upload, so those pages are not sent', async () => {
+  const p = await pausing((a, n) => (n === 3 ? { ok: false, reason: 'not_signed_in' } : null), (pause, n, holder) => {
+    const next = clone(holder.current);
+    const s = reviewed(holder.current, plan).sections.find((x) => x.from === pause.from);
+    next.portfolios.runs.push({ id: 'rn_other', at: AT, status: 'done', scan: SCAN, pagesScanned: plan.length });
+    next.portfolios.filings.push({ id: 'fl_other', run: 'rn_other', ...s.code, fileId: 'x', name: 'x.pdf', pages: [s.from, s.to] });
+    holder.current = next;
+    return true;
+  });
+  assert.deepEqual([p.out.filed, p.adapter.calls.length, p.out.sections.filter((a) => a.why === 'already_filed').length], [27, 28, 1]);
 });
 
 console.log(failures ? `\n${failures} failed` : '\nall passed');

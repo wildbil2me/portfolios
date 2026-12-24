@@ -4764,3 +4764,94 @@ window: the app has no way to remove a year, and a restore replaces any 2024-202
 file on record as missing from Drive. It did offer one PDF that is in Drive and not on this year's record, `Unit 3-4 - Sample
 essay - Alder, Bram.pdf`. That is a different file from the one just filed, whose file id is on the record, and so most likely
 left from an earlier test: the sample's student and assignment ids are the same each time. The Console was clean.*
+
+### WO-5.8 — Progress, and a dropped run resumed
+
+**Nothing left for you to run.** "At the desk", below, was the Drive half of line 4, and passed on 2026-12-24. Everything else
+was run in Playwright or in Node.
+
+*In Playwright below means: 2026-12-23, http://localhost:5178/ (the v60 files), Google stood in by a script in the page
+(sign-in, uploads, the list), which counted every upload it was sent. The fictional review-30 year, and two scans made for this
+from it: `wo58-class.pdf`, 30 students, 60 pages, all 30 ready, and `wo58-other.pdf`, 4 of the same students. IndexedDB was read
+before and after each step. No real account was used. Node: `scan-record.test.mjs`, and the "WO-5.8:" checks of
+`file-job.test.mjs` (the rules) and `file-send.test.mjs` (the screen, on the real store).*
+
+- [x] The same scan chosen again after a reload: every section on record as filed is locked, **Confirm all ready**
+      leaves it out, and nothing is uploaded twice, after a run cut short and after one that ended.
+      *In Playwright, cut short: the page reloaded with 10 filed and one upload in doubt, the scan chosen again: 10 rows ✓
+      Filed, 1 "May be filed", 19 ready. **Confirm all ready** gave "File 19 confirmed sections", and those 19 were all that was sent.
+      Ended: reloaded with all 30 filed, 30 rows ✓ Filed, no Confirm on any, **Confirm all ready** and File off, and
+      taps on them sent nothing (33 uploads before and after). Node: "AFTER A RUN THAT ENDED…" (under another file name), "AFTER A
+      RUN CUT SHORT…", "SPLIT AND ASSIGNED BY HAND…" (sections filed otherwise than they are read again).*
+- [x] **File again** on one filed row files that section alone, under the `(2)` its row showed, and no other.
+      *In Playwright: Willow, Ada's **File again…** sent nothing and opened a panel naming "Unit 3-4 - Sample essay - Willow, Ada
+      (2).pdf"; **File again as (2)** sent one upload under that name (32 to 33). Her row then showed it, the first file beside it, and
+      offered `(3)`. Node: "FILE AGAIN on one filed row…": 3 other sections were confirmed and were not sent; refused, and with
+      no answer.*
+- [x] ✂ Progress shows each section's state and the running count.
+      *In Playwright, during the 10th upload: 9 rows ✓ Filed, 1 ↻ Uploading, 20 ⏳ Waiting, "Filing 10 of 30: pages 19–20, Maple,
+      Jory… 9 of 30 filed." Refused is ✕ Held with its reason. Node: "EACH SECTION'S STATE…".*
+- [x] With the network cut after 10 of 30 uploads, resuming files the remaining 20 and nothing twice (on
+      test folders, checked in Drive).
+      *"On test folders, checked in Drive" is the desk run below, with six sections, passed 2026-12-24. The rest, in Playwright, with the network cut at the
+      11th of 30, two ways. **In the page**, the 11th having landed though its answer was lost: **Try again** with the network still off
+      sent nothing; with it on, 19 more. Check against Drive found the 11th and recorded it. 30 uploads, 30 files, 30 filings, no
+      page twice, the run "done" at 60 + 0 = 60. **After a reload**, the 11th not having landed: the same run went on with 19; the check
+      (clock ten minutes on) offered the 11th as not uploaded; recorded, it was filed last. 30 sections filed, none twice. So the
+      remaining 20 are 19 and one: an upload Google never answered waits for the check, and is never sent on a guess. Node:
+      "cut after 10 and resumed".*
+- [x] After a reload, dropping the same scan resumes the run. A different scan does not resume it, and says so, but
+      can be reviewed and filed as its own.
+      *In Playwright: the same scan went on as the same run ("This goes on with the filing that was cut short, with 10 files
+      filed so far", then "Filing 11 of 29"), one run on disk with one resumption. Before that, `wo58-other.pdf`: "wo58-other.pdf is
+      a different scan, so it does not go on with this filing. You can review it and file it as its own. To go on with it, choose
+      wo58-class.pdf again"; one of its sections was filed, as a run of its own, and the run cut short was unchanged. The file was
+      chosen, not dragged: a drop goes to the same `readScanFile()`. Node: "A DIFFERENT SCAN…".*
+- [x] `node tools/test.mjs` passes.
+      *2026-12-23: "all passed", exit 0. Conformance: 0 violations, 1 warning, in mockups/interface.html, which this work
+      order did not touch.*
+
+**Also seen in Playwright.** At 1280 and 390 px: no sideways scroll. At 390 with the touch rules applied by script, **File again…**, **File
+again as (2)** and **Cancel** are 44px high. The live region said "10 filed already and locked. This scan's filing was cut short:
+confirm the rest, and File goes on with it", and each result. Opening the panel puts the focus on its button, and Cancel gives it
+back. No console errors. Restoring a backup with nothing filed, the scan still open, unlocked its rows at once: the lock is the
+record's.
+
+**What the lock cannot know.** Paper scanned a second time makes a different file, so it is another scan and nothing of it is
+locked; its rows show the `(2)` they would be filed under. The same is so of a filing restored from Drive for a run the
+record lost: its row says "Filed before?" and stays ready.
+
+**At the desk (🙋), on the laptop in Chrome, about 20 minutes. Test folders and made-up students only.**
+
+1. **Download a backup of your own year first** (at http://localhost:5178/, Settings → *Download backup*), if you keep one there.
+2. In Google Drive make six empty test folders, *Test portfolio 1* to *6*, shared with nobody.
+3. In `c:\dev\portfolios`: `node tools/make-review-scan.mjs`, then `node tools/serve.mjs`. Open http://localhost:5178/ and
+   reload twice, so the service worker moves to v60.
+4. Settings → restore `data/samples/portfolios-2024-2025-review-30-backup.json`, and sign in to Google. On the Roster screen of
+   *Sample Review Block* set **Alder, Bram**; **Rowan, Cleo**; **Birch, Dov**; **Cedar, Esme**; **Linden, Finn**; and **Hazel, Gwen**
+   to *Test portfolio 1* to *6*, in that order. Everyone else keeps a made-up folder.
+5. **File a scan**: `data/review-30-scan.pdf`. Confirm **only those six**. Do not use *Confirm all ready*.
+6. Press F12 → **Network**, and set *No throttling* to *Slow 4G*, so there is time to cut it. Tap **File 6 confirmed sections**.
+7. When the line says **Filing 3 of 6**, set the menu to **Offline**. Pass: filing pauses, "Google gave no answer", and one row
+   says "May be filed". (If all six went through, start again from step 4 with the folders emptied, and cut it sooner.)
+8. **Close the tab.** Open http://localhost:5178/ in a new one. Pass: a callout says filing `review-30-scan.pdf` was cut short, and
+   lists what was filed.
+9. Choose `data/review-30-scan.pdf` again. Pass: the filed ones are locked, with ✓ Filed, and one says "May be filed". Confirm **only
+   the rest of the six**, and File. Pass: the line begins "This goes on with the filing that was cut short", and they file.
+10. Six minutes after step 7, tap **Check against Drive**. **Record** records everything listed, so first read the list: if it
+    offers a file from an earlier test, tap **Leave the record as it is**, move that old file to the trash in Drive (not the one
+    in today's test folder), and check again. When only the one in doubt is offered, tap **Record**. If it was not in Drive, confirm
+    that student and file.
+11. **Look in Drive.** Pass: each of the six folders holds **exactly one** PDF, none with `(2)`, and each opens as that student's.
+12. **File again.** On Alder, Bram's row tap **File again…**, read the name, then **File again as (2)**. Pass: *Test portfolio 1* holds
+    two PDFs, the second ending `(2)`, and the other five still hold one.
+13. **Put things back.** Restore your own year from step 1's backup. Delete the six folders and `data/review-30-scan.pdf`.
+
+*What happened (2026-12-24, the owner, on real Drive; all passed):*
+- *Steps 7 to 9: cut with Cedar, Esme's upload unanswered, so by the order of the list 3 had filed before it. In a new tab the
+  callout and the locks were there, her row was held as "May be filed", and the other 2 filed.*
+- *Step 10: at 5:31 am her upload was offered as not uploaded. With it was offered a PDF for Alder, Bram left from the night
+  before's testing, which one tap of **Record** would have added too. Moved to the trash, it was not offered at 5:32. Recorded,
+  and her section filed with no `(2)`.*
+- *Steps 11 and 12: each of the six folders held one PDF, its own student's; then **File again as (2)** put a second in Alder,
+  Bram's and in no other.*

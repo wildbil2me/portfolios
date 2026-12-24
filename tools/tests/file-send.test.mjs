@@ -30,6 +30,10 @@
        its section filed again; a record rebuilt from the list; a file in the trash and one deleted, shown and not
        written; another account's empty list; each refusal; a check gone stale. Nothing is written before the tap that
        records it, and nothing twice.
+     - THE SAME SCAN CHOSEN AGAIN (WO-5.8), on the real store: what is filed is locked, after a run cut short and one that
+       ended, whatever the file is called and however its sections were cut; the run cut short goes on; a different
+       scan does not go on with it, and files as its own; File again makes one second file; each row and the line say
+       how far a run has got.
      - RECORDED (WO-5.4), on the real store (app/shell/store.js, over lib/fake-store.mjs): the run with the
        scan's own size and SHA-256, a filing a section, the page totals on the screen, and nothing outside the
        core's block changed. A reload mid-run shows the run cut short, with its filings and its open upload; a
@@ -241,7 +245,7 @@ await check('READ BACK FROM DRIVE: findFiledFiles() lists every PDF the tap file
 
 await check('ONCE FILED, NOT AGAIN from the same scan: the button is disabled and says why, and a tap sends nothing', async () => {
   assert.equal(els.fileSendBtn.disabled, true);
-  assert.ok(/To file it again, choose it again/.test(els.fileSendStatus.textContent));
+  assert.equal(els.fileSendStatus.textContent, 'Everything ready in this scan is filed, and is not sent again. To file a section a second time, use File again… on its row.');
   const { store } = storeOver(reviewBackup());
   /* (a fresh store over the same year key: the scan is the year's) */
   assert.equal(await file.fileConfirmed(store, { ensure: () => { throw new Error('asked'); } }), null);
@@ -449,7 +453,7 @@ await check('WO-5.6: A FOLDER THAT REFUSES: its student named, the rest filed, t
     const held = rowOf(store, row.key);
     assert.deepEqual([held.ready, held.flags[0].badge, held.fileAgain, held.pickFolder], [false, 'Refused', true, true]);
     assert.ok(onRow('data-file-pick-folder', row.key) && onRow('data-file-again', row.key));
-    assert.equal(els.scanSum.textContent, (57 - row.pages) + ' pages ready + ' + (3 + row.pages) + ' unresolved = 60 scanned');
+    assert.equal(els.scanSum.textContent, (57 - row.pages) + ' pages ready or filed + ' + (3 + row.pages) + ' unresolved = 60 scanned');
     assert.equal(els.fileSendBtn.disabled, true, 'nothing else to send');
 
     /* The Picker is asked for in the tap itself. */
@@ -471,7 +475,7 @@ await check('WO-5.6: A FOLDER THAT REFUSES: its student named, the rest filed, t
     assert.deepEqual([state.out.filed, filedIn(g).length, filedIn(g).at(-1).parents[0], filedIn(g).at(-1).name], [1, 28, got.folder.id, row.file]);
     assert.ok(els.fileSendResult.textContent.includes(row.pages + ' pages filed + ' + (57 - row.pages) + ' filed before + 3 not filed = 60 scanned'), els.fileSendResult.textContent);
     assert.ok(rowOf(store, row.key).filed);
-    assert.equal(els.scanSum.textContent, '57 pages ready + 3 unresolved = 60 scanned');
+    assert.equal(els.scanSum.textContent, '57 pages ready or filed + 3 unresolved = 60 scanned');
     assert.deepEqual(holder.doc.portfolios.runs.map((r) => r.status), ['done', 'done']);
     assert.equal(await file.fileAgain(store, String(row.key), deps), null, 'and not again');
   }
@@ -982,6 +986,226 @@ await check('WO-5.7: WHILE A RUN GOES ON OR IS PAUSED nothing is checked: its op
   file.stopFiling(w.store);
   await run;
   assert.equal(els.driveCheckBtn.disabled, false);
+});
+
+/* ── the same scan chosen again (WO-5.8), on the real store ── */
+
+/* The scan read again, as after a reload: nothing confirmed. `name` is what the file is called now. */
+async function readAgain(store, bytes = SCAN, name = 'Block B scan.pdf', deps = readDeps) {
+  file.forgetScans();
+  const scan = await file.readScanFile(store, 'c_review30', fileOf(bytes, name), deps);
+  assert.equal(scan.status, 'done');
+  return file.paintFile(store);
+}
+const uploads = (g) => g.log.filter((q) => q.step === 'upload').length;
+
+await check('WO-5.8: AFTER A RUN THAT ENDED, the scan chosen again under another name: every filed section is locked, Confirm all ready leaves it out, and nothing can be sent', async () => {
+  const { w, stored } = await envOver(reviewBackup());
+  const g = driveFor(reviewBackup());
+  await readAndConfirm(w.store);
+  const left = file.paintFile(w.store).filter((r) => r.ready)[6];
+  file.toggleConfirm(w.store, left.key);
+  await file.fileConfirmed(w.store, depsFor(g));
+  const names = new Map(stored().portfolios.filings.map((f) => [f.pages[0], f.name]));
+
+  const rows = await readAgain(w.store, SCAN, 'renamed by the copier.pdf');
+  assert.equal(rows.filter((r) => r.filed && r.locked).length, 27);
+  for (const r of rows.filter((x) => x.filed)) assert.deepEqual([r.file, r.fileWhy], [names.get(r.key), 'Filed under this name']);
+  assert.ok(els.fileInterrupted.classes.has('hidden'));
+  assert.equal(els.scanSum.textContent, '57 pages ready or filed + 3 unresolved = 60 scanned');
+  assert.equal(said('fileSendStatus'), 'Confirm a section to file it. What is filed from this scan is locked, and is not sent again. To file a section a second time, use File again… on its row.');
+  assert.equal(file.toggleConfirm(w.store, rows.find((r) => r.filed).key), null);
+  assert.equal(file.confirmAllReady(w.store), 1);
+  assert.equal(els.fileSendBtn.textContent, 'File 1 confirmed section');
+  await file.fileConfirmed(w.store, depsFor(g));
+  assert.deepEqual([uploads(g), new Set(filedIn(g).map((f) => f.name)).size, stored().portfolios.runs.length], [28, 28, 2]);
+  assert.ok(said('fileSendResult').includes(' filed before + 3 not filed = 60 scanned'));
+  await readAgain(w.store);
+  assert.equal(file.confirmAllReady(w.store), 0);
+  assert.equal(els.fileSendBtn.disabled, true);
+});
+
+await check('WO-5.8: AFTER A RUN CUT SHORT: its files locked, its upload in doubt held, the callout and the line say File goes on with it; then it does, one run, nothing twice', async () => {
+  for (const lands of [true, false]) {
+    const year = reviewBackup();
+    const g = driveFor(year);
+    const { store, stored } = await cutShort(year, g, lands);
+    assert.ok(said('fileInterrupted').includes('To go on with it, choose Block B scan.pdf again: what is filed, or may be, is locked'));
+    const rows = await readAgain(store);
+    const [one] = rows.filter((r) => r.filed);
+    const [doubt] = rows.filter((r) => r.flags.some((f) => f.badge === 'May be filed'));
+    assert.deepEqual([rows.filter((r) => r.filed).length, doubt.locked, doubt.ready, doubt.twice, !!one.twice], [1, true, false, null, true]);
+    assert.ok(doubt.flags[0].text.includes('the record does not say how it ended'), doubt.flags[0].text);
+    assert.ok(said('fileInterrupted').includes('This is that scan. What is filed, or may be, is locked below. Confirm the rest, and File goes on from there.'));
+    assert.equal(pressed('fileInterrupted', 'data-drive-check').length, 1);
+    await new Promise((r) => setTimeout(r, 60));
+    assert.ok(said('srLive').includes('1 filed already and locked. This scan’s filing was cut short'), said('srLive'));
+    const before = uploads(g);
+    assert.equal(file.confirmAllReady(store), 26);
+    assert.ok(said('fileSendStatus').startsWith('This goes on with the filing that was cut short, with 1 file filed so far.'));
+    const lines = [];
+    const going = file.fileConfirmed(store, { ...depsFor(g), fetch: (...a) => { lines.push(said('fileSendStatus')); return g.fetch(...a); } });
+    await going;
+    assert.ok(/^Filing 2 of 27: .*… 1 of 27 filed\.$/.test(lines[0]) && /^Filing 27 of 27: .*… 26 of 27 filed\.$/.test(lines.at(-1)), lines[0]);
+    const { runs, filings } = stored().portfolios;
+    assert.deepEqual([uploads(g) - before, runs.length, filings.length, new Set(filings.map((f) => f.pages[0])).size], [26, 1, 27, 27]);
+    assert.ok(!filings.some((f) => f.pages[0] === doubt.key), 'the one in doubt was not sent');
+    assert.ok(said('fileSendResult').includes(': not sent, since an upload cut short earlier may have put it in the folder.'));
+
+    /* The check settles it: filed, or its section unlocked and filed in a run of its own. */
+    await file.checkDrive(store, checkDeps(g));
+    await file.recordDriveCheck(store);
+    assert.deepEqual([stored().portfolios.runs[0].status, rowOf(store, doubt.key).filed], ['done', lands]);
+    await readAgain(store);
+    assert.ok(els.fileInterrupted.classes.has('hidden'), 'and it is no longer cut short');
+    assert.equal(file.confirmAllReady(store), lands ? 0 : 1);
+    if (!lands) await file.fileConfirmed(store, depsFor(g));
+    assert.equal(new Set(filedIn(g).map((f) => f.name)).size, 28);
+    assert.equal(filedIn(g).length, 28, 'every section once');
+  }
+});
+
+await check('WO-5.8: A DIFFERENT SCAN does not go on with it, says so by both names, and is reviewed and filed as its own; the run cut short stays as it was', async () => {
+  const year = reviewBackup();
+  const g = driveFor(year);
+  const { store, stored } = await cutShort(year, g, true);
+  const cut = JSON.stringify(stored().portfolios.runs[0]);
+  const other = await scanPdf(plan.length);
+  other[other.length - 1] = 32;   // the same pages in other bytes
+  assert.notDeepEqual(other, SCAN);
+  const rows = await readAgain(store, other, 'Block C scan.pdf');
+  assert.equal(rows.filter((r) => r.locked).length, 0);
+  assert.ok(said('fileInterrupted').includes('Block C scan.pdf is a different scan, so it does not go on with this filing. You can review it and file it as its own. To go on with it, choose Block B scan.pdf again'));
+  file.confirmAllReady(store);
+  assert.ok(said('fileSendStatus').startsWith('Each confirmed section becomes its own PDF'));
+  const state = await file.fileConfirmed(store, depsFor(g));
+  assert.deepEqual([state.out.filed, state.out.resumed], [28, false]);
+  assert.equal(JSON.stringify(stored().portfolios.runs[0]), cut);
+  assert.deepEqual([stored().portfolios.runs.length, stored().portfolios.runs[1].scan.name], [2, 'Block C scan.pdf']);
+  assert.ok(!els.fileInterrupted.classes.has('hidden'));
+});
+
+await check('WO-5.8: SPLIT AND ASSIGNED BY HAND, filed, and the scan chosen again: the pages are locked as they were filed, not as they are read, and none goes to another student', async () => {
+  const year = reviewBackup();
+  const { w, stored } = await envOver(year);
+  const g = driveFor(year);
+  let rows = await readAgain(w.store);
+  const long = rows.filter((r) => r.ready).sort((a, b) => b.pages - a.pages)[0];
+  file.toggleSplit(w.store, long.key);
+  file.splitHere(w.store, long.from + 1);
+  file.toggleAssign(w.store, long.from + 1);
+  const other = year.students.find((s) => s.folderId && long.title !== s.last + ', ' + s.first);
+  file.typeReviewSearch(w.store, { value: other.id });
+  file.pickStudent(w.store, long.from + 1, file.scanFor(w.store).choices.get(long.from + 1).ids.indexOf(other.id));
+  /* Hers now has fewer pages than were printed, and his is one more of his: only what is ready can go. */
+  rows = file.paintFile(w.store);
+  const mine = rows.filter((r) => r.key === long.from || r.key === long.from + 1);
+  if (mine.some((r) => r.duplicate)) file.keepBothSections(w.store, long.from + 1);
+  const sent = file.paintFile(w.store).filter((r) => r.ready && (r.key === long.from || r.key === long.from + 1));
+  assert.ok(sent.length >= 1);
+  for (const r of sent) file.toggleConfirm(w.store, r.key);
+  await file.fileConfirmed(w.store, depsFor(g));
+  const filings = stored().portfolios.filings;
+  assert.equal(filings.length, sent.length);
+
+  rows = await readAgain(w.store);
+  for (const f of filings) {
+    const r = rows.find((x) => x.key === f.pages[0]);
+    assert.deepEqual([r.filed, r.from, r.to, r.file], [true, ...f.pages, f.name]);
+  }
+  file.confirmAllReady(w.store);
+  const g2 = driveFor(year);
+  await file.fileConfirmed(w.store, depsFor(g2));
+  const pages = new Set(filings.flatMap((f) => Array.from({ length: f.pages[1] - f.pages[0] + 1 }, (_, k) => f.pages[0] + k)));
+  for (const f of filedIn(g2)) for (const p of await widthsOf(f.bytes)) assert.ok(!pages.has(p), 'page ' + p + ' went out twice');
+  assert.equal(els.scanSum.textContent.endsWith('= 60 scanned'), true);
+});
+
+await check('WO-5.8: FILE AGAIN on one filed row: the panel says the (2), and only it is filed, though others are confirmed; then (3); refused, the first still counts as filed', async () => {
+  const year = reviewBackup();
+  const { w, stored } = await envOver(year);
+  const g = driveFor(year);
+  await readAndConfirm(w.store);
+  const skip = file.paintFile(w.store).filter((r) => r.ready).slice(0, 3).map((r) => r.key);
+  for (const k of skip) file.toggleConfirm(w.store, k);
+  await file.fileConfirmed(w.store, depsFor(g));
+  await readAgain(w.store);
+  file.confirmAllReady(w.store);
+  const row = file.paintFile(w.store).filter((r) => r.filed)[2];
+  const plain = row.file;
+  assert.deepEqual([row.twice.suffix, row.twice.file], ['(2)', plain.replace('.pdf', ' (2).pdf')]);
+  assert.equal(els.reviewList.querySelectorAll('[data-file-twice-open]').length, 25, 'one on each filed row');
+  assert.equal(await file.fileTwice(w.store, row.key, depsFor(g)), null, 'not before its panel says the name');
+  assert.equal(file.toggleTwice(w.store, String(row.key)), true);
+  assert.equal(els.reviewList.querySelectorAll('[data-file-twice]').length, 1);
+  assert.ok(els.reviewList.textContent.includes(row.twice.file));
+  assert.equal(onRow('data-file-twice', row.key).textContent, 'File again as (2)');
+  assert.equal(document.activeElement, onRow('data-file-twice', row.key));
+  const other = file.paintFile(w.store).filter((r) => r.filed)[5];
+  file.toggleTwice(w.store, other.key);
+  assert.equal(els.reviewList.querySelectorAll('[data-file-twice]').length, 1, 'one panel at a time');
+  file.toggleTwice(w.store, row.key);
+
+  const n = uploads(g);
+  const state = await file.fileTwice(w.store, row.key, depsFor(g));
+  assert.deepEqual([state.out.filed, uploads(g) - n, filedIn(g).at(-1).name, state.out.resumed], [1, 1, row.twice.file, false]);
+  assert.ok(said('fileSendResult').includes('Filed again, as a file of its own.') && !said('fileSendResult').includes('its row said'));
+  assert.equal(file.scanFor(w.store).confirmed.size, 3, 'what was confirmed still is, and was not sent');
+  let now = rowOf(w.store, row.key);
+  assert.deepEqual([now.file, now.fileWhy, now.twice.suffix], [row.twice.file, 'Filed under this name. Also filed from these pages: ' + plain, '(3)']);
+
+  file.toggleTwice(w.store, row.key);
+  const no = driveFor(year, [], { on: { upload: () => reply(403, {}) } });
+  await file.fileTwice(w.store, row.key, depsFor(no));
+  now = rowOf(w.store, row.key);
+  assert.deepEqual([now.filed, now.file, now.flags.at(-1).badge, now.twice.suffix], [true, row.twice.file, 'Not filed again', '(3)']);
+  assert.ok(said('fileSendResult').includes('Not filed again.') && said('fileSendResult').includes('The file already there is as it was.'));
+  const sum = /(\d+) pages filed \+ (\d+) filed before \+ (\d+) not filed = 60 scanned/.exec(said('fileSendResult')).slice(1).map(Number);
+  assert.equal(sum[0], 0);
+  assert.equal(sum[1], new Set(stored().portfolios.filings.flatMap((f) => Array.from({ length: f.pages[1] - f.pages[0] + 1 }, (_, k) => f.pages[0] + k))).size);
+
+  /* No answer: filed all the same, a second file in doubt, and not again until a check. */
+  file.toggleTwice(w.store, row.key);
+  await file.fileTwice(w.store, row.key, { ...depsFor(g), fetch: () => Promise.reject(new TypeError('Failed to fetch')) });
+  now = rowOf(w.store, row.key);
+  assert.deepEqual([now.filed, now.twice, now.flags.at(-1).badge], [true, null, 'Second file?']);
+  await readAgain(w.store);
+  now = rowOf(w.store, row.key);
+  assert.deepEqual([now.filed, now.twice, now.flags.at(-1).badge], [true, null, 'Second file?'], 'from the record too');
+  assert.ok(said('fileInterrupted').includes('ended with an upload in doubt') && said('fileInterrupted').includes(' not filed = 60 scanned'), said('fileInterrupted'));
+  await file.checkDrive(w.store, checkDeps(g));
+  await file.recordDriveCheck(w.store);
+  assert.equal(rowOf(w.store, row.key).twice.suffix, '(3)');
+});
+
+await check('WO-5.8: EACH SECTION\'S STATE while a run goes on: waiting, uploading, filed, refused, and the running count', async () => {
+  const { w } = await envOver(reviewBackup());
+  const g = driveFor(reviewBackup());
+  await readAndConfirm(w.store);
+  const badges = () => { const n = {}; for (const r of els.reviewList.children) { const b = r.all().filter((k) => k.classes.has('badge'))
+    .map((k) => k.textContent).find((t) => /Waiting|Uploading|Filed|Ready|Held/.test(t)); n[b] = (n[b] || 0) + 1; } return n; };
+  const seen = [];
+  let n = 0;
+  await file.fileConfirmed(w.store, { ...depsFor(g), fetch: (...a) => { seen.push([badges(), said('fileSendStatus')]); return ++n === 2 ? Promise.resolve(reply(403, {})) : g.fetch(...a); } });
+  assert.deepEqual(seen[0][0], { '✕Held': 2, '↻Uploading': 1, '⏳Waiting': 27 });
+  assert.deepEqual(seen[3][0], { '✕Held': 3, '✓Filed': 2, '↻Uploading': 1, '⏳Waiting': 24 });
+  assert.ok(/^Filing 4 of 28: .*… 2 of 28 filed\.$/.test(seen[3][1]), seen[3][1]);
+  assert.deepEqual(badges(), { '✕Held': 3, '✓Filed': 27 });
+});
+
+await check('WO-5.8: RESTORED WITH NO SCAN ON RECORD: nothing is locked, and each row says it may have been this scan', async () => {
+  const year = reviewBackup();
+  const { w } = await envOver(year);
+  const g = driveFor(year);
+  await readAndConfirm(w.store);
+  await file.fileConfirmed(w.store, depsFor(g));
+  forgetChecks();
+  const { w: b } = await envOver(reviewBackup());
+  await file.checkDrive(b.store, checkDeps(g));
+  await file.recordDriveCheck(b.store);
+  const rows = (await readAgain(b.store)).filter((r) => r.ready);
+  assert.equal(rows.length, 28);
+  assert.ok(rows.every((r) => !r.locked && r.file.endsWith(' (2).pdf') && r.flags.some((f) => !f.firm && f.badge === 'Filed before?')));
 });
 
 file.setFilingAllowedForTests(null);

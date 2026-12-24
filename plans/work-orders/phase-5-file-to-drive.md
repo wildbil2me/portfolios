@@ -421,7 +421,7 @@ waiting for.
 
 ## WO-5.8 — Progress, and a dropped run resumed
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · **Depends on** WO-5.7
+**Ship** 1 · **Status** ✅ DONE — 2026-12-24 · **Size** M · **Depends on** WO-5.7
 **Closes roadmap** Phase 5 → "Progress shown per file; a dropped connection mid-run resumes without
 re-uploading what landed."
 
@@ -449,15 +449,15 @@ is chosen again as a new reading, and **Confirm all ready** would file every sec
   "12 of 30 filed". The first to go if the code runs late: today's one line ("Filing 12 of 30: …") stays.
 
 **Acceptance**
-- [ ] The same scan chosen again after a reload: every section on record as filed is locked, **Confirm all ready**
+- [x] The same scan chosen again after a reload: every section on record as filed is locked, **Confirm all ready**
       leaves it out, and nothing is uploaded twice, after a run cut short and after one that ended.
-- [ ] **File again** on one filed row files that section alone, under the `(2)` its row showed, and no other.
-- [ ] ✂ Progress shows each section's state and the running count.
-- [ ] With the network cut after 10 of 30 uploads, resuming files the remaining 20 and nothing twice (on
+- [x] **File again** on one filed row files that section alone, under the `(2)` its row showed, and no other.
+- [x] ✂ Progress shows each section's state and the running count.
+- [x] With the network cut after 10 of 30 uploads, resuming files the remaining 20 and nothing twice (on
       test folders, checked in Drive).
-- [ ] After a reload, dropping the same scan resumes the run. A different scan does not resume it, and says so, but
+- [x] After a reload, dropping the same scan resumes the run. A different scan does not resume it, and says so, but
       can be reviewed and filed as its own.
-- [ ] `node tools/test.mjs` passes.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

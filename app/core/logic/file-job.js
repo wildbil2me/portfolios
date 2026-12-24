@@ -10,7 +10,8 @@
 
   sections   the review's sections, judged (review.js judge()), IN PAGE ORDER, every one of them: ready
              and held, confirmed and not. Each is { from, to, pages, status, code, reason?, excluded? },
-             with `confirmed: true` on the ones the teacher confirmed. Every section is handed in, not
+             with `confirmed: true` on the ones the teacher confirmed. `again: true` on ONE of them files it
+             a second time (below). Every section is handed in, not
              only the confirmed ones: each is answered, so a held one is REFUSED BY PAGE RANGE, never
              skipped silently (§ 4), and every page of the scan is in the run's totals.
   ctx        what the core is handed (core-contract.md § 2), never imported:
@@ -28,9 +29,10 @@
                            write and before each upload: the store alone would throw for the first and
                            write into the wrong year for the second
                scan        { name, bytes, sha256, pages }: the scan's name, size, SHA-256 and page count, for
-                           the run's record. The scan itself is not kept
+                           the run's record, and what finds the scan's earlier runs (WO-5.8, below). The scan
+                           itself is not kept
                now         () → a local timestamp (§ 2f): the run's `at`
-               newId       (prefix) → a new id (§ 2f): newId('rn') ONCE a run, before anything is tried
+               newId       (prefix) → a new id (§ 2f): newId('rn') ONCE a new run, before anything is tried
                            (the run's id, on every file it uploads, in its record and in its answer), and
                            newId('fl') for each filing
                google      the adapter (§ 2e): { uploadPdf({ folderId, name, bytes, appProperties }) },
@@ -39,18 +41,21 @@
                            THE JOB THIS WAY: core/logic/ may touch no library (tools/check-core.mjs), so
                            the shell binds core/pdf/section-pdf.js to the libraries it loaded and to the
                            scan, and hands in the function
-               onProgress  optional, ({ n, of, from, to }) before each upload: the n-th upload of `of`
+               onProgress  optional, ({ n, of, before, from, to, answers }) before each upload: the n-th upload of
+                           `of`, `before` how many this run had filed before it was resumed, `answers` what became
+                           of every section so far
+               onRun       optional, (runId) once the run's id is known, before anything is recorded
                onPause     optional, ({ why, runId, from, to, left, answers }) → Promise<boolean>: the run has
                            PAUSED (below). true goes on, anything else ends the run. Without it a pause is a
                            stop. `left` is how many confirmed sections are still to be sent, `answers` what
                            became of every section so far, as in the final answer
-               earlierRuns optional, the ids of the runs that have already filed from THIS reading of the scan:
-                           a section one of them filed, or may have, is refused, never sent twice
+               resume      optional, true to go on with this scan's run that was cut short, when there is one (WO-5.8)
 
-    → { runId, sections: [ … one per section handed in, in the same order … ], filed, refused, stopped,
+    → { runId, resumed, sections: [ … one per section handed in, in the same order … ], filed, refused, stopped,
         recorded, totals }
 
       runId     this run's id, `rn_…`: the one its files are tagged with and its record is kept under
+      resumed   true when it went on with a run cut short
 
       filed     { status: 'filed', from, to, pages: [from, to], studentId, assignmentId, folderId,
                   fileId, name, recorded }: `recorded` false when the file is in the folder and its
@@ -59,7 +64,8 @@
                 assignmentId when the section has a code, `reason` (the review's) on an unresolved one,
                 `googleStatus` (403, 404, 503…) on upload_refused, with `googleReason`, Google's own word for
                 it, when it gave one, `unsure: true` when the file may be in the folder
-                all the same, and `name` and `folderId` once they were known
+                all the same, and `name` and `folderId` once they were known. `again: true` on the section filed a
+                second time, filed or refused: refused, its first file is still where it was
       filed, refused   the two counts
       stopped   '' when every confirmed section was tried; else what stopped the run: one of the whys
                 below, or one of RECORD_STOPS
@@ -82,8 +88,8 @@
                         STOPS here
     upload_error        the adapter threw (a bug): the upload's outcome is unknown, and the run STOPS
     not_attempted       a confirmed section after the run stopped: nothing uploaded
-    already_filed       one of ctx.earlierRuns filed it: nothing uploaded
-    may_be_filed        an upload of one of ctx.earlierRuns may have landed: nothing uploaded
+    already_filed       a run of this scan filed it, or any page of it: nothing uploaded
+    may_be_filed        an upload of these pages by a run of this scan may have landed: nothing uploaded
 
   ── GOING ON, PAUSING, STOPPING ── (WO-5.6)
 
@@ -101,11 +107,31 @@
   It STOPS on upload_error, and on the record's own stops, below.
 
   A SECTION FILED AGAIN LATER is a NEW RUN of the whole scan with that section alone confirmed, never an edit to
-  a run that has ended (data-model.md § Runs). ctx.earlierRuns keeps the two from filing one section twice.
+  a run that has ended (data-model.md § Runs).
+
+  ── FILED ONCE, WHATEVER WAS CONFIRMED ── (WO-5.8)
+
+  The record is asked, by the scan's SHA-256 and by page (scan-record.js onRecord()), what this scan's runs have done
+  with a section's pages: at the start, and AGAIN BEFORE EACH UPLOAD, since another window may have filed some while
+  this run was paused. A section with a page filed, or that may be, is refused, never sent. It does not matter that
+  the scan was chosen again, that its sections were cut otherwise, or what the screen let through.
+  THE ONE WAY PAST IT is `again: true`, on one section: filed a second time because the teacher asked for that, as the
+  next number. It is a run of its own, that section alone is sent whatever else is confirmed, and an upload in doubt
+  still stops it. Two such sections, or one with `resume`, is a caller's bug.
+
+  ── A RUN CUT SHORT, GONE ON WITH ── (WO-5.8, ctx.resume)
+
+  The page closed, or the window stopped being the one that edits: the run is on disk as "filing", with no end. It is
+  gone on with as THE SAME RUN: its id, its filings, then the sections confirmed now. The first save stamps the run's
+  `resumed`, and a job writes only while the run holds the resumption it began under (run-record.js resumeMark()), so
+  a window whose paused run was gone on with elsewhere sends nothing more. Its uploads in doubt stay in `open` and are
+  not sent; the others need not wait for them. When it ends, the scan's other runs cut short end with it.
+  A run that reached its end is never resumed, though an upload in doubt keeps it "filing". With no run to resume, a
+  new one is started.
 
   ── THE RECORD ── (WO-5.4; what each write holds is run-record.js's)
 
-    1. the run, "filing", with the scan's facts: before anything is made or uploaded;
+    1. the run, "filing", with the scan's facts (or, resumed, when it was): before anything is made or uploaded;
     2. before EACH upload, its entry in the run's `open`: an upload never starts unless a trace of it is on
        disk, so a crash leaves something to check against Drive;
     3. as each upload LANDS, its filing, with the `open` entry removed in the same save. One Google
@@ -118,7 +144,7 @@
   must not be followed by another. `stopped` is then one of RECORD_STOPS:
     save_failed         the store answered that a save did not land
     record_closed       this run may write no more: another window took over editing (or did, and ended this run
-                        by a check against Drive, WO-5.7), another year was opened, or a backup without this
+                        by a check against Drive, WO-5.7, or went on with it, WO-5.8), another year was opened, or a backup without this
                         run was restored over it
     record_unreadable   the block's `runs` or `filings` is not a list. Nothing was written or uploaded
   After save_failed the end is still tried once, so a store that has recovered holds the whole run.
@@ -160,8 +186,9 @@ import { filedTags } from './filed-tags.js';
 import { tally } from './tally.js';
 import {
   RUN_ID_PREFIX, FILING_ID_PREFIX, hasRun, isGoing, blockProblem, startRun, openUpload, recordFiling, refuseUpload,
-  closeUpload, finishRun, openUploads, earlierOutcome,
+  closeUpload, finishRun, openUploads, resumeRun, resumeMark, endTakenOver, filingsOfRun,
 } from './run-record.js';
+import { onRecord, cutShortRun } from './scan-record.js';
 
 export const FILE_REFUSALS = Object.freeze(['unresolved', 'not_confirmed', 'unknown_student', 'unknown_assignment',
   'no_folder', 'pdf_failed', 'upload_refused', 'not_signed_in', 'network', 'upload_error', 'not_attempted',
@@ -180,6 +207,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 function base(s) {
   const out = { from: s.from, to: s.to, pages: [s.from, s.to] };
   if (isObject(s.code)) { out.studentId = s.code.studentId; out.assignmentId = s.code.assignmentId; }
+  if (s.again === true) out.again = true;
   return out;
 }
 const refusal = (s, why, more = {}) => ({ status: 'refused', ...base(s), why, ...more });
@@ -210,20 +238,28 @@ const reasonOf = (a) => (a.why === 'unresolved' ? a.reason || 'unresolved' : a.w
   This run's writes, one at a time. save(fn) does fn(block) in one update and awaits it
     → { landed, held, stop }   landed: on disk. held: made in memory, at least. stop: '' or a RECORD_STOPS
   isOpen() says, at once, whether this run may still write: into its own year, and while it has not been ended by a
-  check against Drive in another window (WO-5.7).
+  check against Drive in another window (WO-5.7), nor gone on with from one (WO-5.8). `started`: the run is on record
+  already.
 */
-function recorder(ctx, runId) {
-  let started = false;
+function recorder(ctx, runId, started) {
+  let mark = null;
   function isOpen(there = isGoing) {
     if (!ctx.canRecord()) return false;
-    try { return !started || there(ctx.store.read(), runId); } catch { return false; }
+    try {
+      if (!started) return true;
+      const block = ctx.store.read();
+      return there(block, runId) && (mark === null || resumeMark(block, runId) === mark);
+    } catch { return false; }
   }
   async function save(fn) {
     if (!isOpen()) return { landed: false, held: false, stop: 'record_closed' };
     let bug = null;
     let landing;
     try {
-      landing = ctx.store.update((block) => { try { fn(block); } catch (e) { bug = e; throw e; } });
+      landing = ctx.store.update((block) => {
+        try { fn(block); } catch (e) { bug = e; throw e; }
+        if (mark === null) mark = resumeMark(block, runId);
+      });
     } catch (e) {
       /* A bug in fn is thrown on. The store's own refusal (read-only, a year being switched) is an answer. */
       if (bug) throw bug;
@@ -259,19 +295,27 @@ export async function fileSections(sections, ctx) {
     if (!isObject(s) || !Number.isInteger(s.from) || !Number.isInteger(s.to)) throw new TypeError(`fileSections: section ${i + 1} has no page range`);
   });
 
-  /* What an earlier run of this scan did with a section: 'already_filed', 'may_be_filed' or ''. Read once, before
-     this run writes anything. */
-  const earlier = new Map();
-  if (Array.isArray(ctx.earlierRuns) && ctx.earlierRuns.length) {
-    let was = null;
-    try { was = ctx.store.read(); } catch { /* no year open: the first save below answers */ }
-    for (const s of sections) earlier.set(s, earlierOutcome(was, s, ctx.earlierRuns));
-  }
+  /* The one section filed a second time, or undefined: then it is the only one sent. */
+  const [once, ...more] = sections.filter((s) => s.again === true);
+  if (more.length) throw new TypeError('fileSections: one section at a time is filed again');
+  if (once && ctx.resume === true) throw new TypeError('fileSections: a section filed again is a run of its own, not a run resumed');
+
+  /* The record as this run finds it: what it says of each section ('already_filed', 'may_be_filed' or ''), and the run to
+     go on with. */
+  let block = null;
+  try { block = ctx.canRecord() ? ctx.store.read() : null; } catch { /* no year open: the first save below answers */ }
+  const earlier = new Map(sections.map((s) => [s, onRecord(block, scan.sha256, s, { again: s === once })]));
+  const cut = ctx.resume === true && !blockProblem(block) ? cutShortRun(block, scan.sha256, scan.pages) : null;
+  const before = cut ? filingsOfRun(block, cut.id).length : 0;
+  /* Its uploads in doubt: they stay in `open` however this ends. */
+  const doubtful = cut ? openUploads({ runs: [cut] }).map((e) => e.pages) : [];
+
   /* Only a section the review judged ready, with a code, and the teacher confirmed, is filed, and only once. */
-  const willFile = (s) => s.status === 'ready' && s.confirmed === true && isObject(s.code) && s.excluded !== true && !earlier.get(s);
+  const willFile = (s) => s.status === 'ready' && s.confirmed === true && isObject(s.code) && s.excluded !== true && !earlier.get(s)
+    && (!once || s === once);
   const of = sections.filter(willFile).length;
 
-  const runId = ctx.newId(RUN_ID_PREFIX);
+  const runId = cut ? cut.id : ctx.newId(RUN_ID_PREFIX);
   if (typeof runId !== 'string' || !runId) throw new TypeError('fileSections: ctx.newId gave no id');
 
   /* Every page of the scan in one section, before anything is written or sent; and at the end the same sum
@@ -279,14 +323,19 @@ export async function fileSections(sections, ctx) {
   const sums = (isFiled) => tally(sections.map((s, i) => ({ from: s.from, to: s.to, status: isFiled(i) ? 'ready' : 'unresolved' })), scan.pages);
   sums(() => false);
 
-  const record = recorder(ctx, runId);
+  if (typeof ctx.onRun === 'function') ctx.onRun(runId);
+  const record = recorder(ctx, runId, !!cut);
   const answers = [];
   const tried = new Set();   // the sections whose upload was started, by index
+  const copies = () => answers.map((a) => ({ ...a }));
   let stopped = '';
   let n = 0;
 
-  /* Where section i goes and what it is called, read NOW: { name, folderId }, or { why } (and the name). */
-  function destination(i) {
+  /* Where section i goes and what it is called, read NOW: { name, folderId }, or { why } (and the name). `opened`: its
+     own entry is in `open` already. */
+  function destination(i, opened = false) {
+    const taken = onRecord(ctx.store.read(), scan.sha256, sections[i], { runId, opened, again: sections[i] === once });
+    if (taken) return { why: taken };
     const { studentId, assignmentId } = sections[i].code;
     const student = snapshotNow(ctx).students.find((x) => isObject(x) && x.id === studentId);
     if (!student) return { why: 'unknown_student' };
@@ -307,16 +356,15 @@ export async function fileSections(sections, ctx) {
     if (typeof ctx.onPause !== 'function') return false;
     const { from, to } = sections[i];
     const left = leftFrom(why === 'network' ? i + 1 : i);
-    return (await ctx.onPause({ why, runId, from, to, left, answers: answers.map((a) => ({ ...a })) })) === true;
+    return (await ctx.onPause({ why, runId, from, to, left, answers: copies() })) === true;
   }
   const refusedAt = (s, to) => refusal(s, to.why, to.name ? { name: to.name } : {});
 
   /* 1. The run, before anything else. */
-  let block = null;
-  try { block = ctx.canRecord() ? ctx.store.read() : null; } catch { /* no year open: save() below answers */ }
   if (blockProblem(block)) stopped = 'record_unreadable';
   else {
-    stopped = (await record.save((b) => startRun(b, { id: runId, at: ctx.now(), scan, pagesScanned: scan.pages }))).stop;
+    stopped = (await record.save((b) => (cut ? resumeRun(b, runId, ctx.now())
+      : startRun(b, { id: runId, at: ctx.now(), scan, pagesScanned: scan.pages })))).stop;
   }
 
   /* 2 and 3. Each section, in page order. */
@@ -351,7 +399,7 @@ export async function fileSections(sections, ctx) {
       const at = to;
       stopped = (await record.save((b) => openUpload(b, runId, { studentId, assignmentId, pages, ...at, at: ctx.now() }))).stop;
       if (stopped) break;
-      to = destination(i);
+      to = destination(i, true);
       if (to.why || (to.folderId === at.folderId && to.name === at.name)) break;
     }
     if (stopped) { answers.push(refusal(s, 'not_attempted')); continue; }
@@ -364,7 +412,7 @@ export async function fileSections(sections, ctx) {
 
     n++;
     tried.add(i);
-    if (typeof ctx.onProgress === 'function') ctx.onProgress({ n, of, from: s.from, to: s.to });
+    if (typeof ctx.onProgress === 'function') ctx.onProgress({ n, of, before, from: s.from, to: s.to, answers: copies() });
     let up;
     try {
       up = await ctx.google.uploadPdf({
@@ -376,7 +424,7 @@ export async function fileSections(sections, ctx) {
     bytes = null;
     if (up && up.ok && typeof up.fileId === 'string' && up.fileId) {
       const fileId = up.fileId;
-      const kept = await record.save((b) => recordFiling(b, runId, { id: ctx.newId(FILING_ID_PREFIX), studentId, assignmentId, folderId, fileId, name, pages }));
+      const kept = await record.save((b) => recordFiling(b, runId, { id: ctx.newId(FILING_ID_PREFIX), studentId, assignmentId, folderId, fileId, name, pages, ...(cut ? { at: ctx.now() } : {}) }));
       answers.push({ status: 'filed', ...base(s), folderId, fileId, name, recorded: kept.landed, held: kept.held });
       stopped = kept.stop;
       continue;
@@ -409,12 +457,15 @@ export async function fileSections(sections, ctx) {
   let recorded = false;
   if (stopped !== 'record_unreadable') {
     sums(isHeld);
-    const end = await record.save((b) => finishRun(b, runId, {
-      unresolved: answers.filter((a, i) => !tried.has(i)).map((a) => ({
-        pages: a.pages, reason: reasonOf(a), ...(a.studentId ? { studentId: a.studentId, assignmentId: a.assignmentId } : {}),
-      })),
-      keepOpen: answers.filter((a) => a.unsure || (a.status === 'filed' && !a.held)).map((a) => a.pages),
-    }));
+    const end = await record.save((b) => {
+      finishRun(b, runId, {
+        unresolved: answers.filter((a, i) => !tried.has(i)).map((a) => ({
+          pages: a.pages, reason: reasonOf(a), ...(a.studentId ? { studentId: a.studentId, assignmentId: a.assignmentId } : {}),
+        })),
+        keepOpen: doubtful.concat(answers.filter((a) => a.unsure || (a.status === 'filed' && !a.held)).map((a) => a.pages)),
+      });
+      if (cut) endTakenOver(b, runId);
+    });
     recorded = end.landed;
     if (!recorded) stopped = stopped || end.stop;
   }
@@ -427,7 +478,7 @@ export async function fileSections(sections, ctx) {
   const filed = answers.filter((a) => a.status === 'filed').length;
   const all = sums((i) => answers[i].status === 'filed');
   return {
-    runId, sections: answers, filed, refused: answers.length - filed, stopped, recorded,
+    runId, resumed: !!cut, sections: answers, filed, refused: answers.length - filed, stopped, recorded,
     totals: { scanned: all.scanned, filed: all.ready, unfiled: all.unresolved },
   };
 }

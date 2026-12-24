@@ -213,9 +213,9 @@ the core. It is shared, but it is not core, because it holds a token and talks t
   *As built (WO-5.6):* the file job is handed two more things, both optional. `ctx.onPause({ why, runId, from, to,
   left, answers })` is called when the run pauses, on `not_signed_in` or `network`, and answers a promise: `true`
   goes on with the same run, anything else ends it, and without it a pause is a stop. The shell must ask for the
-  sign-in inside the teacher's tap, before it answers. `ctx.earlierRuns` is the ids of the runs that have already
-  filed from this reading of the scan: a section one of them filed, or may have, is refused as `already_filed` or
-  `may_be_filed`, never sent twice. `upload_refused` may carry `googleReason`, Google's own word (`detail` in the
+  sign-in inside the teacher's tap, before it answers. A section already filed from this scan, or
+  that may have been, is refused as `already_filed` or `may_be_filed`, never sent twice (at first by the run ids in
+  `ctx.earlierRuns`; since WO-5.8 by the record itself, below). `upload_refused` may carry `googleReason`, Google's own word (`detail` in the
   adapter's answer), because a 403 may be a full Drive and not the folder. `core/logic/after-filing.js` lays what
   became of each section over the review's judgement, and says which may be filed again and for which another folder
   may help. `app/google/reach.js` `createReachGoogle({ token, fetch, onTokenRefused })` asks whether Google answers
@@ -236,6 +236,16 @@ the core. It is shared, but it is not core, because it holds a token and talks t
   `store.update(fn)`. `stampOf(ms)` gives § 2f's timestamp for a time Drive gave. The shell keeps the check off while a
   run is going on or paused: that run's `open` entry is live.
 
+  *As built (WO-5.8):* the core finds a scan's earlier runs by `ctx.scan.sha256`, at the start and again before each
+  upload, so `ctx.earlierRuns` is gone and a shell cannot leave one out. Three things are optional. `ctx.resume: true`
+  goes on with this scan's run that was cut short, when there is one, and the answer's `resumed` says it did.
+  `again: true` on **one** section files it a second time, on the teacher's word, alone and in a new run; on two, or with
+  `resume`, it throws. `ctx.onRun(runId)` tells the shell the run's id once it is on record. `onProgress` gives
+  `{ n, of, before, from, to, answers }`: the upload about to start, of how many, how many this run had filed before it was
+  resumed, and what became of the others so far. For the review, `core/logic/scan-record.js` gives `placesOf()`,
+  `fitToRecord()` and `outcomesOnRecord()`: the shell takes the SHA-256 **as it reads the scan**, and lays the record
+  over the sections on every paint, so what is filed is locked before anything can be confirmed.
+
 ### 2f · The clock and ids
 
 `now()` returns a local ISO timestamp with its offset (Planbook's `localStamp()` form, never a `Z`).
@@ -251,8 +261,8 @@ core writes itself through `store.update`, so the two shells cannot record a pri
 |---|---|---|
 | **Print** | One PDF (bytes) for the class, a preflight result per student (decoded ✓ / failed, in its rectangle ✓ / not), and the expected page count per student | One **print** record, written only when the teacher confirms printing, not when the PDF is generated. A reprint writes another. |
 | **Split** | Sections: ready or unresolved, each with page range, student, assignment, flags and page count; plus the arithmetic (ready + unresolved = scanned) | Nothing. A split is a proposal (rubricPrint §6). |
-| **Review** | The sections after each move, merge, split or assignment, with the arithmetic recomputed | Nothing |
-| **File** | Per section: filed (file id, name) or refused (why, which student); a run summary | One **run** record at the start, completed at the end, also on a run that files nothing. One **filing** per uploaded file, written as each upload lands, so a dropped connection loses nothing already filed. A pause goes on in the same run; a section filed again after the run ended is a new run (data-model.md § Runs). |
+| **Review** | The sections after each move, merge, split or assignment, with the arithmetic recomputed; what this scan's runs filed, or may have, locked in them | Nothing |
+| **File** | Per section: filed (file id, name) or refused (why, which student); a run summary | One **run** record at the start, completed at the end, also on a run that files nothing. One **filing** per uploaded file, written as each upload lands, so a dropped connection loses nothing already filed. A pause, and a run cut short, go on in the same run; a section filed again after the run ended is a new run (data-model.md § Runs). |
 | **Check against Drive** | What the record and Drive's list disagree about: open uploads settled, files to restore, files gone | Nothing until the teacher confirms; then, in one save, the settled uploads and the restored filings. Gone is never written. |
 | **Make-up list, assignment totals** | Derived on demand from prints and filings | Nothing |
 

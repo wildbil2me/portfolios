@@ -990,14 +990,14 @@ await check('file.js and file-review.js write nothing and send nothing themselve
     assert.ok(!/\.update\s*\(|\bfetch\s*\(|indexedDB|localStorage|sessionStorage|\.(?:src|href)\s*=|innerHTML/.test(src), f + ' writes or sends');
   }
   assert.deepEqual([...code(read('shell/file.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/after-filing.js', '../core/logic/review.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-check.js', './file-review.js', './file-send.js', './libs.js', './live-region.js']);
+    ['../core/logic/after-filing.js', '../core/logic/review.js', '../core/logic/run-record.js', '../core/logic/scan-record.js', '../core/pdf/name-crop.js', '../core/pdf/read-scan.js', './file-check.js', './file-review.js', './file-send.js', './libs.js', './live-region.js']);
   /* The one file that sends: the token (auth.js), the upload (google/upload-pdf.js), the file job and the
      section PDF (the core), the run's id (ids.js, WO-5.3), and since WO-5.4 what the record needs: the runs cut
      short (the core), the scan's SHA-256 (snapshots.js sha256Hex() and nothing else of it), the clock and a
      date's words. WO-5.6: the question Try again asks (reach.js), and Google's Picker for one folder, after a refusal.
      Nothing else from Google: no export, no snapshot kept. */
   assert.deepEqual([...code(read('shell/file-send.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/file-job.js', '../core/logic/run-record.js', '../core/pdf/section-pdf.js', '../google/reach.js', '../google/snapshots.js', '../google/upload-pdf.js',
+    ['../core/logic/file-job.js', '../core/logic/run-record.js', '../core/logic/scan-record.js', '../core/pdf/section-pdf.js', '../google/reach.js', '../google/snapshots.js', '../google/upload-pdf.js',
       './auth.js', './backup-file.js', './file-review.js', './google-config.js', './ids.js', './libs.js', './picker.js', './year-document.js']);
   /* WO-5.7: the other one asks for a list, compares and, confirmed, has the core write. It uploads nothing. */
   const checks = code(read('shell/file-check.js'));
@@ -1012,7 +1012,7 @@ await check('file.js and file-review.js write nothing and send nothing themselve
   /* Its one write is the core's, passed on in recordStore() (WO-5.4). */
   assert.deepEqual(send.match(/[\w.]*\.update\s*\(/g), ['store.core.update(']);
   assert.deepEqual([...code(read('shell/file-review.js')).matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]).sort(),
-    ['../core/logic/after-filing.js', '../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/review.js', '../core/logic/run-record.js', '../core/logic/split.js', '../core/logic/tally.js']);
+    ['../core/logic/after-filing.js', '../core/logic/blank.js', '../core/logic/naming.js', '../core/logic/review.js', '../core/logic/run-record.js', '../core/logic/scan-record.js', '../core/logic/split.js', '../core/logic/tally.js']);
 });
 
 await check('the screen\'s markup, hooks and service worker: every id file.js draws into is there once, the hooks are wired, Confirm is not a writing control', () => {

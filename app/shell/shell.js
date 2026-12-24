@@ -130,6 +130,10 @@
     data-file-resume             on a paused filing: Sign in and go on, or Try again (resumeFiling())
     data-file-stop               on a paused filing: Stop filing (stopFiling()). The first three
                                  straight from the listener: each may ask for a sign-in
+    data-file-twice-open="<page>"  File again… on a filed section, and Cancel under it (toggleTwice(), WO-5.8):
+                                 the panel saying what a second file will be called. Not a write
+    data-file-twice="<page>"     File again as (2) in that panel: that section alone, a second time (fileTwice()),
+                                 straight from the listener. A write, on WRITE_CONTROLS
     data-drive-check             Check against Drive (file.js checkDrive(), WO-5.7), at the foot of the
                                  File screen and in the callout of a run cut short: lists the filed PDFs
                                  and shows what disagrees. Straight from the listener. Not a write
@@ -249,7 +253,7 @@ import {
   paintFile, chooseScanFile, dropScanFiles, setScanDropActive, toggleConfirm, confirmAllReady,
   toggleSplit, splitHere, toggleAssign, typeReviewSearch, pickStudent, excludeSection, notACover,
   keepBothSections, holdBothSections, chooseAssignment, fileConfirmed,
-  fileAgain, pickRefusedFolder, resumeFiling, stopFiling, checkDrive, recordDriveCheck, closeDriveCheck,
+  fileAgain, toggleTwice, fileTwice, pickRefusedFolder, resumeFiling, stopFiling, checkDrive, recordDriveCheck, closeDriveCheck,
 } from './file.js';
 import { signIn, signOut, refreshAuthChrome } from './auth.js';
 import { CLIENT_ID } from './google-config.js';
@@ -595,6 +599,11 @@ document.addEventListener('click', (e) => {
   /* A refusal and a pause (WO-5.6), each from this listener for the same reason. */
   const again = target.closest('[data-file-again]');
   if (again) { fileAgain(store, again.getAttribute('data-file-again')); return; }
+  /* A filed section, a second time (WO-5.8): its panel, then the button in it. */
+  const twice = target.closest('[data-file-twice]');
+  if (twice) { fileTwice(store, twice.getAttribute('data-file-twice')); return; }
+  const twiceOpen = target.closest('[data-file-twice-open]');
+  if (twiceOpen) { toggleTwice(store, twiceOpen.getAttribute('data-file-twice-open')); return; }
   const pickFor = target.closest('[data-file-pick-folder]');
   if (pickFor) { pickRefusedFolder(store, pickFor.getAttribute('data-file-pick-folder')).then(folderPicked); return; }
   if (target.closest('[data-file-resume]')) { resumeFiling(store); return; }

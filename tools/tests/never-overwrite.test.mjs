@@ -97,7 +97,8 @@ const setUp = () => {
   const run = (text) => fileSections([1, 3].map((from) => ({ from, to: from + 1, pages: 2, status: 'ready', confirmed: true, code: { studentId: student.id, assignmentId: 'a_never001' } })), {
     roster: { classes: [], students: [student] }, titleOf: () => 'Sample essay',
     store: { read: () => structuredClone(block), update: (fn) => { fn(block); return Promise.resolve(true); } }, canRecord: () => true,
-    now: () => '2026-12-23T15:30:02-05:00', scan: { name: 'a scan.pdf', bytes: 1, sha256: 'a'.repeat(64), pages: 4 },
+    /* Each run a scan of its own: the same scan again would send nothing (WO-5.8). */
+    now: () => '2026-12-23T15:30:02-05:00', scan: { name: text + '.pdf', bytes: 1, sha256: text.padEnd(64, 'a'), pages: 4 },
     google: { uploadPdf: createUploadPdf({ token: TOKEN, fetch: g.fetch }) }, newId: (p) => p + '_never' + (++n),
     sectionPdf: async (from) => new TextEncoder().encode('%PDF- ' + text + ' ' + from),
   });

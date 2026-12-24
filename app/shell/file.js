@@ -78,14 +78,22 @@
   data-file-send (File N confirmed sections, fileConfirmed() below, straight from the listener: it may
   ask for a sign-in), and WO-5.6's, straight from the listener for the same reason: data-file-again="<first
   page>" or "all" (fileAgain()), data-file-pick-folder="<first page>" (pickRefusedFolder()), data-file-resume
-  (resumeFiling()) and data-file-stop (stopFiling()); and WO-5.7's data-drive-check (checkDrive(), straight from the
+  (resumeFiling()) and data-file-stop (stopFiling()); WO-5.8's data-file-twice-open="<first page>" (toggleTwice()) and
+  data-file-twice (fileTwice(), straight from the listener too); and WO-5.7's data-drive-check (checkDrive(), straight from the
   listener too), data-drive-record (recordDriveCheck()) and data-drive-close (closeDriveCheck()).
 
   WHAT FILING LEFT (WO-5.6). scan.outcomes holds, by first page, what became of each section sent (core/logic/
   after-filing.js), and every paint lays it over the review. A section filed, or that may be, is locked and never
-  sent again from this reading of the scan; one refused is held and can be. While a run is going on or paused the
+  sent again by File N confirmed sections; one refused is held and can be. While a run is going on or paused the
   whole review is locked, so the sections it was handed stay the ones on the screen; ending it unlocks them, and
   File N confirmed sections then files whatever is confirmed and not filed yet.
+
+  THE SAME SCAN CHOSEN AGAIN (WO-5.8). Its SHA-256 is taken as it is read, before the bytes go, and every paint asks the
+  record what this scan's runs did with its pages (file-review.js reviewOf(), core/logic/scan-record.js). So what any
+  run filed is locked whether the run ended or was cut short, whatever the file is called now, and the lock follows the
+  record when a check, a restore or another window changes it. The sections cut to fit the record are kept as
+  scan.split, so one a check then unlocks stays as it was cut. File N confirmed sections goes on with a run cut short
+  (file-send.js); a filed section goes out a second time only from its own row (fileTwice()).
 
   WHICH ASSIGNMENT, IN A MIXED SCAN (WO-4.15). A held section with no code of its own, in a scan whose
   codes name two or more assignments, is filed under the assignment the teacher chooses in its panel
@@ -100,6 +108,8 @@ import { readScan } from '../core/pdf/read-scan.js';
 import { cropNameBlocks } from '../core/pdf/name-crop.js';
 import { splitAt, merge, assign, exclude, keepBoth, holdBoth } from '../core/logic/review.js';
 import { outcomeOf, settleOutcomes } from '../core/logic/after-filing.js';
+import { filingsOfRun } from '../core/logic/run-record.js';
+import { scanRuns, cutShortRun } from '../core/logic/scan-record.js';
 import { announce } from './live-region.js';
 import {
   pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords,
@@ -107,7 +117,7 @@ import {
 } from './file-review.js';
 import {
   runFiling, resumeCheck, pickOne, paintFiling, paintInterrupted, resultWords, startProblemWords, sendWords,
-  hereAllowsFiling, hereIsTest, pausedWords, resumeProblemWords, pickProblemWords,
+  hereAllowsFiling, hereIsTest, pausedWords, resumeProblemWords, pickProblemWords, scanSha256,
 } from './file-send.js';
 import { askDrive, recordCheck, closeCheck, paintCheck, checkBtn } from './file-check.js';
 
@@ -217,12 +227,32 @@ function callout(message) {
 }
 
 /* The review of a read scan, judged against the year as it is now: its rows and its sum (reviewOf()).
-   `outcomes` is what filing left on it: all of it, unless a section is being filed again. */
+   `outcomes` is what filing left on it: all of it, unless a section is being filed again.
+   When the record had a section cut otherwise than it was (WO-5.8), the cut is kept, and what was confirmed or chosen for a
+   section that changed is forgotten, as after any change (changed()). */
 function reviewFor(store, scan, outcomes = scan.outcomes) {
-  return reviewOf(scan.pages, store.getDoc(), scan.split, scan.runs, busyFiling(scan) ? scan.filing.runId : '', outcomes);
+  const review = reviewOf(scan.pages, store.getDoc(), scan.split, runsNow(store, scan), busyFiling(scan) ? scan.filing.runId : '', outcomes, scan.sha256);
+  if (scan.split !== review.split) {
+    const was = new Map((scan.split || []).map((s) => [s.from, s]));
+    for (const s of review.split) if (was.get(s.from) === s) was.delete(s.from);
+    for (const k of was.keys()) forgetSection(scan, k);
+    scan.split = review.split;
+  }
+  return review;
+}
+/* What was said of section `k` before it changed. A refusal was of the section as it was; what is filed, or may be, stays
+   so whatever its copies do. */
+function forgetSection(scan, k) {
+  scan.confirmed.delete(k);
+  scan.chosen.delete(k);
+  if (scan.outcomes.has(k) && scan.outcomes.get(k).kind === 'refused') scan.outcomes.delete(k);
 }
 const rowsOf = (store, scan) => reviewFor(store, scan).rows;
 const blockNow = (store) => { const doc = store.getDoc(); return (doc && doc.portfolios) || null; };
+/* The ids of this scan's runs: this page's, and every one on record with its SHA-256. */
+const runsNow = (store, scan) => new Set([...scan.runs, ...scanRuns(blockNow(store), scan.sha256)]);
+/* The run of this scan that File N confirmed sections would go on with, or null. */
+const cutShortNow = (store, scan) => cutShortRun(blockNow(store), scan.sha256, scan.pages.length);
 
 /*
   The screen, for the open year. Called on every paint of shell.js. `classId` is not needed to draw: the
@@ -236,9 +266,10 @@ export function paintFile(store) {
   if (input) input.disabled = reading || busyFiling(scan);
   paintCheck(CHECK_IDS, store, { allowed: filingHere(), editing: editingHere(store), busy: busyFiling(scan) });
   /* A section held as "may be filed" follows the record once a check has settled it (WO-5.7). */
-  if (scan && scan.outcomes) scan.outcomes = settleOutcomes(scan.outcomes, blockNow(store), scan.runs);
+  if (scan && scan.outcomes) scan.outcomes = settleOutcomes(scan.outcomes, blockNow(store), runsNow(store, scan));
   paintInterrupted(INTERRUPTED_ID, store, (scan && scan.runs) || undefined,
-    () => checkBtn('Check against Drive', 'data-drive-check', !($(CHECK_IDS.button) || {}).disabled));
+    () => checkBtn('Check against Drive', 'data-drive-check', !($(CHECK_IDS.button) || {}).disabled),
+    scan && scan.status === 'done' ? { name: scan.name, sha256: scan.sha256, pages: scan.pages.length } : null);
   const body = $(IDS.body);
   if (body) body.setAttribute('aria-busy', reading ? 'true' : 'false');
   const box = $(IDS.review);
@@ -263,7 +294,7 @@ export function paintFile(store) {
   const ready = new Set(rows.filter((r) => r.ready && !r.filed).map((r) => r.key));
   for (const key of [...scan.confirmed]) if (!ready.has(key)) scan.confirmed.delete(key);
   paintReview(IDS, rows, reviewCounts(rows, review.sum), scan.confirmed, scan.thumbs, uiFor(store, scan, review));
-  paintSend(store, scan);
+  paintSend(store, scan, rows);
   return rows;
 }
 
@@ -272,11 +303,14 @@ export function paintFile(store) {
   while a ready section is unconfirmed; File N confirmed sections once every ready one is confirmed and
   it can be tapped; neither when neither can be.
 */
-function paintSend(store, scan) {
+function paintSend(store, scan, rows = rowsOf(store, scan)) {
   const f = scan.filing || null;
-  const state = f && { ...f, filedAny: [...scan.outcomes.values()].some((o) => o.kind === 'filed'), again: f.status === 'filing' ? 0 : againKeys(store, scan).length,
+  const state = f && { ...f, again: f.status === 'filing' ? 0 : rows.filter((r) => r.fileAgain).length,
     paused: f.paused ? { ...pausedWords(f.paused, f.who), asking: f.paused.asking } : null };
-  const fileFirst = paintFiling(SEND_IDS, scan.confirmed.size, state, filingHere(), editingHere(store), testingHere());
+  const cut = busyFiling(scan) ? null : cutShortNow(store, scan);
+  const held = { filedAny: rows.some((r) => r.filed), ready: rows.filter((r) => r.ready && !r.filed).length,
+    resumes: cut ? filingsOfRun(blockNow(store), cut.id).length : -1 };
+  const fileFirst = paintFiling(SEND_IDS, scan.confirmed.size, state, filingHere(), editingHere(store), testingHere(), held);
   const all = $(IDS.all);
   const send = $(SEND_IDS.button);
   const allOpen = !!(all && !all.disabled);
@@ -306,7 +340,8 @@ function uiFor(store, scan, review) {
   const doc = store.getDoc();
   const open = scan.open;
   const openRow = open ? review.rows.find((r) => r.key === open.key) : null;
-  if (open && (!openRow || (open.mode === 'split' && openRow.pages < 2) || (open.mode === 'assign' && openRow.ready))) {
+  if (open && (!openRow || (open.mode === 'split' && (openRow.pages < 2 || openRow.locked)) || (open.mode === 'assign' && (openRow.ready || openRow.locked))
+    || (open.mode === 'twice' && !openRow.twice))) {
     scan.open = null;
     scan.query = '';
   }
@@ -319,7 +354,16 @@ function uiFor(store, scan, review) {
     panels.set(r.key, c);
   }
   return { open: scan.open, query: scan.query, crops: scan.crops, panels,
-    locked: busyFiling(scan), readOnly: !editingHere(store) || !filingHere(), notice: scan.notice };
+    locked: busyFiling(scan), progress: progressOf(scan), readOnly: !editingHere(store) || !filingHere(), notice: scan.notice };
+}
+
+/* Where a run going on has got (WO-5.8): { now, waiting }, by first page; null when none is. While it is paused nothing is
+   being sent. */
+function progressOf(scan) {
+  if (!busyFiling(scan)) return null;
+  const f = scan.filing;
+  const now = f.paused || !f.progress ? null : f.progress.from;
+  return { now, waiting: new Set(f.sending.filter((k) => k !== now && !f.answered.has(k))) };
 }
 
 /* A held section's choices (assignChoices()), with the assignment chosen for it (WO-4.15), and the ids drawn
@@ -388,7 +432,9 @@ export async function readScanFile(store, classId, file, deps = {}) {
        filing's state, null until File is tapped. */
     file, size: typeof file.size === 'number' ? file.size : null,
     modified: typeof file.lastModified === 'number' ? file.lastModified : null, filing: null,
-    /* WO-5.4: the ids of the runs that filed this scan: a row they filed shows its file's own name (WO-5.5). */
+    /* WO-5.8: the scan's SHA-256, taken as it is read: what finds this scan's runs on record. */
+    sha256: '',
+    /* WO-5.4: the ids of the runs this page filed it in: a row they filed shows its file's own name (WO-5.5). */
     runs: new Set(),
     /* WO-5.6: what became of each section sent, by its first page; and what the last Pick this folder… came to,
        { key, words }, shown on its row. */
@@ -414,6 +460,8 @@ export async function readScanFile(store, classId, file, deps = {}) {
     return fail('unreadable', e && e.message);
   }
   if (!startsPdf(bytes)) return fail('not_pdf');
+  /* Before the reader has the bytes, which may take them over. */
+  scan.sha256 = await scanSha256(bytes);
 
   let libs;
   try {
@@ -463,7 +511,8 @@ export async function readScanFile(store, classId, file, deps = {}) {
   }
   const counts = reviewCounts(review.rows, review.sum);
   announce('Read ' + plural(counts.scanned, 'page', 'pages') + ': ' + sumWords(counts) + '. '
-    + plural(counts.ready, 'section', 'sections') + ' ready, ' + counts.held + ' held. The review is below.');
+    + plural(counts.ready, 'section', 'sections') + ' ready, ' + counts.held + ' held' + (counts.filed ? ', ' + counts.filed + ' filed already and locked' : '') + '. '
+    + (editingHere(store) && cutShortNow(store, scan) ? 'This scan’s filing was cut short: confirm the rest, and File goes on with it. ' : '') + 'The review is below.');
   return scan;
 }
 
@@ -560,13 +609,45 @@ const busyFiling = (scan) => !!(scan && scan.filing && scan.filing.status === 'f
 */
 export function fileConfirmed(store, deps = {}) {
   const scan = canFile(store);
-  return scan ? startFiling(store, scan, reviewFor(store, scan), scan.confirmed, deps) : Promise.resolve(null);
+  /* On with this scan's run that was cut short, when there is one (WO-5.8). */
+  return scan ? startFiling(store, scan, reviewFor(store, scan), scan.confirmed, deps, { resume: true }) : Promise.resolve(null);
 }
 
 /* The scan, when a filing may start here now; else null. */
 function canFile(store) {
   const scan = scanFor(store);
   return scan && scan.status === 'done' && filingHere() && editingHere(store) && !busyFiling(scan) ? scan : null;
+}
+
+/* File again… (`data-file-twice-open`, WO-5.8) on a filed row, and the Cancel under it: the panel that says what a second
+   file will be called, opened or closed. Writes and sends nothing. */
+export function toggleTwice(store, key) {
+  const scan = scanFor(store);
+  const k = Number(key);
+  if (!scan || scan.status !== 'done' || busyFiling(scan)) return false;
+  const row = rowsOf(store, scan).find((r) => r.key === k);
+  if (!row || !row.twice) return false;
+  const on = !(scan.open && scan.open.key === k && scan.open.mode === 'twice');
+  scan.open = on ? { key: k, mode: 'twice' } : null;
+  scan.query = '';
+  paintFile(store);
+  const go = byHook('data-file-twice', k);
+  focusOn(on && go && !go.disabled ? go : byHook('data-file-twice-open', k));
+  announce(on ? row.title + ', ' + rangeWords(row.from, row.to).toLowerCase() + ': filing again makes a second file, ' + row.twice.file + '.' : 'Not filing it again.');
+  return on;
+}
+
+/* File again as (2) (`data-file-twice`, WO-5.8), straight from the listener: that filed section alone, as a second file, in
+   a run of its own. Only from its open panel, which says the name it will get. */
+export function fileTwice(store, key, deps = {}) {
+  const scan = canFile(store);
+  const k = Number(key);
+  if (!scan || !scan.open || scan.open.mode !== 'twice' || scan.open.key !== k) return Promise.resolve(null);
+  const review = reviewFor(store, scan);
+  const row = review.rows.find((r) => r.key === k);
+  if (!row || !row.twice) return Promise.resolve(null);
+  if (scan.outcomes.has(k) && scan.outcomes.get(k).kind === 'refused') scan.outcomes.delete(k);
+  return startFiling(store, scan, review, new Set([k]), deps, { fromRow: true, twice: row });
 }
 
 /* The refused sections with nothing else holding them, by first page. */
@@ -582,7 +663,7 @@ export function fileAgain(store, which, deps = {}) {
   if (!scan) return Promise.resolve(null);
   const keys = new Set(which === 'all' ? againKeys(store, scan) : [Number(which)]);
   const rest = new Map([...scan.outcomes].filter(([k, o]) => !(keys.has(k) && o.kind === 'refused')));
-  return startFiling(store, scan, reviewFor(store, scan, rest), keys, deps, true);
+  return startFiling(store, scan, reviewFor(store, scan, rest), keys, deps, { fromRow: true });
 }
 
 /*
@@ -665,10 +746,14 @@ function focusSend(scroll = false) {
 }
 
 /* One run: `review`'s ready sections whose first page is in `keys`. `fromRow` when the button was on a row, which may
-   be a screen away from the block that says how the run is going. */
-function startFiling(store, scan, review, keys, deps, fromRow = false) {
+   be a screen away from the block that says how the run is going. `twice` the filed row to file a second time, alone;
+   `resume` when a run cut short is to be gone on with (WO-5.8). */
+function startFiling(store, scan, review, keys, deps, { fromRow = false, twice = null, resume = false } = {}) {
   if (review.problem) return Promise.resolve(null);
-  const sections = review.sections.map((s) => ({ ...s, confirmed: s.status === 'ready' && !s.outcome && keys.has(s.from) }));
+  const sections = review.sections.map((s) => {
+    const again = !!twice && s.from === twice.key;
+    return { ...s, confirmed: s.status === 'ready' && keys.has(s.from) && (twice ? again : !s.outcome), ...(again ? { again } : {}) };
+  });
   const n = sections.filter((s) => s.confirmed).length;
   if (!n) return Promise.resolve(null);
   const titles = new Map(review.rows.map((r) => [r.key, r.title]));
@@ -677,33 +762,41 @@ function startFiling(store, scan, review, keys, deps, fromRow = false) {
   const person = (from) => people.get(from) || '';
   const keep = (answers) => {
     for (const a of answers) { const o = outcomeOf(a); if (o) scan.outcomes.set(a.from, o); }
+    if (busyFiling(scan)) scan.filing.answered = new Set(answers.map((a) => a.from));
   };
+  /* What is in doubt before the run starts: its own entries in `open` are not read as doubts while it goes on. */
+  for (const s of review.sections) {
+    if (s.outcome && (s.outcome.kind === 'may_be_filed' || s.outcome.doubt)) scan.outcomes.set(s.from, { ...s.outcome, kind: 'may_be_filed' });
+  }
   /* The names the rows show at the tap: a file numbered otherwise is said in the result (WO-5.5). */
-  const names = new Map(review.rows.map((r) => [r.key, r.file || '']));
+  const names = new Map(review.rows.map((r) => [r.key, (r === twice ? twice.twice.file : r.file) || '']));
   const key = yearKeyOf(store);
   const here = () => yearKeyOf(store) === key && scanFor(store) === scan;
 
   scan.open = null;
   scan.query = '';
   scan.notice = null;
-  scan.filing = { status: 'filing', progress: null, paused: null, who };
+  scan.filing = { status: 'filing', progress: null, paused: null, who, sending: sections.filter((s) => s.confirmed).map((s) => s.from), answered: new Set() };
+  const filedOf = (answers) => answers.filter((a) => a.status === 'filed').length;
   const run = runFiling(store, scan, sections, deps, (p) => {
-    scan.filing.progress = { ...p, who: who(p.from) };
-    if (here()) paintSend(store, scan);
+    keep(p.answers);
+    scan.filing.progress = { n: p.n, of: p.of, before: p.before, from: p.from, to: p.to, filed: filedOf(p.answers), who: who(p.from) };
+    if (here()) paintFile(store);
   }, (runId) => {
     scan.filing.runId = runId;
     scan.runs.add(runId);
   }, (p) => new Promise((go) => {
     keep(p.answers);
-    const filed = p.answers.filter((a) => a.status === 'filed').length;
-    scan.filing.paused = { ...p, unsent: p.why === 'network', filed, of: n, asking: false, problem: '', go };
+    /* A resumed run's earlier files count too: "12 of 30 filed". */
+    const { before } = scan.filing.progress;
+    scan.filing.paused = { ...p, unsent: p.why === 'network', filed: before + filedOf(p.answers), of: before + n, asking: false, problem: '', go };
     if (here()) paintFile(store);
     const words = pausedWords(scan.filing.paused, who);
     announce(words.head + ' ' + words.lines.join(' '));
-  }));
+  }), resume);
   paintFile(store);
   focusSend(fromRow);
-  announce(sendWords(n).replace(/^File/, 'Filing') + '.');
+  announce(twice ? 'Filing again, as ' + twice.twice.file + '.' : sendWords(n).replace(/^File/, 'Filing') + '.');
 
   return run.then((res) => {
     if (res.ok) keep(res.out.sections);
@@ -716,7 +809,7 @@ function startFiling(store, scan, review, keys, deps, fromRow = false) {
     return scan.filing;
   }, () => {
     /* A bug, not a Google answer (every answer is a value): said, never left spinning. */
-    scan.filing = { status: 'failed', problem: 'Filing stopped on an error Portfolios did not expect. Some sections may be in their folders: look before filing again, and report it.' };
+    scan.filing = { status: 'failed', problem: 'Filing stopped on an error Portfolios did not expect. Some sections may be in their folders: Check against Drive before filing again, and report it.' };
     if (here()) paintFile(store);
     announce(scan.filing.problem);
     return scan.filing;
@@ -749,7 +842,7 @@ export function recordDriveCheck(store, deps = {}) {
   focusCheck();
   return saved.then((out) => {
     const scan = scanFor(store);
-    if (out && out.runs && scan && scan.filing && !busyFiling(scan) && out.runs.some((id) => scan.runs.has(id))) {
+    if (out && out.runs && scan && scan.filing && !busyFiling(scan) && out.runs.some((id) => runsNow(store, scan).has(id))) {
       scan.filing = null;
       paintFile(store);
     }
@@ -814,12 +907,7 @@ function changed(store, scan, next, touched, words) {
   scan.split = next;
   scan.open = null;
   scan.query = '';
-  for (const k of touched) {
-    scan.confirmed.delete(k);
-    scan.chosen.delete(k);
-    /* A refusal was of the section as it was. What is filed, or may be, stays so whatever its copies do. */
-    if (scan.outcomes.has(k) && scan.outcomes.get(k).kind === 'refused') scan.outcomes.delete(k);
-  }
+  for (const k of touched) forgetSection(scan, k);
   paintFile(store);
   const review = reviewFor(store, scan);
   if (review.problem) { announce(sumProblemWords(review.problem)); return review; }

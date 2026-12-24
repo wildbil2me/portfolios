@@ -23,7 +23,7 @@
   student's Change folder… and Remove folder…, (WO-3.8) the Print screen's Rename of an assignment,
   (WO-3.12) its I printed it and that step's Try again, (WO-5.4) the review's File N confirmed sections, and
   (WO-5.6) a refused row's Pick this folder… and File again, and a paused filing's Sign in and go on, Try again
-  and Stop filing, and (WO-5.7) Record N changes under a check against Drive;
+  and Stop filing, (WO-5.8) a filed row's File again as (2), and (WO-5.7) Record N changes under a check against Drive;
   and the button inside each of their dialogs that makes the write. Disabled, not
   hidden (BTN-03: a control that vanishes is one the teacher hunts for). Only what this file disabled
   is enabled again, by its `data-read-only` mark, so a button a screen disabled for its own reason (an
@@ -46,6 +46,7 @@ export const WRITE_CONTROLS = [
   '[data-folder-change]', '[data-folder-one-remove]', '[data-folder-one-confirm]',
   '[data-print-assignment-rename]', '[data-print-done]', '[data-print-record-retry]',
   '[data-file-send]', '[data-file-again]', '[data-file-pick-folder]', '[data-file-resume]', '[data-file-stop]',
+  '[data-file-twice]',
   '[data-drive-record]',
 ].join(', ');
 

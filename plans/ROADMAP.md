@@ -66,11 +66,11 @@ A work order that contradicts this roadmap is wrong. Keep both ticked together.
 | 2 | Google sign-in & portfolio folders | 🔨 IN PROGRESS | 6/7 `[█████████░] 86%` |
 | 3 | Print cover sheets | ✅ DONE — 2026-12-21 | 10/10 `[██████████] 100%` |
 | 4 | Split & review a scan | ✅ DONE — 2026-12-23 | 10/10 `[██████████] 100%` |
-| 5 | File to Drive | 🔨 IN PROGRESS | 6/9 `[███████░░░] 67%` |
+| 5 | File to Drive | 🔨 IN PROGRESS | 7/9 `[████████░░] 78%` |
 | 6 | Assignments & make-up | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
 | 7 | The Planbook module | 🔒 GATED — Ship 2 delivered and in use | 0/9 `[░░░░░░░░░░] 0%` |
 | 8 | Ready for other teachers | ⬜ NOT STARTED | 0/9 `[░░░░░░░░░░] 0%` |
-| | | **Overall** | **63/94 `[███████░░░] 67%`** |
+| | | **Overall** | **64/94 `[███████░░░] 68%`** |
 
 *This table is maintained by hand (protocol step 3). Recount rather than trust it.*
 
@@ -378,7 +378,7 @@ spent.
 - [x] 🚩 `(2)`, `(3)` for resubmissions, from the filing record. Never overwrite.
 - [x] 🚩 **A refused upload fails loudly for that student**, names them, and offers "pick this folder"; the
       rest of the run continues (DESIGN.md § Direction, the caution).
-- [ ] Progress shown per file; a dropped connection mid-run resumes without re-uploading what landed.
+- [x] Progress shown per file; a dropped connection mid-run resumes without re-uploading what landed.
 - [x] 🚩 **Record each filing**: Drive file id, student, assignment, folder, file name, pages, run, date.
       The file id is the permanent handle: it survives the teacher renaming or moving the file.
       *(Phase 1 review, 2026-12-14: the core cannot yet wait for a write to land — `update()` only starts
