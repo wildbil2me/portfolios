@@ -7,13 +7,17 @@
   (core/logic/file-job.js) the adapter's upload (google/upload-pdf.js). tools/tests/file-review.test.mjs
   holds that file.js reaches Google only through these two.
 
-  ── A TEST, ON LOCALHOST ONLY ──
+  ── WHERE FILING WORKS ── (WO-5.11)
 
-  Every filing is tagged (WO-5.3) and recorded (WO-5.4), and a run cut short can be checked against Drive
-  (WO-5.7, file-check.js); switching filing on is the owner's call (WO-5.11). So it is on only at http://localhost
-  (filingAllowed(), the one place that decides), the screen says it is a test and asks for test folders set
-  for made-up students, and on the live site the button is there, disabled, with the reason (BTN-03: a
-  control that vanishes is one the teacher hunts for).
+  filingAllowed() is the one place that decides, by the page's exact host name:
+    portfolios.hwgteach.com   the live site: filing, with nothing over the button
+    localhost                 filing, under a caution callout (TEST_WORDS) asking for test folders set for
+                              made-up students, since this is where the app is worked on. filingIsTest() picks
+                              the callout and nothing else
+    any other host            a Pages preview, a LAN address: the button is there, disabled, and OFF_WORDS says
+                              where filing works (BTN-03: a control that vanishes is one the teacher hunts for)
+  Every filing is tagged (WO-5.3) and recorded (WO-5.4), a refusal names its student (WO-5.6), and a run cut
+  short can be checked against Drive (WO-5.7, file-check.js), which is what the live site waited for.
 
   ── THE TAP ── (runFiling(), called straight from shell.js's click listener, through file.js)
 
@@ -88,13 +92,21 @@ import { rosterSnapshot, assignmentsOf, rangeWords, refusedWords } from './file-
 
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
-/* Filing is switched on only here (the header). Pure. */
+/*
+  Does filing work on this host (WHERE FILING WORKS, in the header). EXACT STRINGS, NEVER A SUFFIX OR A PATTERN, as
+  auth.js hostAllowsSignIn() has them: a preview address or a lookalike is refused. Pure, so the tests can ask about
+  hosts no test is served from.
+*/
 export function filingAllowed(hostname) {
+  return hostname === 'portfolios.hwgteach.com' || hostname === 'localhost';
+}
+/* Is filing there a try-out, which asks for test folders? It picks the callout and never whether filing works. Pure. */
+export function filingIsTest(hostname) {
   return hostname === 'localhost';
 }
-export function hereAllowsFiling() {
-  return typeof location !== 'undefined' && !!location && filingAllowed(location.hostname);
-}
+const hostHere = () => (typeof location !== 'undefined' && location ? location.hostname : '');
+export const hereAllowsFiling = () => filingAllowed(hostHere());
+export const hereIsTest = () => filingIsTest(hostHere());
 
 /* ── words ─────────────────────────────────────────────────────────────────────────────────── */
 
@@ -103,12 +115,13 @@ export function sendWords(n) {
   return n > 0 ? 'File ' + plural(n, 'confirmed section', 'confirmed sections') : 'File confirmed sections';
 }
 
-/* The test callout's words (localhost), and the line in its place on the live site. */
+/* The test callout's words (localhost), and the line in its place on a host where filing does not work. The live
+   site shows neither. */
 export const TEST_WORDS = 'Test only. Filing uploads each confirmed section to its student’s Drive folder and '
   + 'records it in this school year. If filing is cut short, Check against Drive finds out which files landed. '
   + 'Use test folders set for made-up students, never a real student’s folder.';
-export const OFF_WORDS = 'Filing to Drive is not switched on here yet: it is being tested. Confirming '
-  + 'sections now changes nothing in Drive.';
+export const OFF_WORDS = 'Filing to Drive works only at portfolios.hwgteach.com, and at localhost on the computer '
+  + 'serving Portfolios. This address is neither, so confirming sections here changes nothing in Drive.';
 
 /* What failed before any section was tried, by what failed. */
 export function startProblemWords(reason) {
@@ -425,11 +438,11 @@ export function filingLineWords(state, n, allowed, editing = true) {
   sections are confirmed and not filed yet; `state` is the scan's filing state, or null: { status: 'filing' | 'done' |
   'failed', progress, paused, result: resultWords()'s, problem, filedAny, again }: `paused` is pausedWords()'s words,
   with `asking` while a tap is being answered, and `again` how many refused sections File again would send;
-  `allowed` is filingAllowed() here;
-  `editing` false in a read-only window, which starts no run.
+  `allowed` is filingAllowed() here; `editing` false in a read-only window, which starts no run; `testing` is
+  filingIsTest() here, for the test callout. With filing allowed and no test, that element is hidden, not left empty.
   → whether the button is the panel's primary (BTN-04: file.js gives Confirm all ready the other turn).
 */
-export function paintFiling(ids, n, state, allowed, editing = true) {
+export function paintFiling(ids, n, state, allowed, editing = true, testing = false) {
   const $ = (id) => document.getElementById(id);
   const filing = !!(state && state.status === 'filing');
   const btn = $(ids.button);
@@ -441,9 +454,9 @@ export function paintFiling(ids, n, state, allowed, editing = true) {
   const test = $(ids.test);
   if (test) {
     test.textContent = '';
-    test.className = allowed ? 'pf-callout pf-callout-caution' : 'pf-tab-status';
-    if (allowed) test.append(glyph('⚠'), el('p', '', TEST_WORDS));
-    else test.textContent = OFF_WORDS;
+    test.className = !allowed ? 'pf-tab-status' : testing ? 'pf-callout pf-callout-caution' : 'hidden';
+    if (!allowed) test.textContent = OFF_WORDS;
+    else if (testing) test.append(glyph('⚠'), el('p', '', TEST_WORDS));
   }
   const line = $(ids.line);
   if (line) line.textContent = filingLineWords(state, n, allowed, editing);

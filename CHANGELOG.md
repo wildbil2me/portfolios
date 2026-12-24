@@ -9,6 +9,16 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### Filing is live — 2026-12-23
+
+- WO-5.11: filing to Drive works at portfolios.hwgteach.com. **File N confirmed sections**, **Check against
+  Drive** and the controls after a refusal or a pause are on there, with no test callout. Before this, filing
+  ran at `localhost` only.
+- At `localhost` filing still asks for test folders. At any other address (a preview, a LAN address) it is off,
+  and the screen says where it works.
+- Settings says what Google sign-in is used for now: choosing folders, reading a prompt Doc and filing.
+- Service worker cache v58.
+
 ### File a scan: the record can be checked against Drive — 2026-12-23
 
 - WO-5.7: when a run was cut short, **Check against Drive** on the File screen asks Google for the files this

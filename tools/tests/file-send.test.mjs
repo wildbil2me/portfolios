@@ -14,7 +14,10 @@
      - READ BACK FROM DRIVE (WO-5.3) with google/find-filed.js: each filed PDF shows its five tags.
      - A FOLDER CHANGED AFTER THE REVIEW, before the tap: the file goes to the new folder.
      - THE BUTTON: 'File 28 confirmed sections', the panel's .primary only once every ready section is
-       confirmed (BTN-04); on the live site disabled, saying why, and a tap sends nothing.
+       confirmed (BTN-04).
+     - WHERE FILING WORKS (WO-5.11), by the page's exact host name: the live site files, with no test callout;
+       localhost files, asking for test folders; any other host has the button disabled, says where filing
+       works, and a tap sends nothing.
      - BEFORE ANYTHING IS SENT: a refused sign-in, a scan file that changed, sends nothing.
      - A 401 MID-RUN: auth.js refused() is called (the stand-in), the run stops, the rest not tried, said
        in a danger callout.
@@ -101,6 +104,8 @@ globalThis.document = {
 globalThis.fetch = async () => { throw new Error('a request went to the page\'s fetch'); };
 
 const file = await import('../../app/shell/file.js');
+const { filingAllowed, filingIsTest } = await import('../../app/shell/file-send.js');
+const { hostAllowsSignIn } = await import('../../app/shell/auth.js');
 const { goneFilings, forgetChecks } = await import('../../app/shell/file-check.js');
 
 /* ── the scan, the year, the stand-in Drive ────────────────────────────────────────────────── */
@@ -280,20 +285,79 @@ await check('THE BUTTON: its count, and the panel\'s .primary only once every re
   assert.ok(els.fileSendTest.textContent.includes('Test only.'), 'the screen says it is a test');
 });
 
-await check('ON THE LIVE SITE: the button is there, disabled, the line says why, and a tap sends nothing', async () => {
-  file.setFilingAllowedForTests(false);
+/* The page's own host name, with nothing standing in for filingAllowed(). */
+async function onHost(hostname, fn) {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  file.setFilingAllowedForTests(null);
+  globalThis.location = { hostname };
+  try { await fn(); } finally {
+    if (had) Object.defineProperty(globalThis, 'location', had); else delete globalThis.location;
+    file.setFilingAllowedForTests(true);
+  }
+}
+
+const LIVE = 'portfolios.hwgteach.com';
+const REFUSED_HOSTS = ['abc123.portfolios.pages.dev', 'portfolios.pages.dev', 'portfolios.hwgteach.com.example.com',
+  'www.portfolios.hwgteach.com', 'hwgteach.com', 'planbook.hwgteach.com', 'xportfolios.hwgteach.com', 'portfolios.hwgteach.com.',
+  'PORTFOLIOS.HWGTEACH.COM', 'portfolios.hwgteach.com:443', ' portfolios.hwgteach.com', 'localhost.example.com', 'app.localhost',
+  'localhost:5178', '192.168.1.20', '127.0.0.1', '[::1]', '', undefined, null, true, [LIVE]];
+
+await check('WHERE FILING WORKS: the live host and localhost exactly; a preview, a subdomain, a lookalike, a LAN address, an empty name and none are refused', () => {
+  assert.equal(filingAllowed(LIVE), true);
+  assert.equal(filingAllowed('localhost'), true);
+  for (const h of REFUSED_HOSTS) assert.equal(filingAllowed(h), false, 'refused: ' + String(h));
+  assert.equal(filingAllowed(), false);
+  /* The callout is localhost's alone, and filing never works where sign-in does not. */
+  assert.equal(filingIsTest('localhost'), true);
+  for (const h of [LIVE, ...REFUSED_HOSTS]) assert.equal(filingIsTest(h), false);
+  for (const h of [LIVE, 'localhost', ...REFUSED_HOSTS]) if (filingAllowed(h)) assert.equal(hostAllowsSignIn(h), true);
+});
+
+await check('ON THE LIVE SITE: a confirmed section files, with no test callout and nothing left in its place; a read-only window files nothing', () => onHost(LIVE, async () => {
+  const { store, holder } = storeOver(reviewBackup());
+  await readAndConfirm(store);
+  assert.equal(els.fileSendBtn.disabled, false);
+  assert.deepEqual([els.fileSendTest.className, els.fileSendTest.textContent, els.fileSendTest.children.length], ['hidden', '', 0]);
+  assert.ok(els.fileSendStatus.textContent.startsWith('Each confirmed section becomes its own PDF'));
+  assert.equal(els.driveCheckBtn.disabled, false, 'Check against Drive works here too');
+
+  const g = driveFor(reviewBackup());
+  const deps = { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN };
+  const reader = { ...store, editState: () => ({ editing: false }) };
+  assert.equal(await file.fileConfirmed(reader, deps), null);
+  assert.equal(await file.checkDrive(reader, deps), null);
+  assert.equal(g.log.length, 0, 'read-only: nothing asked of Google');
+
+  const done = await file.fileConfirmed(store, deps);
+  assert.equal(done.status, 'done');
+  assert.equal(filedIn(g).length, 28);
+  assert.equal(holder.doc.portfolios.filings.length, 28);
+  assert.equal(els.fileSendResult.className, 'pf-callout pf-callout-positive');
+  assert.equal(els.fileSendTest.className, 'hidden');
+}));
+
+await check('ON LOCALHOST: filing works, under the callout asking for test folders', () => onHost('localhost', async () => {
+  const { store } = storeOver(reviewBackup());
+  await readAndConfirm(store);
+  assert.equal(els.fileSendBtn.disabled, false);
+  assert.equal(els.fileSendTest.className, 'pf-callout pf-callout-caution');
+  assert.ok(els.fileSendTest.textContent.includes('Use test folders set for made-up students'));
+}));
+
+await check('ON ANY OTHER HOST: the button is there, disabled, the line says where filing works, and a tap sends nothing', () => onHost('abc123.portfolios.pages.dev', async () => {
   const { store } = storeOver(reviewBackup());
   await readAndConfirm(store);
   assert.equal(els.fileSendBtn.disabled, true);
   assert.ok(!els.fileSendBtn.classes.has('primary'));
   assert.ok(els.reviewConfirmAll.disabled && !els.reviewConfirmAll.classes.has('primary'), 'no primary when neither can be tapped');
   assert.equal(els.fileSendTest.className, 'pf-tab-status');
-  assert.ok(/not switched on here yet/.test(els.fileSendTest.textContent));
+  assert.ok(els.fileSendTest.textContent.includes('works only at portfolios.hwgteach.com, and at localhost'));
+  assert.ok(els.driveCheckBtn.disabled && /where filing does: at portfolios\.hwgteach\.com/.test(els.driveCheckStatus.textContent));
   const g = driveFor(reviewBackup());
   assert.equal(await file.fileConfirmed(store, { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN }), null);
+  assert.equal(await file.checkDrive(store, { ensure: ok, fetch: g.fetch, token: TOKEN }), null);
   assert.equal(g.log.length, 0);
-  file.setFilingAllowedForTests(true);
-});
+}));
 
 await check('BEFORE ANYTHING IS SENT: a refused sign-in, and a scan file that changed since it was read, send nothing and say so', async () => {
   const { store } = storeOver(reviewBackup());

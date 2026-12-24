@@ -121,8 +121,8 @@
     data-file-send               the review's File N confirmed sections (file.js fileConfirmed(),
                                  WO-5.2), straight from the listener (it may ask for a sign-in):
                                  uploads each confirmed section to its student's folder and
-                                 records the run and each filing (WO-5.4), on localhost only. A
-                                 write, so on WRITE_CONTROLS, as are WO-5.6's four:
+                                 records the run and each filing (WO-5.4), where filing works
+                                 (file-send.js filingAllowed()). A write, so on WRITE_CONTROLS, as are WO-5.6's four:
     data-file-again="<page>"     File again, on a refused section: that one alone, in a run of its own
                                  (fileAgain()); "all" under the result, for every refused one
     data-file-pick-folder="<page>"  Pick this folder… beside it: the Picker for one folder

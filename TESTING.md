@@ -4685,3 +4685,78 @@ and "ONLY SOME FILINGS RESTORED": the next is `(4)`, in the row and in the file'
   leaves Google's list within minutes.*
 - *Step 9: Alder's PDF, put back from the trash, was offered at 7:36 and recorded; the check after it did not offer it again. A
   filing whose run is not on record is offered only when Google gives its creation date, so that date came through.*
+
+### WO-5.11 — Filing switched on for the live site
+
+**One sitting for you, after the push (🙋, about 15 minutes): "At the desk", below.** It is the first filing from
+the live site to real Drive, which nothing run here can show.
+
+*"In Chrome" below means: 2026-12-23, headless Chrome 159 driven by Playwright, the v58 files from `node tools/serve.mjs`,
+opened **under each host's own name** (a Chrome resolver rule sent the name to this computer, so `location.hostname` was
+the real one and nothing stood in for `filingAllowed()`). Google was stood in: every request off this computer was answered
+by the script, and its names could not be looked up, so nothing reached Google or the live site. The fictional review-30 year,
+`data/review-30-scan.pdf` really read. Node: `tools/tests/file-send.test.mjs`.*
+
+- [x] `filingAllowed()` is true for `portfolios.hwgteach.com` and `localhost` only: a preview host, a lookalike
+      (`portfolios.hwgteach.com.example.com`), an empty name and none at all are refused (a test).
+      *Node: "WHERE FILING WORKS": the two hosts, then 22 refused, among them `abc123.portfolios.pages.dev`, subdomains, the
+      lookalike, capitals, a trailing dot, a LAN address, `127.0.0.1`, an empty name, `undefined` and `null`. In Chrome:
+      `preview.portfolios.hwgteach.com` and the lookalike both had the button and Check against Drive disabled, said where
+      filing works, and a tap sent nothing. (A `.pages.dev` name was not opened: Chrome takes `.dev` only over HTTPS.)*
+- [x] Only confirmed sections can be sent, as before: the existing tests for it pass unchanged.
+      *`file-job.test.mjs` is untouched. In `file-send.test.mjs`, "EACH CONFIRMED SECTION LANDS…" and every other check but
+      "ON THE LIVE SITE" is untouched, and all pass. In Chrome, on the live name: one section confirmed, one PDF uploaded,
+      "2 pages filed + 58 not filed = 60 scanned".*
+- [x] No text on the live site calls filing a test or not switched on (a search of `app/`), and localhost still
+      asks for test folders.
+      *The search ("switched on", "being tested", "test only", "as a test", "filing for real", "localhost only", "later,
+      Portfolios") leaves `TEST_WORDS`, drawn on localhost only, and comments that are true. In Chrome on the live name, the
+      whole page's text, hidden dialogs included, had none of them. `fileSendTest` was `display: none`, 0 px high and absent from
+      the accessibility tree, the button 10 px under its label, at 1280, 1024 and 390 px, with no sideways scroll. On
+      localhost the "Test only" callout was there, asking for test folders.*
+- [ ] 🙋 On the live site after the push, with the test roster and test folders: a confirmed section files, opens
+      from its test folder, and shows as filed.
+      *Yours: the steps are below. In Chrome on the live name with Google stood in, the section filed into its student's folder id,
+      its row said Filed, and Check against Drive agreed with the record.*
+- [x] `node tools/test.mjs` passes.
+      *2026-12-23: "all passed", exit 0. Conformance: 0 violations, 1 warning, in mockups/interface.html, which this work
+      order did not touch.*
+
+**What else came on with it.** Check against Drive, File again, Pick this folder…, Sign in and go on, Try again and Stop filing
+all ask the same `filingAllowed()`. In Chrome on the live name, a second window of the same year was read-only: File and
+Check were disabled, each saying why, and taps on them asked nothing of Google.
+
+**The policy (`app/_headers`) needed no change.** Uploads, the list and the question Try again asks go to
+`www.googleapis.com`, sign-in to `accounts.google.com`, and the Picker to `apis.google.com` and `docs.google.com`: all are
+in it already. In Chrome, under the policy, sign-in's script, an upload and the list went through with nothing in the console.
+The live site was serving the same policy on 2026-12-23 (`curl`).
+
+**At the desk (🙋), on the laptop in Chrome, after the push, about 15 minutes. Test folders and made-up students only.**
+The test is done in a new Chrome profile, whose storage is its own. *Do not restore the fictional year in your usual
+window: the app has no way to remove a year, and a restore replaces any 2024-2025 year there.*
+
+1. **Back up the live record first.** In your usual Chrome open https://portfolios.hwgteach.com/ → Settings → *Download
+   backup*. Do this for each school year you keep there. If there is none, go on.
+2. **Be sure the new version is running.** Reload that page twice. Press F12 → *Application* → *Cache storage*: it must
+   list `portfolios-shell-v58` and no older one. If it still says v57, wait a few minutes and reload again. Close the page.
+3. In Google Drive make one empty test folder, *Test portfolio live*, shared with nobody.
+4. In `c:\dev\portfolios` run `node tools/make-review-scan.mjs`, which makes `data/review-30-scan.pdf`.
+5. Click your picture at the top right of Chrome → *Add Chrome profile* → continue without an account. In the new window open
+   https://portfolios.hwgteach.com/, and check for v58 as in step 2.
+6. Settings → restore `data/samples/portfolios-2024-2025-review-30-backup.json`, then **Sign in with Google**, with the account
+   that has the test folder. On the Roster screen of *Sample Review Block* set **Alder, Bram** to *Test portfolio live*.
+7. **File a scan**: choose `data/review-30-scan.pdf`. Confirm **only Alder, Bram**. Pass: there is no "Test only" callout, and
+   the button says **File 1 confirmed section**.
+8. Tap it. Pass: "Filed 1 of 1 confirmed section.", and his row says **Filed**.
+9. In Drive open *Test portfolio live*, and open the PDF in it. Pass: it is Alder, Bram's cover sheet and page 2, and the file has
+   the name his row shows.
+10. Tap **Check against Drive**. Pass: his file is not among those missing. Files from earlier tests may be listed: do not record
+    them.
+11. **Write down**, below: the date, the version in step 2, whether steps 7 to 10 passed, and any red line in the Console
+    (F12) in Google's or the app's words.
+12. **Put things back.** Delete the test folder, and empty it from Drive's trash. Delete the new Chrome profile (your picture →
+    *Manage Chrome profiles* → the three dots → *Delete*), which takes the fictional year with it. Delete
+    `data/review-30-scan.pdf`. Your usual window was not changed, so there is nothing to restore; step 1's backup is only a
+    safeguard.
+
+*What happened (date, version, result):*

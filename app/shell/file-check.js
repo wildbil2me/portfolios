@@ -66,7 +66,7 @@ export function checkProblemWords(reason, status) {
 
 /* The line under the button. */
 export function checkLineWords({ allowed, editing, busy, asking }) {
-  if (!allowed) return 'This works where filing does, and filing is not switched on here yet.';
+  if (!allowed) return 'This works where filing does: at portfolios.hwgteach.com, and at localhost on the computer serving Portfolios.';
   if (asking) return 'Asking Google for the PDFs Portfolios has filed…';
   if (!editing) return 'Portfolios is open in another window, so this one cannot check.';
   if (busy) return 'Wait until filing ends: a file on its way cannot be checked yet.';

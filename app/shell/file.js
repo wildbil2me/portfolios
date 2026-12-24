@@ -2,7 +2,7 @@
   The File screen (WO-4.7): drop a scanned PDF, or choose it; every page is read, with the page being read
   said as it goes; then the review (file-review.js), where every section shows whose it is, what it will be
   called and what the app was unsure of, and each ready one is confirmed; then File N confirmed sections
-  (WO-5.2, file-send.js), on localhost only and said to be a test. Each filing is recorded as it lands
+  (WO-5.2, file-send.js, which says on which hosts it works). Each filing is recorded as it lands
   (WO-5.4), and a run cut short is shown here on the next load, scan or no scan. At the foot of the screen, Check
   against Drive (WO-5.7, file-check.js) compares the record with the files themselves.
 
@@ -106,8 +106,8 @@ import {
   assignChoices, paintChoices,
 } from './file-review.js';
 import {
-  runFiling, resumeCheck, pickOne, paintFiling, paintInterrupted, resultWords, startProblemWords, sendWords, hereAllowsFiling,
-  pausedWords, resumeProblemWords, pickProblemWords,
+  runFiling, resumeCheck, pickOne, paintFiling, paintInterrupted, resultWords, startProblemWords, sendWords,
+  hereAllowsFiling, hereIsTest, pausedWords, resumeProblemWords, pickProblemWords,
 } from './file-send.js';
 import { askDrive, recordCheck, closeCheck, paintCheck, checkBtn } from './file-check.js';
 
@@ -276,7 +276,7 @@ function paintSend(store, scan) {
   const f = scan.filing || null;
   const state = f && { ...f, filedAny: [...scan.outcomes.values()].some((o) => o.kind === 'filed'), again: f.status === 'filing' ? 0 : againKeys(store, scan).length,
     paused: f.paused ? { ...pausedWords(f.paused, f.who), asking: f.paused.asking } : null };
-  const fileFirst = paintFiling(SEND_IDS, scan.confirmed.size, state, filingHere(), editingHere(store));
+  const fileFirst = paintFiling(SEND_IDS, scan.confirmed.size, state, filingHere(), editingHere(store), testingHere());
   const all = $(IDS.all);
   const send = $(SEND_IDS.button);
   const allOpen = !!(all && !all.disabled);
@@ -284,11 +284,14 @@ function paintSend(store, scan) {
   if (send) send.classList.toggle('primary', fileFirst && !allOpen);
 }
 
-/* Filing is switched on here (file-send.js filingAllowed(), localhost only), or a test says so. */
+/* Whether filing works here, and whether it is a try-out that asks for test folders (file-send.js filingAllowed() and
+   filingIsTest(), by the page's host), unless a test says so. */
 let filingOverride = null;
 const editingHere = (store) => (typeof store.editState === 'function' ? store.editState().editing : true);
 const filingHere = () => (filingOverride === null ? hereAllowsFiling() : filingOverride);
-/* For the tests: switch filing on or off as if on localhost or the live site; null to ask the page. */
+const testingHere = () => (filingOverride === null ? hereIsTest() : filingOverride);
+/* For the tests: true as on localhost, false as on a host where filing does not work, null to ask the page's own host,
+   which is how a test is on the live site. */
 export function setFilingAllowedForTests(on) {
   filingOverride = on === null ? null : !!on;
 }
@@ -550,8 +553,8 @@ const busyFiling = (scan) => !!(scan && scan.filing && scan.filing.status === 'f
   runFiling() asks for the token before any await, so a sign-in window may open inside the tap. Hands it
   every section of the review as it is now, judged, in page order, the confirmed ready ones marked
   `confirmed: true`: the core files those, records each as it lands, and refuses the rest by page range
-  (file-job.js). Only on localhost (file-send.js); never in a read-only window (it writes, WO-5.4); never
-  twice at once; and never a section this scan's filing has filed already, or may have (WO-5.6).
+  (file-job.js). Only where filing works (file-send.js filingAllowed()); never in a read-only window (it
+  writes, WO-5.4); never twice at once; and never a section this scan's filing has filed already, or may have (WO-5.6).
   `deps` is for the tests, handed on to runFiling(). → the filing state when it ends, or null when
   nothing was started.
 */

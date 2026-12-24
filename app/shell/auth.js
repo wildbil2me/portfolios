@@ -16,11 +16,10 @@
 
   ── WHAT THIS IS NOT ──
 
-  It moves no data. The Picker (WO-2.3), the tab export and the upload are later work orders. This file
-  signs in, hands a token to the tap that needs one (ensureToken()), signs out (signOut(), which revokes),
-  and ends the session when Google refuses the token (refused(), WO-2.2) — and stops. That is why the
-  Settings copy in index.html says what sign-in is FOR, and that nothing uses it yet beyond choosing
-  folders.
+  It moves no data. The Picker (WO-2.3), the tab export (WO-3.9) and the upload (WO-5.2) have their own
+  files. This file signs in, hands a token to the tap that needs one (ensureToken()), signs out (signOut(),
+  which revokes), and ends the session when Google refuses the token (refused(), WO-2.2) — and stops. The
+  Settings copy in index.html says what sign-in is FOR: choosing folders, reading a prompt Doc and filing.
 
   NOTHING HERE RUNS ON ITS OWN (WO-2.2). No interval, no timer that renews, no listener on focus or
   visibility, no fetch: a token lasts about an hour and there is nothing to renew it with, so a lapse is

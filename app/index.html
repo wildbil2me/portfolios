@@ -329,14 +329,14 @@
           </div>
           <p class="pf-tab-status" id="reviewStatus" tabindex="-1"></p>
           <div class="row-list pick-list review-list" id="reviewList" role="list" aria-labelledby="reviewLabel"></div>
-          <!-- WO-5.2: File N confirmed sections, drawn by shell/file-send.js paintFiling(). On localhost
-               only, under a caution callout saying it is a test (fileSendTest); on the live site the
-               button stays, disabled, and that callout is a line saying why (BTN-03). The line under the
-               button says what a tap does, then how far a run has got; the callout under it what was
-               filed and what was not, each section by name, and the run's page totals (WO-5.4), or, while
-               a run is paused, why, with the buttons that go on or stop it (WO-5.6). The
-               button is the panel's .primary only once every ready section is confirmed (BTN-04: Confirm all
-               ready has it until then). -->
+          <!-- WO-5.2: File N confirmed sections, drawn by shell/file-send.js paintFiling(). fileSendTest is
+               hidden on the live site; on localhost it is a caution callout asking for test folders; on any
+               other host the button is disabled and it is a line saying where filing works (BTN-03, WO-5.11).
+               The line under the button says what a tap does, then how far a run has got; the callout under it
+               what was filed and what was not, each section by name, and the run's page totals (WO-5.4), or,
+               while a run is paused, why, with the buttons that go on or stop it (WO-5.6). The button is the
+               panel's .primary only once every ready section is confirmed (BTN-04: Confirm all ready has it
+               until then). -->
           <div class="file-send">
             <div class="pf-section-label" id="fileSendLabel">File to Drive</div>
             <div class="pf-tab-status" id="fileSendTest"></div>
@@ -358,7 +358,7 @@
           <p class="pf-tab-status" id="driveCheckStatus" tabindex="-1"></p>
           <div class="pf-callout hidden" id="driveCheckResult"></div>
         </div>
-        <p class="pf-note">Nothing on this screen is saved or sent anywhere until you file: the scan is read on this computer, and what you confirm is kept on this page only. Filing records each file it makes in this school year. The scan itself is not kept. Next, not built yet: moving pages between sections in one step, undoing a change, and filing for real: for now filing runs only as a test.</p>
+        <p class="pf-note">Nothing on this screen is saved or sent anywhere until you file: the scan is read on this computer, and what you confirm is kept on this page only. Filing records each file it makes in this school year. The scan itself is not kept. Next, not built yet: moving pages between sections in one step, and undoing a change.</p>
       </div>
     </div>
   </section>
@@ -539,10 +539,10 @@
              first: it changes no record, and signing in again is one tap. -->
         <div class="modal-section-label">Google</div>
         <p>
-          Sign in to Google to choose each student's portfolio folder in your Drive. Later, Portfolios
-          will also use it to read a prompt Doc and to file each student's scanned work into their
-          folder. It asks for one permission: only the Drive files and folders you use with Portfolios,
-          and nothing else in your Drive.
+          Sign in to Google to choose each student's portfolio folder in your Drive, to read a
+          prompt Doc, and to file each student's scanned work into their folder. It asks for one
+          permission: only the Drive files and folders you use with Portfolios, and nothing else in your
+          Drive.
         </p>
         <p>
           The sign-in lasts until you close this page or an hour passes, whichever comes first.

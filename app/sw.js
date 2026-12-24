@@ -116,7 +116,7 @@
    then class, with their counts (shell/file-review.js, shell.css). v51 (WO-4.15): a mixed scan asks
    which assignment a held section with no code is for, assignmentsIn() in core/logic/review.js, and its
    pills (shell/file.js, shell/file-review.js, shell/shell.js, shell.css). v52 (WO-5.2):
-   File N confirmed sections, a test on localhost only: shell/file-send.js, the file job
+   File N confirmed sections, a test on localhost only until v58: shell/file-send.js, the file job
    core/logic/file-job.js, a section's own PDF core/pdf/section-pdf.js and the upload
    google/upload-pdf.js, request.js's multipart() shared with google/snapshots.js, and the filing block
    (index.html, shell/file.js, shell/shell.js, shell.css). The scan and every filed PDF go from the page
@@ -134,8 +134,10 @@
    google/reach.js, the question Try again asks first, and Google's word for a refusal (google/request.js,
    upload-pdf.js). v57 (WO-5.7): the record checked against Drive, core/logic/reconcile-drive.js and
    shell/file-check.js (core/logic/run-record.js, file-job.js, naming.js, after-filing.js, google/find-filed.js,
-   shell/file.js, file-send.js, file-review.js, edit-strip.js, shell.js, index.html, shell.css). */
-const CACHE = 'portfolios-shell-v57';
+   shell/file.js, file-send.js, file-review.js, edit-strip.js, shell.js, index.html, shell.css). v58 (WO-5.11): filing
+   works on the live site, not on localhost only (shell/file-send.js, file.js, file-check.js, shell.js, auth.js,
+   index.html). */
+const CACHE = 'portfolios-shell-v58';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
