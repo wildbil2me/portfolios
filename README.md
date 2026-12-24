@@ -8,7 +8,8 @@ Cover sheets in, student folders out.
    pages into their Google Drive portfolio folder, after a review step.
 
 Rosters and assignments come from Planbook. This is a Planbook sibling for now and is meant to become a
-Planbook module. Status: **design and spikes; not built.**
+Planbook module. Status: **live at portfolios.hwgteach.com; printing and filing
+both work, and the first release is not finished** ([plans/ROADMAP.md](plans/ROADMAP.md)).
 
 - Design: [docs/DESIGN.md](docs/DESIGN.md)
 - Drive folder-access test: [docs/spike-folder-access.md](docs/spike-folder-access.md)

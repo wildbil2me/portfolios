@@ -9,6 +9,12 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### The File screen's note says what Check against Drive does — 2026-12-23
+
+- The note said nothing is saved or sent until you file. Since WO-5.7, Check against Drive asks Google for a list
+  and can add to the record, so the note now says so. `README.md` no longer says the app is not built.
+- Service worker cache v59.
+
 ### Filing is live — 2026-12-23
 
 - WO-5.11: filing to Drive works at portfolios.hwgteach.com. **File N confirmed sections**, **Check against

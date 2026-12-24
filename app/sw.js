@@ -136,8 +136,8 @@
    shell/file-check.js (core/logic/run-record.js, file-job.js, naming.js, after-filing.js, google/find-filed.js,
    shell/file.js, file-send.js, file-review.js, edit-strip.js, shell.js, index.html, shell.css). v58 (WO-5.11): filing
    works on the live site, not on localhost only (shell/file-send.js, file.js, file-check.js, shell.js, auth.js,
-   index.html). */
-const CACHE = 'portfolios-shell-v58';
+   index.html). v59: the File screen's note says what Check against Drive asks and records (index.html). */
+const CACHE = 'portfolios-shell-v59';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record
