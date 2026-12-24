@@ -53,6 +53,7 @@ renders the smallest thing it can, into one reused canvas, and releases each pag
 | 13 | [WO-4.13](#wo-413--move-pages-merge-undo) Move pages, merge, undo | M | | WO-4.8 |
 | 14 | [WO-4.14](#wo-414--keep-both-copies) Keep both copies | S | | WO-4.11 |
 | 15 | [WO-4.15](#wo-415--choose-the-assignment-when-a-scan-holds-more-than-one) Choose the assignment when a scan holds more than one | S | | WO-4.8, WO-4.9 |
+| 16 | [WO-4.16](#wo-416--confirm-all-ready-leaves-the--long-sections-to-you) Confirm all ready leaves the ⚠ Long sections to you | S | 🚩 | WO-4.8, WO-5.8 |
 
 *WO-4.3 and WO-4.5 are pure logic and can be built as soon as WO-3.1 exists, in parallel with Phase 3's
 screens; they are tested on lists of per-page results, with no scan.*
@@ -745,3 +746,58 @@ assignment; `file-review.js` `assignChoices()`); WO-4.9 (`reviewGroups()`, the m
       chosen, and the row's line and file name then carry that assignment.
 - [x] A section with its own code, and every section of a one-assignment scan, is assigned as before.
 - [x] `node tools/test.mjs` passes.
+
+## WO-4.16 — Confirm all ready leaves the ⚠ Long sections to you
+
+**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-4.8, WO-5.8 · *opened 2026-12-24 by the
+owner, from WO-5.10's verdict; runs before WO-5.10's real run*
+**Closes roadmap** (no box): it closes a way past Phase 4's "suspicious length" check, before the first real filing.
+
+**Why it exists.** A cover the reader neither read nor saw joins its pages to the section before it
+(`quarantine.js` § LENGTH, "swallowed is soft too"). That section stays Ready with a ⚠ Long mark, **Confirm all
+ready** ticks it with the rest, and the page sum still balances, so one student's work is filed in another's
+folder. WO-5.10's rehearsal did exactly this, and its verifier reproduced it. Wrong-folder filing is Ship 1's one
+absolute blocker (ROADMAP § The risk), and today the only guard is a step in the owner's run sheet.
+
+**The rule kept.** Long stays **soft** (the owner, 2026-12-16): from length alone, a missed cover and a student who
+added lined paper look the same. A long section is still Ready, still counted in pages ready, and still
+confirmed with one tap. What changes is that the tap is its own, on its own row, not part of a sweep.
+
+**Reference.** `app/core/logic/quarantine.js` § LENGTH (`longer_than_norm`, `may_hold_missing`); `app/shell/file.js`
+`confirmAllReady()`, which already leaves out filed sections (WO-5.8); `app/shell/file-review.js` `paintReview()`,
+`softWords()`, `reviewStatusWords()`; `design/RULES.md` BTN-03, BTN-04, A11Y-07; WO-5.10's result and verdict in
+`.claude/dispatch/`.
+
+**Deliverables**
+- **Confirm all ready skips every section flagged `longer_than_norm`** (so `may_hold_missing` too), and leaves
+  one already confirmed by hand as it is.
+- **The screen says what was left and why**: beside the button and in the announcement, how many ⚠ Long sections
+  still need their own look, for example "2 ⚠ Long sections are left for you: look at their pages, then confirm
+  each one." The announcement no longer says "All" when some were left.
+- **The button is disabled** once everything it would tick is ticked, even with long sections still open, and the
+  line above says what remains. File N confirmed sections still files only what is confirmed.
+- The ⚠ Long row's words say that Confirm all ready leaves it out. Its own **Confirm** and **Split…** are unchanged.
+- **Tests** (`tools/tests/file-review.test.mjs`, and the counts in `file-send.test.mjs` that include a long
+  section): a missed cover's swallowed section is not ticked by Confirm all ready and is not filed; it is ticked
+  by its own Confirm; split and assigned, the sections that are no longer long are swept as usual.
+- **`TESTING.md` § WO-5.10** corrected to match: steps 18 to 25 and any other step whose words or counts change.
+  Its check of named sections against papers stays.
+
+**Out of scope**
+- Holding a long section, or changing `quarantine.js`, the norm or the sum.
+- A missed cover that is not flagged long: with fewer than 3 sections of the assignment there is no norm. The
+  count of named sections against papers (WO-5.10, step 23) stays the guard there.
+- A dialog on Confirm all ready: one more tap for every run, soon tapped without reading.
+- **Check against Drive** not noticing a moved file, and the unread cover panel's misleading line: both found in the
+  same rehearsal, neither part of this.
+
+**Acceptance**
+- [ ] With a cover missed so that its pages join the section before, Confirm all ready leaves that section
+      unconfirmed, and filing then sends none of its pages.
+- [ ] The screen and the announcement give the number of ⚠ Long sections left, and neither says all are confirmed
+      while one is not.
+- [ ] A ⚠ Long section is confirmed by its own Confirm in one tap, and stays Ready: the sum is the same before and after.
+- [ ] A scan with no ⚠ Long section behaves as before, wording included.
+- [ ] Checked in Chrome by Playwright on a scan with a missed cover, at desktop width and at 640 px.
+- [ ] `TESTING.md` § WO-5.10's steps match the screen.
+- [ ] `node tools/test.mjs` passes.

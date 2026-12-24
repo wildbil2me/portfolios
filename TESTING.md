@@ -4891,3 +4891,205 @@ open; the record, and so the report, has its number. A folder is named only when
 the report gives the id the file went to and says NOT.
 
 **At the desk (🙋):** nothing.
+
+### WO-5.10 — The Ship 1 run
+
+**You have 4 sittings to run (🙋): A before Jan 4, B on Jan 4 before class, C and D by Jan 8.** Nothing below is ticked: the run has not
+happened. Everything Playwright can reach was rehearsed on 2026-12-24 ("The rehearsal", at the end), so the words in **bold** and
+quotes are what the app shows.
+
+- [ ] 🙋 One real class and one homework assignment are filed end to end, recorded in `TESTING.md` without
+      names. *Awaiting the run.*
+- [ ] 🙋 Pages ready + unresolved = scanned, checked by hand against the scan. *Awaiting sitting C, steps 20 to 24.*
+- [ ] 🙋 Three students' filed PDFs are opened in their folders and match the paper, page for page. *Awaiting
+      sitting D, step 30.*
+- [ ] 🙋 No file landed in a folder other than its student's (each filed file's folder, from the run report,
+      matches the student's folder on the Roster screen). *Awaiting sitting D, step 29.*
+- [ ] 🙋 At the same copier visit, WO-4.8's deferred check: a fictional cover with its code taped over,
+      printed at the copier's default (Fit to printable area), shows its whole name block on the review
+      screen (TESTING.md § WO-4.8, step 8). Noted in TESTING.md § WO-4.8. *Awaiting steps 7, 13, 14 and 16.*
+- [ ] `node tools/test.mjs` passes on the commit the run used. *That commit does not exist until the run. On 2026-12-24, at
+      `cf23e57`, it said "all passed", exit 0.*
+
+**Four rules for the whole run**
+- **The real class is only ever at https://portfolios.hwgteach.com, in your usual Chrome window.** The taped cover is only ever at
+  localhost, in a Guest window. Never restore the fictional year at the live site, or scan the two stacks together.
+- **Keep the paper and the scan until all the filed copies have been checked**, not only the three.
+- Keep the scan, the backups and the report out of `c:\dev\portfolios`. They hold names.
+- No student work goes to Drive until you tap **File … confirmed sections**. (Printing makes a temporary copy of the prompt there and
+  keeps a blank snapshot of it, with no student on either.) Until you tap it you can close the page and start the review again.
+
+#### A. Before Jan 4: at the laptop, about 40 minutes
+
+*Steps 1 to 5 are the Ship 1 gate's third line (WO-G1): the record recoverable. It is due before the first real filing.*
+
+1. Open https://portfolios.hwgteach.com and close every other Portfolios window, an installed one included. Reload twice. Press F12 →
+   *Application* → *Cache storage*: it lists one `portfolios-shell-v…`. Write its number in the record (v61 on Dec 24).
+   Your class must be on the tabs. *If it is only at localhost, download a backup there and restore it here. That replaces the
+   whole year at the live site.*
+2. Tap the school year at the top. **Every year listed there will be erased in step 4**, and a backup holds one year. So for each
+   year you want to keep: open it, then gear → **Download … backup**.
+3. **Prove the file before you clear.** In Settings choose the file just downloaded under *Restore from a backup*. The dialog
+   asks "Replace 2026-2027?" and shows two sides. Pass: "On this computer now" and "In the backup file" have the same classes,
+   students, folders, prints and filings. Write the counts down, then tap **Cancel**. Do this for each file. *If a side
+   differs, or the file is refused, stop: do not clear.*
+4. F12 → *Application* → *Storage* → **Clear site data**, then reload. Pass: "No classes yet."
+   - *Erased:* every year's classes, students, folders, assignments, prints and filings; the Google sign-in; when you last
+     backed up; the app's offline copy, which comes back by itself.
+   - *Not touched:* anything in Drive, and the files in Downloads.
+5. Gear → choose the file again → **Replace 2026-2027**. Pass: "Restored 2026-2027 from …" with the counts from step 3. Restore any
+   other year the same way, this one last. *What does not come back is the sign-in (sign in again) and the date of the last
+   backup: the gold strip says there is none from this browser until you download one.*
+6. **Folders.** Open the class → **Roster**. Pass: the tile **No folder yet** says 0. Read down the FOLDER column once: each folder's name
+   must be its student's. A folder set by a pasted link shows only its id. For each of those, open the student's folder
+   in Drive, and compare the end of its address, after `/folders/`, with the id. Fix any with **Change folder…**.
+7. **The sheet to tape.** In `c:\dev\portfolios` run `node tools/serve.mjs`. Open http://localhost:5178/spike/pdf-check/ and wait about two
+   minutes. Under *Field-test builds*, on the first row (2-page prompt), tap **Download**. Put `field-test-2-page-30-students.pdf`
+   where the copier can print it. Its names are made up.
+
+#### B. Jan 4, before class: the copier, about 30 minutes
+
+8. At the live site open the class → **Print cover sheets** → **Choose the prompt…**, the homework's Doc, and its tab. Wait for "PDF ready",
+   and read any callout. Check the assignment's title: it goes into every file's name.
+9. Leave everyone ticked, absent students too. Write down the cover sheets and pages. Tap **Make the PDF**. Pass: "PDF ready and
+   checked: every code reads back." That is the preflight. *If it says "Nothing can be printed", stop and read why.*
+10. **Open to print**, and print from the new tab: **two-sided**, long edge, US Letter. The copier's default size is right.
+11. Before you leave the copier, look through the stack: every cover is on the front of its own sheet, with a name at the top left and a
+    code at the top right. Count the sheets.
+12. **Go back to the Portfolios page and tap I printed it, before you close or reload that page.** Pass: "Recorded: … cover
+    sheets of …". *If the page is closed first, the record never learns this assignment, and every sheet comes back from the scanner held
+    as **Unknown assignment**. Then make the PDF again, print again, and throw the first stack away. Sheets printed at localhost, on
+    Dec 21 or since, have the same trouble. Hand out only this stack.*
+13. **The taped cover, same visit.** Print **pages 1–6 only** of the field-test PDF, two-sided, at the copier's default size: 3 sheets.
+    On the second sheet (Joy Adeyemi) put a **narrow strip of opaque tape, about ¼ inch wide**, across the middle of the code. The gap
+    between its corner squares is only about ⅓ inch, so cut the tape down. **All three corner squares must show.** Clear tape will not
+    do: the code reads through it.
+14. Scan those 3 sheets **on their own**, two-sided, 300 dpi, one PDF. Keep it apart from the class's papers.
+15. Hand the homework out.
+16. **Read the taped cover** (any time after, at the laptop). With `node tools/serve.mjs` running, open a Chrome **Guest window** at
+    http://localhost:5178/. Settings → restore `data/samples/portfolios-2024-2025-review-30-backup.json` (**Add 2024-2025**). Choose **Sample
+    Review Block** → **File a scan**, and choose the 3-sheet scan. Pass: "0 pages ready + 6 unresolved = 6 scanned", and the row for
+    pages 3–4 says **Cover found, code unreadable**. Under it is a picture of the name block: all of **Joy Adeyemi**, **Block B** and
+    **J4R8TW**, nothing cut off. *The other two rows say Unknown student and Unknown assignment, as they should.*
+    - *Pages 1–4 in one row: the tape covers a corner square. Pages 3–4 named J4R8TW: the code still reads. Tape it again and rescan.*
+    - Write the result **in § WO-4.8, under step 8**, not here. Confirm nothing, close the Guest window (which throws the fictional
+      year away), and delete the scan.
+
+#### C. By Jan 8: collect, grade, scan, review, file; about 45 minutes after the grading
+
+17. **Collect and grade on paper first**, each student's own pages behind their cover. The scan is what gets filed, marks and all.
+    Leave out the unused sheets of absent students. Late work is a scan of its own, another day.
+18. Count, and write down: **P**, the papers (covers), and **S**, the sheets of paper, any added lined paper included. Take out staples.
+19. Scan the stack face-up, **two-sided, 300 dpi, one PDF**, as on Dec 16. If the copier has a "skip blank pages" setting, it must be off. Keep the
+    stack in its order.
+20. **First count, before the app.** Open the scan in Chrome. The viewer's page count must be **2 × S**. A blank back, the blank page after an
+    odd-numbered prompt, and the empty side of lined paper all count: each side of each sheet is one scanned page. *If it is not 2 × S, the feeder
+    took two sheets at once or the copier dropped a side. Scan again.*
+21. At the live site: gear → **Download 2026-2027 backup**. This is the one with the print in it. Sign in to Google.
+22. The class → **File a scan** → choose the scan. The line over the tiles reads "… pages ready + … unresolved = … scanned". Pass:
+    **scanned** is 2 × S, and you have added the other two yourself. The **Blank, kept** tile is a count of pages already inside those
+    numbers. Do not add it.
+23. **Second count: names, not pages. Do this before you confirm anything.** The line under *Review* says how many sections are ready.
+    Ready sections, and held ones that name a student, should come to **P**. *If they come to fewer, a cover was missed, and
+    one student's work is inside the section before it. The page sum still adds up, and that section is **Ready** with only
+    a ⚠ **Long** mark. **Confirm all ready** would file it, and show one student another's work.* So open every ⚠ **Long** row's pages and look.
+    - A second student is in there: **Split…**, tap **New section from here** on the page they start at, then on the new row **Assign…** and
+      their name.
+    - Only lined paper: leave it.
+24. **The held rows**, at the top. For each, write its page positions, the reason on its red badge and what you did, never whose it is. Then
+    assign it, or **Exclude** it, or leave it. Excluded pages stay in *unresolved*, so the sum still holds. Pass: the sum is still right after
+    the last change, and the ready sections are the number you expect. Write the three numbers down.
+25. Look at the first page of every ready row: the name written there is the row's. Then **Confirm all ready**. Pass: the button says **File … confirmed
+    sections** with that same number.
+26. Tap it, and leave the page open. Pass: "Filed … of … confirmed sections.", both numbers the same, and "… pages filed + … not filed
+    = … scanned" with step 24's numbers.
+
+#### D. The same day: check, about 30 minutes
+
+27. The report is open under *Filing reports*. Tap **Download this report**, and open it in Notepad. Count its *Filed*, *Refused* and *Unresolved*
+    against step 26.
+28. Tap **Check against Drive**. Pass: "The record and Drive agree." *This shows that the files exist. It does not look at which folder they
+    are in: that is the next two steps.*
+29. **Every file's folder.** Put the report beside the **Roster** screen.
+    - Search the report for **This is NOT**. Pass: none. Each folder line must end "the folder they have now".
+    - Go down the list: each student's folder in the report is the one on their Roster row, and its name is theirs. For a folder set by a link,
+      both show only the id: compare the ids. (Pointing at a folder's name on the Roster shows its id too.)
+    - *Both are read from the app's own record. Only step 30 looks in Drive.*
+30. **Three students' folders.** Choose, in this order, as far as you have them: one you **split or assigned by hand**; the one with the **most pages**;
+    one whose folder was **set by a link or changed**; then the **last** student in the scan, where a slip of one page would show.
+    For each, open their folder from your Drive. The end of its address is the id in the report. Open the PDF: their cover first, then each page beside
+    the paper, blanks included, in order, marks readable, and nobody else's page.
+31. Gear → **Download 2026-2027 backup** again. Restore nothing: this one is the record with the filings in it.
+32. Fill in the record below. Tell Claude the version and the date, and the tests are run on that commit for the last line.
+    **Keep the paper and the scan** until every filed PDF has been opened once, not only the three. Then delete the scan and the report.
+
+#### When to stop
+
+| What you see | What to do |
+|---|---|
+| "… scanned" is not 2 × S, or fewer names than P that you cannot explain | **Do not file.** Close the page: nothing has been sent or recorded. Scan again, and start at step 20. |
+| "This scan cannot be reviewed, because Portfolios lost count of its pages" | Stop the run. It is a fault in the app: copy the words for Claude. |
+| Every row held, **Unknown assignment** | These sheets are not on this record (step 12). Do not assign them one by one. Stop, and tell Claude. |
+| **Refused** on a row | The others are filed and safe. Read the reason, then **Pick this folder…** or **File again** on that row. |
+| "Filing is paused" | Leave the page open. **Sign in and go on**, or **Try again** once the network is back. Nothing filed is sent twice. |
+| The page closed, or the laptop died, while filing | Open the live site → **File a scan**. The callout says what was filed. Choose **the same file** (do not scan again), confirm the rest, and file. For a row marked **May be filed**, wait six minutes, then **Check against Drive**. **Record** takes everything listed, so read the list first. |
+| **A PDF in the wrong folder, or with someone else's page in it** | **Act before anything else:** in Drive move that file to the trash, then **delete it for good from the trash**, since a trashed file may still open for those it is shared with. Then stop, and look at every other filed PDF before you go on. The paper and the scan are the copy. |
+| … the pages were right and the folder wrong | Set the right folder on the Roster. Choose the same scan, and on that row tap **File again…**, then **File again as (2)**. |
+| … the pages were wrong | The filed rows are locked, so scan **only those students' papers** again, as a new scan. Split and assign as in step 23, and file. A student who was filed before gets `(2)`. |
+
+A wrong folder or a wrong page means line 3 or 4 is **not** met, even once it is put right. Write it in the record: it is what the run is for.
+
+#### The record
+
+*Counts and positions only: no names, student ids, folder ids or links, no scan's file name, nothing pasted from the report.*
+
+| | |
+|---|---|
+| Backup → clear → restore (step 3 to 5): date, and classes · students · folders · prints · filings, before and after | *awaiting the run* |
+| Date printed; date filed | *awaiting the run* |
+| Version (`portfolios-shell-v…`) when filing, and its commit | *awaiting the run* |
+| Class size; students with no folder | *awaiting the run* |
+| Cover sheets printed; prompt's pages; preflight | *awaiting the run* |
+| P, papers collected; S, sheets of paper | *awaiting the run* |
+| 2 × S = the PDF viewer's page count = "scanned" | *awaiting the run* |
+| When first read: ready + unresolved = scanned; blank, kept | *awaiting the run* |
+| When filed: ready + unresolved = scanned | *awaiting the run* |
+| Sections with a name, against P (step 23); a cover missed? | *awaiting the run* |
+| Filed … of …; pages filed + not filed = scanned | *awaiting the run* |
+| Refused, paused or cut short: which, how many, the app's words without the name | *awaiting the run* |
+| Check against Drive; "This is NOT" in the report | *awaiting the run* |
+| Folders compared, report against Roster: how many, how many matched | *awaiting the run* |
+| Last backup downloaded | *awaiting the run* |
+| When every filed copy had been checked, and the paper and scan let go | *awaiting the run* |
+
+| Unresolved section (pages) | The reason shown | What was done |
+|---|---|---|
+| *awaiting the run* | | |
+
+| Folder check | Why this one was chosen | Pages in the PDF = pages of paper | Right folder, right pages |
+|---|---|---|---|
+| First | *awaiting the run* | | |
+| Second | *awaiting the run* | | |
+| Third | *awaiting the run* | | |
+
+#### The rehearsal
+
+*2026-12-24, http://localhost:5178/ (the v61 files), the installed Chrome driven by a Playwright script outside the repo, 1280 px. Google
+was stood in: sign-in, the Picker, Docs and Drive were answered by the script, and nothing reached Google or the live site. The year was
+fictional: 8 students of the review-30 sample, as a 2026-2027 year. No app code was changed.*
+
+- **Backup, clear, restore:** the site's data cleared, the page reloaded, the file restored: the record was the same but for its revision
+  number and date. Signed out, "No 2026-2027 backup has been downloaded from this browser yet."
+- **Print:** a one-page prompt, so 8 covers and 16 pages. One folder was set by a pasted link.
+- **Review:** a made-up stack of 9 sheets, one of them a stray at the front, one lined, one cover's code whited out, one student absent. "16 pages
+  ready + 2 unresolved = 18 scanned", 9 blank. 6 sections were ready for 7 papers. **The student whose code was gone was inside the section before, marked
+  Ready and ⚠ Long, and Confirm all ready took it:** steps 18 and 23 are there for this. Split and assigned, 7 of 7 filed, 16 + 2 = 18.
+- **After:** the report, all 7 folders, the one set by a link by its id. With a folder changed afterwards, "This is NOT the folder they have
+  now". Check against Drive agreed. It **still agreed after a file was moved to another folder in Drive**, and named one put in the trash.
+- **Going wrong:** two students filed as one, trashed, their papers scanned again, filed as `(2)` and as the other's first; a wrong folder put right with
+  **File again as (2)**; no network at the third upload, a reload, the same scan chosen, gone on with, checked, nothing twice; a folder refused; sheets that were
+  not on the record, all held.
+- **The taped cover:** the field-test PDF's pages 1–6 shrunk to 92 %, with a strip drawn over the second code. At 0.15 and 0.25 inch, **Cover found, code
+  unreadable**, the name block whole. At 0.75 inch, over the corner squares, the cover was missed and its pages joined the first student's.
+- **Not reached:** the copier, paper, tape, real Google and Drive, and the live site. "Nothing can be printed" and "This scan cannot be
+  reviewed" did not come up: those words are read from the code.

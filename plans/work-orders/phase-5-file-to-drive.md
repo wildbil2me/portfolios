@@ -490,7 +490,7 @@ choose.
 
 ## WO-5.10 — The Ship 1 run
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** M · 🚩 · **Depends on** every Phase 2–5 work order except WO-2.2 · *WO-2.2 excepted by the owner, 2026-12-24: it stays open for its real revoke only (line 4)*
+**Ship** 1 · **Status** 🔨 IN PROGRESS — owed: the owner's run, sittings A to D (TESTING.md § WO-5.10), by Jan 8 · **Size** M · 🚩 · **Depends on** every Phase 2–5 work order except WO-2.2 · *WO-2.2 excepted by the owner, 2026-12-24: it stays open for its real revoke only (line 4)*
 **Closes roadmap** Phase 5 → "🚩 **Ship 1 run**: one real class, one homework assignment, end to end, every
 page reconciled, the filed PDFs opened and checked in three students' folders."
 
