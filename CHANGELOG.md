@@ -9,6 +9,14 @@ step 4), one `### <what changed> — <date>` per entry, citing the work order th
 
 ## [Unreleased]
 
+### File all refused sections again leaves the ⚠ Long ones to you — 2026-12-24
+
+- WO-5.12: a section could be confirmed, refused by Google, and only then turn ⚠ Long, and **File all … refused sections
+  again** sent it with no fresh look at its pages. It now leaves those out, and the number on it is the number it sends.
+- The screen says how many are left, and each is sent by its own **File again**, in one tap.
+- With no refused ⚠ Long section, nothing changes.
+- Service worker cache v63.
+
 ### Confirm all ready leaves the ⚠ Long sections to you — 2026-12-24
 
 - WO-4.16: a cover the reader missed can hide one student's pages inside another's section, marked only ⚠ Long. **Confirm all

@@ -491,7 +491,7 @@ choose.
 
 ## WO-5.12 — File all refused sections again leaves the ⚠ Long ones to you
 
-**Ship** 1 · **Status** ⬜ NOT STARTED · **Size** S · 🚩 · **Depends on** WO-5.6, WO-4.16 · *opened 2026-12-24 by the
+**Ship** 1 · **Status** ✅ DONE — 2026-12-24 · **Size** S · 🚩 · **Depends on** WO-5.6, WO-4.16 · *opened 2026-12-24 by the
 owner, from WO-4.16's verdict; runs before WO-5.10's real filing (sitting C)*
 **Closes roadmap** (no box): it closes the second way past Phase 4's "suspicious length" check, before the first
 real filing.
@@ -527,17 +527,17 @@ would go); `app/shell/file-review.js` `reviewRows()` (`long`, `fileAgain`), `sof
 - **File again…** on a section already filed (WO-5.8): it takes one section at a time already.
 
 **Acceptance**
-- [ ] A section swept, refused, and then turned ⚠ Long by a change elsewhere is not sent by File all N refused sections
+- [x] A section swept, refused, and then turned ⚠ Long by a change elsewhere is not sent by File all N refused sections
       again: none of its pages are in the uploads. The same test fails on the code as it was.
-- [ ] The number on the button equals the number of sections it sends, and the button is not drawn when it would send
+- [x] The number on the button equals the number of sections it sends, and the button is not drawn when it would send
       fewer than two.
-- [ ] The screen gives the number of refused ⚠ Long sections left and what to do about them, including when no button is
+- [x] The screen gives the number of refused ⚠ Long sections left and what to do about them, including when no button is
       drawn.
-- [ ] A refused ⚠ Long section is sent by its own File again in one tap.
-- [ ] With no refused section ⚠ Long, the button, its number and every word are as before.
-- [ ] Checked in Chrome by Playwright with uploads refused by a stand-in for Google, at desktop width and at 640 px.
-- [ ] `TESTING.md` § WO-5.10's steps match the screen.
-- [ ] `node tools/test.mjs` passes.
+- [x] A refused ⚠ Long section is sent by its own File again in one tap.
+- [x] With no refused section ⚠ Long, the button, its number and every word are as before.
+- [x] Checked in Chrome by Playwright with uploads refused by a stand-in for Google, at desktop width and at 640 px.
+- [x] `TESTING.md` § WO-5.10's steps match the screen.
+- [x] `node tools/test.mjs` passes.
 
 ---
 

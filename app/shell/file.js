@@ -54,7 +54,8 @@
   CONFIRM ALL READY LEAVES THE ⚠ LONG ONES (WO-4.16): another student's pages may be inside one, so each takes its own
   Confirm. A section's norm is worked out afresh too, so a split, an assign or an exclude elsewhere can turn a section
   long after the sweep ticked it. scan.swept says which ticks were the sweep's, and paintFile() takes such a one back;
-  a tick made by hand stays.
+  a tick made by hand stays. FILE ALL N REFUSED SECTIONS AGAIN LEAVES THEM TOO (WO-5.12), swept or not the first time:
+  file-review.js inAgain() picks what it sends and counts the number on it, and each long one takes its own File again.
 
   ── THE ARITHMETIC, ON EVERY PAINT (WO-4.6) ──
 
@@ -119,7 +120,7 @@ import { scanRuns, cutShortRun } from '../core/logic/scan-record.js';
 import { announce } from './live-region.js';
 import {
   pageOf, reviewOf, reviewCounts, sumWords, sumProblemWords, expectedCovers, paintReview, rangeWords, inSweep, longLeft, longLeftWords,
-  assignChoices, paintChoices,
+  inAgain, longRefused, longRefusedWords, assignChoices, paintChoices,
 } from './file-review.js';
 import {
   runFiling, resumeCheck, pickOne, paintFiling, paintInterrupted, resultWords, startProblemWords, sendWords,
@@ -324,11 +325,11 @@ export function paintFile(store) {
 */
 function paintSend(store, scan, rows = rowsOf(store, scan)) {
   const f = scan.filing || null;
-  const state = f && { ...f, again: f.status === 'filing' ? 0 : rows.filter((r) => r.fileAgain).length,
+  const state = f && { ...f, again: f.status === 'filing' ? 0 : rows.filter(inAgain).length,
     paused: f.paused ? { ...pausedWords(f.paused, f.who), asking: f.paused.asking } : null };
   const cut = busyFiling(scan) ? null : cutShortNow(store, scan);
   const held = { filedAny: rows.some((r) => r.filed), ready: rows.filter((r) => r.ready && !r.filed).length,
-    resumes: cut ? filingsOfRun(blockNow(store), cut.id).length : -1 };
+    resumes: cut ? filingsOfRun(blockNow(store), cut.id).length : -1, longRefused: busyFiling(scan) ? 0 : longRefused(rows) };
   const fileFirst = paintFiling(SEND_IDS, scan.confirmed.size, state, filingHere(), editingHere(store), testingHere(), held);
   const all = $(IDS.all);
   const send = $(SEND_IDS.button);
@@ -681,13 +682,14 @@ export function fileTwice(store, key, deps = {}) {
   return startFiling(store, scan, review, new Set([k]), deps, { fromRow: true, twice: row });
 }
 
-/* The refused sections with nothing else holding them, by first page. */
-const againKeys = (store, scan) => (scan.outcomes.size ? rowsOf(store, scan).filter((r) => r.fileAgain).map((r) => r.key) : []);
+/* What File all N refused sections again sends, by first page: the refused sections with nothing else holding them, but
+   the ⚠ Long ones (WO-5.12). The rule is the one paintSend() counts its number by. */
+const againKeys = (store, scan) => (scan.outcomes.size ? rowsOf(store, scan).filter(inAgain).map((r) => r.key) : []);
 
 /*
   File again (`data-file-again`, WO-5.6), straight from the listener: the refused section `which` (its first page), or
-  'all' of them, in a run of its own. The tap is the confirmation: she confirmed it once, and its row says what is
-  sent where. Only what is asked for is sent, whatever else is confirmed.
+  'all' of them but the ⚠ Long ones, in a run of its own. The tap is the confirmation: she confirmed it once,
+  and its row says what is sent where. Only what is asked for is sent, whatever else is confirmed.
 */
 export function fileAgain(store, which, deps = {}) {
   const scan = canFile(store);
@@ -839,7 +841,9 @@ function startFiling(store, scan, review, keys, deps, { fromRow = false, twice =
     const reported = here() && openReport(store, ran);
     if (here()) paintFile(store);
     const said = res.ok ? scan.filing.result : null;
+    const left = said ? longRefusedWords(longRefused(rowsOf(store, scan))) : '';
     announce(said ? said.head + ' ' + said.sum + '.' + (said.lines.length && said.tone !== 'positive' ? ' ' + said.lines[0] : '')
+      + (left ? ' ' + left : '')
       + (reported ? ' This filing’s report is below.' : '') : scan.filing.problem);
     return scan.filing;
   }, () => {
@@ -951,8 +955,10 @@ function focusOn(target) {
 
 /* A change made: kept, the confirmations of the sections it touched forgotten, drawn, said with the sum.
    `words` is what to say, or a function of the review after the change that gives it. A section Confirm all ready had
-   ticked, and that the change has turned long, is no longer confirmed (paintFile()), and that is said too (WO-4.16). */
+   ticked, and that the change has turned long, is no longer confirmed (paintFile()), and that is said too (WO-4.16); so
+   is a refused one turned long, which File all N refused sections again then leaves (WO-5.12). */
 function changed(store, scan, next, touched, words) {
+  const longBefore = longRefused(rowsOf(store, scan));
   scan.split = next;
   scan.open = null;
   scan.query = '';
@@ -963,9 +969,11 @@ function changed(store, scan, next, touched, words) {
   if (review.problem) { announce(sumProblemWords(review.problem)); return review; }
   const said = typeof words === 'function' ? words(review) : words;
   const back = review.rows.filter((r) => r.ready && !r.filed && r.long && swept.has(r.key) && !scan.confirmed.has(r.key)).length;
+  const longNow = longRefused(review.rows);
   announce(said + ' ' + sumWords(reviewCounts(review.rows, review.sum)) + '.'
     + (back ? ' ' + plural(back, 'section', 'sections') + ' confirmed by Confirm all ready ' + (back === 1 ? 'is ⚠ Long now, so it is' : 'are ⚠ Long now, so they are') + ' no longer confirmed. '
-      + longLeftWords(longLeft(review.rows, scan.confirmed)) : ''));
+      + longLeftWords(longLeft(review.rows, scan.confirmed)) : '')
+    + (longNow > longBefore ? ' ' + longRefusedWords(longNow) : ''));
   return review;
 }
 

@@ -4936,6 +4936,46 @@ the report gives the id the file went to and says NOT.
 
 **At the desk (🙋):** nothing.
 
+### WO-5.12 — File all refused sections again leaves the ⚠ Long ones to you
+
+*What was run.* `file-review.js` `inAgain()` is the one rule for what **File all … refused sections again** sends and for the number on it: a
+section only a refusal holds, that is not ⚠ Long now. The callout under File says how many refused ⚠ Long ones are left. Service worker v63.
+Checked in Node (`file-send.test.mjs`, 3 new checks) and, on 2026-12-24, in the installed Chrome driven by a Playwright script outside the repo, at
+http://localhost:5178/, Google stood in for by the script; nothing reached Google. The year was the fictional review-30 sample. The scan was made for
+this: six students, 2, 2, 2, 3, 3 and 3 pages, 15 in all. The norm is 3, so none is ⚠ Long; with pages 13–15 excluded it is 2, and 7–9 and 10–12 are.
+
+- [x] A section swept, refused, and then turned ⚠ Long by a change elsewhere is not sent by File all N refused sections
+      again: none of its pages are in the uploads. The same test fails on the code as it was.
+      *Evidence: on the v62 code, in Chrome: Confirm all ready ticked 6, Google refused all 6, pages 13–15 excluded, and "File all 5
+      refused sections again" sent 1–2, 3–4, 5–6, **7–9 and 10–12**. On v63, the same taps: "File all 3 refused sections again" sent 1–2, 3–4 and 5–6,
+      and no other. Node: "WO-5.12: SWEPT, REFUSED, THEN TURNED ⚠ LONG…" reads the pages out of each PDF sent; run on the v62 code first, it failed.*
+- [x] The number on the button equals the number of sections it sends, and the button is not drawn when it would send
+      fewer than two.
+      *Evidence: in Chrome, 3 on the button and 3 uploads; then no button. Node: "WO-5.12: THE NUMBER ON THE BUTTON…": 6, 3, 5 (the excluded one
+      assigned back, so none is long), 3, 3 after they are refused again, 2 (one assigned to a student who has a section), then no button with 1 and
+      with 0 left. None while a filing runs or is paused.*
+- [x] The screen gives the number of refused ⚠ Long sections left and what to do about them, including when no button is
+      drawn.
+      *Evidence: in Chrome, over the button and again once it had gone: "2 refused ⚠ Long sections are left for you, since another student’s pages may be
+      inside them: look at their pages, then tap File again on each row." With one left: "1 refused ⚠ Long section is left for you, since another
+      student’s pages may be inside it: look at its pages, then tap File again on its row." The live region says it too, after the change and after each
+      filing. Recording a check against Drive takes the result away and leaves the refused rows: the words are then in a callout of their own (seen in Chrome).*
+- [x] A refused ⚠ Long section is sent by its own File again in one tap.
+      *Evidence: in Chrome, one click (1280 px) and one touch (640 px) on pages 7–9's File again: one upload, 7–9, 3 pages. Node: the same.*
+- [x] With no refused section ⚠ Long, the button, its number and every word are as before.
+      *Evidence: six sections of 2 pages, refused and filed again, in Chrome on the v62 code and on v63: the button, the callout's head, sum and closing
+      lines, the line under Review and the live region are the same, character for character, at both widths. Node: every older check passes unchanged but "EVERY
+      FOLDER REFUSES…", whose class has a ⚠ Long section, so 28 became 27.*
+- [x] Checked in Chrome by Playwright with uploads refused by a stand-in for Google, at desktop width and at 640 px.
+      *Evidence: all of the above at 1280 px, and at 640 px with touch. The button is 44 px high at 640. No sideways scroll and no page error.*
+- [x] `TESTING.md` § WO-5.10's steps match the screen.
+      *Evidence: step 1 asks for v63, and "Refused on a row" under When to stop names the button and the words; both read against what Chrome showed. No
+      other step there mentions filing a refused section again.*
+- [x] `node tools/test.mjs` passes.
+      *Evidence: 2026-12-24, "all passed", exit 0. Conformance: 0 violations, 1 warning (the mockup's, as before), PASS.*
+
+**At the desk (🙋):** nothing. Playwright reached every line.
+
 ### WO-5.10 — The Ship 1 run
 
 **You have 4 sittings to run (🙋): A before Jan 4, B on Jan 4 before class, C and D by Jan 8.** Nothing below is ticked: the run has not
@@ -4968,8 +5008,9 @@ quotes are what the app shows.
 *Steps 1 to 5 are the Ship 1 gate's third line (WO-G1): the record recoverable. It is due before the first real filing.*
 
 1. Open https://portfolios.hwgteach.com and close every other Portfolios window, an installed one included. Reload twice. Press F12 →
-   *Application* → *Cache storage*: it lists one `portfolios-shell-v…`. Write its number in the record: v62 or higher (at v61,
-   **Confirm all ready** still took ⚠ Long rows; if you see v61, reload again, and do not file until it is v62).
+   *Application* → *Cache storage*: it lists one `portfolios-shell-v…`. Write its number in the record: v63 or higher (at v61
+   **Confirm all ready** still took ⚠ Long rows, and at v62 **File all … refused sections again** could; if you see either, reload again, and
+   do not file until it is v63).
    Your class must be on the tabs. *If it is only at localhost, download a backup there and restore it here. That replaces the
    whole year at the live site.*
 2. Tap the school year at the top. **Every year listed there will be erased in step 4**, and a backup holds one year. So for each
@@ -5079,7 +5120,7 @@ quotes are what the app shows.
 | "… scanned" is not 2 × S, or fewer names than P that you cannot explain | **Do not file.** Close the page: nothing has been sent or recorded. Scan again, and start at step 20. |
 | "This scan cannot be reviewed, because Portfolios lost count of its pages" | Stop the run. It is a fault in the app: copy the words for Claude. |
 | Every row held, **Unknown assignment** | These sheets are not on this record (step 12). Do not assign them one by one. Stop, and tell Claude. |
-| **Refused** on a row | The others are filed and safe. Read the reason, then **Pick this folder…** or **File again** on that row. |
+| **Refused** on a row | The others are filed and safe. Read the reason, then **Pick this folder…** or **File again** on that row. If several were refused, **File all … refused sections again**, under the result, sends them together, but not the ⚠ **Long** ones: "1 refused ⚠ Long section is left for you…". For each of those, look at its pages first, then tap **File again** on its row. |
 | "Filing is paused" | Leave the page open. **Sign in and go on**, or **Try again** once the network is back. Nothing filed is sent twice. |
 | The page closed, or the laptop died, while filing | Open the live site → **File a scan**. The callout says what was filed. Choose **the same file** (do not scan again), confirm the rest, and file. For a row marked **May be filed**, wait six minutes, then **Check against Drive**. **Record** takes everything listed, so read the list first. |
 | **A PDF in the wrong folder, or with someone else's page in it** | **Act before anything else:** in Drive move that file to the trash, then **delete it for good from the trash**, since a trashed file may still open for those it is shared with. Then stop, and look at every other filed PDF before you go on. The paper and the scan are the copy. |

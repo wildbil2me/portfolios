@@ -143,8 +143,9 @@
    and a text file of it: core/logic/run-report.js, shell/file-report.js and shell/hand-to-browser.js, the last taken
    out of shell/backup.js (shell/file.js, shell.js, index.html, shell.css). A report is made in the page and never
    enters this cache. v62 (WO-4.16): Confirm all ready leaves the ⚠ Long sections to their own Confirm (shell/file.js,
-   file-review.js, file-send.js, index.html). */
-const CACHE = 'portfolios-shell-v62';
+   file-review.js, file-send.js, index.html). v63 (WO-5.12): File all N refused sections again leaves the ⚠ Long ones to
+   their own File again (shell/file.js, file-review.js, file-send.js, shell.js). */
+const CACHE = 'portfolios-shell-v63';
 
 /* Every cache this worker has ever made is SHELL_PREFIX plus a version. Nothing outside the prefix is
    ever deleted: another cache at this origin is not ours to judge, and IndexedDB, where the record

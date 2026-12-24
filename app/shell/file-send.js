@@ -53,7 +53,8 @@
 
   A folder that refuses its file is that section's own trouble: it is named, and the run goes on. The review
   holds the section with Google's answer, Pick this folder… and File again (file-review.js, AFTER FILING), and
-  either is a NEW RUN of that section alone, through runFiling() like any other.
+  either is a NEW RUN of that section alone, through runFiling() like any other. File all N refused sections again, in the
+  callout, sends the rest of them at once but the ⚠ Long ones, which the callout counts (WO-5.12).
 
   A 401 and no answer will fail for everyone, so the run PAUSES (file-job.js) and this page holds it, scan and
   all, until a tap: there is no timer. The callout says why, whose file it was and what a tap will do with it:
@@ -99,7 +100,7 @@ import { loadPdfLibs } from './libs.js';
 import { newId } from './ids.js';
 import { localStamp } from './year-document.js';
 import { displayDate } from './backup-file.js';
-import { rosterSnapshot, assignmentsOf, rangeWords, refusedWords } from './file-review.js';
+import { rosterSnapshot, assignmentsOf, rangeWords, refusedWords, longRefusedWords } from './file-review.js';
 
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
@@ -478,9 +479,11 @@ export function filingLineWords(state, n, allowed, editing = true, { filedAny = 
   The filing block, under the review. `ids` names its elements (file.js owns them); `n` is how many ready
   sections are confirmed and not filed yet; `state` is the scan's filing state, or null: { status: 'filing' | 'done' |
   'failed', progress, paused, result: resultWords()'s, problem, again }: `paused` is pausedWords()'s words,
-  with `asking` while a tap is being answered, and `again` how many refused sections File again would send;
+  with `asking` while a tap is being answered, and `again` how many File all … refused sections again would send;
   `allowed` is filingAllowed() here; `editing` false in a read-only window, which starts no run; `testing` is
-  filingIsTest() here, for the test callout; `scan` filingLineWords()'s. With filing allowed and no test, that element is hidden, not left empty.
+  filingIsTest() here, for the test callout; `scan` filingLineWords()'s, with `longRefused`, how many refused ⚠
+  Long sections wait for their own File again (WO-5.12), said in the callout, or in one of its own when no result is shown.
+  With filing allowed and no test, that element is hidden, not left empty.
   → whether the button is the panel's primary (BTN-04: file.js gives it to Confirm all ready while that has a section to tick).
 */
 export function paintFiling(ids, n, state, allowed, editing = true, testing = false, scan = {}) {
@@ -508,11 +511,13 @@ export function paintFiling(ids, n, state, allowed, editing = true, testing = fa
     const words = paused ? { tone: 'caution', head: paused.head, lines: paused.lines, after: '' }
       : state && state.status === 'failed' ? { tone: 'danger', head: state.problem, lines: [], after: '' }
       : state && state.status === 'done' ? state.result : null;
-    box.className = 'pf-callout ' + (words ? 'pf-callout-' + words.tone : 'hidden');
+    const left = longRefusedWords(scan.longRefused);
+    box.className = 'pf-callout ' + (words ? 'pf-callout-' + words.tone : left ? 'pf-callout-caution' : 'hidden');
     if (words) {
       box.append(glyph(words.tone === 'positive' ? '✓' : words.tone === 'caution' ? '⚠' : '✕'), el('p', 'pf-callout-head', words.head));
       calloutBody(box, words);
     }
+    if (left) box.append(...(words ? [] : [glyph('⚠')]), el('p', '', left));
     const actions = [];
     if (paused) {
       actions.push(actionBtn(paused.resume, 'data-file-resume', editing && !paused.asking, true));

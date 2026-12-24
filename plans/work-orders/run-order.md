@@ -79,7 +79,7 @@ edits `TESTING.md`, `CHANGELOG.md` and the cache version in `app/sw.js`.
 | 41 | WO-5.8 Progress, and a dropped run resumed | M | | WO-5.7 | ✂ its progress half only; the lock on filed sections stays. Moved ahead of WO-5.9 on 2026-12-23. ✅ DONE 2026-12-24, the owner's desk run on real Drive |
 | 42 | WO-5.9 The run report | S | | WO-5.4 | ✂ ✅ DONE 2026-12-24 |
 | 42a | WO-4.16 Confirm all ready leaves the ⚠ Long sections to you | S | 🚩 | WO-4.8, WO-5.8 | Opened 2026-12-24 from WO-5.10's verdict. Before the real run's review (row 43, sitting C). Not ✂. ✅ DONE 2026-12-24 |
-| 42b | WO-5.12 File all refused sections again leaves the ⚠ Long ones to you | S | 🚩 | WO-5.6, WO-4.16 | Opened 2026-12-24 from WO-4.16's verdict. Before the real filing (row 43, sitting C). Not ✂ |
+| 42b | WO-5.12 File all refused sections again leaves the ⚠ Long ones to you | S | 🚩 | WO-5.6, WO-4.16 | Opened 2026-12-24 from WO-4.16's verdict. Before the real filing (row 43, sitting C). Not ✂. ✅ DONE 2026-12-24 |
 | 43 | WO-5.10 The Ship 1 run | M | 🚩 | every row above that wasn't trimmed, except WO-2.2 | 🙋 one real class |
 
 ## At the Dec 23 review

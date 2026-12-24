@@ -126,6 +126,7 @@
                                  (file-send.js filingAllowed()). A write, so on WRITE_CONTROLS, as are WO-5.6's four:
     data-file-again="<page>"     File again, on a refused section: that one alone, in a run of its own
                                  (fileAgain()); "all" under the result, for every refused one
+                                 but the ⚠ Long ones, which take their own (WO-5.12)
     data-file-pick-folder="<page>"  Pick this folder… beside it: the Picker for one folder
                                  (pickRefusedFolder()), then that section filed into it (folderPicked())
     data-file-resume             on a paused filing: Sign in and go on, or Try again (resumeFiling())

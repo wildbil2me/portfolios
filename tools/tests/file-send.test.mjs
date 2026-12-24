@@ -25,6 +25,8 @@
      - A REFUSAL AND A PAUSE (WO-5.6): a refused section is held on its row with its reason and filed again alone, into
        a folder picked or as it is; a 401 waits for Sign in and go on, no answer for Try again, which asks Google
        before it sends anything; Stop filing ends the run; the review is locked meanwhile and the sum balances.
+     - A REFUSED SECTION THAT TURNED ⚠ LONG (WO-5.12) is not in File all N refused sections again, whose number is what it
+       sends: the callout says how many are left, and each one's own File again sends it.
      - A FILE NUMBERED OTHERWISE THAN ITS ROW (WO-5.5), its earlier copy not confirmed, says so, and its row follows.
      - CHECKED AGAINST DRIVE (WO-5.7), on the real store: a run cut short with one upload landed and one not, settled and
        its section filed again; a record rebuilt from the list; a file in the trash and one deleted, shown and not
@@ -526,7 +528,7 @@ await check('WO-5.6: A FOLDER THAT REFUSES: its student named, the rest filed, t
   }
 });
 
-await check('WO-5.6: EVERY FOLDER REFUSES: each is named, and one button files them all again; a full Drive offers no folder to pick', async () => {
+await check('WO-5.6: EVERY FOLDER REFUSES: each is named, and one button files them all again but the ⚠ Long one (WO-5.12); a full Drive offers no folder to pick', async () => {
   const { store } = storeOver(reviewBackup());
   await readAndConfirm(store);
   let full = true;
@@ -536,9 +538,122 @@ await check('WO-5.6: EVERY FOLDER REFUSES: each is named, and one button files t
   assert.equal(els.reviewList.querySelectorAll('[data-file-pick-folder]').length, 0);
   assert.equal(els.reviewList.querySelectorAll('[data-file-again]').length, 28);
   assert.ok(/it says this account’s storage is full/.test(els.fileSendResult.textContent));
-  assert.equal(inResult('data-file-again').textContent, 'File all 28 refused sections again');
+  assert.equal(inResult('data-file-again').textContent, 'File all 27 refused sections again', '28 less Hazel, Gwen\'s, confirmed by hand the first time');
   full = false;
-  assert.equal((await file.fileAgain(store, inResult('data-file-again').getAttribute('data-file-again'), deps)).out.filed, 28);
+  assert.equal((await file.fileAgain(store, inResult('data-file-again').getAttribute('data-file-again'), deps)).out.filed, 27);
+  assert.equal(inResult('data-file-again'), undefined);
+  assert.equal((await file.fileAgain(store, file.paintFile(store).find((r) => r.fileAgain).key, deps)).out.filed, 1);
+});
+
+/* WO-5.12: six papers, 2, 2, 2, 3, 3 and 3 pages, so the norm is 3 and none is long; with the last one excluded it is 2, and
+   the two others of 3 are. `refuse` is asked for each upload: true turns it away with a full Drive's 403. Read, swept and filed. */
+async function sweptThenRefused(refuse) {
+  const pages = [];
+  backup.portfolios.prints[0].copies.slice(1, 7).forEach(({ studentId }, i) => {
+    const own = plan.filter((p) => p.studentId === studentId && p.kind !== 'lined');
+    pages.push(...own, ...(i > 2 ? [{ kind: 'lined', studentId }] : []));
+  });
+  const read = pages.map((p, i) => ({ page: i + 1, text: p.kind === 'cover' ? p.text : null, path: p.kind === 'cover' ? 'crop' : 'none', histogram: histogram(p.kind === 'work' ? 10 : 200) }));
+  const { store, holder } = storeOver(reviewBackup());
+  file.forgetScans();
+  await file.readScanFile(store, 'c_review30', fileOf(await scanPdf(pages.length)), { ...readDeps, readScan: async () => read });
+  const g = driveFor(reviewBackup(), [], { on: { upload: (q) => (refuse(q) ? reply(403, { error: { errors: [{ reason: 'storageQuotaExceeded' }] } }) : undefined) } });
+  const deps = { ensure: ok, loadLibs: async () => libs, fetch: g.fetch, token: TOKEN };
+  assert.equal(file.confirmAllReady(store), 6, 'none is long, so the sweep takes all six');
+  await file.fileConfirmed(store, deps);
+  return { store, holder, g, deps };
+}
+/* The page numbers in every PDF the stand-in Drive took, in the order they came. */
+const pagesIn = async (g) => { const out = []; for (const f of filedIn(g)) out.push(await widthsOf(f.bytes)); return out; };
+/* The button that sends them all, or null; and the note about the ⚠ Long ones, or ''. */
+const againBtn = () => inResult('data-file-again') || null;
+const againNote = () => (/\d+ refused ⚠ Long .*?on (?:its|each) row\./.exec(els.fileSendResult.textContent) || [''])[0];
+const NOTE1 = '1 refused ⚠ Long section is left for you, since another student’s pages may be inside it: look at its pages, then tap File again on its row.';
+const NOTE2 = '2 refused ⚠ Long sections are left for you, since another student’s pages may be inside them: look at their pages, then tap File again on each row.';
+const spokenNow = async () => { await new Promise((r) => setTimeout(r, 60)); return els.srLive.textContent; };
+
+await check('WO-5.12: SWEPT, REFUSED, THEN TURNED ⚠ LONG by a change elsewhere: File all … again sends none of its pages, and its own File again sends it in one tap', async () => {
+  let full = true;
+  const { store, g, deps } = await sweptThenRefused(() => full);
+  assert.equal(filedIn(g).length, 0);
+  file.excludeSection(store, 13);
+  assert.deepEqual(file.paintFile(store).filter((r) => r.long).map((r) => [r.key, r.fileAgain]), [[7, true], [10, true]]);
+  full = false;
+  await file.fileAgain(store, againBtn().getAttribute('data-file-again'), deps);
+  assert.deepEqual(await pagesIn(g), [[1, 2], [3, 4], [5, 6]], 'the three that are not long, and no page of 7 to 12');
+  assert.ok(onRow('data-file-again', 7) && !onRow('data-file-again', 7).disabled);
+  await file.fileAgain(store, onRow('data-file-again', 7).getAttribute('data-file-again'), deps);
+  assert.deepEqual((await pagesIn(g)).slice(3), [[7, 8, 9]], 'that section alone, in one tap');
+});
+
+await check('WO-5.12: THE NUMBER ON THE BUTTON IS THE NUMBER IT SENDS, after every change, and it is there only for two or more; the ⚠ Long ones left are counted beside it, or without it, and said', async () => {
+  let full = true;
+  const { store, g, deps } = await sweptThenRefused(() => full);
+  const shown = () => [againBtn() ? againBtn().textContent : null, againNote()];
+  const all = (n) => 'File all ' + n + ' refused sections again';
+  assert.deepEqual(shown(), [all(6), ''], 'none long: as it was');
+  assert.ok(!/⚠ Long/.test(els.fileSendResult.textContent) && !/⚠ Long/.test(await spokenNow()));
+
+  file.excludeSection(store, 13);
+  assert.deepEqual(shown(), [all(3), NOTE2]);
+  assert.ok((await spokenNow()).endsWith(' scanned. ' + NOTE2), els.srLive.textContent);
+  assert.ok(els.reviewStatus.textContent.endsWith('No section is ready to confirm.'), 'not counted among the ones to confirm');
+  const flag = () => file.paintFile(store).find((r) => r.key === 7).flags.find((f) => f.badge === 'Long');
+  assert.ok(flag().text.endsWith('Usually lined paper; look at the pages before you file it again. Filing the refused sections all at once leaves this one out.'), flag().text);
+
+  /* Brought back, the norm is 3 again: they are no longer long, and go back into the button. */
+  const order = backup.portfolios.prints[0].copies.map((c) => c.studentId);
+  const give = (key, id) => { file.toggleAssign(store, key); file.typeReviewSearch(store, { value: id }); file.pickStudent(store, key, file.scanFor(store).choices.get(key).ids.lastIndexOf(id)); };
+  give(13, order[6]);
+  assert.deepEqual(shown(), [all(5), '']);
+  file.excludeSection(store, 13);
+  assert.deepEqual(shown(), [all(3), NOTE2]);
+
+  /* Refused again: the same three are sent, and the same is left. */
+  const before = g.log.length;
+  await file.fileAgain(store, 'all', deps);
+  assert.equal(g.log.length - before, 3);
+  assert.deepEqual(shown(), [all(3), NOTE2]);
+  assert.ok((await spokenNow()).endsWith(NOTE2 + ' This filing’s report is below.'), els.srLive.textContent);
+
+  /* One held for something else too (a second copy) waits for that, not for File again. */
+  give(5, order[4]);
+  assert.deepEqual(file.paintFile(store).filter((r) => r.long).map((r) => [r.key, r.fileAgain]), [[7, false], [10, true]]);
+  assert.deepEqual(shown(), [all(2), NOTE1]);
+  give(5, order[3]);
+  assert.deepEqual(shown(), [all(2), NOTE2], 'pages 5–6, assigned again, are ready to confirm, not refused');
+
+  /* One not long left: no button, and the note is still there. */
+  full = false;
+  await file.fileAgain(store, 1, deps);
+  assert.deepEqual(shown(), [null, NOTE2]);
+  await file.fileAgain(store, 3, deps);
+  assert.deepEqual(shown(), [null, NOTE2], 'none but long ones');
+  await file.fileAgain(store, 7, deps);
+  assert.deepEqual(shown(), [null, NOTE1]);
+  await file.fileAgain(store, 10, deps);
+  assert.deepEqual(shown(), [null, '']);
+  assert.deepEqual(await pagesIn(g), [[1, 2], [3, 4], [7, 8, 9], [10, 11, 12]]);
+});
+
+await check('WO-5.12: WITH NO RESULT CALLOUT, once a check against Drive has settled an upload in doubt, the note is in one of its own; none while a filing runs or is paused', async () => {
+  const { store, holder } = await sweptThenRefused(() => true);
+  file.excludeSection(store, 13);
+  /* recordDriveCheck() lets the result go, and leaves what was refused. */
+  file.scanFor(store).filing = null;
+  file.paintFile(store);
+  assert.equal(els.fileSendResult.className, 'pf-callout pf-callout-caution');
+  assert.equal(els.fileSendResult.textContent, '⚠' + NOTE2);
+  assert.equal(againBtn(), null);
+  assert.ok(holder.doc.portfolios.runs.length === 1);
+  const drop = driveFor(reviewBackup(), [], { on: { upload: () => reply(401, {}) } });
+  const going = file.fileAgain(store, 'all', { ensure: ok, loadLibs: async () => libs, fetch: drop.fetch, token: TOKEN, refused: () => {} });
+  assert.ok(!/⚠ Long/.test(els.fileSendResult.textContent) && !againBtn());
+  await paused(store);
+  assert.ok(!/⚠ Long/.test(els.fileSendResult.textContent) && !againBtn());
+  file.stopFiling(store);
+  await going;
+  assert.deepEqual([againBtn().textContent, againNote()], ['File all 3 refused sections again', NOTE2]);
 });
 
 await check('WO-5.6: A 401, THEN SIGN IN AND GO ON: the review is locked meanwhile; a sign-in closed leaves it paused; then the rest file, nothing twice', async () => {

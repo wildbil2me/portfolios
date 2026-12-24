@@ -101,6 +101,9 @@
   (quarantine.js § LENGTH). But a sweep must not take it: Confirm all ready ticks every ready section the core did not
   flag longer_than_norm (`long` on the row, from the flag, never from its words), and the line over the list says how
   many are left and what to do (longLeftWords()). Its own Confirm ticks it, in one tap.
+  The same for one Google refused (WO-5.12): File all N refused sections again leaves it out if it is long now (inAgain(),
+  the one rule for what is sent and for the number on the button), however it was confirmed the first time, since a refusal
+  clears the tick. longRefusedWords() says how many wait for their own File again, which sends it in one tap.
 
   ── WHAT EACH SECTION SAYS ──
 
@@ -339,11 +342,12 @@ function reasonWords(reason, s, who, person) {
   }
 }
 
-/* The soft flags: never a hold. */
+/* The soft flags: never a hold. A refused section's button is File again, so its Long flag says that one (WO-5.12). */
 function softWords(flag, s, names, mixed) {
   if (flag === 'longer_than_norm') {
     /* The norm is the section's own assignment's (quarantine.js): said so when the scan holds more than one. */
-    return { badge: 'Long', text: 'Not held: ' + plural(s.pages, 'page', 'pages') + ', more than the ' + s.norm + ' most sections' + (mixed ? ' of this assignment' : '') + ' have in this scan. Usually lined paper; look at the pages before you confirm. Confirm all ready leaves this one out.' };
+    return { badge: 'Long', text: 'Not held: ' + plural(s.pages, 'page', 'pages') + ', more than the ' + s.norm + ' most sections' + (mixed ? ' of this assignment' : '') + ' have in this scan. Usually lined paper; look at the pages before you '
+      + (s.outcome && s.outcome.kind === 'refused' ? 'file it again. Filing the refused sections all at once leaves this one out.' : 'confirm. Confirm all ready leaves this one out.') };
   }
   if (flag === 'may_hold_missing') {
     return { badge: 'May hold another', text: 'Not held: long enough to hold the sheets of ' + names + ', printed this assignment and with no section of their own in this scan.' };
@@ -414,7 +418,8 @@ function nameList(names) {
   `goingRun` reviewOf()'s.
   → [{ key, from, to, pages, status, ready, title, line, file, fileWhy, flags: [{ firm, badge, text }], long,
        perPage, blanks, group, sort, filed, locked, person, fileAgain, pickFolder, twice }]
-     long     the core flagged it longer_than_norm: Confirm all ready leaves it out (WO-4.16)
+     long     the core flagged it longer_than_norm: Confirm all ready leaves it out (WO-4.16), and so does File all N
+              refused sections again (WO-5.12)
      filed    in the folder already (WO-5.6); locked  filed, or may be: nothing on the row can be changed
      fileAgain, pickFolder   what a refused row offers
      twice    what a filed row's File again… would make (WO-5.8): { file, suffix }, the name a second file of these
@@ -653,6 +658,20 @@ export function longLeftWords(n) {
   if (!n) return '';
   return n === 1 ? '1 ⚠ Long section is left for you: look at its pages, then confirm it.'
     : n + ' ⚠ Long sections are left for you: look at their pages, then confirm each one.';
+}
+
+/* What File all N refused sections again sends (WO-5.12): a section only a refusal holds, that is not long now. */
+export const inAgain = (r) => r.fileAgain && !r.long;
+
+/* How many long sections only a refusal holds: each waits for its own File again. Never in longLeft() too, which counts
+   ready ones. */
+export const longRefused = (rows) => rows.filter((r) => r.fileAgain && r.long).length;
+
+/* What File all N refused sections again leaves, in the callout under File and aloud: '' when it leaves none. */
+export function longRefusedWords(n) {
+  if (!n) return '';
+  return n === 1 ? '1 refused ⚠ Long section is left for you, since another student’s pages may be inside it: look at its pages, then tap File again on its row.'
+    : n + ' refused ⚠ Long sections are left for you, since another student’s pages may be inside them: look at their pages, then tap File again on each row.';
 }
 
 /* What the first figure counts: once a section is filed, the filed pages are in it, and it says so (WO-5.8). */
