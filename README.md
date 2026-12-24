@@ -7,9 +7,11 @@ Cover sheets in, student folders out.
 2. **File**: scan the class stack as one PDF; the app splits it by the QR codes and saves each student's
    pages into their Google Drive portfolio folder, after a review step.
 
-Rosters and assignments come from Planbook. This is a Planbook sibling for now and is meant to become a
-Planbook module. Status: **live at portfolios.hwgteach.com; printing and filing
-both work, and the first release is not finished** ([plans/ROADMAP.md](plans/ROADMAP.md)).
+The roster comes from a CSV file or a Planbook year backup, and assignments are made in the app. This is a
+standalone app and stays one; a Planbook module sharing the same core will be built last.
+
+Status: **live at portfolios.hwgteach.com; printing and filing both work, and the first release is not
+finished** ([plans/ROADMAP.md](plans/ROADMAP.md)).
 
 - Design: [docs/DESIGN.md](docs/DESIGN.md)
 - Drive folder-access test: [docs/spike-folder-access.md](docs/spike-folder-access.md)
